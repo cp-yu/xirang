@@ -707,7 +707,7 @@ describe('Candidate validation', () => {
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      level: 'WARNING',
+      level: 'warning',
       code: 'UNIT_PARTITION_MISMATCH',
       path: 'elements/project.md',
       identity: 'project',

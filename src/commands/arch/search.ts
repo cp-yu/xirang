@@ -93,9 +93,9 @@ export async function searchArchitecture(
   options: ArchitectureSearchOptions = {},
 ): Promise<ArchitectureSearchResult> {
   const searchQuery = query.trim();
-  if (!searchQuery) throw invalidArgument('query', 'Search query must not be empty');
+  if (!searchQuery) throw invalidArgument('query', 'The search query is empty.');
   if (options.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
-    throw invalidArgument('--limit', 'Search limit must be a positive integer');
+    throw invalidArgument('--limit', 'Option `--limit` requires a positive integer.');
   }
 
   const model = await readValidArchitecture(projectRoot);

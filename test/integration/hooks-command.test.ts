@@ -229,9 +229,9 @@ it('rejects repeated identities in either order before delivering any hook or co
   for (const pair of [['./one', './two'], ['./two', './one'], ['./one', './one']]) {
     await configure([...pair, './three'], values);
     const failure = await run('extensions', 'check');
-    expect(failure).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining("Duplicate extension 'A'") });
+    expect(failure).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('Duplicate extension `A`') });
     pair.forEach((ref, i) => expect(failure.stderr).toContain(`extensions[${i}] (${ref}:`));
-    expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringMatching(/Duplicate extension 'A'.*[\s\S]*Inform the user/) });
+    expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringMatching(/Duplicate extension `A`.*[\s\S]*Inform the user/) });
     const full = await json(0, 'config', 'project');
     expect(full.data).not.toHaveProperty('A');
     expect(full.data.B).toEqual(values.B);
@@ -362,14 +362,14 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
   const git = path.join(root, '.xirang', 'extensions', 'git');
   const found = discoverExtensions(root, { extensions: ['git', git, './.xirang/extensions/git'] });
   expect(found.namespaces.has('git')).toBe(false);
-  expect(found.errors[0].message).toMatch(/Duplicate extension 'git'.*extensions\[0\].*extensions\[1\].*extensions\[2\]/);
+  expect(found.errors[0].message).toMatch(/Duplicate extension `git`.*extensions\[0\].*extensions\[1\].*extensions\[2\]/);
   await configure(['git', git], { git: { isolation: 'worktree' } });
   expect((await project()).git.isolation).toBe('worktree');
   await json(1, 'extensions', 'check');
   await json(0, 'extensions', 'check', git);
   await declare(git, 'Audit');
   await configure(['git'], { Audit: { mode: 'quick' } });
-  for (const ref of ['git', git]) expect(discoverExtensions(root, { extensions: [ref] }).errors[0].message).toContain("expected 'git', found 'Audit'");
+  for (const ref of ['git', git]) expect(discoverExtensions(root, { extensions: [ref] }).errors[0].message).toContain('The built-in extension name must be `git`, not `Audit`.');
   expect(await project()).not.toHaveProperty('Audit');
   await json(1, 'config', 'project', '--select', 'Audit.mode');
   expect((await json(1, 'extensions', 'check')).diagnostics).toEqual([
@@ -383,10 +383,10 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
 it('rejects reserved roots, dotted names and a separate namespace at the declaration', async () => {
   for (const name of ['correctionReview', 'optimizationReview', 'reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
     const dir = await declare('one', name);
-    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix '${name.split('.')[0]}'`);
+    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix \`${name.split('.')[0]}\``);
   }
   const dir = await declare('one', 'acme.quality');
-  expect(() => readExtensionManifest(root, dir, () => {})).toThrow("Extension name 'acme.quality' must not contain a dot");
+  expect(() => readExtensionManifest(root, dir, () => {})).toThrow('Extension name `acme.quality` must not contain a dot.');
   await fs.writeFile(path.join(dir, 'extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
   expect(() => readExtensionManifest(root, dir, () => {})).toThrow('configNamespace');
 });

@@ -91,7 +91,7 @@ export async function createChange(projectRoot: string, name: string): Promise<s
   }
 
   const baseline = await readCurrentBaseline(projectRoot);
-  const errors = currentBaselineDiagnostics(baseline).filter(issue => issue.level === 'ERROR');
+  const errors = currentBaselineDiagnostics(baseline).filter(issue => issue.level === 'error');
   if (errors.length) {
     const diagnostics = errors.map(formatLocatedIssue);
     if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the current Semantic Model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Semantic Model, or switching to Build. Model repair requires separate user authorization.');

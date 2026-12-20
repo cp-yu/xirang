@@ -68,10 +68,9 @@ describe('ListCommand', () => {
   describe('execute', () => {
     it('should handle missing .xirang/changes directory', async () => {
       const listCommand = new ListCommand();
-      
-      await expect(listCommand.execute(tempDir)).rejects.toThrow(
-        "No Xirang changes directory found. Run 'xirang setup' first."
-      );
+      await expect(listCommand.execute(tempDir)).rejects.toMatchObject({
+        code: 'WORKSPACE_MISSING', message: 'The `.xirang/changes` directory is missing.',
+      });
     });
 
     it('should handle empty changes directory', async () => {
@@ -81,7 +80,7 @@ describe('ListCommand', () => {
       const listCommand = new ListCommand();
       await listCommand.execute(tempDir);
 
-      expect(logOutput).toEqual(['No active changes found.']);
+      expect(logOutput).toEqual(['There are no active Changes.']);
     });
 
     it('returns an empty collection if only archived Changes exist', async () => {

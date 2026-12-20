@@ -1,4 +1,5 @@
 import { resultData, reportIssue, setExitCode } from '../../utils/output.js';
+import { cliLiteral } from '../../utils/cli-text.js';
 import type { Command } from 'commander';
 import { formatArchitectureQueryText, queryArchitecture } from './query.js';
 import { validateArchitectureCommand } from './validate.js';
@@ -19,7 +20,7 @@ const OUTPUT_FORMATS = ['text', 'markdown', 'json'];
 function outputFormat(options: { json?: boolean; format: string }): string {
   if (options.json) return 'json';
   if (!OUTPUT_FORMATS.includes(options.format)) {
-    throw invalidArgument('--format', `Unknown format: ${options.format}. Allowed choices are text, markdown, json.`);
+    throw invalidArgument('--format', `Unsupported format ${cliLiteral(options.format)}; expected one of ${OUTPUT_FORMATS.map(cliLiteral).join(', ')}.`);
   }
   return options.format;
 }
@@ -31,11 +32,11 @@ function printOutline(result: ArchitectureOutlineResult, format: string): void {
 }
 
 export function registerArchCommand(program: Command): void {
-  const arch = program.command('arch').description('Query, search, analyze, and check the Semantic Model');
+  const arch = program.command('arch').description('Query, search, analyze, and check the Semantic Model.');
   arch.command('query <element-ids...>')
-    .description('Read complete Declarations and optional Contracts for explicit Element identities')
-    .option('--contract', 'Inline complete Element Contracts for the requested identities')
-    .option('--json', 'Output canonical JSON')
+    .description('Read Element Declarations and optionally Element Contracts by identity.')
+    .option('--contract', 'Include complete Element Contracts for the requested identities.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (elementIds, options) => {
       const result = await queryArchitecture(process.cwd(), elementIds, {
         contract: options.contract,
@@ -44,9 +45,9 @@ export function registerArchCommand(program: Command): void {
       else console.log(formatArchitectureQueryText(result));
     }));
   arch.command('search <query>')
-    .description('Search Semantic Model Elements and their Contracts')
-    .option('--limit <n>', 'Maximum matches returned after stable sorting')
-    .option('--json', 'Output canonical JSON')
+    .description('Search Semantic Model Elements and their Contracts.')
+    .option('--limit <n>', 'Limit the number of matches returned after sorting.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (query, options) => {
       const result = await searchArchitecture(process.cwd(), query, {
         limit: options.limit === undefined ? undefined : Number(options.limit),
@@ -55,10 +56,10 @@ export function registerArchCommand(program: Command): void {
       else console.log(formatArchitectureSearchText(result));
     }));
   arch.command('impact <element-ids...>')
-    .description('Project Semantic Model context around focus Elements')
-    .option('--depth <n>', 'Relationship and descendant depth', '2')
-    .option('--paths', 'Include the full depth-bounded Relationship subgraph and canonical shortest paths')
-    .option('--json', 'Output canonical JSON')
+    .description('Show how the specified Elements are connected in the Semantic Model.')
+    .option('--depth <n>', 'Relationship and descendant depth.', '2')
+    .option('--paths', 'Include the full depth-bounded Relationship subgraph and canonical shortest paths.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (elementIds, options) => {
       const result = await impactArchitecture(process.cwd(), elementIds, {
         depth: Number(options.depth),
@@ -68,16 +69,16 @@ export function registerArchCommand(program: Command): void {
       else console.log(formatArchitectureImpactText(result));
     }));
   arch.command('outline')
-    .description('Project complete Element hierarchy with explicitly selected semantic expansions')
-    .option('--definitions', 'Load Element Definitions according to project configuration')
-    .option('--definition-depth <n>', 'Select Definitions and limit loading to this hierarchy depth')
-    .option('--relationships', 'Include all persisted Relationships')
-    .option('--metamodel', 'Include all Element and Relationship Kind declarations')
-    .option('--format <format>', 'text, markdown, or json', 'text')
+    .description('Show the Element hierarchy with optional definitions, Relationships and Metamodel.')
+    .option('--definitions', 'Include Element definitions to the depth set in project configuration.')
+    .option('--definition-depth <n>', 'Include Element definitions to this hierarchy depth.')
+    .option('--relationships', 'Include all Relationships.')
+    .option('--metamodel', 'Include all Element Kinds and Relationship Kinds.')
+    .option('--format <format>', 'Select `text`, `markdown` or `json`.', 'text')
     .action(failureHandled(async options => {
       const format = outputFormat(options);
       if (options.definitionDepth !== undefined && !/^\d+$/.test(options.definitionDepth)) {
-        throw invalidArgument('--definition-depth', 'Definition depth must be a non-negative integer');
+        throw invalidArgument('--definition-depth', `Invalid value ${cliLiteral(options.definitionDepth)} for \`--definition-depth\`; expected a non-negative integer.`);
       }
       const result = await outlineArchitecture(process.cwd(), {
         definitions: options.definitions || options.definitionDepth !== undefined,
@@ -90,16 +91,16 @@ export function registerArchCommand(program: Command): void {
       printOutline(result, format);
     }));
   arch.command('snapshot')
-    .description('Outline with every Definition, Relationship and the Metamodel (no Contracts)')
-    .option('--format <format>', 'text, markdown, or json', 'text')
+    .description('Show the Element hierarchy with definitions, Relationships and the Metamodel, but not Element Contracts.')
+    .option('--format <format>', 'Select `text`, `markdown` or `json`.', 'text')
     .action(failureHandled(async options => {
       const format = outputFormat(options);
       printOutline(await snapshotArchitecture(process.cwd()), format);
     }));
   arch.command('check')
-    .description('Check .xirang/model/, or the Expected Semantic Model of an active change')
-    .option('--change <name>', 'Check the Expected Semantic Model of an active change')
-    .option('--json', 'Output canonical JSON')
+    .description('Check the current Semantic Model or the Expected Semantic Model of an active Change.')
+    .option('--change <name>', 'Check the Expected Semantic Model of the named active Change.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async options => {
       const result = await validateArchitectureCommand(process.cwd(), { change: options.change });
       for (const issue of result.errors) reportIssue({ ...issue, level: 'error' });

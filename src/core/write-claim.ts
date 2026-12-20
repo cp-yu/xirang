@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -81,7 +82,7 @@ export async function withWriteClaim<T>(directory: string, operation: Operation,
   } finally {
     try { await fs.rmdir(claim); }
     catch (error) {
-      diagnostic(`Could not release ${operation} lock ${claim}: ${describeError(error)}`, `${operation.toUpperCase()}_LOCK_CLEANUP`, json);
+      diagnostic(`Cannot release the ${operation} lock ${cliLiteral(claim)} (${cliLiteral(describeError(error))}).`, `${operation.toUpperCase()}_LOCK_CLEANUP`, json);
     }
   }
 }

@@ -53,7 +53,7 @@ describe('Candidate initialization', () => {
     await writeModel(source, minimalModel());
     await fs.symlink(source, linked, process.platform === 'win32' ? 'junction' : 'dir');
 
-    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(kind === 'current' ? /MODEL_DIRECTORY_INVALID/ : /symlink/i);
+    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(kind === 'current' ? /MODEL_DIRECTORY_INVALID/ : /symbolic link/i);
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 
@@ -85,7 +85,7 @@ describe('Candidate initialization', () => {
       return;
     }
 
-    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symlink/i);
+    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symbolic link/i);
     expect(await exists(path.join(root, '.xirang', 'candidate'))).toBe(false);
   });
 
@@ -97,7 +97,7 @@ describe('Candidate initialization', () => {
     await fs.rm(path.join(source, 'elements'), { recursive: true, force: true });
     await fs.symlink(outside, path.join(source, 'elements'), process.platform === 'win32' ? 'junction' : 'dir');
 
-    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symlink/i);
+    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symbolic link/i);
     expect(await exists(path.join(root, '.xirang', 'candidate'))).toBe(false);
   });
 });

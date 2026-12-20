@@ -156,7 +156,7 @@ describe('arch plan-remove command', () => {
     const json = await runCLI([...args, '--json'], { cwd: root });
     for (const result of [text, json]) {
       expect(result.exitCode).toBe(1);
-      expect(result.stdout + result.stderr).toContain('Element not found: ghost.id');
+      expect(result.stdout + result.stderr).toContain('Unknown Element `ghost.id`.');
       expect(result.stdout + result.stderr).toContain(code);
     }
     const { data, diagnostics } = JSON.parse(json.stdout);

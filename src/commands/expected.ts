@@ -1,4 +1,5 @@
 import { reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { diffArrays } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
@@ -56,10 +57,10 @@ function select(identities: string[], base: SemanticModel, target: SemanticModel
     const matches = [...keys].filter(key => key === id || key.slice(key.indexOf(':') + 1) === id);
     if (matches.length === 1) return matches[0];
     if (matches.length) {
-      throw new SelectionError('IDENTITY_AMBIGUOUS', `Ambiguous identity '${id}'; qualify it as <entity>:<identity>.`, matches.sort());
+      throw new SelectionError('IDENTITY_AMBIGUOUS', `Identity ${cliLiteral(id)} matches more than one semantic object.`, matches.sort());
     }
     const known = [...new Set([...keys].map(key => key.slice(key.indexOf(':') + 1)))];
-    throw new SelectionError('IDENTITY_UNKNOWN', `Unknown identity '${id}' in the current or expected model.`, nearestMatches(id, known));
+    throw new SelectionError('IDENTITY_UNKNOWN', `Unknown identity ${cliLiteral(id)} in the current or Expected Semantic Model.`, nearestMatches(id, known));
   });
 }
 
@@ -189,15 +190,15 @@ function renderObject(object: RelationshipChangeObject): string[] {
 export async function expectedCommand(change: string, identities: string[], options: { all?: boolean; json?: boolean }) {
   const fail = () => setExitCode(1);
   if (options.all && identities.length) {
-    reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'Use either identities or --all, not both.',
-      suggestion: 'Pass identities to read selected objects, or --all to read every changed object.' });
+    reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'Explicit identities cannot be combined with `--all`.',
+      suggestion: 'Pass identities to read selected objects, or `--all` to read every changed object.' });
     return fail();
   }
   const root = process.cwd();
   const active = (await getAvailableChanges(root)).sort();
   if (!active.includes(change)) {
-    reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: `No active Change '${change}'.`, candidates: active,
-      suggestion: active.length ? `Available changes: ${active.join(', ')}` : undefined });
+    reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: `Unknown active Change ${cliLiteral(change)}.`, candidates: active,
+      suggestion: active.length ? `Select an active Change: ${active.map(cliLiteral).join(', ')}.` : undefined });
     return fail();
   }
   const warnings: ChangeDiagnostic[] = [];
@@ -233,7 +234,8 @@ export async function expectedCommand(change: string, identities: string[], opti
   } catch (error) {
     if (!(error instanceof SelectionError)) throw error;
     reportDiagnostic({ code: error.code, message: error.message, candidates: error.candidates,
-      suggestion: error.candidates.length ? `Candidates: ${error.candidates.join(', ')}` : undefined });
+      suggestion: error.code === 'IDENTITY_AMBIGUOUS' ? `Use a qualified identity: ${error.candidates.map(cliLiteral).join(', ')}.`
+        : error.candidates.length ? `Did you mean: ${error.candidates.map(cliLiteral).join(', ')}?` : undefined });
     return fail();
   }
   const isRelationship = (item: Rendered | RelationshipChangeObject): item is RelationshipChangeObject => 'source' in item;

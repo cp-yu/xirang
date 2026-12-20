@@ -1,3 +1,4 @@
+import { cliLiteral } from './cli-text.js';
 import { diagnostic } from './output.js';
 import * as nodeFs from 'fs';
 import { randomUUID } from 'node:crypto';
@@ -109,7 +110,7 @@ export class FileSystemUtils {
       return true;
     } catch (error: any) {
       if (error.code !== 'ENOENT') {
-        diagnostic(`Unable to check if file exists at ${filePath}: ${error.message}`, 'FILESYSTEM_WARNING');
+        diagnostic(`Cannot determine whether file ${cliLiteral(filePath)} exists (${cliLiteral(error.message)}).`, 'FILESYSTEM_WARNING');
       }
       return false;
     }
@@ -186,7 +187,7 @@ export class FileSystemUtils {
         }
       }
 
-      diagnostic(`Unable to determine write permissions for ${filePath}: ${error.message}`, 'FILESYSTEM_WARNING');
+      diagnostic(`Cannot determine write permissions for ${cliLiteral(filePath)} (${cliLiteral(error.message)}).`, 'FILESYSTEM_WARNING');
       return false;
     }
   }
@@ -197,7 +198,7 @@ export class FileSystemUtils {
       return stats.isDirectory();
     } catch (error: any) {
       if (error.code !== 'ENOENT') {
-        diagnostic(`Unable to check if directory exists at ${dirPath}: ${error.message}`, 'FILESYSTEM_WARNING');
+        diagnostic(`Cannot determine whether directory ${cliLiteral(dirPath)} exists (${cliLiteral(error.message)}).`, 'FILESYSTEM_WARNING');
       }
       return false;
     }
@@ -292,7 +293,7 @@ export class FileSystemUtils {
           if (attempt === maxRetries - 1) {
             // Last attempt failed, but we successfully wrote the file, so permissions are OK
             // Just log and continue - the temp file will be cleaned up eventually
-            diagnostic(`Could not clean up test file ${testFile}: ${unlinkError.message}`, 'FILESYSTEM_WARNING');
+            diagnostic(`Cannot clean up the write-check file ${cliLiteral(testFile)} (${cliLiteral(unlinkError.message)}).`, 'FILESYSTEM_WARNING');
           } else {
             // Wait briefly before retrying (Windows file lock release)
             await new Promise((resolve) => setTimeout(resolve, 50));

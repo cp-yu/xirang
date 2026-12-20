@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 export type EntityType =
   | 'element-declaration'
   | 'element-kind'
@@ -102,10 +103,11 @@ export function mayIntroduceIdentity(owner: OmittedOwner): boolean {
 
 export interface ModelDiagnostic {
   repair?: import('../artifact-repair.js').ArtifactRepair;
-  level: 'ERROR' | 'WARNING';
+  level: 'error' | 'warning';
   code: string;
   path: string;
   message: string;
+  suggestion?: string;
   line?: number;
   identity?: string;
   /** Entity scope of `identity`; set where the generating context knows it, so storage lookups are entity-qualified. */
@@ -122,7 +124,7 @@ export interface ModelDiagnostic {
 }
 
 export function identityLabel(value: string): string {
-  return IDENTITY_PATTERN.test(value) ? value : '<invalid identity>';
+  return cliLiteral(IDENTITY_PATTERN.test(value) ? value : '<invalid identity>');
 }
 
 /** Keep the original key for source resolution, then omit invalid owner addresses from output. */

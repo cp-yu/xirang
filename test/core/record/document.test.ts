@@ -50,7 +50,7 @@ describe('已确认设计记录', () => {
     const legacy = parseDesignRecord(source);
     expect(parseDesignRecord(renderDesignRecord(legacy))).toEqual(legacy);
     expect(() => normalizeRecordPayload(legacy.payload)).toThrow(/contractFormat/);
-    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: format/);
+    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: `format`/);
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {

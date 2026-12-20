@@ -85,6 +85,7 @@ function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDi
     code: diagnostic.code,
     ...location,
     message: diagnostic.message,
+    ...(diagnostic.suggestion && { suggestion: diagnostic.suggestion }),
     ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.line !== undefined ? { line: diagnostic.line } : {}),
     ...(identity ? { identity } : {}),
@@ -137,7 +138,7 @@ function determinateOperations(delta: SemanticDelta, diagnostics: ModelDiagnosti
     omittedOwner?.entity === 'element-declaration' && omittedOwner.identity ? [omittedOwner.identity] : []));
   const blocked = new Set(diagnostics.flatMap(item => {
     const { entity, identity } = item.omittedOwner ?? item[DIAGNOSTIC_UNIT] ?? item;
-    return item.level === 'ERROR' && !item.declarationContextOnly && entity && identity ? [identityKey(entity, identity)] : [];
+    return item.level === 'error' && !item.declarationContextOnly && entity && identity ? [identityKey(entity, identity)] : [];
   }));
   if (!blocked.size && !uncertain.size && !unreadableHosts.size) return delta;
   return { entries: delta.entries.filter(entry => {
@@ -220,7 +221,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
           }
         }
         diagnostics.push({
-          level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
+          level: 'error', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
           [DIAGNOSTIC_CONTRACT]: { section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section boundaries. Close any open Markdown block before the next structure marker.`,
@@ -239,7 +240,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         && !(allowAlreadyApplied && equalSemanticEntity('section', section, entry.target))) continue;
       if (hasSectionContent(section.body)) continue;
       diagnostics.push({
-        level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
+        level: 'error', entity: 'section', identity: entry.identity, path: '',
         code: 'SECTION_EMPTY',
         [DIAGNOSTIC_CONTRACT]: { section: name },
         message: emptySectionMessage(name),
@@ -402,7 +403,7 @@ export async function compileChangeDelta(
   };
   // Preserve target diagnostics for unchanged defects, but do not let a Delta
   // silently repair an invalid baseline and pass as an ordinary Change.
-  const currentIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'ERROR')
+  const currentIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'error')
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
@@ -434,7 +435,7 @@ export async function compileChangeDelta(
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
     ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
   ];
-  const valid = diagnostics.every(item => item.level !== 'ERROR');
+  const valid = diagnostics.every(item => item.level !== 'error');
   const currentFingerprint = semanticModelFingerprint(base.model);
   const changeFingerprint = fingerprint(parsed.delta.entries);
   const diff = createSemanticDiff(omitUncertainCurrentUnits(base.model, uncertain), omitUncertainCurrentUnits(previewModel, uncertain), {
@@ -455,7 +456,7 @@ export async function compileChangeDelta(
     readOnlyTarget() {
       if (valid) return applied.expected;
       if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]
-        .some(issue => issue.level === 'ERROR')) return null;
+        .some(issue => issue.level === 'error')) return null;
       // Only a complete operation on the affected unit can discard its parse error.
       // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
       const replaced = new Set<string>();
@@ -465,14 +466,14 @@ export async function compileChangeDelta(
         if (operation === 'REMOVED' && entity === 'element-declaration') removedHosts.add(identity);
       }
       if (base.diagnostics.some(issue => {
-        if (issue.level !== 'ERROR') return false;
+        if (issue.level !== 'error') return false;
         if (issue.omittedOwner) return true;
         // A determinate Element removal also discards every diagnostic from its Contract.
         if (issue.entity === 'element-declaration' && issue.identity && removedHosts.has(issue.identity)) return false;
         const unit = issue[DIAGNOSTIC_UNIT];
         return !unit || !replaced.has(identityKey(unit.entity, unit.identity));
       })) return null;
-      return validateSemanticModel(applied.expected).some(issue => issue.level === 'ERROR') ? null : applied.expected;
+      return validateSemanticModel(applied.expected).some(issue => issue.level === 'error') ? null : applied.expected;
     },
     taskSectionLookup() {
       const sections = new Map<string, Set<string>>();
@@ -489,7 +490,7 @@ export async function compileChangeDelta(
       title: changeTitle(plan.plans.find(file => file.path === 'proposal.md')?.content ?? '', changeName),
       semanticModelFingerprint: currentFingerprint,
       changeFingerprint,
-      target: currentIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
+      target: currentIssues.some(item => item.level === 'error') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'error') ? null : applied.expected,
       diff,
       diagnostics,
       valid,

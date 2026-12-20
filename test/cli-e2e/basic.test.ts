@@ -60,7 +60,7 @@ describe('xirang CLI e2e basics', () => {
   it.each([['view'], ['arch', 'export']])('rejects removed commands (%s)', async (...command) => {
     const result = await runCLI(command);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('unknown command');
+    expect(result.stderr).toContain('Unknown command');
   });
 
   it('exposes only the xirang npm bin', async () => {
@@ -73,12 +73,12 @@ describe('xirang CLI e2e basics', () => {
     const result = await runCLI(['setup', '--help']);
     expect(result.exitCode).toBe(0);
 
-    const expectedTools = AI_TOOLS.filter((tool) => tool.available)
-      .map((tool) => tool.value)
+    const expectedTools = AI_TOOLS.filter((tool) => tool.skillsDir)
+      .map((tool) => '`' + tool.value + '`')
       .join(', ');
     const normalizedOutput = result.stdout.replace(/\s+/g, ' ').trim();
     expect(normalizedOutput).toContain(
-      `Use "all", "none", or a comma-separated list of: ${expectedTools}`
+      `using \`all\` or \`none\` or a comma-separated list of ${expectedTools}`
     );
     expect(normalizedOutput).not.toContain('--project-definition');
   });
@@ -114,7 +114,7 @@ describe('xirang CLI e2e basics', () => {
     const projectDir = await prepareFixture('tmp-init');
     const result = await runCLI(['check', 'does-not-exist'], { cwd: projectDir });
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Unknown item 'does-not-exist'");
+    expect(result.stderr).toContain("Unknown check target `does-not-exist`.");
   });
 
   describe('setup command non-interactive options', () => {
@@ -124,10 +124,9 @@ describe('xirang CLI e2e basics', () => {
       const fresh = path.join(project, 'fresh');
       const result = await runCLI(['setup', fresh, '--tools', 'none', '--project-definition=Not saved', '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
-      const { message } = JSON.parse(result.stdout).diagnostics[0];
-      expect(message).toContain('--project-definition');
-      expect(message).toMatch(/\bBuild\b/i);
-      expect(message).toMatch(/\bChange\b/i);
+      const { message, suggestion } = JSON.parse(result.stdout).diagnostics[0];
+      expect(message).toContain('`--project-definition`');
+      expect(suggestion).toContain('Semantic Model Build');
       await expect(fs.access(fresh)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
@@ -197,8 +196,8 @@ describe('xirang CLI e2e basics', () => {
 
       const result = await runCLI(['setup', '--tools', 'invalid-tool'], { cwd: emptyProjectDir });
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain('Invalid tool(s): invalid-tool');
-      expect(result.stderr).toContain('Available values:');
+      expect(result.stderr).toContain('Invalid Agent tool selection `invalid-tool`');
+      expect(result.stderr).toContain('supported values are');
     });
 
     it('returns error when combining reserved keywords with explicit ids', async () => {
@@ -208,7 +207,7 @@ describe('xirang CLI e2e basics', () => {
 
       const result = await runCLI(['setup', '--tools', 'all,claude'], { cwd: emptyProjectDir });
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain('Cannot combine reserved values "all" or "none" with specific tool IDs');
+      expect(result.stderr).toContain('The reserved values `all` and `none` cannot be combined with other values');
     });
   });
 });

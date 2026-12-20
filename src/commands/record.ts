@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { describeError, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
 import { yamlValue } from '../core/yaml-diagnostic.js';
 import { promises as fs } from 'node:fs';
@@ -32,11 +33,13 @@ async function readInput(from?: string): Promise<Buffer> {
       const stat = await fs.lstat(resolved);
       if (stat.isFile() && !stat.isSymbolicLink()) return await fs.readFile(resolved);
     } catch (error) {
-      throw Object.assign(new Error(`Cannot read Record input: ${describeError(error)}`), { code: 'INPUT_PATH_INVALID', path: resolved });
+      throw Object.assign(new Error(`Cannot read Decision Record input ${cliLiteral(resolved)} (${cliLiteral(describeError(error))}).`), { code: 'INPUT_PATH_INVALID', path: resolved });
     }
-    throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INPUT_PATH_INVALID', path: resolved });
+    throw Object.assign(new Error(`Input path ${cliLiteral(resolved)} is not a regular file or is a symbolic link.`), { code: 'INPUT_PATH_INVALID', path: resolved });
   }
-  if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Supply the Record using --from <path> or a pipe.'), { code: 'INPUT_INVALID' });
+  if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Decision Record input requires a file or piped standard input.'), {
+    code: 'INPUT_INVALID', suggestion: 'Pass `--from <path>` or pipe the input to the command.',
+  });
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
@@ -137,32 +140,32 @@ function validateText(data: ValidateData): string {
 
 function structureBlockers(issues: RecordStructureDiagnostic[]): Blocker[] {
   return issues.map(item => ({
-    code: item.code, message: `${item.field}: ${item.message}`,
+    code: item.code, message: `Field ${cliLiteral(item.field)}: ${item.message}`,
     ids: ['identity' in item ? item.identity : relationshipLabel(item.relationship)], owner: BLOCKER_OWNER,
   }));
 }
 
 function driftBlocker(drift: BaselineDriftResult): Blocker {
   const ids = drift.related.map(objectLabel).filter((id): id is string => id !== undefined);
-  return { code: 'RECORD_SCOPE_CHANGED', message: 'Objects in the Record’s related scope changed since it was saved', ...(ids.length ? { ids } : {}), owner: BLOCKER_OWNER };
+  return { code: 'RECORD_SCOPE_CHANGED', message: 'Objects in the Decision Record’s related scope changed since it was saved.', ...(ids.length ? { ids } : {}), owner: BLOCKER_OWNER };
 }
 
 function reportFailure(error: unknown, filename?: string): void {
-  const issue = error as (NodeJS.ErrnoException & { file?: string; line?: number; repair?: ArtifactRepair }) | undefined;
+  const issue = error as (NodeJS.ErrnoException & { file?: string; line?: number; repair?: ArtifactRepair; suggestion?: string }) | undefined;
   const code = issue?.syscall ? 'RECORD_IO_ERROR' : issue?.code ?? 'INTERNAL_ERROR';
   const message = describeError(error);
   const file = issue?.file ?? issue?.path;
   const ref = filename ?? (file && path.basename(file));
   const scope = ref === undefined ? undefined : { kind: 'record', ref, file, line: issue?.line };
   if (error instanceof RecordStructureError) {
-    reportDiagnostic({ code, message: `Record structure has ${error.diagnostics.length} invalid reference${error.diagnostics.length === 1 ? '' : 's'}`, scope });
+    reportDiagnostic({ code, message: `Decision Record structure has ${error.diagnostics.length} invalid reference${error.diagnostics.length === 1 ? '' : 's'}.`, scope });
     for (const item of error.diagnostics) {
       const label = 'identity' in item ? item.identity : relationshipLabel(item.relationship);
-      reportDiagnostic({ ...item, message: `${label} ${item.field}: ${item.message}`, scope, cause: code });
+      reportDiagnostic({ ...item, message: `Field ${cliLiteral(item.field)} on ${cliLiteral(label)}: ${item.message}`, scope, cause: code });
     }
     return;
   }
-  reportDiagnostic({ code, message, scope, level: 'error', repair: issue?.repair });
+  reportDiagnostic({ code, message, scope, level: 'error', suggestion: issue?.suggestion, repair: issue?.repair });
 }
 
 function yamlText(value: unknown): string {
@@ -195,7 +198,7 @@ async function validateRecord(filename: string, details: boolean): Promise<Valid
     setExitCode(1);
     return {
       filename, valid: false, checks: { format: 'failed', structure: 'not-run', drift: 'not-run' },
-      blockers: [{ code: error.code, message: 'Record format could not be read', owner: BLOCKER_OWNER }],
+      blockers: [{ code: error.code, message: 'Cannot read the Decision Record format.', owner: BLOCKER_OWNER }],
     };
   }
   const context = await readRecordSemanticContext(root);
@@ -219,15 +222,15 @@ function selectedEntries(filename: string, payload: DesignRecordPayload, request
   const selected = [...new Set(requested)];
   const entries = selected.map(identity => {
     const entry = payload.entries.find(item => item.identity === identity);
-    if (!entry) throw Object.assign(new Error(`Record entry not found: ${identity}`), { code: 'RECORD_ENTRY_UNKNOWN' });
+    if (!entry) throw Object.assign(new Error(`Unknown Decision Record entry ${cliLiteral(identity)}.`), { code: 'RECORD_ENTRY_UNKNOWN' });
     return entry;
   });
   return { filename, partial: true, selected, totalEntries: payload.entries.length, entries };
 }
 
 export function registerRecordCommand(program: Command): void {
-  const record = program.command('record').description('Manage Decision Records by filename');
-  record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
+  const record = program.command('record').description('Manage Decision Records by filename.');
+  record.command('create <filename>').description('Create a Decision Record.').option('--from <path>', 'Read the complete Decision Record input from a file instead of standard input.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       await withInput('create', options.from, async input => {
         const payload = normalizeRecordPayload(input);
@@ -235,25 +238,25 @@ export function registerRecordCommand(program: Command): void {
         await createRecord(process.cwd(), filename, payload, context);
       });
     }));
-  record.command('list').option('--json', 'Output as JSON')
+  record.command('list').description('List Decision Records.').option('--json', 'Output as JSON.')
     .action((options: Options) => execute(options, undefined, async () => listData(await listRecords(process.cwd())), listText));
-  record.command('show <filename>').option('--entry <identity>', 'Select complete entries (repeatable)', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON')
+  record.command('show <filename>').description('Read a Decision Record or its selected entries.').option('--entry <identity>', 'Select complete entries (repeatable).', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const r = await showRecord(process.cwd(), filename);
       if (!options.entry?.length) return { filename, ...r.document.payload };
       return selectedEntries(filename, r.document.payload, options.entry);
     }));
-  record.command('status <filename>').option('--details', 'List the changed objects outside the related scope').option('--json', 'Output as JSON')
+  record.command('status <filename>').description('Show changes in the Semantic Model since the Decision Record was saved.').option('--details', 'List the changed objects outside the related scope.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       const record = await showRecord(root, filename);
       const drift = classifyRecord(record.document, await readRecordSemanticContext(root));
       return statusData(filename, drift, options.details === true);
     }, statusText));
-  record.command('check <filename>').option('--details', 'Include structure comparison').option('--json', 'Output as JSON')
+  record.command('check <filename>').description('Check a Decision Record.').option('--details', 'Include structure comparison.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.details === true),
       data => data.valid && !options.details ? undefined : validateText(data)));
-  record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')
+  record.command('update <filename>').description('Apply a patch to a Decision Record.').option('--from <path>', 'Read the Decision Record patch from a file instead of standard input.').option('--diff', 'Include the differences from this update.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       await showRecord(root, filename);
@@ -262,24 +265,24 @@ export function registerRecordCommand(program: Command): void {
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
     }));
   record.command('repair <filename>')
-    .description('Read an unreadable Record and its digest, or replace it with a complete format-only repair')
-    .option('--digest <sha256>', 'Replace only if the original bytes still match this digest')
-    .option('--from <path>', 'Read complete Markdown with --digest, otherwise stdin is used for replacement')
-    .option('--json', 'Output as JSON')
+    .description('Read the raw text and digest of a malformed Decision Record or repair its format.')
+    .option('--digest <sha256>', 'Replace only if the original bytes still match this digest.')
+    .option('--from <path>', 'With `--digest`, read the replacement Markdown from a file instead of standard input.')
+    .option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       if (options.digest === undefined) {
-        if (options.from !== undefined) throw invalidArgument('--from requires --digest');
+        if (options.from !== undefined) throw invalidArgument('Option `--from` requires `--digest`.');
         return readRecordForRepair(process.cwd(), filename);
       }
-      if (!/^[a-f0-9]{64}$/.test(options.digest)) throw invalidArgument('--digest must be a SHA-256 digest');
+      if (!/^[a-f0-9]{64}$/.test(options.digest)) throw invalidArgument('Option `--digest` requires a SHA-256 digest.');
       const origin = options.from ?? 'stdin';
       const candidate = decodeRecord(await readInput(options.from), origin);
       await repairRecord(process.cwd(), filename, options.digest, candidate, origin);
     }));
-  record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON')
+  record.command('rename <filename> <new-filename>').description('Rename a Decision Record.').option('--json', 'Output as JSON.')
     .action((filename: string, next: string, options: Options) => execute(options, filename, async () => { await renameRecord(process.cwd(), filename, next); }));
-  record.command('discard <filename>').option('--json', 'Output as JSON')
+  record.command('discard <filename>').description('Discard a Decision Record.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => discardRecord(process.cwd(), filename)));
-  record.command('bind <filename>').requiredOption('--change <name>', 'Explicit active Change').option('--json', 'Output as JSON')
+  record.command('bind <filename>').description('Bind a Decision Record to an active Change.').requiredOption('--change <name>', 'Bind the Decision Record to the named active Change.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => bindRecord(process.cwd(), filename, options.change!)));
 }

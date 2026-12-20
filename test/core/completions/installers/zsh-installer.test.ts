@@ -204,7 +204,7 @@ describe('ZshInstaller', () => {
       const result = await invalidInstaller.install(testScript);
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('Failed to install');
+      expect(result.message).toContain('Cannot install');
     });
 
     it('should detect already-installed completion with identical content', async () => {
@@ -216,7 +216,7 @@ describe('ZshInstaller', () => {
       const secondResult = await installer.install(testScript);
 
       expect(secondResult.success).toBe(true);
-      expect(secondResult.message).toContain('already installed');
+      expect(secondResult.message).toContain('up to date');
       expect(secondResult.message).toContain('up to date');
       expect(secondResult.backupPath).toBeUndefined();
       expect(secondResult.instructions).toBeDefined();
@@ -300,7 +300,7 @@ describe('ZshInstaller', () => {
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('not installed');
+      expect(result.message).toContain('No completion script is installed');
     });
 
     it('should remove from correct location for Oh My Zsh', async () => {

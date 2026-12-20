@@ -1,4 +1,5 @@
 import { diagnostic, reportIssue, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { projectChangePlan } from '../core/change-plan.js';
 import path from 'path';
 import { compileChangeDelta, projectedDeltaEntries } from '../core/change-compiler.js';
@@ -25,8 +26,8 @@ interface ShowOptions {
 export class ShowCommand {
   async execute(itemName?: string, options: ShowOptions = {}): Promise<void> {
     if (options.review && !options.json) {
-      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: '--review is an editor projection and must be used together with --json.',
-        suggestion: `Run xirang show ${itemName ?? '<change>'} --review --json.` });
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The editor projection option `--review` requires `--json`.',
+        suggestion: `Run ${cliLiteral(`xirang show ${itemName ?? '<change>'} --review --json`)}.` });
       setExitCode(1);
       return;
     }
@@ -39,21 +40,21 @@ export class ShowCommand {
     const changes = (await getAvailableChanges(root)).sort();
     if (!itemName) {
       if (changes.length === 0) {
-        diagnostic('No changes found.', 'CHANGE_REQUIRED');
+        diagnostic('No active Changes are available to show.', 'CHANGE_REQUIRED');
         setExitCode(1);
         return;
       }
       const { select } = await import('@inquirer/prompts');
       itemName = await select<string>({
-        message: 'Pick a change',
+        message: 'Which Change should be shown?',
         choices: changes.map(id => ({ name: id, value: id })),
       });
     }
 
     if (!changes.includes(itemName)) {
       const suggestions = nearestMatches(itemName, changes);
-      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: "Unknown item '" + itemName + "'",
-        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
+      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: `Unknown active Change ${cliLiteral(itemName)}.`,
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
     }
@@ -113,6 +114,6 @@ export class ShowCommand {
   }
 
   private printNonInteractiveHint(): void {
-    reportDiagnostic({ code: 'CHANGE_REQUIRED', message: 'Nothing to show.', suggestion: 'Run xirang show <change> with an active Change name.' });
+    reportDiagnostic({ code: 'CHANGE_REQUIRED', message: 'No Change was specified.', suggestion: 'Run `xirang show <change>` with an active Change name.' });
   }
 }

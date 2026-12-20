@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { checkElementReferences } from './element-references.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
@@ -19,7 +20,7 @@ import {
 
 function error(code: string, message: string, identity?: string, entity?: DiagnosticEntity, unit?: ModelDiagnostic[typeof DIAGNOSTIC_UNIT]): ModelDiagnostic {
   return {
-    level: 'ERROR',
+    level: 'error',
     code,
     path: '',
     message,
@@ -37,13 +38,13 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
   ];
   for (const [label, entity, identity] of identities) {
     if (!IDENTITY_PATTERN.test(identity)) {
-      diagnostics.push(atSource(error('IDENTITY_INVALID', `Invalid ${label} identity`, identity, entity), 'identity'));
+      diagnostics.push(atSource(error('IDENTITY_INVALID', `Invalid ${label} identity.`, identity, entity), 'identity'));
     }
   }
 
   const seen = new Set<string>();
   for (const { declaration: { identity } } of model.elements) {
-    if (seen.has(identity)) diagnostics.push(error('IDENTITY_DUPLICATE', `Duplicate element identity: ${identityLabel(identity)}`, identity, 'element-declaration'));
+    if (seen.has(identity)) diagnostics.push(error('IDENTITY_DUPLICATE', `Duplicate Element identity ${identityLabel(identity)}.`, identity, 'element-declaration'));
     seen.add(identity);
   }
 
@@ -55,7 +56,7 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
     for (const item of items) {
       const previous = kindScopes.get(item.identity);
       if (previous !== undefined) {
-        diagnostics.push(error('IDENTITY_DUPLICATE', `Duplicate kind identity in Metamodel: ${identityLabel(item.identity)}`, item.identity, previous));
+        diagnostics.push(error('IDENTITY_DUPLICATE', `Duplicate Kind identity ${identityLabel(item.identity)} in the Metamodel.`, item.identity, previous));
       } else {
         kindScopes.set(item.identity, entity);
       }
@@ -88,7 +89,7 @@ function checkKindReferences(model: SemanticModel, kinds: Map<string, ElementKin
   for (const element of model.elements) {
     const { identity, kind } = element.declaration;
     if (!kinds.has(kind) && !omitted('element-kind', kind)) {
-      diagnostics.push(error('ELEMENT_KIND_UNKNOWN', `Element ${identityLabel(identity)} references undeclared Element Kind ${identityLabel(kind)}`, identity, 'element-declaration'));
+      diagnostics.push(error('ELEMENT_KIND_UNKNOWN', `Element ${identityLabel(identity)} references unknown Element Kind ${identityLabel(kind)}.`, identity, 'element-declaration'));
     }
   }
 
@@ -107,7 +108,7 @@ function checkKindReferences(model: SemanticModel, kinds: Map<string, ElementKin
       if (!kinds.has(reference) && !omitted('element-kind', reference)) {
         diagnostics.push(error(
           'KIND_REFERENCE_UNKNOWN',
-          `Kind ${identityLabel(owner)} ${field} references undeclared Element Kind ${identityLabel(reference)}`,
+          `Kind ${identityLabel(owner)} ${cliLiteral(field)} references unknown Element Kind ${identityLabel(reference)}.`,
           owner,
           entity,
         ));
@@ -131,27 +132,27 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
     const isRootKind = kinds.get(declaration.kind)?.root === true;
     if (isRootKind && declaration.parent === null) roots.push(declaration.identity);
     if (isRootKind && declaration.parent !== null) {
-      diagnostics.push(error('PROJECT_ROOT_INVALID', `Project Root ${identityLabel(declaration.identity)} must not have a parent`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('PROJECT_ROOT_INVALID', `Project Root ${identityLabel(declaration.identity)} has a non-null \`parent\` field.`, declaration.identity, 'element-declaration'));
     }
     if (!isRootKind && declaration.parent === null) {
-      diagnostics.push(error('ELEMENT_PARENT_MISSING', `Non-root element ${identityLabel(declaration.identity)} has no parent`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('ELEMENT_PARENT_MISSING', `Non-root Element ${identityLabel(declaration.identity)} has no parent.`, declaration.identity, 'element-declaration'));
     }
   }
 
-  if (roots.length === 0 && !possibleRoot && !isEmptySemanticModel(model)) diagnostics.push(error('PROJECT_ROOT_MISSING', 'Semantic Model has no Project Root'));
+  if (roots.length === 0 && !possibleRoot && !isEmptySemanticModel(model)) diagnostics.push(error('PROJECT_ROOT_MISSING', 'The Semantic Model has no Project Root.'));
   else if (roots.length > 1) {
-    diagnostics.push(error('PROJECT_ROOT_DUPLICATE', `Semantic Model has multiple Project Roots: ${roots.map(identityLabel).join(', ')}`));
+    diagnostics.push(error('PROJECT_ROOT_DUPLICATE', `Semantic Model has multiple Project Roots: ${roots.map(identityLabel).join(', ')}.`));
   }
 
   const cycle = containmentCycle(new Map(declarations.map(item => [item.identity, item.parent])));
-  if (cycle) diagnostics.push(error('ELEMENT_CONTAINMENT_CYCLE', `Containment cycle detected: ${cycle.map(identityLabel).join(' → ')}`, cycle[0], 'element-declaration'));
+  if (cycle) diagnostics.push(error('ELEMENT_CONTAINMENT_CYCLE', `The Element hierarchy contains a cycle: ${cycle.map(identityLabel).join(' → ')}.`, cycle[0], 'element-declaration'));
 
   for (const declaration of declarations) {
     if (declaration.parent === null) continue;
     const parent = byIdentity.get(declaration.parent);
     if (!parent) {
       if (omitted('element-declaration', declaration.parent)) continue;
-      diagnostics.push(error('ELEMENT_PARENT_UNKNOWN', `Element ${identityLabel(declaration.identity)} references missing parent ${identityLabel(declaration.parent)}`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('ELEMENT_PARENT_UNKNOWN', `Element ${identityLabel(declaration.identity)} references unknown parent ${identityLabel(declaration.parent)}.`, declaration.identity, 'element-declaration'));
       continue;
     }
     const parentKind = kinds.get(parent.kind);
@@ -160,7 +161,7 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
       || childKind?.parents && !childKind.parents.includes(parent.kind)) {
       diagnostics.push(error(
         'ELEMENT_CONTAINMENT_INVALID',
-        `Invalid containment: ${identityLabel(parent.identity)} (${identityLabel(parent.kind)}) → ${identityLabel(declaration.identity)} (${identityLabel(declaration.kind)})`,
+        `Invalid containment: ${identityLabel(parent.identity)} (${identityLabel(parent.kind)}) → ${identityLabel(declaration.identity)} (${identityLabel(declaration.kind)}).`,
         declaration.identity,
         'element-declaration',
       ));
@@ -201,10 +202,10 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
   const precedes = new Map<string, string[]>();
 
   for (const relationship of model.relationships) {
-    const label = relationshipLabel(relationship);
+    const label = cliLiteral(relationshipLabel(relationship));
     const key = relationshipIdentity(relationship);
     const unit = { entity: 'relationship', identity: key } as const;
-    if (seen.has(key)) diagnostics.push(error('RELATIONSHIP_DUPLICATE', `Duplicate relation: ${label}`, relationship.source, 'element-declaration', unit));
+    if (seen.has(key)) diagnostics.push(error('RELATIONSHIP_DUPLICATE', `Duplicate Relationship ${label}.`, relationship.source, 'element-declaration', unit));
     seen.add(key);
 
     const source = kindOf.get(relationship.source);
@@ -213,7 +214,7 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
     if (!definition && !omitted('relationship-kind', relationship.kind)) {
       diagnostics.push(error(
         'RELATIONSHIP_KIND_UNKNOWN',
-        `Relationship ${label} references undeclared Relationship Kind ${relationship.kind}`,
+        `Relationship ${label} references unknown Relationship Kind ${cliLiteral(relationship.kind)}.`,
         relationship.source,
         'element-declaration',
         unit,
@@ -222,13 +223,13 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
     if (source === undefined || target === undefined) {
       if ((source === undefined && !omitted('element-declaration', relationship.source))
         || (target === undefined && !omitted('element-declaration', relationship.target))) {
-        diagnostics.push(error('RELATIONSHIP_ENDPOINT_UNKNOWN', `Relation ${label} has an unresolved endpoint`, relationship.source, 'element-declaration', unit));
+        diagnostics.push(error('RELATIONSHIP_ENDPOINT_UNKNOWN', `Relationship ${label} has an unknown endpoint.`, relationship.source, 'element-declaration', unit));
       }
       continue;
     }
     if (definition?.sourceKinds && !definition.sourceKinds.includes(source)
       || definition?.targetKinds && !definition.targetKinds.includes(target)) {
-      diagnostics.push(error('RELATIONSHIP_ENDPOINT_INVALID', `Invalid ${relationship.kind} endpoints: ${relationship.source} (${identityLabel(source)}) → ${relationship.target} (${identityLabel(target)})`, relationship.source, 'element-declaration', unit));
+      diagnostics.push(error('RELATIONSHIP_ENDPOINT_INVALID', `Invalid endpoints for Relationship Kind ${cliLiteral(relationship.kind)}: ${identityLabel(relationship.source)} (${identityLabel(source)}) → ${identityLabel(relationship.target)} (${identityLabel(target)}).`, relationship.source, 'element-declaration', unit));
       continue;
     }
     if (definition && relationship.kind === 'precedes') {
@@ -241,7 +242,7 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
   const cycle = precedesCycle(precedes);
   if (cycle) {
     const closing = { source: cycle.at(-2)!, kind: 'precedes', target: cycle.at(-1)! };
-    diagnostics.push(error('RELATIONSHIP_PRECEDES_CYCLE', `Precedes cycle detected: ${cycle.map(identityLabel).join(' → ')}`, relationshipIdentity(closing), 'relationship'));
+    diagnostics.push(error('RELATIONSHIP_PRECEDES_CYCLE', `Relationships of Kind \`precedes\` form a cycle: ${cycle.map(identityLabel).join(' → ')}.`, relationshipIdentity(closing), 'relationship'));
   }
 }
 
@@ -256,7 +257,7 @@ function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): v
       if (occurrence) {
         const issue = error(
           'SECTION_NAME_DUPLICATE',
-          `Element ${identityLabel(elementIdentity)} has duplicate Section name ${section.name}`,
+          `Element ${identityLabel(elementIdentity)} has duplicate Section name ${cliLiteral(section.name)}.`,
           elementIdentity,
           'element-declaration',
           unit,
@@ -292,11 +293,12 @@ export function validateSemanticModel(
     if (kinds.get(element.declaration.kind)?.contract === 'required' && element.sections.length === 0 && !mayOmitSection(element.declaration.identity)) {
       const issue = error(
         'ELEMENT_CONTRACT_MISSING',
-        `Element ${identityLabel(element.declaration.identity)} (${identityLabel(element.declaration.kind)}) requires at least one Section. ${CONTRACT_STRUCTURE_GUIDANCE}`,
+        `Element ${identityLabel(element.declaration.identity)} (${identityLabel(element.declaration.kind)}) requires a Contract with at least one Section.`,
         element.declaration.identity,
         'element-declaration',
       );
       issue[DIAGNOSTIC_CONTRACT] = {};
+      issue.suggestion = CONTRACT_STRUCTURE_GUIDANCE;
       diagnostics.push(issue);
     }
   }

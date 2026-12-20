@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { CliError } from '../../utils/diagnostic-registry.js';
 import { ArtifactError, sourceLocation } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
@@ -48,21 +49,21 @@ export type CandidateStatus = CandidateStatusBase & (
 
 async function assertDirectory(target: string, label: string): Promise<void> {
   const stat = await fs.lstat(target).catch(() => null);
-  if (stat?.isSymbolicLink()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} is a symlink: ${target}`);
-  if (!stat?.isDirectory()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} directory not found: ${target}`);
+  if (stat?.isSymbolicLink()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} path ${cliLiteral(target)} is a symbolic link.`);
+  if (!stat?.isDirectory()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} path ${cliLiteral(target)} is not a directory.`);
 }
 
 async function assertNoSymlinks(root: string): Promise<void> {
   const rootStat = await fs.lstat(root);
-  if (rootStat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source contains a symlink: ${root}`);
+  if (rootStat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source path ${cliLiteral(root)} is a symbolic link.`);
 
   const entries = await fs.readdir(root, { withFileTypes: true });
   for (const entry of entries) {
     const target = path.join(root, entry.name);
     const stat = await fs.lstat(target);
-    if (stat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source contains a symlink: ${target}`);
+    if (stat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source path ${cliLiteral(target)} is a symbolic link.`);
     if (stat.isDirectory()) await assertNoSymlinks(target);
-    else if (!stat.isFile()) throw new CliError('CANDIDATE_FILE_INVALID', `Candidate source is not a regular file: ${target}`);
+    else if (!stat.isFile()) throw new CliError('CANDIDATE_FILE_INVALID', `Candidate source path ${cliLiteral(target)} is not a regular file.`);
   }
 }
 
@@ -111,7 +112,7 @@ async function resolveBaseline(
 
   if (input.kind === 'current') {
     const baseline = await readCurrentBaseline(projectRoot);
-    const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+    const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'error');
     if (errors.length) throw new ArtifactError(errors.map(formatLocatedIssue).join('\n'), errors);
     for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     for (const [file, bytes] of baseline.files) {
@@ -136,7 +137,7 @@ export async function initializeCandidate(
 async function createCandidate(projectRoot: string, input: CandidateBaselineInput): Promise<CandidateStatus> {
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  if (await exists(candidate)) throw new CliError('CANDIDATE_ALREADY_EXISTS', 'An active .xirang/candidate workspace already exists.');
+  if (await exists(candidate)) throw new CliError('CANDIDATE_ALREADY_EXISTS', 'The active Candidate at `.xirang/candidate` already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);
   try {
@@ -173,7 +174,7 @@ async function statusInventory(root: string, onFile?: (target: string) => void) 
         onFile?.(target);
         bytes += stat.size;
       } else {
-        throw Object.assign(new Error(`Invalid Candidate status path: ${target}`), {
+        throw Object.assign(new Error(`Invalid Candidate status path ${cliLiteral(target)}.`), {
           code: 'CANDIDATE_PATH_INVALID', path: target,
         });
       }

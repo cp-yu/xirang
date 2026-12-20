@@ -24,7 +24,7 @@ describe('removed diff command', () => {
 
     expect(program.commands.map(command => command.name())).not.toContain('diff');
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("unknown command 'diff'");
+    expect(result.stderr).toContain("Unknown command `diff`.");
     expect(await fs.readdir(changeDir)).toEqual(before);
     expect(await fs.readFile(path.join(changeDir, 'proposal.md'), 'utf8')).toBe('unchanged\n');
   });

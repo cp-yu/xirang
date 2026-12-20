@@ -195,13 +195,13 @@ describe('校验记录结构与上下文', () => {
     const originalFirst = structuredClone(first);
     const originalSecond = structuredClone(second);
     const firstDiagnostics = [
-      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Parent x is not in the current model or record', identity: 'y', field: 'parent' },
-      { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', message: 'Endpoint x is not in the current model or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
-      { code: 'RELATIONSHIP_KIND_UNKNOWN', message: 'Relationship Kind depends-on is not in the Metamodel or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Parent Element `x` is not in the current Semantic Model or Decision Record.', identity: 'y', field: 'parent' },
+      { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', message: 'Relationship endpoint `x` is not in the current Semantic Model or Decision Record.', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
+      { code: 'RELATIONSHIP_KIND_UNKNOWN', message: 'Relationship Kind `depends-on` is not in the Metamodel or Decision Record.', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
     ];
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(second, model)).toEqual([
-      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Element Kind capability does not allow Project Root', identity: 'n', field: 'parent' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Element Kind `capability` does not allow a Project Root.', identity: 'n', field: 'parent' },
     ]);
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(structure(), model)).toEqual([]);

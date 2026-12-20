@@ -34,8 +34,8 @@ describe('architecture validator', () => {
   it('projects Semantic Model diagnostics onto the architecture report shape', () => {
     const file = path.posix.join('elements', 'a.md');
     const diagnostics: ModelDiagnostic[] = [
-      { level: 'ERROR', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
-      { level: 'WARNING', code: 'W1', path: '', message: 'note' },
+      { level: 'error', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
+      { level: 'warning', code: 'W1', path: '', message: 'note' },
     ];
     expect(validateArchitecture(diagnostics)).toEqual({
       success: false,
@@ -105,8 +105,8 @@ describe('architecture validator', () => {
   }
 
   it.each([
-    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], 'node.A → node.B → node.C → node.A'],
-    [[['node.B', 'node.B']], 'node.B → node.B'],
+    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], '`node.A` → `node.B` → `node.C` → `node.A`'],
+    [[['node.B', 'node.B']], '`node.B` → `node.B`'],
   ] as const)('reports a canonical closed precedes cycle for %j', (relationships, cycle) => {
     expect(relationReport('precedes', relationships)).toMatchObject({ success: false, errors: [{
       code: 'RELATIONSHIP_PRECEDES_CYCLE', message: expect.stringContaining(cycle),

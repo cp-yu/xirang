@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import path from 'node:path';
 import { compileChangeDelta } from '../change-compiler.js';
 import { XIRANG_DIR_NAME } from '../config.js';
@@ -22,7 +23,7 @@ async function snapshot(root: string, commit: string, change: string) {
     if (!row) continue;
     const tab = row.indexOf('\t');
     const file = row.slice(tab + 1);
-    if (!/^100(?:644|755) blob /.test(row)) fail('COMMITTED_FILE_INVALID', `Expected a committed regular file: ${file}`);
+    if (!/^100(?:644|755) blob /.test(row)) fail('COMMITTED_FILE_INVALID', `Path ${cliLiteral(file)} is not a regular file at commit ${cliLiteral(commit)}.`);
     const parts = file.split('/');
     if (file.startsWith(modelPrefix + '/') ? parts.slice(2).some(p => p.startsWith('.')) : isIgnoredDeltaFile(parts.at(-1)!)) continue;
     entries.set(file, row.slice(0, tab).split(' ')[2]);
@@ -35,7 +36,7 @@ async function snapshot(root: string, commit: string, change: string) {
       const end = bytes.indexOf(10, offset);
       const [id, type, length] = bytes.toString('ascii', offset, end).split(' ');
       const next = end + 1 + Number(length);
-      if (id !== oid || type !== 'blob' || bytes[next] !== 10) fail('COMMITTED_FILE_INVALID', `Cannot read ${file} at ${commit}.`);
+      if (id !== oid || type !== 'blob' || bytes[next] !== 10) fail('COMMITTED_FILE_INVALID', `Cannot read ${cliLiteral(file)} at commit ${cliLiteral(commit)}.`);
       files.set(file, bytes.subarray(end + 1, next));
       offset = next + 1;
     }
@@ -59,7 +60,7 @@ async function snapshot(root: string, commit: string, change: string) {
 export async function checkCommittedTasks({ checkoutRoot, commit, change, assignment }: Omit<ReviewContext, 'assignmentId'>) {
   const tree = await snapshot(checkoutRoot, commit, change);
   const tasksPath = path.join(XIRANG_DIR_NAME, 'changes', change, 'tasks.md');
-  if (!tree.tasks) fail('TASKS_MISSING', 'Expected committed tasks.md.', tasksPath);
+  if (!tree.tasks) fail('TASKS_MISSING', 'The committed `tasks.md` file is missing.', tasksPath);
   const hasSection = await tree.lookup();
   const structure = validateTaskStructure(tree.tasks, hasSection);
   if (!structure.valid) {

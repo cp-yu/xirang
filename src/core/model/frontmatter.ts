@@ -80,7 +80,7 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 export function readYamlDocument(content: string, path = '', sink: ((issue: ModelDiagnostic, offset: number) => void) | null = issue =>
   reportDiagnostic({ ...issue, path, level: 'warning' }), lineCounter?: LineCounter) {
   const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
-  for (const { code, message, pos } of doc.warnings) sink?.({ level: 'WARNING', code, path, message }, pos[0]);
+  for (const { code, message, pos } of doc.warnings) sink?.({ level: 'warning', code, path, message }, pos[0]);
   if (doc.errors.length) throw doc.errors[0];
   return doc;
 }

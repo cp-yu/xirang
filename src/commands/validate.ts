@@ -3,6 +3,7 @@ import { attachValidationRepair } from '../core/model/repair.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
 import { diagnostic, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import path from 'path';
 import { validateChangeRecords } from '../core/validation/change-records.js';
 import { Validator } from '../core/validation/validator.js';
@@ -30,13 +31,13 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
     let message: string;
     if (entity === 'section') {
       if (references.has(identity) || (operation === 'REMOVED' && removedElements.has(identity.split('#', 1)[0]))) continue;
-      message = `DELTA_SECTION_UNREFERENCED: No non-skipped goal references Delta Section "${identity}" (${operation}).`;
+      message = `No non-skipped implementation goal references Semantic Delta Section ${cliLiteral(identity)} (${cliLiteral(operation)}).`;
     } else if (entity === 'element-declaration' && operation === 'REMOVED') {
       const sections = currentSections.get(identity);
       if (!sections?.length || sections.some(({ name }) => references.has(`${identity}#${name}`))) continue;
-      message = `DELTA_REMOVED_ELEMENT_UNREFERENCED: No non-skipped goal references a current Semantic Model Section of removed Element "${identity}".`;
+      message = `No non-skipped implementation goal references a current Semantic Model Section of removed Element ${cliLiteral(identity)}.`;
     } else continue;
-    warnings.push({ level: 'WARNING', path: 'tasks.md', identity, message,
+    warnings.push({ level: 'warning', path: 'tasks.md', identity, message,
       code: entity === 'section' ? 'DELTA_SECTION_UNREFERENCED' : 'DELTA_REMOVED_ELEMENT_UNREFERENCED',
       suggestion: 'Check the current commitments and any recorded skips to determine whether required work is missing.' });
   }
@@ -101,7 +102,7 @@ export class ValidateCommand {
     // Direct item validation with type detection or override
     const typeOverride = this.normalizeType(options.type);
     if (options.type && !typeOverride) {
-      diagnostic(`Invalid type '${options.type}'. Expected change|contract.`, 'ARGUMENT_INVALID');
+      diagnostic(`Invalid value ${cliLiteral(options.type)} for \`--type\`; expected \`change\` or \`contract\`.`, 'ARGUMENT_INVALID');
       setExitCode(1);
       return;
     }
@@ -121,10 +122,10 @@ export class ValidateCommand {
     const choice = await select({
       message: 'What would you like to check?',
       choices: [
-        { name: 'All (changes + contracts)', value: 'all' },
-        { name: 'All changes', value: 'changes' },
+        { name: 'All Changes and Element Contracts', value: 'all' },
+        { name: 'All Changes', value: 'changes' },
         { name: 'All Element Contracts', value: 'contracts' },
-        { name: 'Pick a specific change or contract', value: 'one' },
+        { name: 'Select a Change or Element Contract', value: 'one' },
       ],
     });
 
@@ -140,21 +141,21 @@ export class ValidateCommand {
     const discoveryIssues = contractDiscoveryIssues(base);
     // Discovering some selectable items does not make the collection complete.
     if (discoveryIssues.length) {
-      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Contract list is incomplete. You can still check a listed item.' });
+      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Element Contract list is incomplete.', suggestion: 'Select a listed Change or Element Contract to check it.' });
       this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
     }
     if (items.length === 0) {
-      if (!discoveryIssues.length) diagnostic('No items found to check.', 'TARGET_MISSING');
+      if (!discoveryIssues.length) diagnostic('No Changes or Element Contracts are available to check.', 'TARGET_MISSING');
       setExitCode(1);
       return;
     }
-    const picked = await select<{ type: ItemType; id: string }>({ message: 'Pick an item', choices: items });
+    const picked = await select<{ type: ItemType; id: string }>({ message: 'Which Change or Element Contract should be checked?', choices: items });
     await this.validateByType(picked.type, picked.id, opts, base);
   }
 
   private printNonInteractiveHint(): void {
-    reportDiagnostic({ code: 'TARGET_MISSING', message: 'Nothing to check.',
-      suggestion: 'Run xirang check --all, xirang check --changes, xirang check --contracts or xirang check <item-name>.' });
+    reportDiagnostic({ code: 'TARGET_MISSING', message: 'No check target was specified.',
+      suggestion: 'Run `xirang check --all`, `xirang check --changes`, `xirang check --contracts` or `xirang check <item-name>`.' });
   }
 
   private async validateDirectItem(itemName: string, opts: { typeOverride?: ItemType; strict: boolean; json: boolean; preview?: boolean }): Promise<void> {
@@ -176,15 +177,15 @@ export class ValidateCommand {
         return;
       }
       const suggestions = nearestMatches(itemName, [...changes, ...contracts.filter(isContractId)]);
-      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: "Unknown item '" + itemName + "'",
-        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
+      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: `Unknown check target ${cliLiteral(itemName)}.`,
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
     }
 
     if (isChange && isContract) {
-      reportDiagnostic({ code: 'TARGET_AMBIGUOUS', message: `Ambiguous item '${contractLabel(base, itemName)}' matches both a change and an Element Contract.`,
-        suggestion: 'Pass --type change|contract.' });
+      reportDiagnostic({ code: 'TARGET_AMBIGUOUS', message: `Name ${cliLiteral(contractLabel(base, itemName))} matches both a Change and an Element Contract.`,
+        suggestion: 'Pass `--type change` or `--type contract`.' });
       setExitCode(1);
       return;
     }
@@ -196,8 +197,8 @@ export class ValidateCommand {
     const changes = await getActiveChangeIds();
     if (!changes.includes(id)) {
       const suggestions = nearestMatches(id, changes);
-      reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: "Unknown change '" + id + "'", candidates: changes,
-        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
+      reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: `Unknown active Change ${cliLiteral(id)}.`, candidates: changes,
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
     }
@@ -241,7 +242,7 @@ export class ValidateCommand {
   private preview(compiled: CompiledChange) {
     const objects = changeObjects(compiled.diff);
     // An unreadable Plan file does not make the computed Semantic Delta any less complete.
-    const failure = compiled.diagnostics.filter(item => item.level === 'ERROR' && item.source !== 'plan');
+    const failure = compiled.diagnostics.filter(item => item.level === 'error' && item.source !== 'plan');
     const complete = compiled.target !== null && failure.length === 0;
     const reason = complete ? undefined
       : failure.length ? `${failure[0].code}: ${failure[0].message}${failure.length > 1 ? ` (and ${failure.length - 1} more errors)` : ''}`
@@ -293,23 +294,23 @@ export class ValidateCommand {
       ...(item.line !== undefined ? { line: item.line } : {}),
       ...(item.identity ? { identity: item.identity } : {}),
       repair: item.repair,
-      message: `${item.code}: ${item.message}`,
+      message: item.message, suggestion: item.suggestion,
     }));
     const records = compiled.valid && compiled.target
       ? await validateChangeRecords(process.cwd(), id, compiled.target) : undefined;
     const recordIssues = records?.issues ?? [];
     const allCompilerIssues = [...compilerIssues, ...recordIssues];
     const compilerReport: ValidationReport = {
-      valid: compiled.valid && !recordIssues.some(item => item.level === 'ERROR'),
+      valid: compiled.valid && !recordIssues.some(item => item.level === 'error'),
       issues: allCompilerIssues,
       summary: {
-        errors: allCompilerIssues.filter(item => item.level === 'ERROR').length,
-        warnings: allCompilerIssues.filter(item => item.level === 'WARNING').length,
+        errors: allCompilerIssues.filter(item => item.level === 'error').length,
+        warnings: allCompilerIssues.filter(item => item.level === 'warning').length,
         info: 0,
       },
     };
     const tasks = await this.validateTasksStructure(changeDir, change);
-    const failed = (issues: readonly Pick<ValidationIssue, 'level'>[]) => issues.some(item => item.level === 'ERROR' || (strict && item.level === 'WARNING'));
+    const failed = (issues: readonly Pick<ValidationIssue, 'level'>[]) => issues.some(item => item.level === 'error' || (strict && item.level === 'warning'));
     const checks: ChangeChecks = {
       delta: failed(notationReport.issues) || failed(change.inputDiagnostics) ? 'failed' : 'ok',
       target: !compiled.target || failed(compilerIssues.filter(item => item.source !== 'plan')) ? 'failed' : 'ok',
@@ -328,7 +329,7 @@ export class ValidateCommand {
         present: true,
         report: {
           valid: false,
-          issues: [{ level: 'ERROR', path: 'tasks.md', code: 'TASKS_UNREADABLE', message: `TASKS_UNREADABLE: Expected a readable tasks.md file. ${(cause as Error).message}` }],
+          issues: [{ level: 'error', path: 'tasks.md', code: 'TASKS_UNREADABLE', message: `Cannot read \`tasks.md\` (${cliLiteral((cause as Error).message)}).` }],
           summary: { errors: 1, warnings: 0, info: 0 },
         },
       };
@@ -339,12 +340,12 @@ export class ValidateCommand {
 
     const result = validateTaskStructure(content, change.taskSectionLookup());
     const issues: ValidationIssue[] = result.issues.map((issue) => ({
-      code: issue.code, level: issue.severity === 'error' ? 'ERROR' as const : 'WARNING' as const,
+      code: issue.code, level: issue.level,
       path: 'tasks.md',
       ...(issue.line ? { line: issue.line } : {}),
       ...(issue.identity ? { identity: issue.identity } : {}),
       ...(issue.repair ? { repair: issue.repair } : {}),
-      message: `${issue.code}: ${issue.message}`,
+      message: issue.message,
     }));
 
     if (result.goals.length) issues.push(...taskCoverageWarnings(change, result.references));
@@ -355,8 +356,8 @@ export class ValidateCommand {
         valid: result.valid,
         issues,
         summary: {
-          errors: issues.filter((issue) => issue.level === 'ERROR').length,
-          warnings: issues.filter((issue) => issue.level === 'WARNING').length,
+          errors: issues.filter((issue) => issue.level === 'error').length,
+          warnings: issues.filter((issue) => issue.level === 'warning').length,
           info: 0,
         },
       },
@@ -364,12 +365,12 @@ export class ValidateCommand {
   }
 
   private async runBulkValidation(scope: { changes: boolean; contracts: boolean }, opts: { strict: boolean; json: boolean; concurrency?: string; noInteractive?: boolean }): Promise<void> {
-    const spinner = !opts.json && !opts.noInteractive ? ora('Validating...').start() : undefined;
+    const spinner = !opts.json && !opts.noInteractive ? ora('Checking…').start() : undefined;
     let discoveryFailed = false;
     const changeIds = scope.changes ? await getActiveChangeIds(process.cwd(), error => {
       discoveryFailed = true;
       reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', type: 'change', message: (error as Error).message,
-        suggestion: 'Check the changes directory and proposal access. Counts exclude undiscovered Changes.' });
+        suggestion: 'Check access to the Change directories and their `proposal.md` files.' });
     }) : [];
     if (!scope.contracts && !changeIds.length) {
       spinner?.stop();
@@ -401,7 +402,7 @@ export class ValidateCommand {
           const valid = report.valid && (!opts.strict || report.summary.warnings === 0);
           results.push({ id, type, valid, issues: report.issues });
         } catch (error) {
-          results.push({ id, type, valid: false, issues: [{ level: 'ERROR', code: 'INTERNAL_ERROR', path: '', message: (error as Error).message }] });
+          results.push({ id, type, valid: false, issues: [{ level: 'error', code: 'INTERNAL_ERROR', path: '', message: (error as Error).message }] });
         }
       }
     };
@@ -437,7 +438,7 @@ function contractDiscoveryIssues(base: ParsedModel, identity?: string): ModelDia
     && !base.index.moduleOf('element-kind', declaration.kind) ? [declaration.kind] : []));
   return base.diagnostics.filter(item => {
     if (isCurrentModelLocationIssue(item)) return true;
-    if (item.level !== 'ERROR') return false;
+    if (item.level !== 'error') return false;
     const owner = item.omittedOwner;
     const mayBeElement = !owner?.entity || owner.entity === 'element-declaration';
     if (identity && owner && mayBeElement && (!owner.identity || owner.identity === identity)) return true;
@@ -457,7 +458,7 @@ function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue 
     ...(address ? { identity: address } : {}),
     ...(item.line !== undefined ? { line: item.line } : {}),
     repair: item.repair,
-    message: `${item.code}: ${item.message}`,
+    message: item.message, suggestion: item.suggestion,
   };
 }
 
@@ -473,8 +474,9 @@ function validateElementContract(validator: Validator, identity: string, parsed:
     if (issues.length) return { valid: false, issues: issues.map(item => modelIssue({ ...item, identity: item.omittedOwner?.identity })),
       summary: { errors: issues.length, warnings: 0, info: 0 } };
     const suggestions = nearestMatches(identity, validationContractElementIds(parsed).filter(isContractId));
-    const message = `Element not found: ${contractLabel(parsed, identity)}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
-    return { valid: false, issues: [{ level: 'ERROR', code: 'TARGET_UNKNOWN', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
+    const message = `Unknown Element ${cliLiteral(contractLabel(parsed, identity))}.`;
+    const suggestion = suggestions.length ? `Did you mean: ${suggestions.map(cliLiteral).join(', ')}?` : undefined;
+    return { valid: false, issues: [{ level: 'error', code: 'TARGET_UNKNOWN', path: 'file', message, suggestion }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;
@@ -488,8 +490,8 @@ function validateElementContract(validator: Validator, identity: string, parsed:
       || owner.entity === 'element-kind' && owner.identity === kind
       || unresolvedKind && couldSupplyKind(item, kind);
   });
-  const errors = diagnostics.filter(item => item.level === 'ERROR').length;
-  const warnings = diagnostics.filter(item => item.level === 'WARNING').length;
+  const errors = diagnostics.filter(item => item.level === 'error').length;
+  const warnings = diagnostics.filter(item => item.level === 'warning').length;
   return mergeValidationReports(report, {
     valid: errors === 0,
     issues: diagnostics.map(item => modelIssue(item, parsed.index)),

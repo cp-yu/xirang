@@ -183,7 +183,7 @@ it('isolates argument failures, valid empty queries and text output across invoc
   expect(empty).toMatchObject({ exitCode: 0, stderr: '' });
   expect(JSON.parse(empty.stdout)).toEqual({ success: true, data: { changes: [] } });
   const text = await runCLI(['list'], { cwd: root });
-  expect(text.stdout).toContain('No active changes');
+  expect(text.stdout).toContain('There are no active Changes');
   for (const args of [['arch', 'query', '--', '--json']]) {
     const result = await runCLI(args, { cwd: root });
     expect(result.exitCode).toBe(1);
@@ -329,7 +329,7 @@ it('previews the readable Delta entry but rejects delivery when a POSIX name is 
   const preview = await runCLI(['check', '--change', 'bad-path', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).diagnostics).toEqual([expect.objectContaining({
-    scope: expect.objectContaining({ file: 'elements' }), message: expect.stringMatching(/UNIT_PATH_ENCODING_INVALID.*756e69742d802e6d64/),
+    scope: expect.objectContaining({ file: 'elements' }), code: 'UNIT_PATH_ENCODING_INVALID', message: expect.stringContaining('756e69742d802e6d64'),
   })]);
   expect(JSON.parse(preview.stdout).data.preview.objects).toMatchObject([
     { entity: 'element', operation: 'ADDED', identity: 'utf8-unit' },
@@ -465,7 +465,7 @@ it('requires .delta-noop for a preview that contains only writeback staging and 
   const preview = () => runCLI(['check', '--change', 'staging-only', '--preview', '--json'], { cwd: root });
   const rejected = await preview();
   expect(rejected.exitCode).toBe(1);
-  expect(rejected.stdout).toContain('at least one delta');
+  expect(rejected.stdout).toContain('CHANGE_EMPTY');
   expect(JSON.parse(rejected.stdout).data.preview.counts.objects).toBe(0);
 
   await fs.writeFile(path.join(source, '.delta-noop'), '');
@@ -542,7 +542,7 @@ it.each(['Delta', 'current Semantic Model'])('preserves an independent Section p
 
   const preview = await runCLI(['check', '--change', 'bad-partition', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
-  expect(JSON.parse(preview.stdout).diagnostics[0]).toMatchObject({ scope: { ref: 'bad-partition', kind: 'change', file: 'relationships' }, message: expect.stringContaining('MODEL_DIRECTORY_INVALID') });
+  expect(JSON.parse(preview.stdout).diagnostics[0]).toMatchObject({ scope: { ref: 'bad-partition', kind: 'change', file: 'relationships' }, code: 'MODEL_DIRECTORY_INVALID' });
   expect(JSON.parse(preview.stdout).data.preview.objects).toMatchObject([
     { entity: 'element', identity: 'root', change: { sections: [{ operation: 'ADDED', title: 'New' }] } },
   ]);
@@ -580,7 +580,7 @@ it.each(['delta-partition', 'current-partition', 'current-root'])('rejects linke
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).diagnostics).toContainEqual(expect.objectContaining({
     scope: expect.objectContaining({ file: linked === 'current-root' ? '.' : 'elements' }),
-    message: expect.stringContaining(`MODEL_DIRECTORY_INVALID: ${symbolic}`),
+    code: 'MODEL_DIRECTORY_INVALID', message: expect.stringContaining(symbolic),
   }));
   expect(JSON.parse(preview.stdout).data.preview.objects).toEqual([]);
   const delivery = await runCLI(['archive', 'linked-root', '--yes', '--json'], { cwd: root });
@@ -611,7 +611,7 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
   expect(status.stdout).not.toContain('external-active-change');
   const archive = await runCLI(['archive', 'linked-change', '--yes', '--json'], { cwd: root });
   expect(archive).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(archive.stdout).diagnostics[0]).toMatchObject({ code: 'CHANGE_UNKNOWN', message: "Change 'linked-change' not found." });
+  expect(JSON.parse(archive.stdout).diagnostics[0]).toMatchObject({ code: 'CHANGE_UNKNOWN', message: 'Unknown Change `linked-change`.' });
   expect(JSON.parse(status.stdout).data).toBeUndefined();
   expect((await fs.lstat(source)).isSymbolicLink()).toBe(true);
   await expect(fs.access(path.join(external, file))).resolves.toBeUndefined();
@@ -656,8 +656,8 @@ it('keeps a readable current Semantic Model Relationship when its YAML comment r
   const result = await runCLI(['check', '--change', 'existing-edge', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'current', message: expect.stringContaining('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED') }),
-    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta', message: expect.stringContaining('DELTA_ADDED_TARGET_EXISTS') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'current', code: 'RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED' }),
+    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta', code: 'DELTA_ADDED_TARGET_EXISTS' }),
   ]);
   expect(JSON.parse(result.stdout).data.preview.objects).toEqual([]);
   expect(await runCLI(['check', '--contracts', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
@@ -747,7 +747,7 @@ it.each([
       .toMatchObject({ status: present ? 'done' : 'ready', outputs: [], completionMarker: { present } });
     const preview = await runCLI(['check', '--change', 'invalid-marker', '--preview', '--json'], { cwd: root });
     expect.soft(preview.exitCode, preview.stderr).toBe(present ? 0 : 1);
-    if (!present) expect.soft(preview.stdout).toContain('at least one delta');
+    if (!present) expect.soft(preview.stdout).toContain('CHANGE_EMPTY');
     expect(JSON.parse(preview.stdout).data.preview.counts.objects).toBe(0);
   };
   await check(false);
@@ -789,7 +789,7 @@ function expectInvalidDelta(file: string, unit: string, code: string, line: numb
   const { diagnostics } = parseSemanticDeltaFiles(new Map([[file, unit]]));
   const issue = diagnostics.find(item => item.code === code);
   expect(issue, JSON.stringify(diagnostics)).toMatchObject({
-    level: 'ERROR', path: file, line,
+    level: 'error', path: file, line,
     ...(code === 'UNIT_FRONTMATTER_MALFORMED' ? {} : { identity }),
     repair: { templatePath: expect.stringContaining('delta'), ...(field && { field: [field] }) },
   });
@@ -1082,7 +1082,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
     { scope: { file: 'metamodel/capability.md', line: 6 }, repair: { field: ['owner'] } },
     { scope: { file: 'metamodel/capability.md', line: 9 } },
   ]);
-  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', message: expect.stringContaining('DELTA_REMOVED_CONTENT_UNEXPECTED') });
+  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', code: 'DELTA_REMOVED_CONTENT_UNEXPECTED' });
   const text = await runCLI(['check', '--change', 'bad-entity-removals'], { cwd: root });
   expect(text.stderr).toContain('metamodel/capability.md:9:');
   expect(text.stderr).toContain('Field: ["contract"]');
@@ -1314,8 +1314,8 @@ it('excludes a malformed target and conflicting repeated blocks while retaining 
   const result = await runCLI(['check', '--change', 'bad-targets', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
-    expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/root.md' }), message: expect.stringContaining('DELTA_OPERATION_BLOCK_DUPLICATE') }),
-    expect.objectContaining({ scope: expect.objectContaining({ file: 'metamodel/bad.md' }), message: expect.stringContaining('ELEMENT_KIND_ROOT_INVALID') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/root.md' }), code: 'DELTA_OPERATION_BLOCK_DUPLICATE' }),
+    expect.objectContaining({ scope: expect.objectContaining({ file: 'metamodel/bad.md' }), code: 'ELEMENT_KIND_ROOT_INVALID' }),
   ]));
   expect(JSON.parse(result.stdout).data.preview).toMatchObject({ complete: false, counts: { objects: 1, ADDED: 0, MODIFIED: 1 }, objects: [
     { entity: 'element', identity: 'root', change: { sections: [{ title: 'C', operation: 'ADDED' }] } },
@@ -1398,7 +1398,7 @@ it('writes a complete large archive error to piped JSON stdout in the built CLI'
   expect(diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file, line: 6 }, identity: 'invalid', code: 'DELTA_FIELD_UNSUPPORTED' });
   expect(diagnostics[0].repair.field).toEqual([fields[0]]);
   expect(diagnostics[0].message.match(/unknown-x/g)).toHaveLength(fields.length);
-  expect(diagnostics.at(-1).message).toContain(JSON.stringify(fields.at(-1)));
+  expect(diagnostics.at(-1).message).toContain('`' + fields.at(-1) + '`');
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1413,8 +1413,30 @@ it('writes a complete archive argument error to piped JSON stdout in the built C
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(1);
   expect(result.stderr).toBe('');
-  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'ARGUMENT_INVALID', message: `error: unknown option '${flag}'` });
+  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'ARGUMENT_INVALID', message: `Unknown option \`${flag.replaceAll('\u0001', '\\u0001')}\`.` });
 }, 15_000);
+
+it('quotes a Commander option that contains an apostrophe, backtick and apparent suggestion', async () => {
+  const flag = "--unknown'`flag\n(Did you mean --version?)";
+  const result = await runCLI(['list', flag, '--json'], { cwd: root });
+  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+  expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
+    code: 'ARGUMENT_INVALID', message: "Unknown option ``--unknown'`flag\\n(Did you mean --version?)``.",
+    suggestion: expect.not.stringContaining('--version'),
+  }]);
+});
+
+it('keeps Commander argument errors separate from suggestions and lists every allowed choice', async () => {
+  const { exitCode, stdout, stderr } = await runCLI(['config', 'project', '--read', 'unknown', '--json'], { cwd: root });
+  expect({ exitCode, stderr }).toEqual({ exitCode: 1, stderr: '' });
+  const issue = JSON.parse(stdout).diagnostics[0];
+  expect(issue).toMatchObject({ code: 'ARGUMENT_INVALID', level: 'error', scope: { ref: 'config project' } });
+  for (const field of ['unknown', 'decomposition', 'correctionReview', 'optimizationReview', 'git.commitGuide']) {
+    expect(issue.message).toContain('`' + field + '`');
+  }
+  expect(issue.message).not.toMatch(/error:|ARGUMENT_INVALID|--help/i);
+  expect(issue.suggestion).toContain('`xirang config project --help`');
+});
 
 it('reports missing non-interactive archive inputs as JSON without prompting or writing', async () => {
   await writeProjectModel(root, minimalModel());
@@ -1426,8 +1448,8 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
   for (const { args, message, pipe } of [
     { args: ['--abandon'], message: /Change name.*non-interactive/i, pipe: true },
     { args: ['--abandon', '--yes'], message: /Change name.*non-interactive/i },
-    { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i, pipe: true },
-    { args: ['needs-confirmation'], message: /Invalid or unreadable tasks.md.*--yes/i },
+    { args: ['needs-confirmation', '--abandon'], message: /Abandon.*requires confirmation/i, pipe: true },
+    { args: ['needs-confirmation'], message: /Task completion is unknown.*tasks.md/i },
   ]) {
     const command = ['archive', ...args, '--json'];
     const result = pipe
@@ -1460,7 +1482,7 @@ it('requires archive confirmation for a pending goal whose text starts on the ne
   const result = await runCLI(['archive', 'wrapped-pending-goal', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
   expect(JSON.parse(result.stdout).diagnostics.at(-1)).toMatchObject({
-    code: 'CONFIRMATION_REQUIRED', message: expect.stringMatching(/G1.*--yes/),
+    code: 'CONFIRMATION_REQUIRED', message: expect.stringContaining('G1'), suggestion: expect.stringContaining('`--yes`'),
   });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
@@ -1616,7 +1638,7 @@ it('selects and confirms abandonment only outside JSON mode on an interactive te
 
     for (const [names, code, message] of [
       [[], 'CHANGE_REQUIRED', /Change name.*non-interactive/i],
-      [['demo'], 'CONFIRMATION_REQUIRED', /Abandon.*--yes/i],
+      [['demo'], 'CONFIRMATION_REQUIRED', /Abandon.*requires confirmation/i],
     ] as const) {
       const result = await runCLI(['archive', ...names, '--abandon', '--json'], { cwd: root, env });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
@@ -1685,7 +1707,7 @@ it('completes both finished archive modes and omits incomplete or reserved histo
 
   const completion = await runCLI(['__complete', 'archived-changes'], { cwd: root });
   expect(completion).toMatchObject({
-    exitCode: 0, stdout: '2026-01-01-delivered\tarchived change\n2026-01-01-dropped\tarchived change\n', stderr: '',
+    exitCode: 0, stdout: '2026-01-01-delivered\tarchived Change\n2026-01-01-dropped\tarchived Change\n', stderr: '',
   });
   await writeChangeDelta(root, 'active', { 'proposal.md': '# Active\n' });
   await fs.mkdir(path.join(path.dirname(archive), 'scaffolded'));
@@ -1694,9 +1716,9 @@ it('completes both finished archive modes and omits incomplete or reserved histo
   await fs.mkdir(path.join(archive, '2026-02-01-dropped'));
   const archiveNames = await runCLI(['__complete', 'archive-changes'], { cwd: root });
   expect.soft(archiveNames).toMatchObject({ exitCode: 0,
-    stdout: 'active\tactive change\ndelivered\tarchived change\ndropped\tarchived change\nscaffolded\tactive change\n', stderr: '' });
+    stdout: 'active\tactive Change\ndelivered\tarchived Change\ndropped\tarchived Change\nscaffolded\tactive Change\n', stderr: '' });
   const activeOnly = await runCLI(['__complete', 'changes'], { cwd: root });
-  expect(activeOnly.stdout).toBe('active\tactive change\n');
+  expect(activeOnly.stdout).toBe('active\tactive Change\n');
   for (const [shell, binding] of [
     ['bash', /archive\)[\s\S]*?_xirang_complete_archive_changes[ \t]*\n[ \t]*;;/],
     ['zsh', /_xirang_archive\(\)[\s\S]*?'\*: :_xirang_complete_archive_changes'/],
@@ -1781,7 +1803,7 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
   await expect(fs.readdir(parent)).resolves.toEqual([path.basename(pendingArchivePath(destination))]);
 
   await fs.rmdir(pendingArchivePath(destination));
-  expect((await runCLI(['__complete', 'archive-changes'], { cwd: root })).stdout).toBe(`${name}\tactive change\n`);
+  expect((await runCLI(['__complete', 'archive-changes'], { cwd: root })).stdout).toBe(`${name}\tactive Change\n`);
   initDelivery(root);
   const delivery = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
   expect(delivery.exitCode).toBe(0);
@@ -1839,7 +1861,7 @@ it.each([false, true])('ignores a history entry rolled back between listing and 
     expect(result).toMatchObject({ exitCode: completion ? 0 : 1, stderr: '' });
     if (completion) expect(result.stdout).toBe('');
     else expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code: 'ARCHIVE_CHANGED', message: expect.stringMatching(/changed during lookup.*retry/i),
+      code: 'ARCHIVE_CHANGED', message: expect.stringMatching(/changed during lookup/i), suggestion: expect.stringContaining('retrying'),
     }]);
     await expect(fs.access(active)).resolves.toBeUndefined();
   } finally {
@@ -1922,9 +1944,9 @@ it.each([
     expect(restored).toBe(true);
     if (lookup === 'archive') {
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-      expect(JSON.parse(result.stdout).diagnostics[0].message).toMatch(/changed during lookup.*retry/i);
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringMatching(/changed during lookup/i), suggestion: expect.stringContaining('retrying') });
     } else {
-      expect(result).toMatchObject({ exitCode: 0, stdout: 'demo\tactive change\n' });
+      expect(result).toMatchObject({ exitCode: 0, stdout: 'demo\tactive Change\n' });
     }
     await expect(fs.readFile(path.join(active, 'proposal.md'), 'utf8')).resolves.toBe('# Restored\n');
     await expect(fs.readdir(history)).resolves.toEqual([path.basename(older)]);

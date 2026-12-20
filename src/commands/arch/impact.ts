@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { elementReferences } from '../../core/model/element-references.js';
 import type { Relationship } from '../../core/model/types.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
@@ -99,10 +100,10 @@ export async function impactArchitecture(
 ): Promise<ArchitectureImpactResult> {
   const depth = options.depth ?? 2;
   if (!Number.isInteger(depth) || depth < 0) {
-    throw invalidArgument('--depth', 'Impact depth must be a non-negative integer');
+    throw invalidArgument('--depth', 'Option `--depth` requires a non-negative integer.');
   }
   if (focusElementIds.length === 0) {
-    throw invalidArgument('element-ids', 'At least one focus Element is required');
+    throw invalidArgument('element-ids', 'At least one focus Element is required.');
   }
 
   const model = await readValidArchitecture(projectRoot);
@@ -142,7 +143,7 @@ export async function impactArchitecture(
     .map(element => element.declaration)
     .filter(element => kinds.get(element.kind)?.root === true);
   if (roots.length !== 1) {
-    throw new Error(`Semantic Model must contain exactly one Project Root; found ${roots.length}`);
+    throw new Error(`Semantic Model must contain exactly one Project Root; found ${roots.length}.`);
   }
 
   const uniqueRelations = [...new Map(
@@ -150,10 +151,10 @@ export async function impactArchitecture(
   ).values()].sort(compareRelations);
   for (const relation of uniqueRelations) {
     if (!elementById.has(relation.source)) {
-      throw new Error(`Relationship source not found: ${relation.source}`);
+      throw new Error(`Unknown Relationship source ${cliLiteral(relation.source)}.`);
     }
     if (!elementById.has(relation.target)) {
-      throw new Error(`Relationship target not found: ${relation.target}`);
+      throw new Error(`Unknown Relationship target ${cliLiteral(relation.target)}.`);
     }
   }
 
@@ -210,16 +211,16 @@ export async function impactArchitecture(
     const seenAncestors = new Set([focusId]);
     while (current.parent !== null) {
       const parent = elementById.get(current.parent);
-      if (!parent) throw new Error(`Refinement parent not found: ${current.parent}`);
+      if (!parent) throw new Error(`Unknown parent Element ${cliLiteral(current.parent)}.`);
       if (seenAncestors.has(parent.identity)) {
-        throw new Error(`Refinement cycle detected at: ${parent.identity}`);
+        throw new Error(`The Element hierarchy contains a cycle at ${cliLiteral(parent.identity)}.`);
       }
       seenAncestors.add(parent.identity);
       ancestors.push(parent.identity);
       current = parent;
     }
     if (current.identity !== roots[0].identity) {
-      throw new Error(`Focus Element ancestor chain does not reach Project Root: ${focusId}`);
+      throw new Error(`The ancestor chain of focus Element ${cliLiteral(focusId)} does not reach the Project Root.`);
     }
 
     const descendants: ArchitectureContainment['descendants'] = [];

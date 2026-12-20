@@ -1,4 +1,5 @@
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportDiagnostic } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import { parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
@@ -135,9 +136,11 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
   }
   const fields = raw as Record<string, unknown>;
   if (!cleanup) {
-    if ('optimization' in fields) diagnostic(`Warning: ${file}: optimization is retired and ignored.`, 'GLOBAL_CONFIG_WARNING');
+    if ('optimization' in fields) diagnostic(`Configuration key \`optimization\` in ${cliLiteral(file)} is retired and was ignored.`, 'GLOBAL_CONFIG_WARNING');
     if ('profile' in fields || 'workflows' in fields || 'delivery' in fields) {
-      diagnostic('Warning: obsolete config fields detected (profile/workflows/delivery). Run "xirang update" to clean up these fields.', 'GLOBAL_CONFIG_WARNING');
+      const retired = ['profile', 'workflows', 'delivery'].filter(key => Object.hasOwn(fields, key)).map(cliLiteral).join(', ');
+      const message = `Global configuration ${cliLiteral(file)} contains retired keys: ${retired}.`;
+      reportDiagnostic({ code: 'GLOBAL_CONFIG_WARNING', message, suggestion: 'Run `xirang update` to remove retired configuration keys.' }, undefined, message);
     }
   }
   return { valid: true, config: result.data, raw: fields };

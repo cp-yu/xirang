@@ -60,7 +60,7 @@ export function attachValidationRepair(
 }
 
 export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {
-  if (issue.level !== 'ERROR' || issue.code === 'IDENTITY_DUPLICATE' || issue.repair) return;
+  if (issue.level !== 'error' || issue.code === 'IDENTITY_DUPLICATE' || issue.repair) return;
   const field = issue[DIAGNOSTIC_SOURCE_PATH];
   let location;
   const source = normalizeLineEndings(content);

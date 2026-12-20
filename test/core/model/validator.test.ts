@@ -142,10 +142,10 @@ describe('validateSemanticModel', () => {
       ],
     }));
     expect(diagnostics).toContainEqual({
-      level: 'ERROR',
+      level: 'error',
       code: 'ELEMENT_CONTAINMENT_CYCLE',
       path: '',
-      message: 'Containment cycle detected: a → b → a',
+      message: 'The Element hierarchy contains a cycle: `a` → `b` → `a`.',
       identity: 'a',
       entity: 'element-declaration',
     });

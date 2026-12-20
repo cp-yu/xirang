@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { artifactRepair, formatArtifactRepair, invalidUtf8Line, type ArtifactRepair } from '../artifact-repair.js';
@@ -9,7 +10,7 @@ export interface TaskStructureIssue {
   message: string;
   line: number;
   identity?: string;
-  severity: 'error';
+  level: 'error';
   repair?: ArtifactRepair;
 }
 
@@ -72,11 +73,11 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
 
   function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'TASKS_FORMAT_UNSUPPORTED') {
     const repair = artifactRepair('tasks.md');
-    issues.push({ severity: 'error', code, message, line, repair });
+    issues.push({ level: 'error', code, message, line, repair });
   }
 
   if (damaged) {
-    invalid(damaged.line, 'Expected valid UTF-8.');
+    invalid(damaged.line, 'The task checklist is not valid UTF-8.');
     return { valid: false, issues, goals, requiredCorrections, references };
   }
 
@@ -131,20 +132,20 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   function checkReference({ id, state }: Task, line: number, element: string, section: string) {
     const identity = `${element}#${section}`;
     if (!IDENTITY_PATTERN.test(element) || !section) {
-      invalid(line, `${id}: Invalid Contract reference "${identity}".`, 'TASKS_CONTRACT_UNRESOLVED');
+      invalid(line, `Task ${cliLiteral(id)} has an invalid Contract reference ${cliLiteral(identity)}.`, 'TASKS_CONTRACT_UNRESOLVED');
     } else if (state === 'skipped') {
       return; // Historical references neither require a live Section nor cover one.
     } else if (hasSection?.(element, section) === false) {
       issues.push({
-        severity: 'error', code: 'TASKS_CONTRACT_UNRESOLVED', line, identity,
-        message: `${id}: Section "${identity}" does not exist in the Contract in the Expected or current Semantic Model.`,
+        level: 'error', code: 'TASKS_CONTRACT_UNRESOLVED', line, identity,
+        message: `Task ${cliLiteral(id)} references unknown Section ${cliLiteral(identity)} in the Expected and current Semantic Models.`,
       });
     } else if (id.startsWith('G')) references.add(identity);
   }
 
   function readSkip(owner: Checkbox, reason: string, item: ListItem, id: string) {
     if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(item, 'field')) {
-      invalid(item.position!.start.line, `${id}: Skip requires a skipped checkbox and a single non-empty reason.`, 'TASK_DISPOSITION_INVALID');
+      invalid(item.position!.start.line, `Task ${cliLiteral(id)} needs a skipped checkbox and a single non-empty reason for a \`Skip\` field.`, 'TASK_DISPOSITION_INVALID');
     } else owner.skip = reason;
   }
 
@@ -176,7 +177,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     if (!goal && RETIRED_CLASSIFICATION.test(match[3])) {
       invalid(line, `${id}: Correction classifications are not supported.`, 'CORRECTION_MALFORMED');
     }
-    if (ids.has(id)) invalid(line, `Duplicate task identity ${id}.`, goal ? 'GOAL_MALFORMED' : 'CORRECTION_MALFORMED');
+    if (ids.has(id)) invalid(line, `Duplicate task identity ${cliLiteral(id)}.`, goal ? 'GOAL_MALFORMED' : 'CORRECTION_MALFORMED');
     ids.add(id);
     const task: Task = { ...checkbox(mark, line), id, subtasks: [] };
     (goal ? goals : requiredCorrections).push(task);
@@ -221,7 +222,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   const firstLine = blocks[0]?.position?.start.line ?? 1;
   const declaration = blocks[0]?.type === 'heading' && lines[firstLine - 1].match(GOAL_SECTION);
   if (!declaration) {
-    invalid(firstLine, 'Expected ## Goals or ## Goals: none before any task content.');
+    invalid(firstLine, 'Task content appears before a `## Goals` or `## Goals: none` heading.');
   } else {
     const noGoals = declaration[1] === 'none';
     let correctionsLine: number | undefined;

@@ -156,7 +156,7 @@ describe('architecture query', () => {
     await expect(queryArchitecture(root, ['cap.long', 'missing.element']))
       .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('missing.element') });
     await expect(queryArchitecture(root, ['root.long']))
-      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('stable identity') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('`root.long` is not an Element identity') });
 
     const cli = await runCLI(['arch', 'query', 'cap.long', 'cap.lng', 'missing.element', '--json'], { cwd: root });
     expect(cli.exitCode).not.toBe(0);

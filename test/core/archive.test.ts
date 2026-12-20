@@ -111,7 +111,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(path.join(dir, 'proposal.md'), 'Example');
     const claim = vi.spyOn(fs, 'mkdtemp');
     const mkdir = vi.spyOn(fs, 'mkdir');
-    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toThrow(/Git checkout query failed/);
+    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toMatchObject({ code: 'GIT_QUERY_FAILED' });
     expect(claim).not.toHaveBeenCalled();
     expect(mkdir).not.toHaveBeenCalled();
   });
@@ -271,7 +271,7 @@ describe('ArchiveCommand', () => {
     await fs.rename(changes, relocated);
     await fs.symlink(relocated, changes, process.platform === 'win32' ? 'junction' : 'dir');
     const before = await readSyncModelTree(tempDir);
-    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/regular directory/);
+    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/not a directory or is a symbolic link/);
     expect(await fs.readFile(source.absolutePath)).toEqual(source.bytes);
     expect(await readSyncModelTree(tempDir)).toEqual(before);
     expect(await fs.readdir(path.join(relocated, 'archive'))).toEqual([]);
@@ -604,14 +604,14 @@ git:
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'DELTA_OPERATION_UNSUPPORTED'],
       ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'DELTA_OPERATION_UNSUPPORTED'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## DELETED Sections\n### Section: Old\n', 'DELETED Sections is unsupported'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## DELETED Sections\n### Section: Old\n', 'Unsupported Section operation heading `## DELETED Sections`'],
       ['### Section: Unscoped\nThe system SHALL preserve this requirement.\n\n## ADDED Sections\n\n### Section: Scoped\nThe system SHALL keep this requirement.\n', 'Unscoped'],
       ['## ADDED Sections\n\n### Section:  \nThe system SHALL not lose this text.\n\n### Section: Titled\nThe system SHALL preserve the titled Section.\n', 'Malformed Section header'],
       ['## ADDED Sections\n\n### Section: Valid\nThe system SHALL retain this Section.\n\n## REMOVED Sections\n- ### Section:   \n', 'Malformed Section header'],
       ['## ADDED Sections\n\n### Section: Valid\nThe system SHALL retain this Section.\n\n## REMOVED Sections\n- `### Section:   `\n', 'Malformed Section header'],
-      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ## DELETED Sections\n### Section: Old\n', 'DELETED Sections is unsupported'],
+      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ## DELETED Sections\n### Section: Old\n', 'Unsupported Section operation heading `## DELETED Sections`'],
       ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ### Section:  \nThe system SHALL not silently omit this text.\n', 'Malformed Section header'],
-      ['## REMOVED Sections\n### Section: Old\nREMOVED entries must not carry prose.\n', 'REMOVED Sections may only name'],
+      ['## REMOVED Sections\n### Section: Old\nREMOVED entries must not carry prose.\n', 'A Section under `## REMOVED Sections` contains more than its name'],
       ['## ADDED Sections\n### Section: ###\nThe system SHALL not install an unnamed Section.\n\n### Section: Valid\nThe system SHALL keep this requirement.\n', 'Malformed Section header'],
       ['## REMOVED Sections\n- `### Section: ###`\n### Section: Old\n', 'Malformed Section header'],
     ])('keeps model and Change intact when Section operations are invalid (%s)', async (body, errorCode) => {
@@ -771,7 +771,7 @@ git:
       await archiveCommand.execute('dot-identity', { yes: true });
       const { parseSemanticModel } = await import('../../src/core/model/parser.js');
       const { model, diagnostics } = await parseSemanticModel(path.join(tempDir, '.xirang', 'model'));
-      expect(diagnostics.filter(item => item.level === 'ERROR')).toEqual([]);
+      expect(diagnostics.filter(item => item.level === 'error')).toEqual([]);
       expect(model.elements.map(element => element.declaration.identity)).toContain('.element');
       expect(model.elementKinds.map(kind => kind.identity)).toContain('.element-kind');
       expect(model.relationshipKinds.map(kind => kind.identity)).toContain('.relationship-kind');
@@ -1072,7 +1072,7 @@ git:
       ].join('\n'));
       const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
       try {
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1.*--yes/);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1/);
         await fs.appendFile(path.join(dir, 'tasks.md'), '\n  - [x] Finished subtask');
         await expect(archiveCommand.execute(name)).rejects.toThrow(/R1/);
         const file = path.join(dir, 'tasks.md');
@@ -1096,10 +1096,10 @@ git:
       vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
       for (const invalid of [corrections, skipped]) {
         await fs.writeFile(tasks, invalid);
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/completion.*invalid/i);
       }
       await fs.writeFile(tasks, declared);
-      await expect(archiveCommand.execute(name)).rejects.toThrow(/R2.*--yes/);
+      await expect(archiveCommand.execute(name)).rejects.toThrow(/R2/);
       await fs.writeFile(tasks, final);
       await archiveCommand.execute(name);
       const archive = path.join(path.dirname(dir), 'archive');
@@ -1120,12 +1120,12 @@ git:
           COMPLETED_TASKS + '- [ ] G02: Pending\n',
         ]) {
           await fs.writeFile(path.join(dir, 'tasks.md'), tasks);
-          await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
+          await expect(archiveCommand.execute(name)).rejects.toThrow(/completion.*invalid/i);
           await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
           await expect(fs.readFile(path.join(dir, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
         }
         await archiveCommand.execute(name, { yes: true });
-        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/invalid.*completion.*--yes/i));
+        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/completion.*invalid.*--yes/i));
         await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
       } finally {
         terminal.mockRestore();
@@ -1359,7 +1359,7 @@ git:
     it('should throw error if change does not exist', async () => {
       await expect(
         archiveCommand.execute('non-existent-change', { yes: true })
-      ).rejects.toThrow("Change 'non-existent-change' not found.");
+      ).rejects.toThrow('Unknown Change `non-existent-change`.');
     });
 
     it('should throw error if archive already exists', async () => {
@@ -1373,7 +1373,7 @@ git:
       
       await expect(
         archiveCommand.execute(changeName, { yes: true })
-      ).rejects.toThrow(`Archive '${date}-${changeName}' already exists.`);
+      ).rejects.toThrow(`Archive entry \`${date}-${changeName}\` already exists.`);
     });
 
     it('keeps the winner when a destination appears after the initial existence check', async () => {
@@ -1566,7 +1566,7 @@ git:
       await git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.com', 'commit', '-m', 'initial');
       const head = await git('rev-parse', 'HEAD');
       const before = await readSyncModelTree(tempDir);
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/completely empty Change.*actual artifact/);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/completely empty Change/);
       expect(await fs.readdir(path.join(path.dirname(dir), 'archive'))).toEqual([]);
       expect(await fs.readdir(dir)).toEqual(['.change-instance-id', '.git-isolation.json', '.quality.json', 'nested']);
       expect(await readSyncModelTree(tempDir)).toEqual(before);
@@ -1606,7 +1606,7 @@ git:
       
       await expect(
         archiveCommand.execute('any-change', { yes: true })
-      ).rejects.toThrow("No Xirang changes directory found. Run 'xirang setup' first.");
+      ).rejects.toThrow('The workspace has no Change directory');
     });
   });
 
@@ -1634,7 +1634,7 @@ git:
       
       // Verify select was called with correct options (values matter, names may include progress)
       expect(mockSelect).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Select a change to archive',
+        message: 'Which Change should be archived?',
         choices: [
           expect.objectContaining({ value: change1 }),
           expect.objectContaining({ value: change2 })
@@ -1670,7 +1670,7 @@ git:
       const before = await readSyncModelTree(tempDir);
       vi.mocked(confirm).mockResolvedValueOnce(false);
       await archiveCommand.execute('invalid-skip');
-      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/invalid.*completion/i), default: false });
+      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/completion.*invalid/i), default: false });
       await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
       await fs.access(dir);
     });

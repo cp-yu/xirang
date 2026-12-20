@@ -527,7 +527,7 @@ change: ${name}
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, workflow: 'semantic-model' });
       expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({
         code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'schema' }),
-        message: expect.stringContaining('Unsupported schema. Available: semantic-model'),
+        message: expect.stringContaining('Unsupported schema; expected `semantic-model`.'),
       });
       expect(result.stderr).not.toContain('bootstrap');
     });
@@ -712,13 +712,13 @@ change: ${name}
     it('status command help shows description', async () => {
       const result = await runCLI(['status', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Display artifact completion status');
+      expect(result.stdout).toContain('Show the status of a Change’s artifacts and implementation goals');
     });
 
     it('new command help shows description', async () => {
       const result = await runCLI(['new', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Create new items');
+      expect(result.stdout).toContain('Create Changes');
     });
   });
 
@@ -726,7 +726,7 @@ change: ${name}
     it('does not register experimental', async () => {
       const result = await runCLI(['experimental'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
-      expect(getOutput(result)).toContain("unknown command 'experimental'");
+      expect(getOutput(result)).toContain("Unknown command `experimental`.");
     });
   });
 });

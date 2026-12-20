@@ -653,7 +653,7 @@ describe('Record and current Semantic Model workflows', () => {
     for (const args of [['framing', 'list'], ['record', 'coverage', 'design.md'], ['record', 'consume', 'design.md', '--candidate']]) {
       const legacy = await runCLI(args, { cwd: root });
       expect(legacy.exitCode).toBe(1);
-      expect(legacy.stderr).toMatch(new RegExp(`unknown command ['"]?${args[0] === 'record' ? args[1] : args[0]}\\b`, 'i'));
+      expect(legacy.stderr).toMatch(new RegExp(`unknown command [\`]${args[0] === 'record' ? args[1] : args[0]}\\b`, 'i'));
     }
   });
 });

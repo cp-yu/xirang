@@ -90,7 +90,7 @@ export class ListCommand {
       await fs.access(changesDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new CliError('WORKSPACE_MISSING', "No Xirang changes directory found. Run 'xirang setup' first.");
+      throw new CliError('WORKSPACE_MISSING', 'The `.xirang/changes` directory is missing.');
     }
 
     const entries = await fs.readdir(changesDir, { withFileTypes: true });
@@ -100,7 +100,7 @@ export class ListCommand {
 
     if (changeDirs.length === 0) {
       if (json) resultData({ changes: [] });
-      else console.log('No active changes found.');
+      else console.log('There are no active Changes.');
       return;
     }
 
@@ -124,7 +124,7 @@ export class ListCommand {
         valid = compiled.valid;
         if (compiled.valid) changedObjects = changeObjects(compiled.diff).length;
         for (const issue of compiled.diagnostics) {
-          const diagnostic = { ...issue, change: changeDir, level: 'warning', ...(issue.level === 'ERROR' && { affects: ['changes'] }) };
+          const diagnostic = { ...issue, change: changeDir, level: 'warning' as const, ...(issue.level === 'error' && { affects: ['changes'] }) };
           reportIssue(diagnostic, json, changeDir);
         }
       }

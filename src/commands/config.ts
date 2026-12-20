@@ -1,5 +1,6 @@
 import { Command, Option } from 'commander';
 import { askConfig, diagnostic, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { CliError } from '../utils/diagnostic-registry.js';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -52,22 +53,22 @@ function isPromptCancellationError(error: unknown): boolean {
 export function registerConfigCommand(program: Command): void {
   const configCmd = program
     .command('config')
-    .description('Project configuration documentation (config), effective values (project), validation (check); global tool settings via path/list/get/set/unset/reset/edit')
+    .description('Read project configuration documentation, check project configuration, or manage global configuration.')
     .action(() => console.log(describeProjectConfig()))
-    .option('--scope <scope>', 'Config scope (only "global" supported currently)')
+    .option('--scope <scope>', 'Select the configuration scope (`global` only).')
     .hook('preAction', (thisCommand) => {
       const opts = thisCommand.opts();
       if (opts.scope && opts.scope !== 'global') {
-        throw Object.assign(new CliError('ARGUMENT_INVALID', 'Global management supports only --scope global.'),
-          { suggestion: 'Use xirang config project or xirang config check for project configuration.' });
+        throw Object.assign(new CliError('ARGUMENT_INVALID', `Unsupported configuration scope ${cliLiteral(opts.scope)}; expected \`global\`.`),
+          { suggestion: 'Use `xirang config project` or `xirang config check` for project configuration.' });
       }
     });
 
   // config path
   configCmd
     .command('path')
-    .description('Show config file location')
-    .option('--json', 'Output as JSON')
+    .description('Show the global configuration file path.')
+    .option('--json', 'Output as JSON.')
     .action((options: { json?: boolean }) => {
       const file = getGlobalConfigPath();
       if (options.json) resultData({ path: file, exists: fs.existsSync(file) });
@@ -77,8 +78,8 @@ export function registerConfigCommand(program: Command): void {
   // config list
   configCmd
     .command('list')
-    .description('Show all current settings')
-    .option('--json', 'Output as JSON')
+    .description('Show all global configuration values.')
+    .option('--json', 'Output as JSON.')
     .action((options: { json?: boolean }) => {
       const config = getGlobalConfig();
 
@@ -92,10 +93,10 @@ export function registerConfigCommand(program: Command): void {
   // config project
   configCmd
     .command('project')
-    .description('Show normalized project-level configuration')
-    .option('--json', 'Output as JSON')
-    .option('--select <key>', 'Select an effective config field (repeatable)', (value: string, previous: string[]) => [...previous, value], [])
-    .addOption(new Option('--read <field>', 'Print source path and complete guidance file').choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']))
+    .description('Show effective project configuration values.')
+    .option('--json', 'Output as JSON.')
+    .option('--select <key>', 'Read one effective configuration field (repeatable).', (value: string, previous: string[]) => [...previous, value], [])
+    .addOption(new Option('--read <field>', 'Read the source path and full guidance file.').choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']))
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;
@@ -124,14 +125,14 @@ export function registerConfigCommand(program: Command): void {
           const scope = { kind: 'config', ref: key, ...(target && { file: target }) };
           const reason = error instanceof Error ? error.message : String(error);
           if (key === 'git.commitGuide') {
-            reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'warning', scope, message: `Cannot read git.commitGuide (${file}): ${reason}` });
+            reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'warning', scope, message: `Cannot read \`git.commitGuide\` at ${cliLiteral(file!)} (${cliLiteral(reason)}).` });
             return;
           }
           const actions = ['report-to-user', 'stop-dependent-work', 'do-not-substitute-policy'];
           if (file && !/[\\/]/.test(file)) actions.push('replace-bare-name-with-file-path');
-          const hint = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run xirang update to restore the default file.' : '';
+          const hint = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run `xirang update` to restore the default file.' : '';
           reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'error', scope,
-            message: `Cannot read ${key}${file ? ` (${file})` : ''}: ${reason}.${hint}`, suggestion: `${askConfig}\nAgent actions: ${actions.join(', ')}`,
+            message: `Cannot read ${cliLiteral(key)}${file ? ` at ${cliLiteral(file)}` : ''} (${cliLiteral(reason)}).`, suggestion: `${askConfig}${hint}\nAgent actions: ${actions.map(cliLiteral).join(', ')}.`,
             ...(!file && config ? { cause: 'CONFIG_VALUE_INVALID' } : {}) });
           setExitCode(1);
         }
@@ -153,7 +154,7 @@ export function registerConfigCommand(program: Command): void {
             const candidates = [...projectSelections, ...Object.keys(extensionFields)];
             const cause = isExtensionConfigKey(key) && !Object.hasOwn(extensionFields, namespace) && conflicts?.has(namespace) ? 'EXTENSION_IDENTITY_CONFLICT' : undefined;
             reportDiagnostic({ code: 'CONFIG_SELECTION_INVALID', scope: { kind: 'config-field', ref: key }, candidates, cause,
-              message: `Invalid effective configuration field '${key}'. Valid fields: ${candidates.join(', ')}` });
+              message: `Invalid effective configuration field ${cliLiteral(key)}; expected one of ${candidates.map(cliLiteral).join(', ')}.` });
             setExitCode(1);
             return;
           }
@@ -168,8 +169,8 @@ export function registerConfigCommand(program: Command): void {
       }
       if (Object.hasOwn(result, 'hooks')) {
         reportDiagnostic({ code: 'HOOK_SCOPE_PROJECT_ONLY', level: 'info', scope: { kind: 'config-field', ref: 'hooks' },
-          message: 'hooks holds only the guidance written in this project\'s configuration; the effective guidance of each point also includes enabled extensions.',
-          suggestion: 'Read the complete guidance of a point with xirang hooks --read <point>.' });
+          message: 'The `hooks` field includes only project configuration guidance, not guidance from enabled extensions.',
+          suggestion: 'Read the complete guidance for a hook point with `xirang hooks --read <point>`.' });
       }
       if (options.json) resultData(result);
       else console.log(formatValueYaml(result));
@@ -177,8 +178,8 @@ export function registerConfigCommand(program: Command): void {
 
   configCmd
     .command('check')
-    .description('Read-only detailed project configuration validation, effective values, sources and scopes')
-    .option('--json', 'Output as JSON')
+    .description('Check project configuration and show effective values, sources and scopes.')
+    .option('--json', 'Output as JSON.')
     .action(async (options: { json?: boolean }) => {
       const { config, issues, problems, counts, data } = await checkProjectConfig(process.cwd());
       const { file, valid } = data;
@@ -189,7 +190,7 @@ export function registerConfigCommand(program: Command): void {
         console.log(`Project configuration ${file.path}: ${valid ? 'valid' : 'invalid'} (${plural(counts.errors, 'error')}, ${plural(counts.warnings, 'warning')})${unused}`);
         console.log(formatValueYaml(data));
       }
-      reportConfigIssues(issues, { path: file.path, config, level: issue => issue.severity, json: options.json });
+      reportConfigIssues(issues, { path: file.path, config, level: issue => issue.level, json: options.json });
       for (const problem of problems) reportDiagnostic(extensionDiagnostic(problem), options.json);
       if (!valid) setExitCode(1);
     });
@@ -197,8 +198,8 @@ export function registerConfigCommand(program: Command): void {
   // config get
   configCmd
     .command('get <key>')
-    .description('Get a specific value (raw, scriptable)')
-    .option('--json', 'Output as JSON')
+    .description('Read a global configuration value.')
+    .option('--json', 'Output as JSON.')
     .action((key: string, options: { json?: boolean }) => {
       const config = getGlobalConfig();
       const value = getNestedValue(config as Record<string, unknown>, key);
@@ -208,11 +209,11 @@ export function registerConfigCommand(program: Command): void {
         if (validateConfigKeyPath(key).valid) {
           const fallback = getNestedValue(DEFAULT_CONFIG as Record<string, unknown>, key);
           reportDiagnostic({ code: 'CONFIG_KEY_UNSET', scope, ...(fallback !== undefined && { default: fallback }),
-            message: `Configuration key "${key}" is not set; ${fallback === undefined ? 'there is no default for this key' : `default: ${JSON.stringify(fallback)}`}` });
+            message: `Configuration key ${cliLiteral(key)} is unset; ${fallback === undefined ? 'there is no default' : `the default is ${cliLiteral(JSON.stringify(fallback))}`}.` });
         } else {
           const candidates = listConfigKeys(config);
           reportDiagnostic({ code: 'CONFIG_KEY_UNKNOWN', scope, candidates,
-            message: `Configuration key "${key}" is not a valid key. Valid keys: ${candidates.join(', ')}` });
+            message: `Unknown configuration key ${cliLiteral(key)}; expected one of ${candidates.map(cliLiteral).join(', ')}.` });
         }
         setExitCode(1);
         return;
@@ -225,16 +226,16 @@ export function registerConfigCommand(program: Command): void {
   // config set
   configCmd
     .command('set <key> <value>')
-    .description('Set a value (auto-coerce types)')
-    .option('--string', 'Force value to be stored as string')
-    .option('--allow-unknown', 'Allow setting unknown keys')
+    .description('Set a global configuration value, interpreting its type.')
+    .option('--string', 'Store the value as a string.')
+    .option('--allow-unknown', 'Allow unknown configuration keys.')
     .action((key: string, value: string, options: { string?: boolean; allowUnknown?: boolean }) => {
       const allowUnknown = Boolean(options.allowUnknown);
       const keyValidation = validateConfigKeyPath(key);
       if (!keyValidation.valid && (keyValidation.retired || !allowUnknown)) {
-        const reason = keyValidation.reason ? ` ${keyValidation.reason}.` : '';
-        reportDiagnostic({ code: 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key }, message: 'Invalid configuration key "' + key + '".' + reason,
-          suggestion: 'Use "xirang config list" to see available keys.' + (keyValidation.retired ? '' : ' For an intentional custom key, use --allow-unknown.') });
+        const reason = keyValidation.reason ? ` (${keyValidation.reason})` : '';
+        reportDiagnostic({ code: 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key }, message: `Invalid configuration key ${cliLiteral(key)}${reason}.`,
+          suggestion: 'Use `xirang config list` to see available keys.' + (keyValidation.retired ? '' : ' For an intentional custom key, use `--allow-unknown`.') });
         setExitCode(1);
         return;
       }
@@ -249,7 +250,7 @@ export function registerConfigCommand(program: Command): void {
       setNestedValue(config, key, coercedValue);
       const validation = validateConfig(config);
       if (!validation.success) {
-        reportDiagnostic({ code: 'CONFIG_VALUE_INVALID', level: 'error', scope: { kind: 'config-key', ref: key }, message: `Invalid value for ${key}: ${validation.error}` });
+        reportDiagnostic({ code: 'CONFIG_VALUE_INVALID', level: 'error', scope: { kind: 'config-key', ref: key }, message: `Invalid value for configuration key ${cliLiteral(key)} (${cliLiteral(validation.error ?? "Does not match the configuration schema")}).` });
         setExitCode(1);
         return;
       }
@@ -260,7 +261,7 @@ export function registerConfigCommand(program: Command): void {
   // config unset
   configCmd
     .command('unset <key>')
-    .description('Remove a key (revert to default)')
+    .description('Remove a key (revert to default).')
     .action((key: string) => {
       const { config, valid } = readGlobalConfigFile();
       if (!valid) {
@@ -273,12 +274,12 @@ export function registerConfigCommand(program: Command): void {
   // config reset
   configCmd
     .command('reset')
-    .description('Reset configuration to defaults')
-    .option('--all', 'Reset all configuration (required)')
-    .option('-y, --yes', 'Skip confirmation prompts')
+    .description('Reset configuration to defaults.')
+    .option('--all', 'Reset all configuration (required).')
+    .option('-y, --yes', 'Skip confirmation prompts.')
     .action(async (options: { all?: boolean; yes?: boolean }) => {
       if (!options.all) {
-        reportDiagnostic({ code: 'ARGUMENT_INVALID', message: '--all flag is required for reset', suggestion: 'Confirm the reset scope with the user before running xirang config reset --all.' });
+        reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The `xirang config reset` command requires `--all`.', suggestion: 'Confirm the reset scope with the user before running `xirang config reset --all`.' });
         setExitCode(1);
         return;
       }
@@ -318,17 +319,17 @@ export function registerConfigCommand(program: Command): void {
   // config edit
   configCmd
     .command('edit')
-    .description('Open config in $EDITOR')
+    .description('Open global configuration in `$EDITOR`.')
     .action(async () => {
       if (isJsonOutput()) {
-        reportDiagnostic({ code: 'TERMINAL_INTERACTIVE_REQUIRED', message: 'Editing requires an interactive editor.', suggestion: 'Run xirang config edit without --json, or use config set for a specific authorized change.' });
+        reportDiagnostic({ code: 'TERMINAL_INTERACTIVE_REQUIRED', message: 'Editing requires an interactive editor.', suggestion: 'Run `xirang config edit` without `--json`, or use `xirang config set` for a specific authorized change.' });
         setExitCode(1);
         return;
       }
       const editor = process.env.EDITOR || process.env.VISUAL;
 
       if (!editor) {
-        reportDiagnostic({ code: 'EDITOR_REQUIRED', message: 'No editor configured', suggestion: 'Set EDITOR or VISUAL to your preferred editor before running xirang config edit.' });
+        reportDiagnostic({ code: 'EDITOR_REQUIRED', message: 'No editor is configured.', suggestion: 'Set `EDITOR` or `VISUAL` before running `xirang config edit`.' });
         setExitCode(1);
         return;
       }

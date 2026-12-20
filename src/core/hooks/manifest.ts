@@ -4,6 +4,7 @@ import { parseDocument } from 'yaml';
 import { z } from 'zod';
 import { sourceLocation } from '../artifact-repair.js';
 import { askConfig } from '../../utils/diagnostic-registry.js';
+import { cliLiteral } from '../../utils/cli-text.js';
 import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
 import { hookNames } from './registry.js';
 
@@ -37,11 +38,11 @@ export function isExtensionError(problem: ExtensionProblem) {
 
 export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
   const suggestion: Record<ExtensionProblemCode, string> = {
-    EXTENSION_MANIFEST_INVALID: 'Correct extension.yaml so it has a name and a hooks map from hook point to knowledge file.',
+    EXTENSION_MANIFEST_INVALID: 'Correct `extension.yaml` so it has a `name` and a `hooks` map from hook points to guidance files.',
     EXTENSION_HOOK_UNKNOWN: 'Rename the hook point to one of the candidates or remove the entry.',
-    EXTENSION_KNOWLEDGE_UNREADABLE: 'Restore the knowledge file or correct its path in extension.yaml.',
+    EXTENSION_KNOWLEDGE_UNREADABLE: 'Restore the guidance file or correct its path in `extension.yaml`.',
     EXTENSION_IDENTITY_CONFLICT: 'Enable each extension name once; rename or remove the conflicting declaration.',
-    EXTENSION_MANIFEST_WARNING: 'Check the YAML syntax and tags in extension.yaml.',
+    EXTENSION_MANIFEST_WARNING: 'Check the YAML syntax and tags in `extension.yaml`.',
   };
   const hookError = forHook && isExtensionError(problem);
   return {
@@ -88,12 +89,12 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
   const manifest = schema.parse(document.toJS());
   const builtInGit = isBuiltInExtension(root, directory);
   if (builtInGit && manifest.name !== 'git') {
-    throw new IdentityConflict(`Built-in extension name mismatch: expected 'git', found '${manifest.name}'`, manifest.name);
+    throw new IdentityConflict(`The built-in extension name must be \`git\`, not ${cliLiteral(manifest.name)}.`, manifest.name);
   }
   if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
-    throw new IdentityConflict(`Extension '${manifest.name}' conflicts with reserved configuration prefix '${manifest.name.split('.')[0]}'`, manifest.name);
+    throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
   }
-  if (manifest.name.includes('.')) throw new Error(`Extension name '${manifest.name}' must not contain a dot`);
+  if (manifest.name.includes('.')) throw new Error(`Extension name ${cliLiteral(manifest.name)} must not contain a dot.`);
   return manifest;
 }
 
@@ -131,7 +132,9 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       const error = cause as Error & { location?: ExtensionProblem['location'] };
       errors.push({
         code: cause instanceof IdentityConflict ? 'EXTENSION_IDENTITY_CONFLICT' : 'EXTENSION_MANIFEST_INVALID',
-        message: `Cannot read extension ${position}: ${error.message}`, ref, file, location: error.location,
+        message: cause instanceof IdentityConflict ? cause.message
+          : `Cannot read the manifest at ${cliLiteral(file)} for extension ${cliLiteral(ref)} (${cliLiteral(error.message)}).`,
+        ref, file, location: error.location,
         ...(cause instanceof IdentityConflict && { extension: cause.extension }),
       });
     } finally {
@@ -140,7 +143,7 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
   }
   for (const [name, positions] of owners) {
     if (positions.length === 1) continue;
-    errors.push({ code: 'EXTENSION_IDENTITY_CONFLICT', message: `Duplicate extension '${name}': ${positions.join(', ')}`, extension: name, references: positions });
+    errors.push({ code: 'EXTENSION_IDENTITY_CONFLICT', message: `Duplicate extension ${cliLiteral(name)} at ${positions.map(cliLiteral).join(', ')}.`, extension: name, references: positions });
     owners.delete(name);
   }
   const conflicts = new Set(errors.flatMap(issue => issue.code === 'EXTENSION_IDENTITY_CONFLICT' && issue.extension ? [issue.extension] : []));

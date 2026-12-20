@@ -250,7 +250,7 @@ describe('compileChange', () => {
     };
     expect((await compile(modifyA)).diagnostics).toEqual([]);
     expect((await compile(`${modifyA}\n\n### Section: B\n\n<!-- Still not written. -->`)).diagnostics).toEqual([
-      expect.objectContaining({ level: 'ERROR', code: 'SECTION_EMPTY', path: file, identity: 'old.id#B', message: expect.stringContaining('is empty') }),
+      expect.objectContaining({ level: 'error', code: 'SECTION_EMPTY', path: file, identity: 'old.id#B', message: expect.stringContaining('is empty') }),
     ]);
     expect((await compile(`${modifyA}\n\n## REMOVED Sections\n\n### Section: B`)).diagnostics).toEqual([]);
   });

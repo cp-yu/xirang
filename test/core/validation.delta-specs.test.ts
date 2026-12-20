@@ -25,7 +25,7 @@ describe('complete target delta Specs', () => {
 
     const report = await new Validator(true).validateChangeDeltaSpecs(changeDir);
 
-    expect(report.issues.filter(issue => issue.level === 'ERROR')).toEqual([]);
+    expect(report.issues.filter(issue => issue.level === 'error')).toEqual([]);
   });
 
   it('reports notation issues at the Element delta unit path', async () => {
@@ -39,7 +39,8 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'ERROR', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
+      { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
+        suggestion: expect.stringContaining('`## REMOVED Sections`'),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
   });
@@ -51,7 +52,7 @@ describe('complete target delta Specs', () => {
     const changeDir = await writeChangeDelta(tempDir, 'change', units);
     const validator = new Validator();
     const reportedDiagnostics = [{
-      level: 'ERROR', code: 'DELTA_OPERATION_UNSUPPORTED', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
+      level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
     }] as const;
     for (const files of [undefined, new Map(Object.entries(units))]) {
       const report = await validator.validateChangeDeltaSpecs(changeDir, { files, reportedDiagnostics });

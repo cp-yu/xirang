@@ -12,7 +12,7 @@ export async function readValidArchitecture(
   const diagnostics = currentBaselineDiagnostics(baseline);
   const errors = [];
   for (const issue of diagnostics) {
-    if (issue.level === 'WARNING') {
+    if (issue.level === 'warning') {
       reportIssue(issue);
     } else if (issue.code === 'ELEMENT_CONTRACT_MISSING' && issue.identity && queryIdentities.has(issue.identity)) {
       // Query can still return the explicitly requested Declaration and report its absent Contract.

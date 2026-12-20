@@ -125,7 +125,7 @@ export async function planRemove(
   if (change !== undefined) await requireActiveChange(projectRoot, change);
   const baseline = await readCurrentBaseline(projectRoot);
   const diagnostics = currentBaselineDiagnostics(baseline).map(issue => ({ ...issue, source: 'current' as const }));
-  if (diagnostics.some(issue => issue.level === 'ERROR')) {
+  if (diagnostics.some(issue => issue.level === 'error')) {
     throw new ArtifactError(diagnostics.map(issueMessage).join('\n'), diagnostics);
   }
   const current = baseline.parsed.model;
@@ -146,7 +146,7 @@ export async function planRemove(
   const subject = findDeclaration(models, identity)!;
 
   const unresolved = dependencies(target, subject.identity);
-  const rejected = compilation?.applicationDiagnostics.filter(issue => issue.level === 'ERROR') ?? [];
+  const rejected = compilation?.applicationDiagnostics.filter(issue => issue.level === 'error') ?? [];
   const partial = rejected.length === 0 ? {} : {
     complete: false as const,
     reason: `Not all Semantic Delta operations were applied (${rejected[0].code}${rejected.length > 1 ? ` and ${rejected.length - 1} more errors` : ''})`,
@@ -199,9 +199,9 @@ export function renderRemovalPlan(plan: RemovalPlan): string {
 export function registerPlanRemoveCommand(arch: Command): void {
   arch
     .command('plan-remove <element-id>')
-    .description('Plan explicit reconciliation required before removing an Element')
-    .option('--change <name>', 'Analyze a selected active change target')
-    .option('--json', 'Output structured JSON')
+    .description('Plan the reconciliation needed before removing an Element.')
+    .option('--change <name>', 'Analyze the Expected Semantic Model of the named active Change.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (identity: string, options: { change?: string; json?: boolean }) => {
       try {
         const { plan, diagnostics } = await planRemove(process.cwd(), identity, options.change);
@@ -210,7 +210,7 @@ export function registerPlanRemoveCommand(arch: Command): void {
         }
         if (options.json) resultData(plan);
         else console.log(renderRemovalPlan(plan));
-        setExitCode(diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0);
+        setExitCode(diagnostics.some(issue => issue.level === 'error') ? 1 : 0);
       } catch (error) {
         if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
           for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'current' ? undefined : options.change);

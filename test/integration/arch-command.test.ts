@@ -85,7 +85,7 @@ describe('arch commands', () => {
 
     const invalid = await runCLI(['arch', 'impact', 'payment.authorize', '--change', 'active'], { cwd: root });
     expect(invalid.exitCode).toBe(1);
-    expect(invalid.stderr).toContain("unknown option '--change'");
+    expect(invalid.stderr).toContain("Unknown option `--change`.");
   });
 
   it('renders complete Contracts and canonical paths through the default CLI format', async () => {
@@ -153,9 +153,9 @@ describe('arch commands', () => {
     expect(result.elements['payment.authorize'].contract).not.toHaveProperty('sections');
 
     await expect(queryArchitecture(root, ['root.payments.authorize']))
-      .rejects.toThrow('Element must use stable identity, not FQN');
+      .rejects.toThrow('is not an Element identity');
     await expect(queryArchitecture(root, ['cap.missing']))
-      .rejects.toThrow('Element not found: cap.missing');
+      .rejects.toThrow('Unknown Element `cap.missing`.');
   });
 
   it('inlines complete Contracts only for explicitly requested identities', async () => {
@@ -182,9 +182,9 @@ describe('arch commands', () => {
     const unknown = await runCLI(['arch', 'query', 'payment.authorize', 'missing', '--json'], { cwd: root });
 
     expect(relations.exitCode).toBe(1);
-    expect(relations.stderr).toContain("unknown option '--relations'");
+    expect(relations.stderr).toContain("Unknown option `--relations`.");
     expect(depth.exitCode).toBe(1);
-    expect(depth.stderr).toContain("unknown option '--depth'");
+    expect(depth.stderr).toContain("Unknown option `--depth`.");
     expect(unknown.exitCode).toBe(1);
     expect(JSON.parse(unknown.stdout).data).toBeUndefined();
     expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'missing' } }]);

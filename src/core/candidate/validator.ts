@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { artifactRepair, invalidUtf8Line, sourceLocation } from '../artifact-repair.js';
 import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
@@ -79,7 +80,7 @@ export interface CandidateSnapshotValidation {
 }
 
 function diagnostic(code: string, file: string, message: string, location?: ChangeDiagnostic['location']): ChangeDiagnostic {
-  return { level: 'ERROR', code, path: file, message, ...(location && { location }) };
+  return { level: 'error', code, path: file, message, ...(location && { location }) };
 }
 
 function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): ChangeDiagnostic['location'] {
@@ -152,9 +153,9 @@ async function validateRequiredDirectories(candidateRoot: string, diagnostics: C
       throw error;
     });
     if (!stat) {
-      diagnostics.push(diagnostic('CANDIDATE_DIRECTORY_MISSING', name, `Expected Candidate ${name}/ directory.`));
+      diagnostics.push(diagnostic('CANDIDATE_DIRECTORY_MISSING', name, `The Candidate is missing directory ${cliLiteral(name + '/')}.`));
     } else if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      diagnostics.push(diagnostic('CANDIDATE_DIRECTORY_INVALID', name, `Expected Candidate ${name}/ to be a real directory.`));
+      diagnostics.push(diagnostic('CANDIDATE_DIRECTORY_INVALID', name, `Candidate partition ${cliLiteral(name + '/')} is not a directory or is a symbolic link.`));
     }
   }
 }
@@ -173,7 +174,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
     });
     if (!stat) return;
     if (stat.isSymbolicLink()) {
-      diagnostics.push(diagnostic('CANDIDATE_SYMLINK_UNSUPPORTED', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
+      diagnostics.push(diagnostic('CANDIDATE_SYMLINK_UNSUPPORTED', relative || '.', 'Candidate sources cannot contain symbolic links.'));
       return;
     }
     // Semantic Model readers ignore hidden paths. Only inert placeholders may be reviewed there.
@@ -216,7 +217,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       return;
     }
     if (!ROOT_FILES.has(relative) && !isPartitionFile(relative) && !isRecordSource(relative)) {
-      diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Expected candidate.yaml, build.md, a Build Record under records/, or a semantic partition file.'));
+      diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Unexpected Candidate file; expected `candidate.yaml`, `build.md`, a Build Decision Record under `records/`, or a Semantic Model partition file.'));
       return;
     }
     files.push({ path: relative, bytes: await fs.readFile(absolute) });
@@ -230,7 +231,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
 function validateLayout(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnostic[]): void {
   const paths = new Set(files.map(file => file.path));
   for (const required of ROOT_FILES) {
-    if (!paths.has(required)) diagnostics.push(diagnostic('CANDIDATE_FILE_MISSING', required, `Expected canonical Candidate file ${required}.`));
+    if (!paths.has(required)) diagnostics.push(diagnostic('CANDIDATE_FILE_MISSING', required, `The Candidate is missing required file ${cliLiteral(required)}.`));
   }
 }
 
@@ -292,7 +293,7 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
       diagnostics.push(diagnostic(
         'CANDIDATE_METADATA_INVALID',
         'candidate.yaml',
-        'Expected canonical schemaVersion 1, ISO createdAt, and clean/current/path baseline metadata.',
+        'Candidate metadata must contain `schemaVersion: 1`, an ISO timestamp in `createdAt`, and a baseline of kind `clean`, `current` or `path`.',
       ));
     }
   } catch (error) {
@@ -307,7 +308,7 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
   if (!source) return;
   try {
     const { payload } = parseDesignRecord(source.bytes, source.path);
-    if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
+    if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build Decision Record.');
     for (const issue of recordTargetIssues(payload.structure, model)) {
       diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE_INVALID', source.path, issue));
     }
@@ -333,7 +334,7 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
 function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
   const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
     sourceModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
-    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'ERROR', code: code!, path: unitPath, message, identity })));
+    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'error', code: code!, path: unitPath, message, identity })));
   return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
 }
 
@@ -380,8 +381,8 @@ export async function validateCandidateDirectory(
     if (error.code === 'ENOENT') return null;
     throw error;
   }) : null;
-  if (!rootStat) return unavailable(diagnostic('CANDIDATE_MISSING', '.', 'No active Candidate.'));
-  if (!rootStat.isDirectory()) return unavailable(diagnostic('CANDIDATE_PATH_INVALID', '.', 'Expected a real Candidate directory.'));
+  if (!rootStat) return unavailable(diagnostic('CANDIDATE_MISSING', '.', 'There is no active Candidate.'));
+  if (!rootStat.isDirectory()) return unavailable(diagnostic('CANDIDATE_PATH_INVALID', '.', 'The active Candidate path is not a directory or is a symbolic link.'));
 
   await validateRequiredDirectories(candidateRoot, diagnostics);
   const files = await readSnapshot(candidateRoot, diagnostics);
@@ -398,15 +399,15 @@ export async function validateCandidateDirectory(
     diagnostics.push(diagnostic('CANDIDATE_MODEL_INVALID', 'elements', (error as Error).message));
   }
 
-  const candidateValid = diagnostics.every(item => item.level !== 'ERROR');
+  const candidateValid = diagnostics.every(item => item.level !== 'error');
   const baseline = currentModel ?? (await readCurrentBaseline(projectRoot)).parsed;
   const currentDiagnostics = currentBaselineDiagnostics({ parsed: baseline });
   diagnostics.push(...currentDiagnostics.map(issue => ({ ...issue, source: 'current' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
-  const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
+  const valid = normalizedDiagnostics.every(item => item.level !== 'error');
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (currentDiagnostics.some(issue => issue.level === 'ERROR')) {
+  if (currentDiagnostics.some(issue => issue.level === 'error')) {
     comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' };
   } else {
     const currentFingerprint = semanticModelFingerprint(baseline.model);

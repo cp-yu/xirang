@@ -4,6 +4,7 @@ import { discoverExtensions, extensionDiagnostic, isBuiltInExtension, isExtensio
 import { hookNames, hookPoints } from './registry.js';
 import { readHookConfig, type ProjectConfig } from '../project-config.js';
 import { addGuidance, reportDiagnostic } from '../../utils/output.js';
+import { cliLiteral } from '../../utils/cli-text.js';
 
 export interface HookSection { source: string; kind: 'extension' | 'inline'; content: string }
 type HookConfig = Pick<ProjectConfig, 'extensions' | 'hooks'> | null;
@@ -25,7 +26,7 @@ export class HookPointError extends Error {
   readonly code = 'HOOK_POINT_UNKNOWN';
   readonly candidates = hookNames;
   constructor(readonly point: string) {
-    super(`Unknown hook point '${point}'. Valid points: ${hookNames.join(', ')}`);
+    super(`Unknown hook point ${cliLiteral(point)}; expected one of ${hookNames.map(cliLiteral).join(', ')}.`);
   }
 }
 
@@ -46,7 +47,7 @@ export async function scanHooks(root: string, only?: string, supplied?: HookConf
       files.push(knowledge);
       if (!hookNames.includes(name)) {
         problems.push({ code: 'EXTENSION_HOOK_UNKNOWN', extension: ext.name, point: name, file: manifest,
-          message: `Extension ${ext.name} declares unknown hook point '${name}' (${manifest}). Valid points: ${hookNames.join(', ')}` });
+          message: `Extension ${cliLiteral(ext.name)} declares unknown hook point ${cliLiteral(name)} in ${cliLiteral(manifest)}; expected one of ${hookNames.map(cliLiteral).join(', ')}.` });
       }
       if (only !== undefined && name !== only) continue;
       try {
@@ -54,7 +55,7 @@ export async function scanHooks(root: string, only?: string, supplied?: HookConf
         if (namespaces.has(ext.name) && content.trim() && sections.has(name)) sections.get(name)!.push({ source: ext.name, kind: 'extension', content });
       } catch (error) {
         problems.push({ code: 'EXTENSION_KNOWLEDGE_UNREADABLE', extension: ext.name, point: name, file: knowledge,
-          message: `Cannot read knowledge file ${knowledge} for hook ${name} of extension ${ext.name}: ${(error as Error).message}` });
+          message: `Cannot read guidance file ${cliLiteral(knowledge)} for hook point ${cliLiteral(name)} of extension ${cliLiteral(ext.name)} (${cliLiteral((error as Error).message)}).` });
       }
     }
     checked.push({ name: ext.name, kind: isBuiltInExtension(root, directory) ? 'builtin' as const : 'project' as const,
@@ -96,8 +97,8 @@ export function describeHooks({ extensions, sections, problems }: Awaited<Return
   const invalid = new Set(problems.filter(isExtensionError).map(problem => problem.extension));
   return {
     extensions,
-    points: hookPoints.map(({ name, guarantee, delivery, location }) => ({
-      point: name, when: guarantee, consumer: location, delivery,
+    points: hookPoints.map(({ name, when, delivery, consumer }) => ({
+      point: name, when, consumer, delivery,
       additions: (sections.get(name) ?? []).filter(s => s.kind === 'inline' || !invalid.has(s.source)).map(s => s.source),
     })),
   };

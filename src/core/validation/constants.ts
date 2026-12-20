@@ -1,19 +1,18 @@
-const SECTION_BODY_EXAMPLE = 'Example: write "The system retains the record." in the Section body.';
-
+import { cliLiteral } from '../../utils/cli-text.js';
 /** Shared by Semantic Model, Delta and Candidate validation so the same empty Section reads the same everywhere. */
 export function emptySectionMessage(name: string): string {
-  return `Section \`${name}\` is empty. ${SECTION_BODY_EXAMPLE}`;
+  return `Section ${cliLiteral(name)} is empty.`;
 }
 
-export const CONTRACT_STRUCTURE_GUIDANCE = 'Use .xirang/references/model/authoring.md.';
+export const CONTRACT_STRUCTURE_GUIDANCE = 'Follow the Section format in `.xirang/references/model/authoring.md`.';
 
 // Validation messages
 export const VALIDATION_MESSAGES = {
   // Required content
-  CONTRACT_NO_SECTIONS: 'Element Contract must have at least one Section',
-  CHANGE_NO_DELTAS: 'Change must have at least one delta',
+  CONTRACT_NO_SECTIONS: 'The Element Contract has no Sections.',
+  CHANGE_NO_DELTAS: 'The Change has no Semantic Delta entries and does not declare a no-op.',
 
-  // Guidance snippets (appended to primary messages for required corrections)
+  // Specific next steps for required corrections
   GUIDE_NO_DELTAS:
-    'No deltas found. Add Semantic Delta units under `elements/`, `metamodel/`, or `relationships/`. Element Contract entries use ## ADDED/MODIFIED/REMOVED Sections. Tip: run "xirang check --change <change-id> --preview" to inspect the Semantic Delta.',
+    'Add Semantic Delta entries under `elements/`, `metamodel/`, or `relationships/`. Use `## ADDED Sections`, `## MODIFIED Sections` or `## REMOVED Sections` for Element Contract entries. Run `xirang check --change <change-id> --preview` to inspect the Semantic Delta.',
 } as const;

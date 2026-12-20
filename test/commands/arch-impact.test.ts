@@ -332,7 +332,7 @@ describe('architecture impact', () => {
     await expect(impactArchitecture(root, ['ghost.id']))
       .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('ghost.id') });
     await expect(impactArchitecture(root, ['root.domain.focus']))
-      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('stable identity') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('is not an Element identity') });
     await expect(impactArchitecture(root, ['cap.child'], { depth: 0 })).resolves.toMatchObject({
       focus: ['cap.child'],
     });
