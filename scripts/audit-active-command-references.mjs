@@ -7,7 +7,6 @@ const activeRoots = [
   'src',
   'docs',
   'README.md',
-  'xirang-definition.md',
   '.pi/agents',
   'definitions',
   'guidance',

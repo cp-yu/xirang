@@ -41,7 +41,7 @@ hooks:
 
 ### How It Works
 
-Xirang uses one package-owned Change artifact definition. `schema: semantic-model` remains a supported project configuration field; it does not select a different workflow. New Changes do not contain `.xirang.yaml`, and existing per-Change files are ignored.
+Xirang uses one package-owned Change artifact definition. `schema: semantic-model` remains a supported project configuration field; it does not select a different execution process. New Changes do not contain `.xirang.yaml`, and existing per-Change files are ignored.
 
 Run `xirang config project --json` to inspect effective configuration. To read only the values needed for a particular artifact:
 
@@ -56,4 +56,4 @@ For Archive's Git follow-up, `xirang config project --select git --json` returns
 
 ## See Also
 
-- [CLI Reference: Workflow Commands](cli.md#workflow-commands)
+- [CLI Reference: Change Management Commands](cli.md#change-management-commands)

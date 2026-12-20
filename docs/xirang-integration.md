@@ -28,8 +28,8 @@ An Element Contract is the `## Contract` body of its Element unit under `.xirang
 - `xirang archive <name>` applies a valid Semantic Delta and archives the Change in a single operation.
 - `xirang archive <name>` enforces lifecycle gates and moves the complete Change into audit history.
 
-See [Xirang Contract](../xirang-contract.md) for the persistence and authoring contract.
+See [Concepts](concepts.md) for the current Semantic Model and Semantic Delta concepts, and the [Glossary](glossary.md) for project terminology.
 
 ## External Or Legacy Input
 
-Former Xirang bundles, change-local `specs/`, and `architecture-delta.c4` are never runtime fallbacks. Model build or migration may consume them only as explicitly authorized evidence.
+Former Xirang bundles, change-local `specs/`, and `architecture-delta.c4` are never runtime fallbacks. Project Build may use them only as explicitly authorized evidence.

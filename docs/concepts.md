@@ -1,6 +1,6 @@
 # Concepts
 
-This guide explains the core ideas behind Xirang and how they fit together. For practical usage, see [Getting Started](getting-started.md) and [Workflows](workflows.md).
+This guide explains the core ideas behind Xirang and how they fit together. For practical usage, see [Getting Started](getting-started.md) and [Stage Sequences](workflows.md).
 
 ## The Big Picture
 
@@ -180,7 +180,7 @@ Explain how the chosen solution achieves the improvements, which constraints app
 
 #### Semantic Delta
 
-Record the lasting requirements that change. A refactor can have a binding design and implementation work without any Semantic Delta entries. See [Semantic Delta](#semantic-delta) below.
+Record changes to lasting semantics. A refactor can have a binding design and implementation work without any Semantic Delta entries. See [Semantic Delta](#semantic-delta) below.
 
 #### Tasks (`tasks.md`)
 
@@ -260,7 +260,7 @@ Xirang ships one artifact definition at `definitions/change-artifacts.yaml`. It 
 
 ## Archive
 
-Archive closes a Change and preserves its artifacts in history. Delivery also validates and applies its Semantic Delta to the Semantic Model; abandonment leaves the model unchanged.
+Archive applies a valid Semantic Delta and moves a Change to history. Abandonment moves the Change to history without applying its Delta.
 
 ### What Happens When You Deliver a Change
 
@@ -367,6 +367,6 @@ See the [Glossary](glossary.md) for canonical terms, Chinese names and retired w
 ## Next Steps
 
 - [Getting Started](getting-started.md) - Practical first steps
-- [Workflows](workflows.md) - Common patterns and when to use each
-- [Workflow Skills](commands.md) - Managed workflows and architecture commands
+- [Stage Sequences](workflows.md) - Common stage sequences and when to use them
+- [Stage Skills](commands.md) - Stage skills and architecture commands
 - [Customization](customization.md) - Configure projects

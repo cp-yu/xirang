@@ -1,6 +1,6 @@
-# Workflows
+# Stage Sequences
 
-Xirang exposes six managed workflows over one Semantic Model: the three partitions under `.xirang/model/` (`metamodel/`, `elements/`, and `relationships/`).
+Xirang provides six managed stage skills for Change Realization and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
 
 ## Current Surface
 
@@ -11,7 +11,7 @@ Xirang exposes six managed workflows over one Semantic Model: the three partitio
 - `xirang-build`
 - `xirang-snack`
 
-Each workflow skill builds on the shared `xirang-common` skill, which setup installs alongside them.
+Each stage skill builds on the shared `xirang-common` skill, which setup installs alongside them.
 
 ## Typical Flows
 

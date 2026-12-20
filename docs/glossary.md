@@ -6,10 +6,10 @@
 
 ## 使用约定
 
-- **专名保留英文。** 定义层级中的概念和本表收录的专名，在中英文正文中都写英文规范名。中文名用于首次出现时括注，以及口头讨论，例如“Change（变更）”。
+- **专名保留英文。** Semantic Model 中的概念和本表收录的专名，在中英文正文中都写英文规范名。中文名用于首次出现时括注，以及口头讨论，例如“Change（变更）”。
 - **简称。** 只能使用“简称”一栏列出的写法，并遵守该栏写明的条件。没有列出简称的，一律写全称。
 - **不再使用。** “不再使用”一栏是修订正文时的检索依据。这些写法出现在正文中时，应改为规范名。
-- **释义与定义。** 本表只给一句话释义。权威定义以 [`xirang-definition.md`](../xirang-definition.md) 为准；两者不一致时，以定义层级为准，并修正本表或定义层级中的错误一方。
+- **释义与定义。** 本表只给一句话释义。Semantic Model 表达项目概念、边界与承诺；本表规定项目术语的规范名与适用写法。
 - **标识符。** 命令名、identity、JSON 键、文件名等标识符只登记与术语的对应关系。标识符改名需要通过 Change 进行，在改名前保持原样。
 
 ## 1. 模型结构
@@ -62,7 +62,7 @@
 | Verification | 验证 | — | Guarantee check、保证检查 | 以客观证据判断工作成果是否满足规定的要求 | — |
 | Validation | 确认 | — | 用中文“确认”指 Validation | 以客观证据判断工作成果在预期使用场景下是否满足用户的实际需要。中文正文一律写英文，“确认”只表示用户确认 | — |
 | Review | 审查 | — | Assessment（指审查活动时）、单用的“评估” | 系统地分析和评价工作成果及相关证据，识别问题、风险和不足，形成有依据的判断；可服务于 Verification、Validation 或两者 | `xirang quality assign <change> review` |
-| Self-review | 自查 | — | 送审前自检 | 委派 Review 前，主 Agent 对受审范围内工作成果的审视 | — |
+| Self-review | 自查 | — | 送审前自检 | 委派 Review 前，Agent 对受审范围内工作成果的审视 | — |
 | Overall Review | 整体审查 | — | Overall Assessment | 对当前提交的独立整体评价 | — |
 | Follow-up Review | 复审 | — | Reassessment | 修正或优化后针对其实际影响的独立审查 | `reviewKind: follow-up`；对象 `followUp` |
 | Review after Corrections | 修正后复审 | — | Reassessment after Corrections | 针对修正的 Follow-up Review | 配置键 `correctionReview` |
@@ -78,17 +78,17 @@
 
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
-| Participants | 参与者 | — | 行为主体 | 参与意图授权、语义判断与项目落实的用户与 Agents | — |
+| Participants | 参与者 | — | 行为主体 | 参与意图授权、语义判断与项目落实的用户与 Agents；Agents 包括 Agent 与 Subagents | — |
 | User | 用户 | — | — | 表达并确认用户意图、作出关键授权的参与者 | — |
-| Agent | Agent（不译） | — | 代理、智能体 | 代表息壤推进 Realization 的执行者，泛指时使用 | — |
-| main Agent | 主 Agent | — | 协调者、Coordinator、Master Agent、默认执行身份 | 与用户交互、端到端编排 Realization 并委派 Internal Agents 的 Agent；与 Internal Agents 对比时使用 | — |
-| Agent role | Agent 角色 | role | 工作身份、执行身份、执行主体 | main Agent 在不同阶段承担的职责身份：Project Build、Explore、Propose、Snack、Apply、Archive | 元素 identity `*-role` |
+| Agents | Agents（不译） | — | — | 参与 Realization 的 Agent 与 Subagents 的统称 | — |
+| Agent | Agent（不译） | — | main Agent、主 Agent、代理、智能体 | 与用户交互、负责整体推进 Realization 并按需委派工作的执行者 | — |
+| Agent role | Agent 角色 | role | 工作身份、执行身份、执行主体 | Agent 在不同阶段承担的职责身份：Project Build、Explore、Propose、Snack、Apply、Archive | 元素 identity `*-role` |
 | Project Build | 项目构建 | Build（上下文明确时） | — | 构建或重建 Semantic Model 的 Agent role | `project-build-role` |
-| Internal Agents | 内部 Agent | — | 内部角色、子 Agent；正文中的 subagent、受托者 | 在独立上下文中受托调查并交付结果的 Agent | — |
-| Reviewer | 审查角色 | — | — | 独立评价受审提交的 Internal Agent | `reviewer` |
-| Optimizer | 优化角色 | — | — | 受托进行行为保持优化的 Internal Agent | `optimizer` |
-| Experimenter | 实验角色 | — | — | 受托通过实验回答方案可行性问题的 Internal Agent | `experimenter` |
-| delegation | 委派 | — | 委托、受托、交给 | main Agent 把调查、评价、优化或实验交给 Internal Agent | CLI 标识符 `assignment` |
+| Subagent | Subagent（不译） | — | Internal Agent、internal agent、受托者 | 在独立上下文中接受 Agent 委派、按指定角色和范围执行任务并返回结果的 Agent | — |
+| Reviewer | 审查角色 | — | — | 独立评价受审提交的 Subagent | `reviewer` |
+| Optimizer | 优化角色 | — | — | 受委派开展行为保持优化的 Subagent | `optimizer` |
+| Experimenter | 实验角色 | — | — | 受委派通过实验回答方案可行性问题的 Subagent | `experimenter` |
+| delegation | 委派 | — | 委托、受托、交给 | Agent 把调查、评价、优化或实验交给 Subagent | CLI 标识符 `assignment` |
 | Agent Exchange | 本地协作空间 | Exchange | 本地交接空间 | 原始项目根下由 Git 忽略的本地目录，供委派交接上下文与原始交付 | `.xirang/exchange/` |
 | Interaction Surfaces | 交互界面 | — | 命令面、单用的“界面”、surface | 供用户与 Agents 配置、理解和操作息壤的界面，包括 CLI 与 Neovim | — |
 | CLI | 命令行界面 | — | — | 息壤的配置与确定性操作界面 | `xirang` |
@@ -97,12 +97,13 @@
 
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
-| Decision Record | 决策记录 | Record | Decision Recording、设计记录、确认记录 | 独立保存用户决策依据的记录，按上下文绑定 Change 或 Build；维护它的机制称为“Decision Record 机制” | entity `confirmed-design-record`；元素 identity `design-record`、`confirmed-design-record`；`.xirang/records/`；`xirang record` |
+| Decision Record 机制 | Decision Record 机制 | — | Decision Recording | 维护 Decision Record 的机制，承担决策依据的形成、读取、绑定与生命周期管理 | 元素 identity `decision-record-mechanism` |
+| Decision Record | 决策记录 | Record | 设计记录、确认记录 | 独立保存用户决策依据的记录，按上下文绑定 Change 或 Build | entity `decision-record`；元素 identity `decision-record`；`.xirang/records/`；`xirang record` |
 | improvement goal | 改进目标 | — | 单用的“目标”（指改进目标时） | Change 要达成的改进，在 `proposal.md` 中说明 | — |
 | implementation goal | 实施目标 | Goal | 单用的“目标”（指实施目标时） | `tasks.md` 中 `## Goals` 下的任务 | `## Goals`；JSON `goals` |
 | Required Corrections | 必要修正 | — | 修正组、待办修正（作名称时） | `tasks.md` 中需要跟踪的修正 | `## Required Corrections`；JSON `corrections` |
 | artifact | 制品 | — | 工件、产物（指 Change 文件时） | Change 中各文件的统称，包括 Change Plan 文件与 Semantic Delta 文件；不指 Change 本身 | `definitions/change-artifacts.yaml` |
-| guidance | 工作指导 | — | guide、knowledge file | 息壤生成给 Agent 的指导内容的统称，包括 skill、reference 与 Internal Agent 提示词 | `guidance/` |
+| guidance | 工作指导 | — | guide、knowledge file | 息壤生成给 Agent 的指导内容的统称，包括 skill、reference 与 Subagent 提示词 | `guidance/` |
 | skill | Skill（技能） | — | 旧 command 文件 | 安装到 Agent 工具中的阶段入口指导 | `xirang-*` |
 | reference | Reference（参考指导） | — | guidance file（指单个文件时） | 按需读取的专项指导文件 | `.xirang/references/` |
 | Hook | Hook（挂接） | — | — | 项目在指定位置向工作指导追加要求的扩展机制 | `.xirang/hooks.md` |
@@ -129,12 +130,12 @@
 | 审阅 | 用户阅读呈现内容以作出决定，如审阅摘要（review digest）、审阅投影（`--editor`）。英文正文中首字母大写的 Review 只指审查活动；用户审阅除固定标识符外写 inspect 或 read | 用“审查”指用户审阅 |
 | 校验 | 只指 CLI 确定性校验（check） | 用“校验”指 Agent 或用户的判断 |
 | 核实 / 核对 / 检查 | 普通词。核实：查证事实；核对：对照依据逐项比对；检查：一般查看 | 用它们代替 Verification、Review 或校验 |
-| 交付 | 两种用法：Change 的交付，即 Archive 中不放弃的路径，与放弃（abandon）相对；Internal Agent 把结果交回 Exchange | 泛指“提供 / 输出”的用法，改为提供、输出或返回 |
+| 交付 | 两种用法：Change 的交付，即 Archive 中不放弃的路径，与放弃（abandon）相对；Subagent 把结果交回 Exchange | 泛指“提供 / 输出”的用法，改为提供、输出或返回 |
 | 失守 | — | 不再使用，改为“未满足要求”或“已证实的问题”（confirmed failure） |
 | 落实 / 实施 / 应用 / 实现 | 落实：Realization；实施：Apply；应用：把 Semantic Delta 应用到 Semantic Model；实现：项目的代码与行为 | 用“实现”“落实”指 Apply 阶段 |
-| 委派 | main Agent 把工作交给 Internal Agent | 委托、受托 |
+| 委派 | Agent 把工作交给 Subagent | 委托、受托 |
 | 阶段（stage） | Change Realization 中的 Explore、Propose、Snack、Apply、Archive 及 Semantic Model Build 等推进步骤 | 用 workflow、工作流指代阶段 |
-| 工作流程（workflow） | 某个阶段内部的执行流程，如 Apply 的工作流程。整个 Change 生命周期写 Change Realization；skill 就写 skill（如 stage skill） | 工作流；用 workflow 指代阶段、skill 或 Change 生命周期（如 managed workflow skills、change workflow）。元素 identity（如 `apply-workflow`）与代码模块名不改 |
+| 工作流程（workflow） | 某个阶段内部的执行流程，如 Apply 的工作流程。整个 Change 生命周期写 Change Realization；stage skill 就写 stage skill | 工作流；用 workflow 指代阶段、skill 或 Change Realization（如 managed workflow skills、change workflow）。元素 identity（如 `apply-workflow`）与代码模块名不改 |
 | 投影（projection） | 由权威来源派生的呈现或输出，本身不作为语义来源，如 Agent 工作台投影、instructions / templates 投影、审阅投影 | — |
 | 目标 | 单用时只作普通词；概念写全称：目标语义模型、改进目标、实施目标 | 用单用的“目标”指上述概念 |
 | 模型 | 单用时指 Semantic Model（不致歧义时）；指大语言模型时写 LLM | 用单用的“模型”指 LLM |
@@ -146,7 +147,7 @@
 | 术语 | 说明 |
 |---|---|
 | Definition Framing、Definition Framing Operations | 原 Explore 中先确认结构定义的阶段及其 CLI 操作，现已移除 |
-| Change Structural Definition | 原 Definition Framing 持久化的结构目标；CLI 遇到旧格式记录时报错，要求用户显式处理 |
+| Change Structural Definition | 原 Definition Framing 生成的持久化结构目标，现已退役 |
 | Requirement、Scenario | 由 Section、Example 取代 |
 | Acceptance Case、Key Acceptance Cases | 由 Example、Key Examples 取代 |
 | Change Closure | 由 Archive 取代 |
@@ -154,21 +155,8 @@
 
 ## 与现有文本的差异
 
-本表已确定、但现有定义层级或模型尚未对齐的项。对齐工作按 [用词调研 TODO](../.xirang/docs/terminology-audit/README.md#后续-todo) 进行。
+本节只记录本次概念与术语对齐后仍未完成的现行文本整理；历史材料中的旧写法不作为待恢复的定义或兼容入口。
 
 | 本表 | 现有写法 | 位置 |
 |---|---|---|
-| Section / Example | Requirement / Scenario | `xirang-definition.md` 定义层级第 4、5 层及正文 |
-| Example（示例），可选的补充内容 | Acceptance Case；“验收场景……是验收与验证的规范依据” | 元素 `acceptance-case` 的定义与 Contract |
-| Archive | Change Closure | `xirang-definition.md` 定义层级；元素 `change-closure` |
-| operation（操作类型） | 修改语 | `xirang-definition.md` §Semantic Delta、§Semantic Delta Entry |
-| identity（标识） | 稳定身份 | `xirang-definition.md` 多处 |
-| Agent role（Agent 角色） | 工作身份、执行身份 | `xirang-definition.md` §Realization、§Agent 等 |
-| main Agent | 定义层级中的 Agent 节点；正文中的“主 Agent”无定义 | `xirang-definition.md` 定义层级 |
-| Experimenter | 未列入 Internal Agents | `xirang-definition.md` 定义层级 |
-| Change draft（Change 草案） | Change 雏形 | `xirang-definition.md` §Intent-first Path、§Explore、§Propose |
-| 已退役：Definition Framing、Change Structural Definition | 仍列在定义层级中，并有专门章节 | `xirang-definition.md` 定义层级、§Explore、§Definition Framing、§Change Structural Definition、§Deterministic Operations |
-| Decision Record（机制同名） | Decision Recording | 元素 `design-record` 的 title 及引用它的链接文本 |
-| Agent workbench（Agent 工作台） | 工作面、Agent 工作面 | `xirang-definition.md` §Project and Tooling Configuration；模型元素多处 |
-| Agent tool（Agent 工具） | AI tool | CLI 帮助与提示文本 |
-| 第 5 节用词约定 | 交付（泛指提供，约 340 处）、失守（29 处）、批准（21 处）、审阅与审查混用 | 模型元素多处，按 T10、T11 修订 |
+| 第 5 节用词约定 | 交付（泛指提供）、失守、批准，以及审阅与审查混用 | 模型元素多处，按 T10、T11 后续修订 |

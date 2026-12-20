@@ -1,12 +1,12 @@
 # CLI Reference
 
-The Xirang CLI (`xirang`) provides terminal commands for project setup, checks, status inspection, architecture browsing, and lifecycle management. These commands complement the managed workflow skills documented in [Workflow Skills And Architecture Commands](commands.md).
+The Xirang CLI (`xirang`) provides terminal commands for project setup, checks, status inspection, architecture browsing, and lifecycle management. These commands complement the managed stage skills documented in [Stage Skills And Architecture Commands](commands.md).
 
 By default, commands report requested data and necessary results on stdout, and diagnostics on stderr. A successful operation with neither is silent. Non-interactive commands omit progress and success decoration.
 
 Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_MISSING` can suggest a parent directory but never switches projects. Setup, global configuration, configuration help, completion, help and version work outside projects.
 
-**Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Workflow blockers belong to `data.blockers`, not command diagnostics.
+**Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Status blockers belong to `data.blockers`, not command diagnostics.
 
 Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` accepts `--format text` or `--format markdown`; use `--json` for JSON output.
 
@@ -21,8 +21,8 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 | **Setup** | `setup`, `update` | Set up and update Xirang in your project |
 | **Browsing** | `list`, `expected`, `show`, `arch` | Explore Changes and the Semantic Model |
 | **Checks** | `check`, `arch check` | Check Changes or the current Semantic Model |
-| **Lifecycle** | `quality`, `archive` | Assign work, inspect results and close Changes |
-| **Workflow** | `status`, `new change`, `record`, `candidate` | Inspect Change progress and create Change directories |
+| **Lifecycle** | `quality`, `archive` | Assign work, inspect results and archive Changes |
+| **Change management** | `status`, `new change`, `record`, `candidate` | Inspect Changes, Records and Candidates |
 | **Config** | `config`, `hooks`, `extensions check` | Inspect settings and guidance |
 | **Utility** | `completion` | Shell integration |
 
@@ -75,9 +75,9 @@ These options work with all commands:
 
 ### `xirang setup`
 
-Initialize Xirang in your project. Creates the folder structure and configures AI tool integrations.
+Initialize Xirang in your project. Creates the folder structure and configures Agent tool integrations.
 
-Default behavior installs the fixed managed workflow skills.
+Default behavior installs the fixed managed stage skills.
 
 ```
 xirang setup [path] [options]
@@ -93,7 +93,7 @@ xirang setup [path] [options]
 
 | Option | Description |
 |--------|-------------|
-| `--tools <list>` | Configure AI tools non-interactively. Use `all`, `none`, or comma-separated list |
+| `--tools <list>` | Configure Agent tools non-interactively. Use `all`, `none`, or comma-separated list |
 
 **Supported tool IDs (`--tools`):** `amazon-q`, `antigravity`, `auggie`, `claude`, `cline`, `codex`, `codebuddy`, `continue`, `costrict`, `crush`, `cursor`, `factory`, `gemini`, `github-copilot`, `iflow`, `kilocode`, `kiro`, `opencode`, `pi`, `qoder`, `qwen`, `roocode`, `trae`, `windsurf`
 
@@ -336,7 +336,7 @@ xirang archive alternative-design --abandon
 - Delivery writes to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. Pending goals or Required Corrections and invalid or unreadable task lists require confirmation. Before delivery, the Agent discloses incomplete artifacts, pending and skipped work, reasons and any missing full Review. The user authorizes delivery with outstanding gaps. The CLI preserves Quality as-is and does not require a Review record.
 - After a new delivery or abandonment, the CLI moves local Exchange material to `.xirang/exchange/archive/YYYY-MM-DD-<change>/` in the original checkout. A local failure produces a warning without reversing the formal archive.
 - `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports progress for Goals and Required Corrections and asks for confirmation unless `--yes` is supplied.
-- Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `data.archive` in JSON mode; new archives that move bound Records also return the filenames in text or `data.movedRecords`. The delivery workflow uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `data.alreadyArchived: true` in JSON mode or an “Already archived” notice on stderr in text mode. Apply later edits through a new Change.
+- Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `data.archive` in JSON mode; new archives that move bound Records also return the filenames in text or `data.movedRecords`. The Archive delivery behavior uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `data.alreadyArchived: true` in JSON mode or an “Already archived” notice on stderr in text mode. Apply later edits through a new Change.
 - Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Semantic Model files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
 - **Breaking:** standalone `xirang sync` and archive's `--no-sync`, `--no-validate`, and `--no-verify` are no longer accepted.
 
@@ -352,7 +352,7 @@ printf '%s' '{"reviewKind":"full","scope":"change"}' | xirang quality assign add
 
 `quality changed-files` reports `baseCommit`, `head` and `files` with repository-relative paths, status (`M`, `A`, `D`, `?`), origin and category. `quality assign` and `quality open` return `operation` (`created`, `opened` or `resumed`), `assignmentId`, assignment details, `commit`, `paths`, `checks` and `related`. `assign` reads one JSON object from stdin. Both commands require `--project-root` with the absolute path of the original checkout. `open` and `import` determine the role from the stored assignment.
 
-Use the returned assignment number (here `1`). The Reviewer reads the assignment and writes `opinion.json` at the delivery path. The main Agent imports it from the implementation checkout before changing the reviewed state.
+Use the returned assignment number (here `1`). The Reviewer Subagent reads the assignment and writes `opinion.json` at the delivery path. The Agent imports it from the implementation checkout before changing the reviewed state.
 
 ```bash
 xirang quality open add-dark-mode --project-root "$PWD" --assignment 1 --json
@@ -378,9 +378,9 @@ Add `--resume` to `quality open` only to resume an interrupted, undelivered Opti
 
 ---
 
-## Workflow Commands
+## Change Management Commands
 
-These commands support the artifact-driven Xirang workflow. They're useful for both humans checking progress and agents determining next steps.
+These commands support Change and Decision Record management. They're useful for both humans checking progress and Agents determining next steps.
 
 ### `xirang status`
 
@@ -544,13 +544,13 @@ xirang completion uninstall
 
 ## Related Documentation
 
-- [Workflow Skills](commands.md) - Managed Agent workflows
-- [Workflows](workflows.md) - Common patterns and when to use each command
+- [Stage Skills](commands.md) - Managed Agent stage entry points
+- [Stage Sequences](workflows.md) - Common stage sequences and when to use them
 - [Getting Started](getting-started.md) - First-time setup guide
 
 ### Record and Candidate results
 
-Record identity is its exact contained filename, including case. Agent edits use structured CLI operations:
+Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` format; older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
 
 ```bash
 xirang record create design.md --from payload.json --json
@@ -566,6 +566,6 @@ Binding sets ownership only: a Change can have several active Records, and each 
 
 `status example --json` lists bound Records by exact filename in `data.records`, an empty list when unbound. `--no-quality` leaves this list available. `--no-records` skips the list. `record status` reports `drift`, `blocking` and `changed`. Changes to explicit objects, their direct parents and Kinds, or directly connected Relationships and their Kinds can block validation. `changed.reached` summarizes indirect changes; add `--reached` to inspect them. Use `record check <filename> --structure` to include a structural comparison even when the check fails. Every Archive mode moves active bound Records unchanged.
 
-`xirang check example --json` compares every confirmed structure field in every bound Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
+`xirang check example --json` compares every confirmed structure field in every bound Decision Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 
-For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --comparison --json` for comparison and inventory, or `candidate status --inventory --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.
+For Build, review the Candidate against the latest Decision Record bound to that Build. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --comparison --json` for comparison and inventory, or `candidate status --inventory --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Decision Record was removed.

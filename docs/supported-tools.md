@@ -1,10 +1,10 @@
 # Supported Tools
 
-Xirang works with many AI coding assistants. When you run `xirang setup`, Xirang configures selected tools with the fixed managed workflow surface.
+Xirang supports many Agent tools. When you run `xirang setup`, Xirang configures selected tools with the fixed set of managed stage skills.
 
 ## How It Works
 
-For each selected tool, Xirang installs managed skills under the tool's `skills/` directory. Setup and update do not generate workflow command files. Updates can retire explicitly listed legacy files with evidence of Xirang ownership; user files are preserved.
+For each selected tool, Xirang installs managed skills under the tool's `skills/` directory. Setup and update do not generate stage command files. Updates can retire explicitly listed legacy files with evidence of Xirang ownership; user files are preserved.
 
 ## Tool Directory Reference
 
@@ -55,9 +55,9 @@ xirang setup --tools none
 
 **Available tool IDs (`--tools`):** `amazon-q`, `antigravity`, `auggie`, `claude`, `cline`, `codex`, `codebuddy`, `continue`, `costrict`, `crush`, `cursor`, `factory`, `gemini`, `github-copilot`, `iflow`, `kilocode`, `kiro`, `opencode`, `pi`, `qoder`, `qwen`, `roocode`, `trae`, `windsurf`
 
-## Managed Workflow Skills
+## Managed Stage Skills
 
-Xirang installs the fixed managed workflow skills:
+Xirang installs the fixed managed stage skills:
 - `xirang-propose`
 - `xirang-explore`
 - `xirang-apply-change`
@@ -71,10 +71,10 @@ It also installs the shared `xirang-common` skill, which provides the common fou
 
 You can request a stage in natural language, for example, “Use `xirang-archive-change` to deliver my change.” If you prefer the native shortcut, use `$xirang-archive-change` in Codex, `/xirang-archive-change` in Claude Code, or `/skill:xirang-archive-change` in Pi. These shortcuts address installed skills, not separate command files. In OpenCode or other tools without a documented shortcut, use the skill name in your request.
 
-See [Workflow Skills](commands.md) for workflow behavior and [CLI](cli.md) for `setup`/`update` options.
+See [Stage Skills](commands.md) for stage behavior and [CLI](cli.md) for `setup`/`update` options.
 
 ## Related
 
 - [CLI Reference](cli.md) — Terminal commands
-- [Workflow Skills](commands.md) — Managed Agent workflows
+- [Stage Skills](commands.md) — Managed Agent stage entry points
 - [Getting Started](getting-started.md) — First-time setup

@@ -95,4 +95,4 @@ xirang hooks --read proposal.before
 ## Related Documentation
 
 - [Customization Guide](./customization.md) - Project configuration options
-- [Workflows Guide](./workflows.md) - Full workflow documentation
+- [Stage Sequences Guide](./workflows.md) - Stage sequences and common Change paths
