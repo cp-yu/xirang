@@ -71,9 +71,9 @@ definition: Change Sync 是交付归档内部将三分区 Semantic Delta 应用�
 
 交付 SHALL 与预览按同一 Markdown 边界识别操作、正文和示例。映射后仅按 current Semantic Model 规则检查新增或修改 Section 的完整目标正文；保留原始 Markdown 而非校验提取的文字。交付后回读的 Section 与案例同预览一致。
 
-已初始化且 current Semantic Model 没有语义内容时，交付 SHALL 以空实体集为基准，对整个 Delta 的应用结果执行完整模型校验。写入前复查基准内容与受管路径安全；只新增安全的空分区目录不使基准过期。通过门禁后按实际目标单元写入，不为保留目录生成 `.gitkeep`；预览和失败的准备不创建正式目录。
+已初始化且 current Semantic Model 没有语义内容时，交付 SHALL 以空实体集为基准，对整个 Delta 的应用结果执行完整模型校验。写入前复查基准内容与受管路径安全；只新增安全的空分区目录不使基准过期。通过门禁后按实际目标单元写入，不为保留目录生成 `.gitkeep`；预览和失败的准备不创建 Semantic Model 目录。
 
-重写已有 Element Declaration 或 Element Kind 所在单元时，SHALL 按实体类型与 identity 从正式基准带回已有未知顶层键及值，包含只改 Section 的宿主。Delta 的未知字段不覆盖、删除或添加用户元数据，也不随新增对象写入。语义比较排除这些键，但写前复核仍保护并发修改的原文件。
+重写已有 Element Declaration 或 Element Kind 所在单元时，SHALL 按实体类型与 identity 从当前 Semantic Model 带回已有未知顶层键及值，包含只改 Section 的宿主。Delta 的未知字段不覆盖、删除或添加用户元数据，也不随新增对象写入。语义比较排除这些键，但写前复核仍保护并发修改的原文件。
 
 ### Section: Edge Cases and Exception Handling
 

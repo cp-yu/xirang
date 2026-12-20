@@ -1,8 +1,9 @@
 ## Goals
 
-- [x] G1: 删除 Semantic Browser、`arch export` 与 vendored LikeC4
+- [ ] G1: 删除 Semantic Browser、`arch export` 与 vendored LikeC4
   - Proposal: 删除 Semantic Browser 及其附属能力
   - Design: 1. 删除 Semantic Browser、`arch export` 与 vendored LikeC4
+  - Contract: `agent` / Section "按用户意图修改项目配置"
   - Contract: `arch-export` / Section "arch export 命令 SHALL 导出架构图"
   - Contract: `arch-plan-remove` / Section "Key Examples"
   - Contract: `authoring-conventions` / Section "Change Review 使用统一 Diff IR"
@@ -15,19 +16,22 @@
   - Contract: `expected-command` / Section "Key Examples"
   - Contract: `interaction-surfaces` / Section "保持呈现方法非独占"
   - Contract: `interaction-surfaces` / Section "由 CLI、Web 与 Neovim 组成"
+  - Contract: `internal-agents` / Section "不替代确定性查询"
   - Contract: `metamodel` / Section "使用规范 Kind 字段"
+  - Contract: `project-tooling-configuration` / Section "Business Logic"
   - Contract: `semantic-browser` / Section "三维正交组合呈现状态"
   - Contract: `semantic-model` / Section "不回写生成期结构"
   - Contract: `semantic-model` / Section "不以 LikeC4 持久化语义"
   - Contract: `semantic-model` / Section "整体生成 LikeC4 缓存"
   - Contract: `text-diff-presentation` / Section "Scope and Non-goals"
+  - Contract: `validation-commands` / Section "Scope and Non-goals"
   - Contract: `web` / Section "启动边界：项目根发现与无项目失败"
   - Contract: `xirang-contract-delivery` / Section "Contract 异步加载状态"
   - Contract: `xirang-diff-overlay` / Section "Scope and Non-goals"
   - Contract: `xirang-projection-service` / Section "保持 LikeC4 投影有效"
   - Verify: 对照 Acceptance Criteria 1：确认 `likec4/` 与相关构建、打包、CI、测试、技能已删除，`xirang view` 与 `xirang arch export` 不再可用且不出现在补全中，`arch` 元素查找仍正常；构建、全量测试、lint 与安装包测试在没有 likec4 时通过。
 
-- [x] G2: Semantic Model 移除 Views 与 Kind 呈现字段，已有内容被忽略
+- [ ] G2: Semantic Model 移除 Views 与 Kind 呈现字段，已有内容被忽略
   - Proposal: 删除 Semantic Browser 及其附属能力
   - Design: 2. Semantic Model 移除 Views 与 Kind 呈现字段
   - Contract: `arch-outline` / Section "Scope and Non-goals"
@@ -97,7 +101,7 @@
   - Contract: `zoom-level-presentation` / Section "Scope and Non-goals"
   - Verify: 对照 Acceptance Criteria 2：确认 `authored-view` 与 Kind 呈现字段已不被解析、校验、比较或输出；含 `views/` 与 `nodePresentation` / `presentation` 的项目校验通过、无相关诊断且文件保持原样；新写的 `promotion.yaml` 不含 `previous.views`。
 
-- [x] G3: 错误码按“领域 + 对象 + 状况”改名
+- [ ] G3: 错误码按“领域 + 对象 + 状况”改名
   - Proposal: 错误码按约定统一
   - Design: 3. 错误码按约定统一
   - Contract: `agent-prompt-guidance` / Section "Key Examples"
@@ -124,7 +128,7 @@
   - Contract: `workspace-commands` / Section "Key Examples"
   - Verify: 对照 Acceptance Criteria 3 与 5：注册表与产生、匹配诊断的代码只使用 `error-code-mapping` 中的新码，合并与拆分的码按实际用途产生；`yaml` 库透传的码不变；`docs/cli-conventions.md` 含状况词表。
 
-- [x] G4: 模型三态改名并替换 “Formal” 概念名
+- [ ] G4: 模型三态改名并替换 “Formal” 概念名
   - Proposal: 模型三态改名（T5）
   - Design: 4. 模型三态改名与 “Formal” 概念名
   - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
@@ -143,6 +147,7 @@
   - Contract: `arch-validate` / Section "Scope and Non-goals"
   - Contract: `artifact-graph` / Section "State Detection"
   - Contract: `candidate-commands` / Section "Scope and Non-goals"
+  - Contract: `candidate-commands` / Section "Edge Cases and Exception Handling"
   - Contract: `change-archive` / Section "Edge Cases and Exception Handling"
   - Contract: `change-archive` / Section "Key Examples"
   - Contract: `change-closure` / Section "交付与失败边界"
@@ -165,6 +170,7 @@
   - Contract: `deterministic-operations` / Section "原子提升 Candidate"
   - Contract: `deterministic-operations` / Section "在 Sync 前完整验证"
   - Contract: `deterministic-operations` / Section "Sync 失败完整回滚"
+  - Contract: `deterministic-operations` / Section "序列化是 IR 的确定性函数"
   - Contract: `deterministic-operations` / Section "Comparison 不参与 Review Digest"
   - Contract: `deterministic-operations` / Section "使用 Verb-first CLI 与 Element Contract 术语"
   - Contract: `deterministic-operations` / Section "返回记录校验与上下文变化"
@@ -183,7 +189,6 @@
   - Contract: `post-propose-validation` / Section "收尾确定性校验门禁"
   - Contract: `project-build-role` / Section "呈现 Candidate 并请求确认"
   - Contract: `project-build-role` / Section "审查已恢复内容不复活退役语义"
-  - Contract: `project-tooling-configuration` / Section "Business Logic"
   - Contract: `project-tooling-configuration` / Section "Key Examples"
   - Contract: `project.root` / Section "独立产品与持久工作区"
   - Contract: `project.root` / Section "证据门禁的源提升"
@@ -212,14 +217,13 @@
   - Contract: `task-decomposition` / Section "任务执行失败处理"
   - Contract: `tasks-document` / Section "任务粒度对齐规范容器"
   - Contract: `tasks-document` / Section "Key Examples"
-  - Contract: `validation-commands` / Section "Scope and Non-goals"
   - Contract: `validation-commands` / Section "选择、输出与预览"
   - Contract: `workspace-init-update` / Section "Business Logic"
   - Contract: `workspace-init-update` / Section "Key Examples"
   - Contract: `workspace-init` / Section "Scope and Non-goals"
   - Verify: 对照 Acceptance Criteria 3：JSON 输出使用 `current`、`current-only`、`current-model-invalid` 与 `semanticModelFingerprint`；内部名称、CLI 文本、写作指导与项目文档中不再以 Formal 指代当前 Semantic Model。
 
-- [x] G5: 诊断结构与 CLI 文案按约定统一
+- [ ] G5: 诊断结构与 CLI 文案按约定统一
   - Proposal: 诊断与文案
   - Design: 6. 诊断与文案
   - Contract: `authoring-conventions` / Section "Header-Based Section Identification"
@@ -233,12 +237,12 @@
   - Contract: `validation-commands` / Section "任务目标校验"
   - Verify: 对照 Acceptance Criteria 3 与 5：内部诊断只使用小写 `level` 与 `suggestion`，输出层不再转换 `severity`、`fix` 或大写级别；hooks 内部字段与对外键同名；帮助、消息与诊断全部为英文并符合 `docs/cli-conventions.md`；命令名与选项名保持不变。
 
-- [x] G6: 持久化取值改名
+- [ ] G6: 持久化取值改名
   - Proposal: 持久化格式
   - Design: 5. 持久化格式
   - Verify: 对照 Acceptance Criteria 4：记录不执行 Opt 后 `.quality.json` 写入 `not-performed`，含 `not_performed` 的记录读取失败；新写的 `promotion.yaml` 使用 `previousSemanticModelFingerprint`。
 
-- [x] G7: 写作指导、项目文档、技能与 changeset 同步
+- [ ] G7: 写作指导、项目文档、技能与 changeset 同步
   - Proposal: 删除 Semantic Browser 及其附属能力
   - Proposal: 错误码按约定统一
   - Proposal: 模型三态改名（T5）

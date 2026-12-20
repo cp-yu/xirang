@@ -1,17 +1,18 @@
 ---
+operation: MODIFIED
 entity: element-declaration
 identity: validation-commands
 kind: capability-specification
 parent: deterministic-operations
 title: Check Command
-definition: Check Command 是顶层 check 的确定性校验能力。它支持活动 Change 与正式 Element Contracts 的单项、批量和类型选择。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，按显式请求呈现编译器的差异预览，不修改来源或生成持久审阅制品。
+definition: Check Command 是顶层 check 的确定性校验能力。它支持活动 Change 与当前 Semantic Model 中的 Element Contracts 的单项、批量和类型选择。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，按显式请求呈现编译器的差异预览，不修改来源或生成持久审阅制品。
 ---
 
 ## MODIFIED Sections
 
 ### Section: Scope and Non-goals
 
-顶层 `check` SHALL 只校验活动 Change 或 当前 Semantic Model 中的 Element Contract，支持单项、批量、按类型过滤和显式预览。校验成功或失败均不写 current Semantic Model、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义，不改变 Web 渲染。
+顶层 `check` SHALL 只校验活动 Change 或 当前 Semantic Model 中的 Element Contract，支持单项、批量、按类型过滤和显式预览。校验成功或失败均不写 current Semantic Model、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义。
 
 ### Section: Business Logic
 
@@ -21,7 +22,7 @@ Section 输入只接受 ADDED、MODIFIED、REMOVED；按宿主与 trim 后区分
 
 current Semantic Model、Delta、预览、校验与交付 SHALL 按同一 Markdown 边界区分操作、Section 和字面示例；结构标记须出现在可承载该结构的位置。Section 正文不能完全为空：去掉 HTML 注释后只剩空白的 Section 报 `SECTION_EMPTY`；段落、列表、表格、代码围栏、非注释的原始 HTML 块与小标题都算内容，不按规范关键词判定。LF、CRLF、CR 不改变判断。Markdown 认出的 HTML 块整体保留，不解释标签，也不跨节点追踪 script、template 或注释状态。校验不改变 current Semantic Model 或归档中的 Markdown 原文。
 
-单项、批量及预览中的 Change 校验 SHALL 对同一份成功编译的 Expected Semantic Model 逐份核对本 Change 绑定记录的 `structure`。按 identity 定位 Element、Kind 或有向 Relationship。已声明存在的对象必须存在，只比较明确指定的字段，显式 `parent: null` 也须相符，`removed: true` 要求对象不存在。未提及对象和未指定字段不受记录约束。无绑定时跳过此项。记录不参与合成目标，正式 Contract 单独校验不读取 Change 记录。
+单项、批量及预览中的 Change 校验 SHALL 对同一份成功编译的 Expected Semantic Model 逐份核对本 Change 绑定记录的 `structure`。按 identity 定位 Element、Kind 或有向 Relationship。已声明存在的对象必须存在，只比较明确指定的字段，显式 `parent: null` 也须相符，`removed: true` 要求对象不存在。未提及对象和未指定字段不受记录约束。无绑定时跳过此项。记录不参与合成目标，当前 Semantic Model 中的 Contract 单独校验不读取 Change 记录。
 
 Section 的划分以可独立演进的机制为依据。单项与批量校验 SHALL 不因正文长度产生拆分建议或任何诊断；结构和正文规则仍独立适用。
 
@@ -152,7 +153,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 current Semantic Model 中有
 
 用户取消配置导出，新增的「配置导出」Section 随修订撤掉。G2 为 `[-]`，保留原引用、Verify 与 Skip，仍合法。跳过的 R1 保留同一引用也合法。引用的 identity 语法非法，或 G2 缺少全部引用、Verify 或必要的原因，分别报错。改为待办或已完成并去掉 Skip，仍引用不存在的 Section，报引用错误。
 
-若另一项仍需交付的 S2 只被已跳过的 G2 引用，报告 S2 的覆盖警告；已移除且有正式 Contract 的 B 也仅被跳过目标引用时，仍对 B 报一次警告。另有未跳过的目标提供相应引用后，警告消失。
+若另一项仍需交付的 S2 只被已跳过的 G2 引用，报告 S2 的覆盖警告；已移除且在当前 Semantic Model 中有 Contract 的 B 也仅被跳过目标引用时，仍对 B 报一次警告。另有未跳过的目标提供相应引用后，警告消失。
 
 #### 微调与任务引用
 

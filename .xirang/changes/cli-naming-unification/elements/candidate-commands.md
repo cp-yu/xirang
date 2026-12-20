@@ -34,6 +34,10 @@ Promotion 在替换 current Semantic Model 前 SHALL 创建不可变 `.xirang/hi
 
 完成写入后验证 current Semantic Model 与目标完整一致，不保留目标外的旧单元；通过后才删除活动 Candidate，交付 historyPath 和适用的来源清理状态。历史保留至用户删除。
 
+### Section: Edge Cases and Exception Handling
+
+已有活动 Candidate 时 SHALL 拒绝覆盖，状态提供继续或显式重启依据。校验不自动格式化、排序或重写；违反规范表示时报告来源、可靠位置、规则和期望表示。无效输入非零退出。提升重验失败或摘要不符均在正式写入前拒绝，同时可知的缺损和摘要不符均报告。备份失败不替换；暂存、替换或写后校验失败恢复原模型，保留活动 Candidate，清理不完整事务和历史。不使用历史替代当前 Semantic Model。
+
 ### Section: Key Examples
 
 以下场景 SHALL 按实际输入、操作与可观察结果验收。

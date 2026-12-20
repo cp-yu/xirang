@@ -98,7 +98,7 @@ Delta 由脚本生成：先按逐元素的精确编辑删除 Browser、Views、`
 
 1. **Browser 与 LikeC4 已删除**：仓库中没有 `likec4/`；`pnpm build`、`pnpm test`、`pnpm lint` 与 `scripts/test-packed-install.mjs` 在没有 likec4 的情况下通过；`xirang view`、`xirang arch export` 不再是可用命令，补全中也不出现。
 2. **Views 与呈现字段被忽略**：含 `.xirang/model/views/` 与 Kind `nodePresentation` / `presentation` 的项目，`check --all`、`arch check` 通过且没有相关诊断，这些文件和字段保持原样；新写的 `promotion.yaml` 不含 `previous.views`。
-3. **旧名称不再出现**：在 `src/`、`guidance/`、`docs/`、`test/`、`scripts/`、生成副本与 README 中检索，找不到 `error-code-mapping` 中的旧错误码、诊断级别 `'ERROR'` / `'WARNING'`、取值 `formal`、`formal-only`、`formal-model-invalid`、字段 `formalFingerprint` / `previousFormalFingerprint`、`not_performed`，以及作为概念名使用的 “Formal”（术语表“不推荐写法”一栏除外）。
+3. **旧名称不再出现**：在 `src/`、`guidance/`、`docs/`、`test/`、`scripts/`、生成副本与 README 中检索，找不到 `error-code-mapping` 中的旧错误码、诊断级别 `'ERROR'` / `'WARNING'`、取值 `formal`、`formal-only`、`formal-model-invalid`、字段 `formalFingerprint` / `previousFormalFingerprint`、`not_performed`，以及作为概念名使用的 “Formal”（术语表“不推荐写法”一栏除外）。如实记录历史的材料（`docs/reflection/`、旧版样本 fixture）和验证旧值被拒绝的测试不在检索范围内（Apply 时补充）。
 4. **持久化取值**：记录不执行 Opt 后 `.quality.json` 写入 `not-performed`；含 `not_performed` 的旧记录读取失败（不做兼容），changeset 写明手动迁移方法。
 5. **文案**：CLI 帮助、消息与诊断全部为英文并符合 `docs/cli-conventions.md`；`docs/cli-conventions.md` 含状况词表。
 6. **模型与工作面**：`node bin/xirang.js check --change cli-naming-unification` 通过；归档后 `check --all` 除 `test-change-derived-view` 这一已知失败外全部通过；`node bin/xirang.js update --force` 后没有生成差异。
