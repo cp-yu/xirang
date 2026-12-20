@@ -56,7 +56,7 @@ Then use the managed stage skills installed for your Agent tool:
 | `xirang-propose` | Create a complete change proposal and semantic deltas |
 | `xirang-apply-change` | Implement improvements and assess requirements and intended outcomes with evidence |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
-| `xirang-build` | Build or rebuild Architecture and Specs as one reviewed Candidate |
+| `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
 | `xirang-snack` | Reconcile already-written code into Xirang artifacts |
 
 Tool-specific invocation syntax is documented in [Supported Tools](docs/supported-tools.md).
@@ -73,7 +73,7 @@ xirang arch query <element-id> --contract --json
 xirang arch check
 ```
 
-There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary architecture preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
+There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary Semantic Model preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
 
 ## Change Realization
 

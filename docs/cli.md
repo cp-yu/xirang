@@ -1,6 +1,6 @@
 # CLI Reference
 
-The Xirang CLI (`xirang`) provides terminal commands for project setup, checks, status inspection, architecture browsing, and lifecycle management. These commands complement the managed stage skills documented in [Stage Skills And Architecture Commands](commands.md).
+The Xirang CLI (`xirang`) provides terminal commands for project setup, checks, status inspection, Semantic Model browsing, and lifecycle management. These commands complement the managed stage skills documented in [Stage Skills and Semantic Model Commands](commands.md).
 
 By default, commands report requested data and necessary results on stdout, and diagnostics on stderr. A successful operation with neither is silent. Non-interactive commands omit progress and success decoration.
 

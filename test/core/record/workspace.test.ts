@@ -126,8 +126,8 @@ describe('record workspace', () => {
     await expect(listBoundRecords(root, 'example')).rejects.toMatchObject(expected);
     await expect(showRecord(root, identity)).rejects.toMatchObject(expected);
     const templates: string[] = [];
-    await listBoundRecords(root, 'example', (_, filename, repair) => {
-      templates.push(`${filename}:${path.basename(repair!.templatePath)}`);
+    await listBoundRecords(root, 'example', ({ scope, repair }) => {
+      templates.push(`${scope.ref}:${path.basename(repair!.templatePath)}`);
     });
     expect(templates).toEqual([`${identity}:record.md`]);
     await fs.writeFile(created.absolutePath, raw.replace('change: [', 'change: example').replace('decision: accepted', 'decision: ['));

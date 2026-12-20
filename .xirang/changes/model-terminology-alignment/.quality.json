@@ -6,6 +6,121 @@
   },
   "schemaVersion": 8,
   "changeId": "model-terminology-alignment",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "model-terminology-alignment",
+        "changeInstanceId": "eb9e9357-74f2-40a4-afc5-5266e5e61efa",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "3185cfdb85e7eb480fb5edad69c9dbf44be46b20",
+          "branchName": "model-terminology-alignment",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/full3.log",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "Linux full local test run with Fish 3.7.0 on PATH."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/build3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "pnpm build"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/lint3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "pnpm lint"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/nvim3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "pnpm test:nvim"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/wb3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "Repeated agent-workbench selection."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/probe3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "Temporary installed CLI, tools, Candidate and archive checks; see adjacent probe.py."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/mat3",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "In-memory complete target and round-trip; see adjacent mat.mjs."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/records-result",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "Checks at the active format switch, same current tree; compare the old bytes from 3185cfdb8 or 505bee60c for the newly bound file. Adjacent before-sha256 contains all seven original digests."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-0b410f50b/command-audit",
+              "commit": "0b410f50bca056ba19b44c3006f376a2ac380014",
+              "description": "Main checkout includes ignored raw research. A fresh checkout will have fewer historical hits."
+            }
+          ],
+          "gaps": [
+            "Linux only: no native macOS or Windows run. Two Windows-only archive cases skipped. No CI. Installation paths with spaces exercised on Linux."
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "统一概念与用词的来源",
+            "completeness": "两份根目录历史文档均已删除；`AGENTS.md:5–19` 和 `docs/xirang-integration.md:1–31` 分别引向模型及术语表，未另立规范。`README.md:59` 的现行入门表仍将 `xirang-build` 的产物描述为 “Architecture and Specs”，与 `README.md:12,17–27` 所述的单一 Semantic Model 不一致。术语表的差异清单（`docs/glossary.md:158–164`）只列 T10/T11 通用措辞，没有反映这一模型称谓遗漏。",
+            "correctness": "对照旧文，三分区、以标识引用、Delta 按 Entry 携带完整目标、同步与放弃的分工仍有现行表达；旧 Requirement/Scenario 语法及 Definition Framing 未恢复。完整目标中 `section`／“正文载体与表达边界”仍允许自由正文和普通示例；`semantic-delta-entry`／“统一操作类型”保留原三个 operation；`intent-first-path`／“先由 Explore 形成 Change 草案”保留 Design Summary 和设计足够时直进 Propose 两条路径。README 的 Build 表述不是历史例子或工具标识，和设计 §1、验收 1、3、8 及 `semantic-model-build` 的 Candidate 产物定义不一致。",
+            "coherence": "`project.root`／“保持稳定成功标准”和“CLI 与运行时 Agent 的分工”仍以模型为语义依据，`docs/glossary.md:5–13` 只维护用词，来源分工清楚。README 遗留的复数制品名使读者在同一个入口看到两种概念框架，和术语表第 1 节对 Semantic Model 的用法冲突。",
+            "risk": "主要影响第一次阅读 README 并准备运行 Build 的用户，可能以为应维护独立 Specs；未发现产品因此读取旧入口或旧语法。",
+            "evidence": "`git diff --name-status 3185cfdb8 HEAD -- xirang-definition.md xirang-contract.md` 两项均为 D；在 README、AGENTS、src、guidance、scripts、definitions、.pi、.xirang/references 和 docs（排除 reflection）对两份文件名的 `git grep` 无命中。独立运行命令引用审计为 0 个现行过期命令；该脚本只匹配命令（`scripts/audit-active-command-references.mjs:19–30`），不能发现 README 的术语遗漏。`git diff --name-only 3185cfdb8 HEAD -- .xirang/history .xirang/changes/archive .xirang/docs docs/reflection` 为空。",
+            "recommendation": "修正 README 的 Build 产物描述，复核术语表剩余差异清单；继续保留历史材料和退役说明。"
+          },
+          {
+            "target": "按职责命名模型对象",
+            "completeness": "六个 Element 的新旧标识、能力 Kind、40 个实例、7 个子节点父标识和 17 条受影响关系均与设计 §2、验收 2 对应。当前模型未被提前写入，历史未改写。",
+            "correctness": "独立编译完整目标，得到 128 个 Element、64 条 Relationship；把原关系两端按设计逐个映射所得集合与目标完全一致，目标无旧对象别名，65 个 Element 正文链接均解析。`capability` 明确保留 `contract: required` 及职责、机制、异常和结果（目标 `metamodel/capability.md:2–10`），未将项目 Kind 写成框架全局限制。目标 `archive`／“归档模式与授权”“交付与失败边界”与 `change-archive`／“Business Logic”“Edge Cases and Exception Handling”分别表达阶段和 CLI：交付验证并应用 Delta，放弃不应用；路由头有误仍警告并保留原记录。生产归档流程未改，`src/core/archive.ts:255–295` 仍只从共享路由读取取得移动清单。",
+            "coherence": "目标把归档阶段、CLI 能力与 Agent 角色分开，没有把角色重新判定目标、独立评价或 Git 后续操作移入归档命令；目标 `archive-role` 的“通过 CLI 编排 Archive”“不替代 CLI 原子转换”仍清楚。能力实例责任仅随命名或引用对齐，未发现变成另一种规格格式。",
+            "risk": "旧标识查询失败是获准的不兼容变更；已有历史资料继续按当时标识使用。没有发现作用于其他项目 Metamodel 的兼容变动。",
+            "evidence": "独立执行 `expected --all`、`check model-terminology-alignment --json` 及 Exchange 里审阅过的只读 `mat.mjs`；目标无诊断、序列化往返验证通过、四项 Change 检查均为 ok。对提交证据中的 `test/core/archive.test.ts:81–104,210–225` 及包内 CLI 探针，核对了两种归档模式对原始字节、有误路由和工作区的断言。",
+            "recommendation": "保留该结构变更，按现有用户授权门禁到 Archive 再应用。"
+          },
+          {
+            "target": "明确委派双方",
+            "completeness": "已保留 `agents` 和 `agent`，在 `subagents` 下提供三个角色及共同约束；公共片段、受管角色、常用阶段、hook、CLI 和测试组完成主要对齐。目标 `agent-workbench-projection` 的责任归属仍有一处未随 Agent 专名收窄而澄清。",
+            "correctness": "`guidance/fragments.md:7–8` 与三个提交的 Pi 角色文件匹配，专有角色入口各读自身 hook；Reviewer 仅审查和交回原件，Optimizer 保留其独立验证和提交边界，Experimenter 保留实验而不采纳设计的边界（`.pi/agents/xirang-reviewer.md:11–23,77,132–134`；`.pi/agents/xirang-optimizer.md:12–22,76,92`；`.pi/agents/xirang-experimenter.md:12–18,30–31`）。Build 仍使用通用只读 Subagent，不要求具名制品（`guidance/references/build/review.md:13–44`）。未发现运行中权限扩大。",
+            "coherence": "设计 §3、验收 7 和目标 `participants`／“由用户与 Agents 组成”、`subagents`／“按角色限定操作能力”要求按角色分别归责。目标 `agent-workbench-projection`／“Scope and Non-goals”（对应 Delta `elements/agent-workbench-projection.md:8,13–15`）仍写“具体角色执行、用户设计判断和项目实现由对应 Agent 承担”。若按原来的泛称理解，只是在说这些职责不属于工作台，但术语表现已禁止用 Agent 泛指；若按本 Change 的专名理解，则把 Subagent 的角色执行也归给委派方，且可能把用户的设计裁决归给 Agent。该 Element 的 Definition 已写“由相应参与者承担”，与 Contract 此处不一致。",
+            "risk": "受管制品未复现错误授权，但归档后这段 Contract 会成为编写、恢复及复核工作指导的依据；按专名直读可能让 Agent 代行应独立执行的工作。",
+            "evidence": "独立以已构建代码重新生成三份 Pi 角色，在内存中与 HEAD 字节逐一比较；核对四种格式使用共享片段、固定登记与已登记的 Linux 安装及重复刷新证据（12 份角色制品、保留用户文件和自选模型）。`scripts/test-suite.mjs:57–69,99–114` 的成员与基线一致，仅更名组名和同一测试文件；独立核对 144 个测试文件各分组一次。未对提示词措辞另设测试。",
+            "recommendation": "技术投影可保留；在目标模型中把该非目标边界改为由用户、Agent 或 Subagent 按各自分工承担，避免将具体角色执行归给委派方。"
+          },
+          {
+            "target": "统一 Decision Record 格式与诊断",
+            "completeness": "现行 `entity: decision-record` 已贯穿创建、渲染、正文和文件头读入、模板及 Candidate。七份活动记录已切换；已归档内容和基准未改写。主要入口能按实际出错对象返回现行模板；`status --json` 对坏路由头仍丢失结构化来源和行。",
+            "correctness": "`src/core/record/document.ts:162–174,196–217,240–271,308–322,349–362` 与 `src/core/record/workspace.ts:280–320` 共用现行 discriminator；`src/commands/record.ts:48–59,259–265` 不把旧完整文件归为补丁错误，缺失补丁目标或未知结构引用仍无模板。`src/core/candidate/validator.ts:306–322,392–440` 在来源格式失败时保留模板且不给可提升的审阅摘要。实际偏差：用同一有效 UTF-8 的旧 `entity` 路由头，`record show` 报 `RECORD_METADATA_INVALID`，JSON 能定位第 2 行；`check` 亦有结构化文件和行，且 records 失败；`status --json` 将其报成 `RECORD_ENCODING_INVALID`、`scope:{kind:'command',ref:'status'}`。真实 UTF-8 损坏在第 3 行时，status 同样只在 message 保留路径和行，调用边界、模板和原件仍正确。原因是 `src/core/record/workspace.ts:215–242` 在无回调分支只传 message 与 repair，丢掉原诊断对象和 line，`src/commands/artifact-workflow.ts:142–159` 让它进入 `src/cli/index.ts:337–345` 的命令级兜底；`src/utils/output.ts:99–112` 因无文件信息改用 command scope。`quality baseline` 静态可见复用同一无回调分支（`src/core/quality/baseline.ts:66–80`，`src/commands/quality.ts:37–47`），未执行写命令。",
+            "coherence": "设计 §4 要求错误可定位时保留来源、字段和位置；目标 `cli`／“按现行格式诊断制品”明确列出状态及前置读取并要求“同等交付”，“统一结果与诊断通道”规定用 `scope` 定位对象和可靠位置。若仅把要求读为人能找到模板和行，status 文本及 JSON 的 message 足够；按同时适用的结构化诊断条款，调用方不应拆解 message 才能得到已知定位，当前输出不符合。该包装机制基线已有，不是本次新增回归，但未满足本次跨入口的适用承诺。现有通用受控修复与旧类型兼容读取、自动转换是两件事；未发现后两者。",
+            "risk": "损坏一份活动记录即可影响默认状态查询，即使该记录不是所查询 Change 的已知绑定；程序消费者无法从结构作用域可靠打开对应文件及行，并可能把旧类型误分为编码问题。核心记录保真、失败边界和模板未失效。Windows 驱动器加空格及 macOS 未获原生执行证据；`src/core/artifact-repair.ts:31–36` 使用 `fileURLToPath(new URL(..., import.meta.url))`，已有 Linux 含空格安装路径证据。",
+            "evidence": "复现原件和输出见本 Exchange 的 `reviewer-routing-probe.log` 与 `reviewer-obsolete-routing-probe.log`；`test/commands/artifact-workflow.test.ts:220–274` 的正常状态与记录列表、`test/commands/validate.test.ts:540–557` 的旧类型校验均可通过而 status 的诊断位置仍缺失。独立以 505bee60c 的七个对象核对登记的切换前摘要，再比较 HEAD 字节，严格只有 frontmatter 中 entity 值变化；本检出 `record list` 和七份 `record status` 与登记结果一致：五份相关、一份非相关、一份无差异，无活动 Candidate。未把前后结果一致视为独立旁证足以重建每条当时的 repair 调用；受控写路径及原件/并发核对由提交实现和记录修复测试支持。",
+            "recommendation": "修补路由失败传递以保留实际错误事实和可用的结构化文件、行、字段及模板，不改变 status/check/archive 的失败或警告边界；以同一旧类型及真实坏编码输入对照状态、校验两入口，增加最小的 JSON 定位回归断言。补充原生平台证据或明确保留未验证范围。"
+          }
+        ],
+        "overall": {
+          "conclusion": "在提交 0b410f50b，改名、目标模型闭包、活动记录保真及实际工作台已组成一条可用路径；本次 Change 的项目校验四项通过，受审提交登记的 Linux 证据显示 Build、Lint、2,718 个全量测试通过（另跳过 2 个 Windows 用例）、Neovim 检查及重复刷新通过。十项实施目标已勾选、没有 Required Corrections，Review Context 未引用以前的意见。独立审查仍确认一项跨入口的结构化诊断未达标、两处现行语义/文档未对齐；套件绿色不能排除这些问题。没有发现原件丢失、审批绕过、归档权限变化或历史改写。",
+          "recommendation": "暂不判定完整达标。修正路由诊断传递、工作台 Contract 中的分工表述和 README 的 Build 产物称谓，再按实际影响复核；保留 Linux 之外尚无原生运行证据的说明，并将正式归档留待用户授权。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

@@ -27,15 +27,25 @@ describe('quality public CLI', () => {
   });
   afterEach(() => removeTempDir(root));
 
-  it('preserves controlled Record repair guidance at baseline', async () => {
+  it.each([
+    ['RECORD_METADATA_INVALID', Buffer.from('---\nentity: confirmed-design-record\n---\n'), 2],
+    ['RECORD_ENCODING_INVALID', Buffer.from('---\n# header\n# \xff\n---\n', 'latin1'), 3],
+  ] as const)('preserves %s and its source when discovering bound Records', async (code, bytes, line) => {
     const folder = path.join(root, '.xirang', 'records');
     await fs.mkdir(folder);
-    await fs.writeFile(path.join(folder, 'bad.md'), 'Not a Decision Record');
-    const result = await cli('baseline', 'c1');
-    expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics[0].repair).toMatchObject({
-      templatePath: expect.stringContaining('record.md'),
-    });
+    const source = path.join(folder, 'bad.md');
+    await fs.writeFile(source, bytes);
+    for (const command of [['status', 'c1'], ['quality', 'baseline', 'c1']]) {
+      const result = await runCLI([...command, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const [issue] = JSON.parse(result.stdout).diagnostics;
+      expect(issue).toMatchObject({
+        code, level: 'error', scope: { kind: 'record', ref: 'bad.md', file: path.posix.join('.xirang', 'records', 'bad.md'), line },
+        repair: { templatePath: expect.stringContaining('record.md') },
+      });
+      if (code === 'RECORD_METADATA_INVALID') expect(issue.repair.field).toEqual(['entity']);
+    }
+    expect(await fs.readFile(source)).toEqual(bytes);
     await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
   });
 

@@ -368,5 +368,5 @@ See the [Glossary](glossary.md) for canonical terms, Chinese names and retired w
 
 - [Getting Started](getting-started.md) - Practical first steps
 - [Stage Sequences](workflows.md) - Common stage sequences and when to use them
-- [Stage Skills](commands.md) - Stage skills and architecture commands
+- [Stage Skills](commands.md) - Stage skills and Semantic Model commands
 - [Customization](customization.md) - Configure projects

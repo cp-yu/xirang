@@ -157,7 +157,7 @@ export const diagnosticRegistry = {
   PROJECT_ROOT_INVALID: error,
   QUALITY_RECORD_INVALID: error,
   RECORD_INVALID: error,
-  RECORD_ENCODING_INVALID: { ...warning, suggestion: 'Check the Decision Record binding using `xirang record` before relying on its transfer.' },
+  RECORD_ENCODING_INVALID: error,
   RELATIONSHIP_ENDPOINT_UNKNOWN: error,
   RELATIONSHIP_ENDPOINT_INVALID: error,
   MODEL_DIRECTORY_INVALID: error,

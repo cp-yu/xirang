@@ -37,7 +37,7 @@ export type RecordWorkspaceErrorCode =
   ;
 
 export class RecordWorkspaceError extends Error {
-  constructor(public readonly code: RecordWorkspaceErrorCode, message: string, public readonly details?: Record<string, unknown>, public readonly repair?: ArtifactRepair) {
+  constructor(public readonly code: RecordWorkspaceErrorCode, message: string, public readonly details?: Record<string, unknown>) {
     super(message);
     this.name = 'RecordWorkspaceError';
   }
@@ -216,7 +216,10 @@ async function activeRecordNames(projectRoot: string) {
 export async function listBoundRecords(
   projectRoot: string,
   change: string,
-  onInvalidRouting?: (message: string, filename: string, repair?: ArtifactRepair, line?: number) => void,
+  onInvalidRouting?: (issue: {
+    code: string; message: string; repair?: ArtifactRepair;
+    scope: { kind: 'record'; ref: string; file: string; line?: number };
+  }) => void,
   onUnreadable?: (message: string, filename: string) => void,
 ) {
   const records = await activeRecordNames(projectRoot);
@@ -231,13 +234,15 @@ export async function listBoundRecords(
       onUnreadable(describeError(error), filename);
       continue;
     }
+    const file = projectRelativePosix(projectRoot, record.absolutePath);
     try {
-      if (parseRecordRouting(record.bytes, projectRelativePosix(projectRoot, record.absolutePath)).change === change) bound.push(record);
+      if (parseRecordRouting(record.bytes, file).change === change) bound.push(record);
     } catch (error) {
-      const message = describeError(error);
-      const repair = error instanceof RecordDocumentError ? error.repair : undefined;
-      if (!onInvalidRouting) throw new RecordWorkspaceError('RECORD_ENCODING_INVALID', message, undefined, repair);
-      onInvalidRouting(message, filename, repair, error instanceof RecordDocumentError ? error.line : undefined);
+      if (!(error instanceof RecordDocumentError)) throw error;
+      const { code, message, repair, line } = error;
+      const scope = { kind: 'record' as const, ref: filename, file, line };
+      if (!onInvalidRouting) throw Object.assign(error, { scope });
+      onInvalidRouting({ code, message, repair, scope });
     }
   }
   return bound;

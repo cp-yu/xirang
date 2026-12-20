@@ -275,6 +275,7 @@
   - Contract: `subagent-generation` / Section "Business Logic"
   - Contract: `subagent-generation` / Section "Edge Cases and Exception Handling"
   - Contract: `subagent-generation` / Section "Key Examples"
+  - Contract: `project-config-loading` / Section "Scope and Non-goals"
   - Contract: `project-config-loading` / Section "Business Logic"
   - Contract: `project-config-loading` / Section "Key Examples"
   - Contract: `project-config-management` / Section "Business Logic"
@@ -284,6 +285,7 @@
   - Contract: `project-tooling-configuration` / Section "Business Logic"
   - Contract: `project-tooling-configuration` / Section "Edge Cases and Exception Handling"
   - Contract: `project-tooling-configuration` / Section "Key Examples"
+  - Contract: `references-home` / Section "Scope and Non-goals"
   - Contract: `references-home` / Section "Business Logic"
   - Contract: `references-home` / Section "Key Examples"
   - Contract: `skill-generation` / Section "Scope and Non-goals"
@@ -379,3 +381,12 @@
   - Design: Acceptance Criteria
   - Contract: `delivery-validation` / Section "Business Logic"
   - Verify: 对照验收 1–8，综合完整目标、活动记录、实际模板和 Agent 工作台产物核实术语一致、旧名无兼容入口；验证本地测试分组的新名称与原有选择范围、构建、Lint、全量回归和生成幂等性，说明未覆盖的平台或场景。
+
+## Required Corrections
+
+- [x] R1: 绑定发现保留记录格式错误的类型、来源与可靠位置，按入口维持失败或警告边界
+  - Verify: 对照旧类型、损坏的文件头和无效编码，核对状态、质量基线、校验和归档的诊断、模板及原件保护。
+- [x] R2: 工作台及相关配置和指导明确用户裁决与执行者各自的职责
+  - Verify: 从完整目标对照角色、委派、配置与工作台边界，确认没有把用户或 Subagent 的判断转交 Agent。
+- [x] R3: 现行入门说明中的 Build 产物与 Semantic Model 一致
+  - Verify: 核对 README 与关联文档使用统一概念，保留实际命令与历史说明。

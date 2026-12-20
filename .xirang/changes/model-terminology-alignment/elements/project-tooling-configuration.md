@@ -12,7 +12,7 @@ definition: Project and Tooling Configuration 是 CLI 中建立和维护息壤�
 
 ### Section: Scope and Non-goals
 
-Project and Tooling Configuration SHALL 建立和维护工作区、配置及所选 Agent 工具集成，交付包含完整公共指导、阶段入口及所需专项指导的 Agent 工作台。它负责配置与交付的一致性，用户设计判断、Candidate 语义编写及项目实现由相应 Agent role 承担。
+Project and Tooling Configuration SHALL 建立和维护工作区、配置及所选 Agent 工具集成，交付包含完整公共指导、阶段入口及所需专项指导的 Agent 工作台。它负责配置与交付的一致性，需要用户裁决的设计事项由用户决定，Candidate 语义编写及项目实现由 Agent 与受其委派的 Subagent 按各自职责和授权承担。
 
 ### Section: Business Logic
 
