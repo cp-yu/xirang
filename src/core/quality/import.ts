@@ -47,6 +47,6 @@ export async function skipOpt(root: string, dir: string, reason: string) {
     await checkImplementation(root, requireBaseline(record));
     if (record.opt?.disposition === 'delivered') throw new QualityEngineError('OPT_ALREADY_DELIVERED', 'Cannot replace imported Opt deliveries.');
     if (record.opt?.reason === reason) return record;
-    return { ...record, opt: { disposition: 'not_performed', reason } };
+    return { ...record, opt: { disposition: 'not-performed', reason } };
   });
 }

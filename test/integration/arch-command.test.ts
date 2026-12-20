@@ -244,7 +244,7 @@ describe('arch commands', () => {
     expect(broken.errors.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
-  it('reports a misplaced entity as a non-blocking Formal warning', async () => {
+  it('reports a misplaced entity as a non-blocking current Semantic Model warning', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
       path.join(modelRoot(root), 'elements', 'invokes.md'),
@@ -259,7 +259,7 @@ describe('arch commands', () => {
     }));
   });
 
-  it('preserves Formal partition warnings in Expected Model validation', async () => {
+  it('preserves current Semantic Model partition warnings in Expected Model validation', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
       path.join(modelRoot(root), 'elements', 'invokes.md'),

@@ -121,12 +121,12 @@ describe('Semantic Model validation integration', () => {
     });
   });
 
-  it('reports the Formal conclusion in JSON and stays silent on a clean text invocation', async () => {
+  it('reports the current Semantic Model conclusion in JSON and stays silent on a clean text invocation', async () => {
     expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
     const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
-      success: true, data: { scope: { model: 'formal' }, valid: true, counts: { errors: 0, warnings: 0 } },
+      success: true, data: { scope: { model: 'current' }, valid: true, counts: { errors: 0, warnings: 0 } },
     });
   });
 
@@ -141,7 +141,7 @@ describe('Semantic Model validation integration', () => {
     expect(diagnostics[0]).not.toHaveProperty('element');
   });
 
-  it('rejects a precedes cycle in either Formal or the Expected target', async () => {
+  it('rejects a precedes cycle in either the current or Expected Semantic Model', async () => {
     const kind = 'precedes';
     const file = path.posix.join('relationships', `${kind}.yaml`);
     const edge = (source: string, target: string) => ({ source, kind, target });
@@ -159,15 +159,15 @@ describe('Semantic Model validation integration', () => {
     });
 
     await writeProjectModel(root, { relationships: [...relationships, closing] });
-    const formal = await runCLI(['arch', 'check', '--json'], { cwd: root });
-    expect(formal.exitCode).toBe(1);
-    expect(JSON.parse(formal.stdout)).toMatchObject({
-      data: { scope: { model: 'formal' }, valid: false },
+    const current = await runCLI(['arch', 'check', '--json'], { cwd: root });
+    expect(current.exitCode).toBe(1);
+    expect(JSON.parse(current.stdout)).toMatchObject({
+      data: { scope: { model: 'current' }, valid: false },
       diagnostics: [{ code: 'RELATIONSHIP_PRECEDES_CYCLE', relationship: closing, scope: { file } }],
     });
   });
 
-  it('distinguishes colliding Formal, Delta and Plan diagnostics in both formats', async () => {
+  it('distinguishes colliding current Semantic Model, Delta and Plan diagnostics in both formats', async () => {
     const file = path.posix.join('elements', 'broken.md');
     const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
     const change = await writeChange('sources', { [file]: source });
@@ -180,7 +180,7 @@ describe('Semantic Model validation integration', () => {
     const { data, diagnostics } = JSON.parse(json.stdout);
     expect(data).toMatchObject({ valid: false, counts: { errors: 3, warnings: 0 } });
     for (const [kind, name, line, code] of [
-      ['formal', file, 4, 'UNIT_FRONTMATTER_MALFORMED'],
+      ['current', file, 4, 'UNIT_FRONTMATTER_MALFORMED'],
       ['delta', file, 4, 'UNIT_FRONTMATTER_MALFORMED'],
       ['plan', 'proposal.md', 1, 'PLAN_ENCODING_INVALID'],
     ] as const) {

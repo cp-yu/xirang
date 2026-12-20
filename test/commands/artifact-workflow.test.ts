@@ -288,7 +288,7 @@ change: ${name}
           changeInstanceId: '22222222-2222-4222-8222-222222222222', projectRoot: tempDir, checkoutRoot: tempDir, baseline, commit,
           assignment: { reviewKind: 'follow-up', subject, basis: 'Review basis.' },
         }, opinion: { followUp: { subject, conclusion: 'Assessment body.', recommendation: 'Recommendation body.' } } }],
-        opt: { disposition: 'not_performed', reason: 'User declined optimization.' },
+        opt: { disposition: 'not-performed', reason: 'User declined optimization.' },
       }));
 
       const result = await status(name);

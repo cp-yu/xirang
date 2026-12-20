@@ -176,7 +176,7 @@ export async function moveDirectory(
     if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Archive installation failed and rollback was incomplete'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
     throw error;
   }
-  // Disposal is outside the Formal transaction; it cannot undo a committed archive.
+  // Disposal is outside the archive transaction; it cannot undo a committed archive.
   if (sourceRoot) await remove(sourceRoot).catch(error => {
     diagnostic(`Could not clean archive staging ${sourceRoot}: ${describeError(error)}`, 'ARCHIVE_STAGING_CLEANUP', options.json);
   });
@@ -275,7 +275,7 @@ export class ArchiveCommand {
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
         if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
         // Capture worktree routing before the active Change moves. Local failures
-        // are reported only after the formal transaction has succeeded.
+        // are reported only after the archive transaction has succeeded.
         const source = await originalProjectRoot(projectRoot, changeDir).catch(error => ({ error }));
         const created: string[] = [];
         try {

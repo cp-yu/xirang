@@ -7,7 +7,7 @@ import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeMode
 
 import { runCLI } from '../helpers/run-cli.js';
 import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
-import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../../src/core/model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline, workspaceSetupIssue } from '../../src/core/model/current-model.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { promoteCandidate } from '../../src/core/candidate/promotion.js';
@@ -46,13 +46,13 @@ async function setupFresh(root: string) {
 }
 
 async function expectPublished(root: string, identity: string) {
-  const baseline = await readFormalBaseline(root);
-  expect(formalBaselineDiagnostics(baseline)).toEqual([]);
+  const baseline = await readCurrentBaseline(root);
+  expect(currentBaselineDiagnostics(baseline)).toEqual([]);
   expect(baseline.parsed.model.elements).toMatchObject([{ declaration: { identity } }]);
   expect(await fs.readdir(path.join(root, '.xirang', 'model'), { recursive: true })).not.toContainEqual(expect.stringContaining('.gitkeep'));
 }
 
-describe('Record and Formal workflows', () => {
+describe('Record and current Semantic Model workflows', () => {
   it('attributes repair failures to distinct file and stdin candidates without changing the original', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
@@ -85,7 +85,7 @@ describe('Record and Formal workflows', () => {
     }
   });
 
-  it('distinguishes missing setup from initialized empty Formal regardless of model files', async () => {
+  it('distinguishes missing setup from an initialized workspace with an empty Semantic Model regardless of model files', async () => {
     const root = await workspace();
     const managed = path.join(root, '.xirang');
     const model = path.join(managed, 'model');
@@ -118,11 +118,11 @@ describe('Record and Formal workflows', () => {
     expect(await workspaceSetupIssue(root)).toBeUndefined();
     expect((await readRecordSemanticContext(root)).model).toBeNull();
     await fs.writeFile(model, 'blocked');
-    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'MODEL_DIRECTORY_INVALID' }));
+    expect(currentBaselineDiagnostics(await readCurrentBaseline(root))).toContainEqual(expect.objectContaining({ code: 'MODEL_DIRECTORY_INVALID' }));
     await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MANAGED_PATH_UNSAFE' });
   });
 
-  it('reads and copies a real Formal with no empty partitions on disk', async () => {
+  it('reads and copies an existing Semantic Model with no empty partitions on disk', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
     for (const name of ['relationships']) await fs.rmdir(path.join(root, '.xirang', 'model', name));
@@ -192,10 +192,10 @@ describe('Record and Formal workflows', () => {
     await expect(fs.lstat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
   }, 25_000);
 
-  it('does not use a damaged Formal as a first Change or Candidate baseline or a Record context', async () => {
+  it('does not use a damaged current Semantic Model as a first Change or Candidate baseline or a Record context', async () => {
     const root = await workspace();
     await setupFresh(root);
-    const formal = path.join(root, '.xirang/model');
+    const current = path.join(root, '.xirang/model');
     const candidate = path.join(root, '.xirang/candidate');
     const name = 'initial';
     const file = 'scope.md';
@@ -215,8 +215,8 @@ describe('Record and Formal workflows', () => {
     await run(root, ['candidate', 'init', '--from', 'clean', '--json']);
     await writeModel(candidate, minimalModel());
     const { reviewDigest } = await run(root, ['candidate', 'check', '--json']);
-    await writeModel(formal, minimalModel());
-    const unit = path.join(formal, 'elements', 'root.md');
+    await writeModel(current, minimalModel());
+    const unit = path.join(current, 'elements', 'root.md');
     const good = await fs.readFile(unit, 'utf8');
     const malformed = Buffer.from(good.replace(/^(definition: ).+$/m, '$1invalid UTF byte @'), 'utf8');
     malformed[malformed.indexOf('@')] = 0xff;
@@ -227,7 +227,7 @@ describe('Record and Formal workflows', () => {
       ['UNIT_ENCODING_INVALID', malformed],
     ] as const) {
       if (damage) await fs.writeFile(unit, damage); else await fs.rm(unit);
-      expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code }));
+      expect(currentBaselineDiagnostics(await readCurrentBaseline(root))).toContainEqual(expect.objectContaining({ code }));
       await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MODEL_INVALID', message: expect.stringContaining(code) });
 
       const rejectedCreation = await runCLI(['new', 'change', 'reject-before-write', '--description', 'must not be saved'], { cwd: root });
@@ -239,7 +239,7 @@ describe('Record and Formal workflows', () => {
       const withoutRecords = await run(root, ['status', '--change', name, '--no-records', '--json']);
       expect(withoutRecords.targetSource).toBeUndefined();
       const result = await run(root, ['candidate', 'check', '--json'], 1);
-      expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind: 'formal' }) }));
+      expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind: 'current' }) }));
       expect(result.data?.reviewDigest).toBeUndefined();
       expect((await run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1)).diagnostics[0].code).toBe(code);
       const changeResult = await validateArchitectureCommand(root, { change: name });
@@ -254,12 +254,12 @@ describe('Record and Formal workflows', () => {
     }
   }, 30_000);
 
-  it('gates every Formal-only architecture entry and current Candidate on semantic validity', async () => {
+  it('gates current Semantic Model architecture commands and Candidate initialization from it on semantic validity', async () => {
     const root = await workspace();
     await setupFresh(root);
     const managed = path.join(root, '.xirang');
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
-    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'ELEMENT_KIND_UNKNOWN' }));
+    expect(currentBaselineDiagnostics(await readCurrentBaseline(root))).toContainEqual(expect.objectContaining({ code: 'ELEMENT_KIND_UNKNOWN' }));
     for (const args of [
       ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
@@ -304,7 +304,7 @@ describe('Record and Formal workflows', () => {
     expect(validation).toEqual({ valid: true, reviewDigest: expect.stringMatching(/^[a-f0-9]{64}$/) });
     const details = await run(root, ['candidate', 'check', '--details', '--json']);
     expect(details.reviewDigest).toBe(validation.reviewDigest);
-    expect(details.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(details.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     const rejected = await run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
     expect(rejected.diagnostics[0].message).toMatch(/digest mismatch/i);
     expect(rejected.diagnostics[0].message).toMatch(/no active Build Record was removed/i);
@@ -338,7 +338,7 @@ describe('Record and Formal workflows', () => {
     await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('distinguishes empty Formal queries from a missing identity', async () => {
+  it('distinguishes empty current Semantic Model queries from a missing identity', async () => {
     const root = await workspace();
     await fs.mkdir(path.join(root, '.xirang'));
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
@@ -346,7 +346,7 @@ describe('Record and Formal workflows', () => {
     const search = await runCLI(searchArgs, { cwd: root });
     expect(search.exitCode).toBe(0);
     expect(JSON.parse(search.stdout)).toMatchObject({ success: true, data: { matches: [] }, diagnostics: [
-      { code: 'MODEL_EMPTY', level: 'info' },
+      { code: 'MODEL_EMPTY', level: 'info', scope: { kind: 'model', ref: 'current' } },
     ] });
     expect(await run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], counts: { elements: 0 } });
     expect(await run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
@@ -363,7 +363,7 @@ describe('Record and Formal workflows', () => {
   it('records, checks, and delivers the first Change without a prior Build', async () => {
     const root = await workspace();
     await setupFresh(root);
-    const formal = path.join(root, '.xirang', 'model');
+    const current = path.join(root, '.xirang', 'model');
     const name = 'first-model';
     const id = 'usbipd-auto';
     const filename = 'root.md';
@@ -389,11 +389,11 @@ describe('Record and Formal workflows', () => {
     await run(root, ['check', '--change', name, '--preview', '--json']);
     const status = await run(root, ['status', '--change', name, '--details', '--json']);
     expect(status).toMatchObject({ records: [{ filename }] });
-    const placeholder = path.join(formal, 'relationships', '.gitkeep');
+    const placeholder = path.join(current, 'relationships', '.gitkeep');
     await fs.mkdir(path.dirname(placeholder), { recursive: true });
     await fs.writeFile(placeholder, '');
     expect(await run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename }] });
-    await fs.rm(formal, { recursive: true });
+    await fs.rm(current, { recursive: true });
     const source = status.formation.artifacts.find((artifact: { id: string }) => artifact.id === 'semantic-delta');
     expect(source.outputs).toEqual(expect.arrayContaining([
       path.join('.xirang', 'changes', name, 'elements', `${id}.md`).split(path.sep).join('/'),
@@ -407,7 +407,7 @@ describe('Record and Formal workflows', () => {
     });
     expect((await validateArchitectureCommand(root, { change: name })).errors).toContainEqual(expect.objectContaining({ code: 'PROJECT_ROOT_DUPLICATE' }));
     await fs.rm(competingRoot);
-    await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.access(current)).rejects.toMatchObject({ code: 'ENOENT' });
     const git = (...args: string[]) => {
       const proc = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
       expect(proc.status, proc.stderr).toBe(0);
@@ -522,11 +522,11 @@ describe('Record and Formal workflows', () => {
     const before = await status();
     expect(before.records).toEqual([{ filename }]);
     expect((await listBoundRecords(root, 'root-change')).map(r => r.filename)).toEqual([filename]);
-    const formal = path.join(root, '.xirang', 'model', 'elements', 'root.md');
-    const baseline = await fs.readFile(formal);
-    await fs.writeFile(formal, elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Further related drift.' }));
+    const current = path.join(root, '.xirang', 'model', 'elements', 'root.md');
+    const baseline = await fs.readFile(current);
+    await fs.writeFile(current, elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Further related drift.' }));
     expect((await status()).records).toEqual([{ filename }]);
-    await fs.writeFile(formal, baseline);
+    await fs.writeFile(current, baseline);
     const { records: _records, ...artifactsOnly } = before;
     expect(await run(root, ['status', '--change', 'root-change', '--no-quality', '--no-records', '--json'])).toEqual(artifactsOnly);
     await run(root, ['check', '--change', 'root-change', '--json']);
@@ -608,7 +608,7 @@ describe('Record and Formal workflows', () => {
     ] }]);
     expect(result).not.toHaveProperty('archiveCommit');
     expect(work('rev-parse', 'HEAD')).toBe(before);
-    expect((await readFormalBaseline(destination)).parsed.model.elements[0].declaration.definition).toBe('A confirmed boundary.');
+    expect((await readCurrentBaseline(destination)).parsed.model.elements[0].declaration.definition).toBe('A confirmed boundary.');
     expect(await fs.readFile(path.join(exchange, 'archive', path.basename(result.archive), 'proof.txt'), 'utf8')).toBe('original evidence');
     await expect(fs.access(path.join(exchange, change))).rejects.toMatchObject({ code: 'ENOENT' });
     work('add', '-u', '--', '.xirang');

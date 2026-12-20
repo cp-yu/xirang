@@ -1,6 +1,6 @@
 const SECTION_BODY_EXAMPLE = 'Example: write "The system retains the record." in the Section body.';
 
-/** Shared by Formal, Delta and Candidate validation so the same empty Section reads the same everywhere. */
+/** Shared by Semantic Model, Delta and Candidate validation so the same empty Section reads the same everywhere. */
 export function emptySectionMessage(name: string): string {
   return `Section \`${name}\` is empty. ${SECTION_BODY_EXAMPLE}`;
 }

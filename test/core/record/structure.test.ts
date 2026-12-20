@@ -210,7 +210,7 @@ describe('校验记录结构与上下文', () => {
     expect(second).toEqual(originalSecond);
   });
 
-  it('无正式模型时只按记录自身解析', () => {
+  it('无 Semantic Model 时只按记录自身解析', () => {
     const own = structure({
       elementKinds: [{ identity: 'project', contract: 'optional', root: true }],
       relationshipKinds: [{ identity: 'uses' }],

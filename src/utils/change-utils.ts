@@ -2,7 +2,7 @@ import { CliError } from './diagnostic-registry.js';
 import { formatLocatedIssue } from './output.js';
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../core/model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline } from '../core/model/current-model.js';
 import { writeChangeInstanceId } from '../core/change-instance.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../core/config.js';
 /**
@@ -90,11 +90,11 @@ export async function createChange(projectRoot: string, name: string): Promise<s
     throw new CliError('CHANGE_ALREADY_EXISTS', `Change '${name}' already exists at ${changeDir}`);
   }
 
-  const baseline = await readFormalBaseline(projectRoot);
-  const errors = formalBaselineDiagnostics(baseline).filter(issue => issue.level === 'ERROR');
+  const baseline = await readCurrentBaseline(projectRoot);
+  const errors = currentBaselineDiagnostics(baseline).filter(issue => issue.level === 'ERROR');
   if (errors.length) {
     const diagnostics = errors.map(formatLocatedIssue);
-    if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the existing Formal model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Formal model, or switching to Build. Model repair requires separate user authorization.');
+    if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the current Semantic Model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Semantic Model, or switching to Build. Model repair requires separate user authorization.');
     throw new CliError('MODEL_INVALID', diagnostics.join('\n'));
   }
 

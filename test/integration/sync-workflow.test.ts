@@ -63,7 +63,7 @@ describe('Semantic Model sync workflow', () => {
     expect(after.get('elements/cap.added.md')?.toString('utf8')).toContain('### Section: Added behavior');
   });
 
-  it('keeps Formal metadata by entity and identity, never importing the Delta’s keys', async () => {
+  it('keeps current Semantic Model metadata by entity and identity, never importing the Delta’s keys', async () => {
     const model = modelRoot(root);
     const host = path.join(model, 'elements', 'cap.existing.md');
     const kind = path.join(model, 'metamodel', 'other-name.md');
@@ -152,7 +152,7 @@ describe('Semantic Model sync workflow', () => {
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
-  it('does not undo an independent Formal write when staging failed before installation', async () => {
+  it('does not undo an independent current Semantic Model write when staging failed before installation', async () => {
     const model = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const original = await fs.readFile(model, 'utf8');
     const modified = original.replace('---\n', '---\noperation: MODIFIED\n').replace('Existing summary', 'Planned summary').split('## Contract')[0];
@@ -170,14 +170,14 @@ describe('Semantic Model sync workflow', () => {
     await expect(fs.readFile(model, 'utf8')).resolves.toBe(external);
   });
 
-  it('does not start the archive move if the ordinary reader sees different Formal bytes', async () => {
+  it('does not start the archive move if the ordinary reader sees different current Semantic Model bytes', async () => {
     await writeChangeDelta(root, 'add', { 'elements/cap.added.md': ADD_ELEMENT });
     const prepared = await prepareChangeSync(root, 'add');
     const before = await readModelTree(modelRoot(root));
     const postWrite = async () => { throw new Error('archive move started'); };
     await expect(applyPreparedChangeSync(root, { ...prepared, targetFingerprint: 'different target' }, {
       postWrite,
-    })).rejects.toThrow('Installed Formal model does not match the prepared target');
+    })).rejects.toThrow('Installed Semantic Model does not match the prepared target');
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
@@ -202,7 +202,7 @@ describe('Semantic Model sync workflow', () => {
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
-  it('rejects a stale Formal snapshot before any write', async () => {
+  it('rejects a stale current Semantic Model snapshot before any write', async () => {
     await writeChangeDelta(root, 'add', { 'elements/cap.added.md': ADD_ELEMENT });
     const prepared = await prepareChangeSync(root, 'add');
     await fs.writeFile(path.join(modelRoot(root), 'metamodel', 'concurrent.md'),

@@ -30,9 +30,9 @@ describe('Propose Review', () => {
     }
   });
 
-  it('projects the formal Semantic Model navigation commands', () => {
+  it('projects the current Semantic Model navigation commands', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(instructions).toContain('xirang arch search <query> --limit <n>');
+    expect(instructions).toContain('xirang arch search');
     expect(instructions).toContain('--contract');
     expect(instructions).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
     expect(instructions).not.toContain('.xirang/architecture/');

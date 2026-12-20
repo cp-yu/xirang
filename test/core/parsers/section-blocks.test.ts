@@ -14,22 +14,22 @@ describe('Contract section extraction', () => {
   it('does not treat continuation lines in a Markdown link title as structure', () => {
     const example = '[guide](/path "Title\n    ## RENAMED Sections\n###Section: example\nEnd")';
     const block = `### Section: Actual\n\nRoot SHALL retain ${example}.`;
-    const formal = extractContractSection(`## Contract\n\n${block}`);
+    const current = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
-    expect(formal.malformedSectionLines).toEqual([]);
+    expect(current.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
     expect(delta.malformedOperationLines).toEqual([]);
-    expect(formal.bodyBlocks.map(section => section.raw)).toEqual([block]);
+    expect(current.bodyBlocks.map(section => section.raw)).toEqual([block]);
     expect(delta.added.map(section => section.raw)).toEqual([block]);
   });
 
-  it('keeps Section-like text inside a list out of Formal and Delta structure', () => {
+  it('keeps Section-like text inside a list out of current Semantic Model and Delta structure', () => {
     const block = '### Section: Actual\n\n- Example\n  ###Section:\n  This stays in the list.';
-    const formal = extractContractSection(`## Contract\n\n${block}`);
+    const current = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
-    expect(formal.malformedSectionLines).toEqual([]);
+    expect(current.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
-    expect(formal.bodyBlocks.map(section => section.raw)).toEqual([block]);
+    expect(current.bodyBlocks.map(section => section.raw)).toEqual([block]);
     expect(delta.added.map(section => section.raw)).toEqual([block]);
   });
 

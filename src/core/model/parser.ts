@@ -365,7 +365,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       const outcome = split.ok ? parseUnit(relativePath, split.data, split.body, split.bodyStartLine)
         : [error(split.code, relativePath, split.message)];
       if (Array.isArray(outcome)) {
-        const omittedOwner = split.ok ? omittedUnitOwner(split.data, 'formal') : {};
+        const omittedOwner = split.ok ? omittedUnitOwner(split.data, 'current') : {};
         const contract = hasContractNotation(split, content);
         diagnostics.push(...outcome.map(item => ({ ...item, omittedOwner,
           ...(contract ? { entity: 'element-declaration' as const } : {}) })));
@@ -459,7 +459,7 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
       const name = entry.name.toString();
       if (!entry.isDirectory() && !entry.isFile()) {
         if (!includeHiddenDeltaUnits) {
-          const item = error('UNIT_PATH_UNSAFE', `${relative}/${name}`, 'Formal source must be a regular file or directory, not a link or special file.');
+          const item = error('UNIT_PATH_UNSAFE', `${relative}/${name}`, 'Semantic Model source must be a regular file or directory, not a link or special file.');
           if (!diagnostics) throw new Error(`${item.code}: ${item.path}: ${item.message}`);
           diagnostics.push({ ...item, omittedOwner: {} });
         }
@@ -499,7 +499,7 @@ export function isUnreadableUnit(item: ModelDiagnostic): boolean {
 }
 
 /** Only a Delta whose decoded header says ADDED can introduce the addressed identity. */
-export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal' | 'delta'): NonNullable<ModelDiagnostic['omittedOwner']> {
+export function omittedUnitOwner(data: Record<string, unknown>, origin: 'current' | 'delta'): NonNullable<ModelDiagnostic['omittedOwner']> {
   return {
     entity: readEntity(data),
     ...(typeof data.identity === 'string' && IDENTITY_PATTERN.test(data.identity) ? { identity: data.identity } : {}),
@@ -511,7 +511,7 @@ export function undecodableUnit(file: string, line: number): ModelDiagnostic {
   return { ...error('UNIT_ENCODING_INVALID', file, 'Semantic unit is not valid UTF-8; save it as UTF-8 before retrying.'), line };
 }
 
-export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal', onWarning?: YamlWarningSink): Map<string, string> {
+export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'current' | 'delta' = 'current', onWarning?: YamlWarningSink): Map<string, string> {
   const decoded = new Map<string, string>();
   for (const [file, bytes] of files) {
     const invalid = invalidUtf8Line(bytes);

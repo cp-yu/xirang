@@ -4,7 +4,7 @@ import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { checkedHistoryDirectory, pathExists } from '../promotion-paths.js';
 import { describeError, formatLocatedIssue } from '../../utils/output.js';
-import { inspectFormalLocation } from './formal-state.js';
+import { inspectCurrentModelLocation } from './current-model.js';
 import { MODEL_DIR_NAME, modelRoot } from './paths.js';
 import { readModelTree } from './parser.js';
 import { PARTITIONS } from './types.js';
@@ -55,12 +55,12 @@ export interface SemanticDirectoryTransactionOptions {
 interface SemanticDirectoryTransactionJournal {
   schemaVersion: 1;
   state: 'prepared' | 'committed';
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   targetFingerprint: string;
   targetFingerprints: Record<string, string>;
   backupDirectory: string;
   existed: Record<string, boolean>;
-  formalRootAbsent?: boolean;
+  currentModelRootAbsent?: boolean;
 }
 
 export const SEMANTIC_DIRECTORY_JOURNAL = 'semantic-transaction.json';
@@ -81,7 +81,7 @@ async function semanticSubtreeFingerprint(semanticRoot: string, name: string): P
   return semanticTreeFingerprint(new Map([...tree].filter(([file]) => file.startsWith(prefix))));
 }
 
-async function preserveConcurrentFormalDirectory(
+async function preserveConcurrentModelDirectory(
   projectRoot: string,
   stagingRoot: string,
   name: string,
@@ -111,46 +111,46 @@ export async function recoverSemanticDirectoryTransaction(
   }
   if (journal.state === 'committed') return 'committed';
 
-  const formalRoot = modelRoot(projectRoot);
+  const currentModelRoot = modelRoot(projectRoot);
   const backupRoot = path.join(stagingRoot, journal.backupDirectory);
   for (const name of SEMANTIC_PARTITIONS) {
-    const formal = path.join(formalRoot, name);
+    const partition = path.join(currentModelRoot, name);
     const backup = path.join(backupRoot, name);
     const staged = path.join(stagingRoot, name);
     if (await pathExists(backup)) {
-      if (await pathExists(formal)) {
-        const actual = await semanticSubtreeFingerprint(formalRoot, name);
+      if (await pathExists(partition)) {
+        const actual = await semanticSubtreeFingerprint(currentModelRoot, name);
         if (actual === journal.targetFingerprints[name]) {
-          await fs.rm(formal, { recursive: true, force: true });
+          await fs.rm(partition, { recursive: true, force: true });
         } else {
-          await preserveConcurrentFormalDirectory(projectRoot, stagingRoot, name);
+          await preserveConcurrentModelDirectory(projectRoot, stagingRoot, name);
         }
       }
-      await fs.rename(backup, formal);
+      await fs.rename(backup, partition);
       continue;
     }
     if (journal.existed[name]) {
-      if (!await pathExists(formal)) {
+      if (!await pathExists(partition)) {
         throw new Error(`Cannot recover semantic transaction: previous ${name} directory is missing.`);
       }
       continue;
     }
-    if (!await pathExists(staged) && await pathExists(formal)) {
-      const actual = await semanticSubtreeFingerprint(formalRoot, name);
+    if (!await pathExists(staged) && await pathExists(partition)) {
+      const actual = await semanticSubtreeFingerprint(currentModelRoot, name);
       if (actual === journal.targetFingerprints[name]) {
-        await fs.rm(formal, { recursive: true, force: true });
+        await fs.rm(partition, { recursive: true, force: true });
       } else {
-        await preserveConcurrentFormalDirectory(projectRoot, stagingRoot, name);
+        await preserveConcurrentModelDirectory(projectRoot, stagingRoot, name);
       }
     }
   }
-  if (journal.formalRootAbsent) await removeEmptyDirectory(formalRoot);
+  if (journal.currentModelRootAbsent) await removeEmptyDirectory(currentModelRoot);
   return 'rolled-back';
 }
 
 export async function applySemanticDirectoryTransaction(
   projectRoot: string,
-  formalFingerprint: string,
+  semanticModelFingerprint: string,
   stagingRoot: string,
   options: SemanticDirectoryTransactionOptions = {},
 ): Promise<void> {
@@ -162,16 +162,16 @@ export async function applySemanticDirectoryTransaction(
     stat: fs.stat,
     ...options.filesystem,
   };
-  const formalState = await inspectFormalLocation(projectRoot);
-  if (formalState.diagnostics.length) throw new Error(formalState.diagnostics[0]!.message);
+  const currentModelLocation = await inspectCurrentModelLocation(projectRoot);
+  if (currentModelLocation.diagnostics.length) throw new Error(currentModelLocation.diagnostics[0]!.message);
   await readModelTree(modelRoot(projectRoot));  // Reject unsafe partition paths before reading the exact byte tree.
-  const formalRootAbsent = !formalState.exists;
+  const currentModelRootAbsent = !currentModelLocation.exists;
   const currentFingerprint = semanticTreeFingerprint(await readSemanticTree(projectRoot));
-  if (currentFingerprint !== formalFingerprint) {
+  if (currentFingerprint !== semanticModelFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
   }
 
-  const formalRoot = modelRoot(projectRoot);
+  const currentModelRoot = modelRoot(projectRoot);
   const backupDirectory = `.backup-${randomUUID()}`;
   const backupRoot = path.join(stagingRoot, backupDirectory);
   const names = SEMANTIC_PARTITIONS;
@@ -184,7 +184,7 @@ export async function applySemanticDirectoryTransaction(
     if (!(await filesystem.stat(source)).isDirectory()) {
       throw new Error(`Semantic directory staging is missing ${name}.`);
     }
-    const destination = path.join(formalRoot, name);
+    const destination = path.join(currentModelRoot, name);
     existed.set(name, await filesystem.stat(destination).then(() => true, () => false));
   }
   const targetFingerprint = semanticTreeFingerprint(await readSemanticDirectoryTree(stagingRoot));
@@ -193,37 +193,37 @@ export async function applySemanticDirectoryTransaction(
   const journal: SemanticDirectoryTransactionJournal = {
     schemaVersion: 1,
     state: 'prepared',
-    formalFingerprint,
+    semanticModelFingerprint,
     targetFingerprint,
     targetFingerprints,
     backupDirectory,
     existed: Object.fromEntries(names.map(name => [name, existed.get(name) ?? false])),
-    formalRootAbsent,
+    currentModelRootAbsent,
   };
   await writeSemanticDirectoryJournal(stagingRoot, journal);
   await options.beforeReplacement?.();
 
-  let createdFormalRoot = false;
+  let createdCurrentModelRoot = false;
   try {
-    if (formalRootAbsent) {
-      await filesystem.mkdir(formalRoot);
-      createdFormalRoot = true;
+    if (currentModelRootAbsent) {
+      await filesystem.mkdir(currentModelRoot);
+      createdCurrentModelRoot = true;
     }
     for (const name of names) {
       if (!existed.get(name)) continue;
-      await filesystem.rename(path.join(formalRoot, name), path.join(backupRoot, name));
+      await filesystem.rename(path.join(currentModelRoot, name), path.join(backupRoot, name));
       backedUp.add(name);
     }
     const verifyPrevious = async (): Promise<void> => {
       const backupFingerprint = semanticTreeFingerprint(await readSemanticDirectoryTree(backupRoot));
-      if (backupFingerprint !== formalFingerprint) {
+      if (backupFingerprint !== semanticModelFingerprint) {
         throw new Error('Semantic Model changed while promotion was preparing its preimage.');
       }
       await options.verifyPrevious?.(backupRoot);
     };
     await verifyPrevious();
     for (const name of names) {
-      await filesystem.rename(path.join(stagingRoot, name), path.join(formalRoot, name));
+      await filesystem.rename(path.join(stagingRoot, name), path.join(currentModelRoot, name));
       installed.add(name);
     }
     const assertInstalledTarget = async (): Promise<void> => {
@@ -242,13 +242,13 @@ export async function applySemanticDirectoryTransaction(
     for (const name of [...names].reverse()) {
       if (!installed.has(name)) continue;
       try {
-        const formal = path.join(formalRoot, name);
-        if (!await pathExists(formal)) continue;
-        const actual = await semanticSubtreeFingerprint(formalRoot, name);
+        const partition = path.join(currentModelRoot, name);
+        if (!await pathExists(partition)) continue;
+        const actual = await semanticSubtreeFingerprint(currentModelRoot, name);
         if (actual === targetFingerprints[name]) {
-          await filesystem.rm(formal, { recursive: true, force: true });
+          await filesystem.rm(partition, { recursive: true, force: true });
         } else {
-          await preserveConcurrentFormalDirectory(projectRoot, stagingRoot, name);
+          await preserveConcurrentModelDirectory(projectRoot, stagingRoot, name);
         }
       } catch (rollbackError) {
         rollbackErrors.push(rollbackError as Error);
@@ -257,21 +257,21 @@ export async function applySemanticDirectoryTransaction(
     for (const name of names) {
       if (!backedUp.has(name)) continue;
       try {
-        const formal = path.join(formalRoot, name);
-        if (await pathExists(formal)) {
-          await preserveConcurrentFormalDirectory(projectRoot, stagingRoot, name);
+        const partition = path.join(currentModelRoot, name);
+        if (await pathExists(partition)) {
+          await preserveConcurrentModelDirectory(projectRoot, stagingRoot, name);
         }
-        await filesystem.rename(path.join(backupRoot, name), formal);
+        await filesystem.rename(path.join(backupRoot, name), partition);
       } catch (rollbackError) {
         rollbackErrors.push(rollbackError as Error);
       }
     }
-    if (formalRootAbsent && !createdFormalRoot) {
+    if (currentModelRootAbsent && !createdCurrentModelRoot) {
       // mkdir failed before any partition moves; a racing directory is not ours to remove.
-      await writeSemanticDirectoryJournal(stagingRoot, { ...journal, formalRootAbsent: false });
+      await writeSemanticDirectoryJournal(stagingRoot, { ...journal, currentModelRootAbsent: false });
     }
-    if (createdFormalRoot) {
-      try { await removeEmptyDirectory(formalRoot, filesystem.rmdir); }
+    if (createdCurrentModelRoot) {
+      try { await removeEmptyDirectory(currentModelRoot, filesystem.rmdir); }
       catch (rollbackError) { rollbackErrors.push(rollbackError as Error); }
     }
     if (rollbackErrors.length > 0) {
@@ -293,13 +293,13 @@ export async function applySemanticDirectoryTransaction(
 
 export async function applySemanticTreeManifest(
   projectRoot: string,
-  formalFingerprint: string,
+  semanticModelFingerprint: string,
   manifest: PreparedSyncManifestEntry[],
   options: SemanticTreeTransactionOptions = {},
 ): Promise<string[]> {
   const filesystem = transactionFileSystem(options.filesystem);
   const currentFingerprint = archiveSnapshotFingerprint(await readSyncModelTree(projectRoot));
-  if (currentFingerprint !== formalFingerprint) {
+  if (currentFingerprint !== semanticModelFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
   }
   await options.preWrite?.();
@@ -328,7 +328,7 @@ export async function applySemanticTreeManifest(
   const warnings: string[] = [];
   for (const unit of staged) {
     await removeModelStaging(unit, filesystem).catch(error => {
-      warnings.push(`Could not clean Formal staging ${unit.directory}: ${describeError(error)}`);
+      warnings.push(`Could not clean Semantic Model staging ${unit.directory}: ${describeError(error)}`);
     });
   }
   return warnings;
@@ -359,9 +359,9 @@ export async function readSemanticTree(projectRoot: string): Promise<Map<string,
   return readSemanticDirectoryTree(modelRoot(projectRoot));
 }
 
-/** The patch transaction uses exactly the units visible to a Formal model reader. */
+/** The patch transaction uses exactly the units visible to the Semantic Model reader. */
 export async function readSyncModelTree(projectRoot: string): Promise<Map<string, Buffer>> {
-  const state = await inspectFormalLocation(projectRoot);
+  const state = await inspectCurrentModelLocation(projectRoot);
   if (state.diagnostics.length) {
     throw new Error(state.diagnostics.map(formatLocatedIssue).join('\n'));
   }

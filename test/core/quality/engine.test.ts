@@ -85,7 +85,7 @@ describe('quality single-file protocol', () => {
     await recordBaseline(root, changeDir);
     await transactQualityRecord(changeDir, async current => {
       await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_WRITE_BUSY' });
-      return { ...current, opt: { disposition: 'not_performed', reason: 'Small change.' } };
+      return { ...current, opt: { disposition: 'not-performed', reason: 'Small change.' } };
     });
     expect((await recordBaseline(root, changeDir)).baseCommit).toBe(commit);
     expect((await readQualityRecord(changeDir)).opt).toMatchObject({ reason: 'Small change.' });

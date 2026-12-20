@@ -22,8 +22,8 @@ export interface ModelIndex {
   organizationWarnings(): OrganizationWarning[];
 }
 
-/** Resolve an address to its owning Formal unit, independently of diagnostic grouping. */
-export function formalModuleOf(index: ModelIndex, entity: DiagnosticEntity, identity: string): SourceModule | undefined {
+/** Resolve an address to its owning source unit, independently of diagnostic grouping. */
+export function sourceModuleOf(index: ModelIndex, entity: DiagnosticEntity, identity: string): SourceModule | undefined {
   if (entity === 'relationship') {
     const [source, kind, target] = identity.split('\0');
     return index.moduleOfRelationship({ source, kind, target });

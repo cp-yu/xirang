@@ -1,5 +1,5 @@
 import { validateCandidateSemanticModel } from '../../../src/core/candidate/validator.js';
-import { formalBaselineDiagnostics } from '../../../src/core/model/formal-state.js';
+import { currentBaselineDiagnostics } from '../../../src/core/model/current-model.js';
 import { describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -70,7 +70,7 @@ describe('Contract validation and source locations', () => {
     const body = contract.replace('stateDiagram-v2', '### Section: Key Examples\n#### 库存不足')
       + '\n### Section: Business Logic\n';
     const units = files(body);
-    const issues = formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
+    const issues = currentBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
     const lines = units[3][1].split('\n');
     expect(issues.find(issue => issue.code === 'SECTION_NAME_DUPLICATE')).toMatchObject({
       line: lines.lastIndexOf('### Section: Business Logic') + 1, repair: { templatePath: expect.any(String) },
@@ -120,19 +120,19 @@ describe('Contract validation and source locations', () => {
     const body = contract.replace('## Contract', '## Specification');
     const units = files(body);
     const candidate = validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })));
-    const formal = diagnostics(body);
-    for (const issues of [candidate, formal]) {
+    const current = diagnostics(body);
+    for (const issues of [candidate, current]) {
       expect(issues.filter(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')).toMatchObject([{
         line: 10, message: expect.stringContaining('## Contract'),
       }]);
     }
-    expect(candidate.map(item => item.code)).toEqual(formal.map(item => item.code));
+    expect(candidate.map(item => item.code)).toEqual(current.map(item => item.code));
   });
 
   it('preserves the identity field from a noncanonical path without attaching repairs to missing references', () => {
     const units = files();
     units[3] = ['elements/any.md', units[3][1].replace('identity: inventory', 'identity: bad name # private').replace('parent: root', 'parent: absent')];
-    for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
+    for (const issues of [currentBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
       validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
       expect(issues.find(item => item.code === 'IDENTITY_INVALID')).toMatchObject({ path: 'elements/any.md', line: 3,
         repair: { field: ['identity'], templatePath: expect.any(String) } });

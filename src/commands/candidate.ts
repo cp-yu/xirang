@@ -66,9 +66,9 @@ function comparisonEntry({ kind, identity, operation, before, after, children }:
 function validationData(result: CandidateValidationResult, details: boolean) {
   const { valid, reviewDigest, inventory, comparison, diff, diagnostics } = result;
   if (!valid) {
-    const counts = { candidate: 0, formal: 0 };
+    const counts = { candidate: 0, current: 0 };
     for (const issue of diagnostics) {
-      if (issue.level === 'ERROR') counts[issue.source === 'formal' ? 'formal' : 'candidate']++;
+      if (issue.level === 'ERROR') counts[issue.source === 'current' ? 'current' : 'candidate']++;
     }
     return { valid, counts };
   }
@@ -131,7 +131,7 @@ export function registerCandidateCommand(program: Command): void {
     .option('--json', 'Output structured JSON')
     .action(async (options: { digest: string; json?: boolean }) => {
       try {
-        // promoteCandidate recovers pending promotions before mutating formal source.
+        // promoteCandidate recovers pending promotions before mutating the current Semantic Model.
         await requirePromotionWorkspace(process.cwd());
         const deliverGuidance = await readOutputHook(process.cwd(), 'build.after');
         const result = await promoteCandidate(process.cwd(), options.digest);

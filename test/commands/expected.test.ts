@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
-it('identifies colliding Formal and Delta diagnostics alongside a Plan error', async () => {
+it('identifies colliding current Semantic Model and Delta diagnostics alongside a Plan error', async () => {
   const file = 'elements/broken.md';
   const change = path.join(root, '.xirang', 'changes', 'demo');
   const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
@@ -26,7 +26,7 @@ it('identifies colliding Formal and Delta diagnostics alongside a Plan error', a
   const text = await run();
   const json = await run('--json');
   expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
-  for (const [source, path, line] of [['formal', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
+  for (const [source, path, line] of [['current', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
     expect.soft(text.stderr).toContain(source + ':' + path + ':' + line);
     expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ kind: source, file: path, line }) }));
   }
@@ -228,14 +228,14 @@ it('keeps the unknown-tag warning and the invalid operation together on the JSON
   ]));
 });
 
-it('separates a successful projection from structured Formal YAML warnings', async () => {
+it('separates a successful projection from structured current Semantic Model YAML warnings', async () => {
   await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'),
     elementUnit({ identity: 'root', kind: 'project', parent: null }).replace('title: "root"', 'title: !important Root'));
   const result = builtExpected('root');
   expect(result.status, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).data.objects[0].target.declaration.title).toBe('Root');
   expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    level: 'warning', scope: expect.objectContaining({ kind: 'formal', file: path.posix.join('elements', 'root.md') }), message: expect.stringContaining('!important'),
+    level: 'warning', scope: expect.objectContaining({ kind: 'current', file: path.posix.join('elements', 'root.md') }), message: expect.stringContaining('!important'),
   }));
 });
 

@@ -36,7 +36,7 @@ describe('Element references in complete models', () => {
     const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
-    expect(data).toEqual({ scope: { model: 'formal' }, valid: false, counts: { errors: 3, warnings: 0 } });
+    expect(data).toEqual({ scope: { model: 'current' }, valid: false, counts: { errors: 3, warnings: 0 } });
     expect(diagnostics).toHaveLength(3);
     for (const diagnostic of diagnostics) {
       expect(diagnostic).toMatchObject({ code, identity: 'owner', scope: { file: path.posix.join('elements', 'moved.md'), line: expect.any(Number) } });
@@ -64,7 +64,7 @@ describe('Element references in complete models', () => {
     expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
   });
 
-  it('validates Candidate against its own Elements rather than the Formal model', async () => {
+  it('validates Candidate against its own Elements rather than the current Semantic Model', async () => {
     await writeProjectModel(root, minimalModel({ elements: [
       { identity: 'consumer', definition: link }, { identity: 'rule.D_1' },
     ] }));
@@ -108,7 +108,7 @@ describe('Element references in complete models', () => {
     const result = await runCLI(['arch', 'check', '--change', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code, scope: { kind: 'formal', file: path.posix.join('elements', 'b.md') },
+      code, scope: { kind: 'current', file: path.posix.join('elements', 'b.md') },
       message: expect.stringMatching(/b .*Key Examples.*rule\.D_1/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);

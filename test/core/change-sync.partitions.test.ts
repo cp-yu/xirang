@@ -119,21 +119,21 @@ describe('semantic partitions', () => {
     expect(semanticTreeFingerprint(await readSemanticTree(root))).toBe(fingerprint);
   });
 
-  it('removes the newly created Formal root when first promotion fails after writing all partitions', async () => {
+  it('removes the newly created current Semantic Model root when first promotion fails after writing all partitions', async () => {
     const root = await createProject();
-    const formal = modelRoot(root);
-    await fs.rm(formal, { recursive: true });
+    const current = modelRoot(root);
+    await fs.rm(current, { recursive: true });
     const staging = path.join(root, '.xirang', '.staging');
     for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
     await fs.writeFile(path.join(staging, 'elements', 'root.md'), MODEL_FILES['.xirang/model/elements/root.md']);
 
     await expect(applySemanticDirectoryTransaction(root, semanticTreeFingerprint(new Map()), staging, {
       postWrite: async () => {
-        expect((await fs.readdir(formal)).sort()).toEqual([...SEMANTIC_PARTITIONS].sort());
+        expect((await fs.readdir(current)).sort()).toEqual([...SEMANTIC_PARTITIONS].sort());
         throw new Error('first target rejected after writing');
       },
     })).rejects.toThrow('first target rejected after writing');
-    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(current)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('rolls back a crashed prepared transaction from its journal', async () => {
@@ -151,7 +151,7 @@ describe('semantic partitions', () => {
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
       schemaVersion: 1,
       state: 'prepared',
-      formalFingerprint: fingerprint,
+      semanticModelFingerprint: fingerprint,
       targetFingerprint: fingerprint,
       targetFingerprints: Object.fromEntries(SEMANTIC_PARTITIONS.map(name => [name, ''])),
       backupDirectory: '.backup',
@@ -160,5 +160,22 @@ describe('semantic partitions', () => {
 
     expect(await recoverSemanticDirectoryTransaction(root, staging)).toBe('rolled-back');
     expect(semanticTreeFingerprint(await readSemanticTree(root))).toBe(fingerprint);
+  });
+
+  it('removes the newly created model root when recovering an interrupted first promotion', async () => {
+    const root = await createProject();
+    const currentModelRoot = modelRoot(root);
+    await fs.rm(currentModelRoot, { recursive: true });
+    const staging = path.join(root, '.xirang', '.staging');
+    for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
+    const fingerprint = semanticTreeFingerprint(await readSemanticTree(root));
+
+    await expect(applySemanticDirectoryTransaction(root, fingerprint, staging, {
+      beforeReplacement: async () => { throw new Error('first promotion interrupted'); },
+    })).rejects.toThrow('first promotion interrupted');
+    // Simulate interruption after the transaction created the root, before installing partitions.
+    await fs.mkdir(currentModelRoot);
+    expect(await recoverSemanticDirectoryTransaction(root, staging)).toBe('rolled-back');
+    await expect(fs.lstat(currentModelRoot)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

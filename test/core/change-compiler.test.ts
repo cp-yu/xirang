@@ -44,7 +44,7 @@ describe('compileChange', () => {
     expect((await compileChange(root, 'canonical-change')).title).toBe('canonical-change');
   });
 
-  it('compiles Declaration and Contract deltas from one immutable Formal snapshot', async () => {
+  it('compiles Declaration and Contract deltas from one immutable current Semantic Model snapshot', async () => {
     await writeChangeDelta(root, 'change-a', {
       'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old\ndefinition: Changed summary\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n',
@@ -119,7 +119,7 @@ describe('compileChange', () => {
     expect(result.target).toBeNull();
   });
 
-  it('reports identity precondition failures against the Formal model', async () => {
+  it('reports identity precondition failures against the current Semantic Model', async () => {
     await writeChangeDelta(root, 'broken', {
       'elements/00-navigation.md': '---\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old\ndefinition: Old summary\n---\n',
       'elements/old.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old duplicate\ndefinition: Duplicate\n---\n',
@@ -216,7 +216,7 @@ describe('compileChange', () => {
       .toEqual(['consumer.id', 'old.id', 'project.root']);
   });
 
-  it('derives property entries and Section-level example changes from Formal versus Expected comparison', async () => {
+  it('derives property entries and Section-level example changes by comparing the current and Expected Semantic Models', async () => {
     await writeChangeDelta(root, 'detail', {
       'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old\ndefinition: Changed summary\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n'
@@ -240,8 +240,8 @@ describe('compileChange', () => {
 
   it('checks only the ADDED or MODIFIED Sections it materializes', async () => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
-    const formal = '## Contract\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
-    await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: formal }));
+    const current = '## Contract\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
+    await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: current }));
     const file = 'elements/nested/rules.md';
     const modifyA = '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL preserve A.\n\nUpdated detail.';
     const compile = async (sections: string) => {

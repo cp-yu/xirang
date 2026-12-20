@@ -52,7 +52,7 @@ describe('Candidate validation', () => {
     expect(result.diagnostics.map(issue => issue.code)).toEqual(['PROJECT_ROOT_MISSING']);
   });
 
-  it('returns a deterministic digest and formal diff for a valid Candidate', async () => {
+  it('returns a deterministic digest and promotion diff for a valid Candidate', async () => {
     const first = await validateCandidate(root);
     const second = await validateCandidate(root);
 
@@ -65,9 +65,9 @@ describe('Candidate validation', () => {
     expect(first.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(second.reviewDigest).toBe(first.reviewDigest);
     expect(first.comparison).toEqual({
-      baseline: 'formal',
+      baseline: 'current',
       diff: 'available',
-      formalFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
+      semanticModelFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     expect(first.diff?.summary.total).toBe(0);
     expect(first.inventory.partitions).toEqual({
@@ -281,24 +281,24 @@ describe('Candidate validation', () => {
     expect(await readTree(root)).toEqual(before);
   });
 
-  it('compares the first Formal Candidate against the empty baseline without writing it', async () => {
-    const formal = path.join(root, '.xirang', 'model');
-    await fs.rm(formal, { recursive: true });
+  it('compares a Candidate for the first Semantic Model against the empty baseline without writing it', async () => {
+    const current = path.join(root, '.xirang', 'model');
+    await fs.rm(current, { recursive: true });
     const result = await validateCandidate(root);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     expect(result.diff?.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'element-declaration', identity: 'project.root', operation: 'ADDED' }),
     ]));
-    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(current)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('computes the real promotion diff from Formal to Candidate', async () => {
-    const formal = path.join(root, '.xirang', 'model');
-    await fs.writeFile(path.join(formal, 'metamodel', 'obsolete.md'),
+  it('computes the real promotion diff from the current Semantic Model to Candidate', async () => {
+    const current = path.join(root, '.xirang', 'model');
+    await fs.writeFile(path.join(current, 'metamodel', 'obsolete.md'),
       '---\nentity: element-kind\nidentity: obsolete\ncontract: optional\n---\n');
-    await fs.writeFile(path.join(formal, 'elements', 'obsolete.md'),
+    await fs.writeFile(path.join(current, 'elements', 'obsolete.md'),
       '---\nentity: element-declaration\nidentity: obsolete\nkind: obsolete\nparent: project.root\ntitle: Obsolete\ndefinition: Old\n---\n');
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
@@ -311,7 +311,7 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(true);
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     const details = await runCLI(['candidate', 'check', '--details'], { cwd: root });
     expect(details.exitCode).toBe(0);
     for (const content of ['added', 'project.root', 'obsolete', 'ADDED', 'MODIFIED', 'REMOVED', 'Candidate validation test project.', 'Changed candidate validation test project.']) expect(details.stdout).toContain(content);
@@ -336,7 +336,7 @@ describe('Candidate validation', () => {
   });
 
   it('reports Section order changes in the promotion diff', async () => {
-    const formal = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
+    const current = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
@@ -353,7 +353,7 @@ describe('Candidate validation', () => {
     ];
     const first = ['### Section: First', 'The project SHALL do first.', '', '#### First case', '- **WHEN** used', '- **THEN** first holds', ''];
     const second = ['### Section: Second', 'The project SHALL do second.', '', '#### Second case', '- **WHEN** used', '- **THEN** second holds', ''];
-    await fs.writeFile(formal, [...declaration, ...first, ...second].join('\n'));
+    await fs.writeFile(current, [...declaration, ...first, ...second].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...second, ...first].join('\n'));
 
     const result = await validateCandidate(root);
@@ -366,7 +366,7 @@ describe('Candidate validation', () => {
   });
 
   it('reports an order change of examples as a Section body change', async () => {
-    const formal = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
+    const current = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
@@ -386,7 +386,7 @@ describe('Candidate validation', () => {
     ];
     const one = ['#### One', '- **WHEN** first', '- **THEN** one holds', ''];
     const two = ['#### Two', '- **WHEN** second', '- **THEN** two holds', ''];
-    await fs.writeFile(formal, [...declaration, ...one, ...two].join('\n'));
+    await fs.writeFile(current, [...declaration, ...one, ...two].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...two, ...one].join('\n'));
 
     const result = await validateCandidate(root);
@@ -405,7 +405,7 @@ describe('Candidate validation', () => {
   });
 
   it('ignores unordered Kind list permutations in diff and fingerprint', async () => {
-    const formal = path.join(root, '.xirang', 'model');
+    const current = path.join(root, '.xirang', 'model');
     const projectKind = (children: string[]) => [
       '---', 'entity: element-kind', 'identity: project', 'contract: optional', 'root: true', 'children:',
       ...children.map(value => `  - ${value}`), '---', '',
@@ -427,23 +427,23 @@ describe('Candidate validation', () => {
       ['metamodel/invokes.md', relationKind(['project', 'capability'], ['capability', 'project']), relationKind(['capability', 'project', 'project'], ['project', 'capability', 'capability'])],
       ['elements/cap.md', element, element],
     ] as const;
-    for (const [relative, formalContent, candidateContent] of writes) {
-      await fs.mkdir(path.dirname(path.join(formal, relative)), { recursive: true });
+    for (const [relative, currentContent, candidateContent] of writes) {
+      await fs.mkdir(path.dirname(path.join(current, relative)), { recursive: true });
       await fs.mkdir(path.dirname(path.join(candidate, relative)), { recursive: true });
-      await fs.writeFile(path.join(formal, relative), formalContent);
+      await fs.writeFile(path.join(current, relative), currentContent);
       await fs.writeFile(path.join(candidate, relative), candidateContent);
     }
 
     const result = await validateCandidate(root);
-    const formalModel = await parseSemanticModel(formal);
+    const currentModel = await parseSemanticModel(current);
     const candidateModel = await parseSemanticModel(candidate);
 
     expect(result.valid).toBe(true);
     expect(result.diff?.summary.total).toBe(0);
-    expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(formalModel.model));
+    expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(currentModel.model));
   });
 
-  it('keeps the digest stable when the Formal comparison changes', async () => {
+  it('keeps the digest stable when the current Semantic Model comparison changes', async () => {
     const before = await validateCandidate(root);
     await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true });
     const after = await validateCandidate(root);
@@ -497,28 +497,29 @@ describe('Candidate validation', () => {
     }));
   });
 
-  it('reports both sources when Candidate and Formal fail at the same path', async () => {
+  it('reports both sources when Candidate and current Semantic Model fail at the same path', async () => {
     const digest = (await validateCandidate(root)).reviewDigest!;
     const file = 'elements/project.root.md';
     await fs.writeFile(path.join(candidate, file), Buffer.from('---\n\xff\n---\n', 'latin1'));
     await fs.writeFile(path.join(root, '.xirang/model', file), Buffer.from('---\n# x\n\xfe\n---\n', 'latin1'));
     const result = await validateCandidate(root);
+    expect(result.comparison).toEqual({ baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' });
     const errors = result.diagnostics.filter(item => item.code === 'UNIT_ENCODING_INVALID');
     expect(errors).toMatchObject([
       { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
-      { path: file, source: 'formal', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
+      { path: file, source: 'current', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
     ]);
     const text = await runCLI(['candidate', 'check'], { cwd: root });
     const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
-    for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', 'model.md']) {
+    for (const message of ['candidate:elements/project.root.md:2', 'current:elements/project.root.md:3', 'model.md']) {
       expect(text.stderr).toContain(message);
       expect(promotion).toContain(message);
     }
-    expect(text.stderr + promotion).not.toContain('formal:formal:');
+    expect(text.stderr + promotion).not.toContain('current:current:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
     const same = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'UNIT_ENCODING_INVALID');
-    expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'formal' } }]);
+    expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'current' } }]);
   });
 
   it.each(['{entity: relationship-kind, identity: uses}', '"entity": relationship-kind\nidentity: uses'])(
@@ -681,7 +682,7 @@ describe('Candidate validation', () => {
     ]));
   });
 
-  it('rejects an empty Section with the same rule as the Formal model', async () => {
+  it('rejects an empty Section with the same rule as the current Semantic Model', async () => {
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
     await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),

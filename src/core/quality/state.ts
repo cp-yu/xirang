@@ -111,7 +111,7 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
       full: record?.reviews.some(({ context: { assignment } }) => assignment.reviewKind === 'full' && assignment.scope !== 'group') ? 'imported' : 'absent',
       ...(latest && { latest: reviewScope(latest.context) }),
     },
-    opt: record?.opt?.disposition === 'not_performed' ? { status: 'not-performed', reason: record.opt.reason }
+    opt: record?.opt?.disposition === 'not-performed' ? { status: 'not-performed', reason: record.opt.reason }
       : { status: record?.opt?.disposition === 'delivered' ? 'delivered' : 'absent' },
     assignments: listed,
     outstanding: listed.filter(item => item.status !== 'imported').map(item => item.id),

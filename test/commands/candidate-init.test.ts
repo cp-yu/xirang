@@ -34,7 +34,7 @@ describe('Candidate initialization', () => {
     expect(await exists(path.join(root, '.xirang', 'model'))).toBe(false);
   });
 
-  it('copies the current formal partitions byte-for-byte', async () => {
+  it('copies the current Semantic Model partitions byte-for-byte', async () => {
     const modelRoot = path.join(root, '.xirang', 'model');
     await writeModel(modelRoot, minimalModel());
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'root.md'));

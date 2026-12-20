@@ -48,8 +48,7 @@ export type StatusQuality =
   | ReturnType<typeof presentQuality>;
 
 function presentQuality(record: QualityRecord) {
-  const { reviews, opt } = qualityFacts(record);
-  return { status: 'present' as const, reviews, opt: opt && 'reason' in opt ? { disposition: 'not-performed' as const, reason: opt.reason } : opt };
+  return { status: 'present' as const, ...qualityFacts(record) };
 }
 
 export interface WorkflowStatus {

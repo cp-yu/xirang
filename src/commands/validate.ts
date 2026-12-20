@@ -10,10 +10,10 @@ import { isInteractive } from '../utils/interactive.js';
 import { isContractId, validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
 import { nearestMatches } from '../utils/match.js';
 import type { ValidationIssue, ValidationReport } from '../core/validation/types.js';
-import { readFormalSemanticModel, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
+import { readCurrentSemanticModel, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
 import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/model/parser.js';
-import { modelDiagnosticsByOwner, isFormalLocationIssue } from '../core/model/formal-state.js';
-import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
+import { modelDiagnosticsByOwner, isCurrentModelLocationIssue } from '../core/model/current-model.js';
+import { sourceModuleOf, type ModelIndex } from '../core/model/index-map.js';
 import { DIAGNOSTIC_UNIT, publicModelDiagnostic, type ModelDiagnostic } from '../core/model/types.js';
 import { CHANGE_LEGEND, changeCounts, changeObjects, renderChangeIndex, renderCounts } from '../core/change-diff-renderer.js';
 import { validateTaskStructure } from '../core/parsers/task-structure.js';
@@ -22,7 +22,7 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
   const removedElements = new Set(delta.entries
     .filter(entry => entry.entity === 'element-declaration' && entry.operation === 'REMOVED')
     .map(entry => entry.identity));
-  const formalSections = new Map(removedElements.size === 0 ? [] : base.model.elements
+  const currentSections = new Map(removedElements.size === 0 ? [] : base.model.elements
     .filter(({ declaration }) => removedElements.has(declaration.identity))
     .map(({ declaration, sections }) => [declaration.identity, sections]));
   const warnings: ValidationIssue[] = [];
@@ -32,9 +32,9 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
       if (references.has(identity) || (operation === 'REMOVED' && removedElements.has(identity.split('#', 1)[0]))) continue;
       message = `DELTA_SECTION_UNREFERENCED: No non-skipped goal references Delta Section "${identity}" (${operation}).`;
     } else if (entity === 'element-declaration' && operation === 'REMOVED') {
-      const sections = formalSections.get(identity);
+      const sections = currentSections.get(identity);
       if (!sections?.length || sections.some(({ name }) => references.has(`${identity}#${name}`))) continue;
-      message = `DELTA_REMOVED_ELEMENT_UNREFERENCED: No non-skipped goal references a Formal Section of removed Element "${identity}".`;
+      message = `DELTA_REMOVED_ELEMENT_UNREFERENCED: No non-skipped goal references a current Semantic Model Section of removed Element "${identity}".`;
     } else continue;
     warnings.push({ level: 'WARNING', path: 'tasks.md', identity, message,
       code: entity === 'section' ? 'DELTA_SECTION_UNREFERENCED' : 'DELTA_REMOVED_ELEMENT_UNREFERENCED',
@@ -132,7 +132,7 @@ export class ValidateCommand {
     if (choice === 'changes') return this.runBulkValidation({ changes: true, contracts: false }, opts);
     if (choice === 'contracts') return this.runBulkValidation({ changes: false, contracts: true }, opts);
 
-    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd())]);
+    const [changes, base] = await Promise.all([getActiveChangeIds(), readCurrentSemanticModel(process.cwd())]);
     const contracts = validationContractElementIds(base);
     const items: { name: string; value: { type: ItemType; id: string } }[] = [];
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
@@ -162,7 +162,7 @@ export class ValidateCommand {
       await this.validateByType('contract', itemName, opts);
       return;
     }
-    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd())]);
+    const [changes, base] = await Promise.all([getActiveChangeIds(), readCurrentSemanticModel(process.cwd())]);
     const contracts = validationContractElementIds(base);
     const isChange = changes.includes(itemName);
     const isContract = contracts.includes(itemName) || base.diagnostics.some(item =>
@@ -223,16 +223,16 @@ export class ValidateCommand {
       setExitCode(result.report.valid ? 0 : 1);
       return;
     }
-    const formal = base ?? await readFormalSemanticModel(process.cwd());
-    const locationIssues = formal.diagnostics.filter(isFormalLocationIssue);
-    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, contractLabel(formal, id))) {
+    const currentModel = base ?? await readCurrentSemanticModel(process.cwd());
+    const locationIssues = currentModel.diagnostics.filter(isCurrentModelLocationIssue);
+    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, contractLabel(currentModel, id))) {
       if (opts.json) resultData({ identity: isContractId(id) ? id : null, valid: false });
       setExitCode(1);
       return;
     }
-    const report = validateElementContract(validator, id, formal);
+    const report = validateElementContract(validator, id, currentModel);
     if (opts.strict && report.summary.warnings) report.valid = false;
-    this.printReport('contract', contractLabel(formal, id), report, opts.json);
+    this.printReport('contract', contractLabel(currentModel, id), report, opts.json);
     if (opts.json) resultData({ identity: isContractId(id) ? id : null, valid: report.valid });
     setExitCode(report.valid ? 0 : 1);
   }
@@ -280,9 +280,9 @@ export class ValidateCommand {
   ): Promise<{ report: ValidationReport; compiled: CompiledChange; checks: ChangeChecks }> {
     const deltaReadDiagnostics: ModelDiagnostic[] = [];
     const files = await readDeltaFiles(changeDir, deltaReadDiagnostics);
-    const formal = base ?? await readFormalSemanticModel(process.cwd());
+    const currentModel = base ?? await readCurrentSemanticModel(process.cwd());
     const { change, notation } = await validator.compileAndValidateDelta(process.cwd(), id, {
-      base: formal, deltaFiles: files, deltaReadDiagnostics,
+      base: currentModel, deltaFiles: files, deltaReadDiagnostics,
     });
     const { compiled } = change;
     const notationReport = { ...notation, issues: notation.issues.map(item => ({ ...item, source: 'delta' as const })) };
@@ -377,7 +377,7 @@ export class ValidateCommand {
       setExitCode(discoveryFailed ? 1 : 0);
       return;
     }
-    const base = await readFormalSemanticModel(process.cwd());
+    const base = await readCurrentSemanticModel(process.cwd());
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
     const contractDiagnostics = contractIds.length ? modelDiagnosticsByOwner(base) : [];
     const unowned = scope.contracts && !changeIds.length ? contractDiscoveryIssues(base) : [];
@@ -436,7 +436,7 @@ function contractDiscoveryIssues(base: ParsedModel, identity?: string): ModelDia
     (!identity || declaration.identity === identity) && !base.contractElementIds.has(declaration.identity)
     && !base.index.moduleOf('element-kind', declaration.kind) ? [declaration.kind] : []));
   return base.diagnostics.filter(item => {
-    if (isFormalLocationIssue(item)) return true;
+    if (isCurrentModelLocationIssue(item)) return true;
     if (item.level !== 'ERROR') return false;
     const owner = item.omittedOwner;
     const mayBeElement = !owner?.entity || owner.entity === 'element-declaration';
@@ -451,7 +451,7 @@ function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue 
   const { entity, identity } = item[DIAGNOSTIC_UNIT] ?? item;
   const output = publicModelDiagnostic(item);
   const address = output[DIAGNOSTIC_UNIT]?.identity ?? output.identity;
-  const unitPath = item.path || (index && entity && identity ? formalModuleOf(index, entity, identity)?.path : undefined);
+  const unitPath = item.path || (index && entity && identity ? sourceModuleOf(index, entity, identity)?.path : undefined);
   return {
     level: item.level, code: item.code, path: unitPath ?? '',
     ...(address ? { identity: address } : {}),

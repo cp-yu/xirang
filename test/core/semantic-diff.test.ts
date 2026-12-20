@@ -14,11 +14,11 @@ describe('Semantic Model comparison', () => {
     };
     const base = model('nodePresentation: { color: blue }\n', 'presentation: { color: red }\n');
     const target = model('nodePresentation: ignored\n');
-    const formalFingerprint = semanticModelFingerprint(base);
+    const currentFingerprint = semanticModelFingerprint(base);
     const changeFingerprint = semanticModelFingerprint(target);
-    expect(changeFingerprint).toBe(formalFingerprint);
+    expect(changeFingerprint).toBe(currentFingerprint);
     expect(createSemanticDiff(base, target, {
-      change: 'kind-comparison', valid: true, formalFingerprint, changeFingerprint, diagnostics: [],
+      change: 'kind-comparison', valid: true, semanticModelFingerprint: currentFingerprint, changeFingerprint, diagnostics: [],
     }).entries).toEqual([]);
   });
 });

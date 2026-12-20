@@ -36,7 +36,7 @@ export interface ChangeDiagnostic {
   level: 'ERROR' | 'WARNING';
   code: string;
   path: string;
-  source?: 'formal' | 'delta' | 'plan';
+  source?: 'current' | 'delta' | 'plan';
   message: string;
   location?: SourceLocation;
   line?: number;
@@ -64,7 +64,7 @@ export interface ChangeDiff {
   schemaVersion: '1';
   change: string;
   valid: boolean;
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   changeFingerprint: string;
   summary: ChangeDiffSummary;
   entries: ChangeDiffEntry[];
@@ -74,7 +74,7 @@ export interface ChangeDiff {
 export interface CreateSemanticDiffOptions {
   change?: string;
   valid: boolean;
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   changeFingerprint: string;
   diagnostics: ChangeDiagnostic[];
   declaredOperations?: Array<{ entity: string; identity: string; operation: DiffOperation }>;
@@ -276,7 +276,7 @@ export function createSemanticDiff(
     schemaVersion: '1',
     change: options.change ?? '',
     valid: options.valid,
-    formalFingerprint: options.formalFingerprint,
+    semanticModelFingerprint: options.semanticModelFingerprint,
     changeFingerprint: options.changeFingerprint,
     summary: summary(entries),
     entries,
