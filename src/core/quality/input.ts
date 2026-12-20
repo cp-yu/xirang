@@ -33,6 +33,11 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown, discrimina
   throw new QualityEngineError('INPUT_INVALID', diagnostics.map(d => `${d.path}: ${d.message}`).join('; '), diagnostics);
 }
 
+/** One sentence per schema issue, using the same wording as command payload diagnostics. */
+export function describeSchemaIssues(error: z.ZodError, value: unknown, discriminators?: DiscriminatorValues): string {
+  return error.issues.flatMap(issue => payloadDiagnostics(issue, value, discriminators)).map(d => d.message).join(' ');
+}
+
 function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown, discriminators?: DiscriminatorValues): QualityDiagnostic[] {
   const location = issue.path.join('.');
   const source = issue.path.reduce<unknown>((value, key) =>

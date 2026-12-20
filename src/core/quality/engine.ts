@@ -11,6 +11,7 @@ import {
 } from './command-schema.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { qualityStorageDiagnostics } from './diagnostics.js';
+import { describeSchemaIssues } from './input.js';
 
 export const QUALITY_FILE = '.quality.json';
 
@@ -121,7 +122,7 @@ export async function loadQualityRecord(changeDir: string): Promise<QualityRecor
     fail(qualityStorageDiagnostics.version.code, `Unsupported Quality record \`schemaVersion\` ${cliLiteral(String(parsedJson.schemaVersion))}; expected ${cliLiteral(String(schemaVersion))}.`, file);
   }
   const parsed = qualityRecordSchema.safeParse(parsedJson);
-  if (!parsed.success) fail(qualityStorageDiagnostics.invalid.code, parsed.error.issues.map(item => `${item.path.join('.')}: ${item.message}`).join('; '), file);
+  if (!parsed.success) fail(qualityStorageDiagnostics.invalid.code, describeSchemaIssues(parsed.error, parsedJson, { 'opt.disposition': ['not-performed', 'delivered'] }), file);
   if (parsed.data.changeId !== path.basename(path.resolve(changeDir))) {
     fail(qualityStorageDiagnostics.mismatch.code, qualityStorageDiagnostics.mismatch.message, file);
   }

@@ -20,7 +20,7 @@ Semantic Browser 会从本仓库拆离。拆离后的仓库以本 Change 实施�
 Views（Authored View）与 Kind 呈现字段只为画图服务，唯一消费者是 Browser，一并删除：
 
 - **格式**：`views` 不再是模型分区（`src/core/model/types.ts` 的 `PARTITIONS` 及其衍生使用）；`authored-view` 实体在解析、校验、Delta、diff、序列化、同步、写回、`show`、`expected` 中的处理全部删除；Element Kind 的 `nodePresentation` 与 Relationship Kind 的 `presentation` 的解析、校验与 `arch outline` 输出删除（含 `src/core/model/node-presentation.ts`）。Semantic Model 由三个分区组成，CLI 文本、指导与模型中的“四分区”同步改为三分区。
-- **已有内容**：不迁移、不删除。CLI 本来就忽略模型目录下的非标准目录和 Kind 中的未知字段（Explore 实测：加入 `.xirang/model/notes/` 或 Kind 字段 `foo: bar` 后 `check --all` 仍通过），去掉 `views` 分区后，已有的 `views/` 文件同样被忽略；本仓库的 `.xirang/model/views/workflow.md` 与 `metamodel/perspective.md` 中的 `nodePresentation` 原样保留。Build 历史的 `promotion.yaml` 不再写 `previous.views`。本 Delta 以 MODIFIED 修订 Kind `perspective` 的正文且不携带 `nodePresentation`；归档时由新 CLI 把它作为未知顶层字段从当前模型带回，所以归档须使用分支 CLI（见第 9 节）。
+- **已有内容**：不迁移、不删除。CLI 本来就忽略模型目录下的非标准目录和 Kind 中的未知字段（Explore 实测：加入 `.xirang/model/notes/` 或 Kind 字段 `foo: bar` 后 `check --all` 仍通过），去掉 `views` 分区后，已有的 `views/` 文件同样被忽略；本仓库的 `.xirang/model/views/workflow.md` 与 `metamodel/perspective.md` 中的 `nodePresentation` 原样保留。Build 历史的 `promotion.yaml` 不再写 `previous.views`。本 Delta 以 MODIFIED 修订 Kind `perspective` 的正文且不携带 `nodePresentation`；归档时由新 CLI 把它作为未知顶层字段从当前模型带回，所以归档须使用分支 CLI（见第 9 节）。“不删除”指 CLI 自身不改动这些内容：读取、校验与 Change 归档都保留它们。Build 提升以用户确认 digest 的 Candidate 整体替换三个分区，是用户授权的替换：作者重写 Kind 时未带上的旧字段随提升消失，旧值保留在 Build History 中（Overall Review 后经用户确认）。
 - **持久的模型承诺**：`semantic-model` 写明三个分区以外的目录与文件不属于 Semantic Model、CLI 不读取不报错也不删除；`metamodel` 写明 Kind 中未定义的字段被忽略。这两句是 Propose 依据已确认决定补写的 Contract 文本。
 - 记录 `model-classification-and-presentation.md` 中 `view-presets-for-rendering`（使用 `views/` 呈现预设）因此失效。该记录不属于本 Change，不修改。
 

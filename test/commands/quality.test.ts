@@ -126,7 +126,9 @@ describe('quality public CLI', () => {
     await fs.writeFile(file(), JSON.stringify(record));
     const result = await cli('status', 'c1');
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('QUALITY_RECORD_INVALID');
+    const diagnostic = JSON.parse(result.stdout).diagnostics[0];
+    expect(diagnostic.code).toBe('QUALITY_RECORD_INVALID');
+    expect(diagnostic.message).toBe('Invalid value `not_performed` for field `opt.disposition`; expected one of `not-performed`, `delivered`.');
   });
 
   it.each([['{bad', 'QUALITY_RECORD_MALFORMED'], ['{"schemaVersion":6}', 'QUALITY_RECORD_VERSION_UNSUPPORTED'],

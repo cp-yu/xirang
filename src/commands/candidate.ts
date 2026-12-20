@@ -143,7 +143,8 @@ export function registerCandidateCommand(program: Command): void {
       } catch (error) {
         if (error instanceof CliError && error.code === 'MODEL_TRANSACTION_VERSION_UNSUPPORTED') throw error;
         const reason = error instanceof ArtifactError ? error.summary : describeError(error);
-        const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
+        const causes = reason.split('\n').map(line => line.trim().replace(/\.$/, '')).filter(Boolean).join('; ');
+        const message = `Cannot promote the Candidate, and no active Build Record was removed: ${causes}.`;
         if (error instanceof ArtifactError && error.issues.length) {
           for (const issue of error.issues) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
           reportDiagnostic({ code: 'CANDIDATE_PROMOTION_FAILED', message, cause: error.issues[0].code });

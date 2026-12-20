@@ -308,6 +308,7 @@ describe('Record and current Semantic Model workflows', () => {
     const rejected = await run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
     expect(rejected.diagnostics[0].message).toMatch(/digest mismatch/i);
     expect(rejected.diagnostics[0].message).toMatch(/no active Build Record was removed/i);
+    expect(rejected.diagnostics[0].message).toMatch(/^Cannot promote the Candidate[^\n]*\.$/);
     expect(await fs.readFile(source)).toEqual(bytes);
     const promotion = await run(root, ['candidate', 'promote', '--digest', validation.reviewDigest, '--json']);
     expect(promotion.record).toEqual({ filename, status: 'removed' });
