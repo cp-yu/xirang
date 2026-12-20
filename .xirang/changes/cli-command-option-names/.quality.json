@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "b0657802ba53f74a70e47de872fd250b4ef7857f",
+    "branchName": "cli-command-option-names",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "cli-command-option-names",
+  "reviews": [],
+  "opt": null
+}
