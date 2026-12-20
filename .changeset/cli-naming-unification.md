@@ -10,3 +10,4 @@
 - 模型状态取值 `formal` → `current`，与 `expected`、`candidate` 构成三态。取值 `formal-only` → `current-only`、`formal-model-invalid` → `current-model-invalid`；字段 `formalFingerprint` → `semanticModelFingerprint`。诊断使用 `level` 字段，取值为小写 `error`、`warning`、`info`；建议使用 `suggestion` 字段。
 - 已记录不执行 Optimization 的活动 Change 需要手动迁移：打开 `.xirang/changes/<name>/.quality.json`，把 `opt.disposition` 的 `"not_performed"` 改为 `"not-performed"`。CLI 不再读取旧取值，不提供迁移命令。
 - 新写入的 `.xirang/history/builds/*/promotion.yaml` 使用 `previousSemanticModelFingerprint` 取代 `previousFormalFingerprint`，并不再写入 `previous.views`。CLI 不读取旧的 `promotion.yaml`，无需迁移。
+- 如果旧版 CLI 的 Candidate 提升被中断、留有待恢复状态，请先用旧版 CLI 完成恢复，再升级。

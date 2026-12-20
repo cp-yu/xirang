@@ -44,6 +44,8 @@ Views（Authored View）与 Kind 呈现字段只为画图服务，唯一消费�
 - Change 的 `.quality.json`：`opt.disposition` 取值 `not_performed` → `not-performed`（`status` 输出已用 `not-performed`）。CLI 只回读活动 Change 的质量记录。
 - `.xirang/history/builds/*/promotion.yaml`：`previousFormalFingerprint` → `previousSemanticModelFingerprint`。CLI 只写不读，旧文件不受影响。
 
+Candidate 提升中断时用于恢复的临时文件 `semantic-transaction.json` 属于内部实现，不算持久格式，字段随内部名称一起改为 `semanticModelFingerprint`、`currentModelRootAbsent`（Apply 时补充）。旧版 CLI 中断留下的恢复文件要先用旧版 CLI 完成恢复，再升级。
+
 用户项目不提供迁移工具，也不针对旧值给专门诊断：changeset 写明手动把活动 Change `.quality.json` 中的 `"not_performed"` 改为 `"not-performed"`。受影响的只有记录过不执行 Opt 的活动 Change，范围极小，与 `contract-syntax-simplification` 的处理一致。
 
 ### 6. 诊断与文案
