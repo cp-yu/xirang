@@ -277,28 +277,45 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     expect(await exists(path.join(referencesDir, 'user-reference.md'))).toBe(true);
   });
 
-  it('removes generated retired Sweeper agents but preserves user-owned same-name files', async () => {
-    const piAgents = path.join(testDir, '.pi', 'agents');
-    const claudeAgents = path.join(testDir, '.claude', 'agents');
-    await fs.mkdir(piAgents, { recursive: true });
-    await fs.mkdir(claudeAgents, { recursive: true });
-    const generated = (name: string) => `---\nname: ${name}\ndescription: generated\nmetadata:\n  author: xirang\n  generatedBy: "0.0.0-test"\n---\n\n## Role\n\nYou are an impact sweeper for Xirang Explore.\n`;
-    await fs.writeFile(path.join(piAgents, 'xirang-impact-sweeper.md'), generated('xirang-impact-sweeper'));
-    await fs.writeFile(path.join(piAgents, 'opsx-impact-sweeper.md'), generated('opsx-impact-sweeper'));
-    const userAgent = '---\nname: xirang-impact-sweeper\nmetadata: { author: my-docs, generatedBy: "0.2.11" }\n---\nUser notes: You are an impact sweeper for Xirang Explore. This is not generated.\n';
-    await fs.writeFile(path.join(claudeAgents, 'xirang-impact-sweeper.md'), userAgent);
+  it('requires Xirang ownership and registration to retire Sweeper agents', async () => {
+    const generated = (name: string, author: string) => `---\nname: ${name}\nmetadata: { author: ${author}, generatedBy: "0.0.0-test" }\n---\nRetired Sweeper\n`;
+    const retired = path.join(testDir, '.pi', 'agents', 'xirang-impact-sweeper.md');
+    const preserved = [
+      [path.join(testDir, '.pi', 'agents', 'opsx-impact-sweeper.md'), generated('opsx-impact-sweeper', 'xirang')],
+      [path.join(testDir, '.claude', 'agents', 'xirang-impact-sweeper.md'), generated('xirang-impact-sweeper', 'my-docs')],
+      [path.join(testDir, '.opencode', 'agents', 'xirang-impact-sweeper.md'), generated('xirang-impact-sweeper', 'openspec')],
+    ];
+    for (const [file, content] of [[retired, generated('xirang-impact-sweeper', 'xirang')], ...preserved]) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, content);
+    }
 
-    await ArtifactSyncEngine.syncAll([
-      { toolId: 'pi', projectPath: testDir, workflows: ['explore'], version: '0.0.0-test' },
-      { toolId: 'claude', projectPath: testDir, workflows: ['explore'], version: '0.0.0-test' },
-    ]);
+    const result = await ArtifactSyncEngine.syncAll(['pi', 'claude', 'opencode'].map(toolId => ({
+      toolId, projectPath: testDir, workflows: ['explore'], version: '0.0.0-test',
+    })));
 
-    expect(await exists(path.join(piAgents, 'xirang-impact-sweeper.md'))).toBe(false);
-    expect(await exists(path.join(piAgents, 'opsx-impact-sweeper.md'))).toBe(false);
-    await expect(fs.readFile(path.join(claudeAgents, 'xirang-impact-sweeper.md'), 'utf8')).resolves.toBe(userAgent);
+    expect(result.failed).toEqual([]);
+    await expect(fs.access(retired)).rejects.toMatchObject({ code: 'ENOENT' });
+    for (const [file, content] of preserved) await expect(fs.readFile(file, 'utf8'), file).resolves.toBe(content);
   });
 
-  it('removes byte-exact historical Sweeper agents from every renderer', async () => {
+  it('does not recognize byte-exact historical OPSX agent hashes at the registered Xirang path', async () => {
+    const agent = path.join(testDir, '.pi', 'agents', 'xirang-impact-sweeper.md');
+    await fs.mkdir(path.dirname(agent), { recursive: true });
+    // These are the original unmarked Pi artifacts, not re-rendered with new ownership metadata.
+    const [xirang, ...opsx] = RETIRED_SWEEPER_AGENT_FIXTURES.map(value => gunzipSync(Buffer.from(value, 'base64')));
+    const sync = () => ArtifactSyncEngine.syncOne({ toolId: 'pi', projectPath: testDir, workflows: ['explore'], version: '0.0.0-test' });
+    await fs.writeFile(agent, xirang);
+    expect((await sync()).error).toBeUndefined();
+    await expect(fs.access(agent)).rejects.toMatchObject({ code: 'ENOENT' });
+    for (const bytes of opsx) {
+      await fs.writeFile(agent, bytes);
+      expect((await sync()).error).toBeUndefined();
+      await expect(fs.readFile(agent)).resolves.toEqual(bytes);
+    }
+  });
+
+  it('uses the registered Sweeper name with each tool-specific Subagent format', async () => {
     const tools = [
       ['claude', '.claude', 'md'],
       ['pi', '.pi', 'md'],
@@ -312,7 +329,8 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         const agentsDir = path.join(testDir, toolDir, 'agents');
         const agentPath = path.join(agentsDir, `${template.name}.${extension}`);
         await fs.mkdir(agentsDir, { recursive: true });
-        await fs.writeFile(agentPath, generateSubagentContent(template, toolId, 'historical'));
+        const content = generateSubagentContent(template, toolId, 'historical');
+        await fs.writeFile(agentPath, content);
 
         const result = await ArtifactSyncEngine.syncOne({
           toolId,
@@ -322,7 +340,11 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         });
 
         expect(result.error).toBeUndefined();
-        expect(await exists(agentPath)).toBe(false);
+        if (template.name === 'xirang-impact-sweeper') {
+          await expect(fs.access(agentPath), agentPath).rejects.toMatchObject({ code: 'ENOENT' });
+        } else {
+          await expect(fs.readFile(agentPath, 'utf8'), agentPath).resolves.toBe(content);
+        }
       }
     }
   });
@@ -410,21 +432,14 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     expect(await exists(path.join(testDir, '.codex/agents/xirang-optimizer.md'))).toBe(false);
   });
 
-  it('cleans up generated internal skill directories by explicit managed name', async () => {
+  it('retires only registered internal Xirang skills even with the same ownership marker', async () => {
     const skillsDir = path.join(testDir, '.claude', 'skills');
-    for (const name of [
-      'xirang-reviewer',
-      'xirang-optimizer',
-      'xirang-impact-sweeper',
-      'opsx-impact-sweeper',
-      'opsx-implementer',
-      'user-skill',
-    ]) {
+    const retired = ['xirang-reviewer', 'xirang-optimizer', 'xirang-impact-sweeper'];
+    const preserved = ['opsx-impact-sweeper', 'opsx-implementer', 'xirang-user-skill'];
+    const content = '---\nmetadata: { author: xirang, generatedBy: "0.0.0-test" }\n---\nOriginal skill\n';
+    for (const name of [...retired, ...preserved]) {
       await fs.mkdir(path.join(skillsDir, name), { recursive: true });
-      await fs.writeFile(
-        path.join(skillsDir, name, 'SKILL.md'),
-        name === 'user-skill' ? name : `---\nmetadata:\n  author: xirang\n  generatedBy: "0.0.0-test"\n---\n\n${name}\n`,
-      );
+      await fs.writeFile(path.join(skillsDir, name, 'SKILL.md'), content);
     }
 
     const result = await ArtifactSyncEngine.syncOne({
@@ -435,17 +450,10 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     });
 
     expect(result.error).toBeUndefined();
-    for (const name of [
-      'xirang-reviewer',
-      'xirang-optimizer',
-      'xirang-impact-sweeper',
-      'opsx-impact-sweeper',
-      'opsx-implementer',
-    ]) {
-      expect(await exists(path.join(skillsDir, name))).toBe(false);
-    }
+    expect(result.skillsRemoved).toBe(retired.length);
+    for (const name of retired) await expect(fs.access(path.join(skillsDir, name)), name).rejects.toMatchObject({ code: 'ENOENT' });
+    for (const name of preserved) await expect(fs.readFile(path.join(skillsDir, name, 'SKILL.md'), 'utf8'), name).resolves.toBe(content);
     expect(await exists(path.join(skillsDir, 'xirang-explore', 'SKILL.md'))).toBe(true);
-    expect(await exists(path.join(skillsDir, 'user-skill', 'SKILL.md'))).toBe(true);
   });
 
   it('preserves a user-owned retired Sweeper skill directory without generated ownership', async () => {

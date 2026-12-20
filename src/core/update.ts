@@ -20,7 +20,7 @@ import { workspaceDirectoryExists } from './project-config-path.js';
 import { loadProjectConfig } from './project-config.js';
 import { syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine, reportToolRefresh, requireToolDelivery } from './templates/sync-engine.js';
-import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
+import { hasRealArtifactParents, hasXirangArtifactOwnership } from './shared/artifact-ownership.js';
 
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
@@ -90,7 +90,7 @@ export class UpdateCommand {
     reportToolRefresh(summary);
     requireToolDelivery(summary);
 
-    this.cleanupExpandedWorkflowRemnants(resolvedProjectPath, configuredTools);
+    this.cleanupRetiredWorkflowCommands(resolvedProjectPath, configuredTools);
     await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
     this.detectNewTools(resolvedProjectPath, configuredTools);
     this.displayExtraWorkflowsNote(resolvedProjectPath, configuredTools, ALL_WORKFLOWS);
@@ -143,62 +143,34 @@ export class UpdateCommand {
     diagnostic(`Removed retired global configuration keys ${obsolete.map(cliLiteral).join(', ')}.`, 'GLOBAL_CONFIG_WARNING');
   }
 
-  /**
-   * Remove expanded workflow remnants: skill dirs and command files for
-   * the 7 workflows that were removed from the registry.
-   */
-  private cleanupExpandedWorkflowRemnants(projectPath: string, configuredTools: readonly string[]): void {
-    const removedSkillDirNames = [
-      'opsx-new-change',
-      'opsx-continue-change',
-      'opsx-ff-change',
-      'opsx-verify-change',
-      'opsx-sync-specs',
-      'opsx-bulk-archive-change',
-      'opsx-onboard',
-    ];
-
+  private cleanupRetiredWorkflowCommands(projectPath: string, configuredTools: readonly string[]): void {
     const removedCommandSlugs = ['new', 'continue', 'ff', 'verify', 'sync', 'bulk-archive', 'onboard'];
-
-    const toolDirs = [
-      ['claude', '.claude', 'commands/xirang'],
+    const toolCommandDirs = [
+      ['claude', '.claude', 'commands', 'xirang'],
       ['cursor', '.cursor', 'commands'],
       ['windsurf', '.windsurf', 'workflows'],
-      ['codex', '.codex', ''],
-      ['gemini', '.gemini', 'commands/xirang'],
+      ['gemini', '.gemini', 'commands', 'xirang'],
       ['continue', '.continue', 'prompts'],
       ['cline', '.clinerules', 'workflows'],
     ] as const;
     const configured = new Set(configuredTools);
     let cleaned = 0;
-    const remove = (file: string): boolean => {
+    const remove = (file: string): void => {
       try {
         if (!hasRealArtifactParents(projectPath, file) || !fs.lstatSync(file).isFile() ||
-          !hasRetiredArtifactOwnership(fs.readFileSync(file, 'utf8'), file)) return false;
+          !hasXirangArtifactOwnership(fs.readFileSync(file, 'utf8'), file)) return;
         fs.unlinkSync(file);
         cleaned++;
-        return true;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
         throw new Error(`Cannot remove retired artifact ${file}: ${(error as Error).message}`, { cause: error });
       }
     };
     try {
-      for (const [toolId, legacyDir, commands] of toolDirs) {
+      for (const [toolId, ...segments] of toolCommandDirs) {
         if (!configured.has(toolId)) continue;
-        const base = path.join(projectPath, legacyDir);
-        for (const name of removedSkillDirNames) {
-          const dir = path.join(base, 'skills', name);
-          if (!remove(path.join(dir, 'SKILL.md'))) continue;
-          try { fs.rmdirSync(dir); } catch (error) {
-            if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? '')) {
-              throw new Error(`Cannot remove retired skill directory ${dir}: ${(error as Error).message}`, { cause: error });
-            }
-          }
-        }
-        if (!commands) continue;
+        const dir = path.join(projectPath, ...segments);
         for (const slug of removedCommandSlugs) {
-          const dir = path.join(base, commands);
           for (const ext of ['.md', '.toml', '.prompt', '.prompt.md']) {
             remove(path.join(dir, `xirang-${slug}${ext}`));
           }

@@ -9,26 +9,17 @@ export function readToolFrontmatter(content: string, file: string) {
   return frontmatter && readFileYaml(frontmatter[2], file, content, frontmatter[1].length);
 }
 
-function managedVersion(content: string, file: string, authors: readonly string[]): string | null {
+export function generatedSkillVersion(content: string, file: string): string | null {
   try {
     const data = readToolFrontmatter(content, file);
     const { author, generatedBy } = data?.metadata ?? {};
-    return author !== undefined && authors.includes(author) && typeof generatedBy === 'string' && RELEASE_VERSION.test(generatedBy) ? generatedBy : null;
+    return author === 'xirang' && typeof generatedBy === 'string' && RELEASE_VERSION.test(generatedBy) ? generatedBy : null;
   } catch {
     return null;
   }
 }
 
-export function generatedSkillVersion(content: string, file: string): string | null {
-  return managedVersion(content, file, ['xirang']);
-}
-
-/** Previous generator names are evidence only at explicitly retired paths. */
-export function hasRetiredArtifactOwnership(content: string, file: string): boolean {
-  return managedVersion(content, file, ['xirang', 'opsx', 'openspec']) !== null;
-}
-
-export function hasGeneratedSkillOwnership(content: string, file: string): boolean {
+export function hasXirangArtifactOwnership(content: string, file: string): boolean {
   return generatedSkillVersion(content, file) !== null;
 }
 

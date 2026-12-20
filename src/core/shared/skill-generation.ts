@@ -10,12 +10,9 @@ import { WorkflowManifestRegistry } from '../templates/manifest/registry.js';
 import { SKILL_NAMES } from '../workflow-surface.js';
 
 export const MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES = [
-  'opsx-implementer',
   'xirang-reviewer',
   'xirang-optimizer',
   'xirang-impact-sweeper',
-  'opsx-impact-sweeper',
-  'opsx-bootstrap-opsx',
   'xirang-bootstrap-arch',
 ] as const;
 
