@@ -1,7 +1,7 @@
 /**
  * Tool Profile Registry.
  *
- * Maps every AI tool to its skill generation capabilities.
+ * Maps every Agent tool to its skill generation capabilities.
  * Skills-only workflow surface: command adapter metadata is no longer tracked.
  */
 

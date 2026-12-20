@@ -116,7 +116,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     }
   });
 
-  it('writes workflow skills and internal subagent artifacts for native tools', async () => {
+  it('writes workflow skills and Subagent artifacts for native tools', async () => {
     const summary = await ArtifactSyncEngine.syncAll([
       { toolId: 'claude', projectPath: testDir, workflows: ['propose', 'explore'], version: '0.0.0-test' },
       { toolId: 'pi', projectPath: testDir, workflows: ['propose', 'explore'], version: '0.0.0-test' },
@@ -147,13 +147,13 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
       const common = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
       expect(common).toContain(foundation);
       // Render slots as in the delivered skill. Table headings shared with the
-      // foundation are not main-only rules, but their routing rows are.
-      const main = assembleGuidance(readGuidanceSource(path.join('skills', 'common.md')), {
+      // foundation are not Agent-only rules, but their routing rows are.
+      const agentSkill = assembleGuidance(readGuidanceSource(path.join('skills', 'common.md')), {
         ...guidancePlaceholders, 'common-foundation': () => '',
       });
       const sharedLines = new Set(foundation.split('\n'));
-      const mainOnly = main.split('\n').filter(line => line.trim() && !sharedLines.has(line));
-      for (const line of mainOnly) expect(common).toContain(line);
+      const agentOnly = agentSkill.split('\n').filter(line => line.trim() && !sharedLines.has(line));
+      for (const line of agentOnly) expect(common).toContain(line);
       for (const name of [
         'xirang-reviewer',
         'xirang-optimizer',
@@ -161,13 +161,13 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         const agent = await fs.readFile(path.join(testDir, toolDir, 'agents', `${name}.${ext}`), 'utf8');
         const prompt = ext === 'toml' ? String(parseToml(agent).developer_instructions) : agent;
         expect(prompt).toContain(foundation);
-        for (const line of mainOnly) expect(prompt).not.toContain(line);
+        for (const line of agentOnly) expect(prompt).not.toContain(line);
         expect(await exists(path.join(testDir, toolDir, 'skills', name, 'SKILL.md'))).toBe(false);
       }
     }
   });
 
-  it.each(['apply', 'archive', 'explore', 'build', 'snack'])('retires only owned Optimizer references and resolves internal-agent references for %s', async workflow => {
+  it.each(['apply', 'archive', 'explore', 'build', 'snack'])('retires only owned Optimizer references and resolves Subagent references for %s', async workflow => {
     const referencesDir = path.join(testDir, '.xirang', 'references');
     const agentsDir = path.join(testDir, '.pi', 'agents');
     await fs.mkdir(referencesDir, { recursive: true });

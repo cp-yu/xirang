@@ -9,7 +9,7 @@
 
 # Xirang
 
-Xirang is a human-intent programming framework for agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
+Xirang is a human-intent programming framework for Agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
 
 ## Core Model
 
@@ -48,7 +48,7 @@ cd your-project
 /path/to/xirang/bin/xirang.js setup
 ```
 
-Then use the managed stage skills installed for your agent:
+Then use the managed stage skills installed for your Agent tool:
 
 | Skill | Purpose |
 |---|---|

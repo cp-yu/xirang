@@ -10,7 +10,7 @@ const payload = (entries: RecordEntry[]): DecisionRecordPayload => ({
 const unchanged = { added: [], modified: [], withdrawn: [] };
 
 describe('确认条目差异', () => {
-  it('按稳定身份而非顺序比较，并返回完整可审查内容', () => {
+  it('按标识而非顺序比较，并返回完整可审查内容', () => {
     const before = payload([entry('keep'), entry('edit', '最多 5 本'), entry('drop')]);
     const after = payload([entry('edit', '最多 3 本'), entry('new'), entry('keep')]);
     expect(diffRecordPayloads(before, after)).toEqual({

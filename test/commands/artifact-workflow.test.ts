@@ -62,7 +62,7 @@ describe('artifact-workflow CLI commands', () => {
 
 #### 复用 Design Summary
 
-### Section: Master agent 必须拆解粗粒度任务为 TDD 步骤
+### Section: Agent 必须拆解粗粒度任务为 TDD 步骤
 
 #### 读取粗粒度任务
 

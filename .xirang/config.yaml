@@ -14,9 +14,9 @@ context: |
   - Tests must use path.join() for expected path values, not hardcoded strings
   - Consider case sensitivity differences in file systems
 
-  编写或修改 Xirang 生成提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求，引导 Agent 运用已有的专业知识，自主选择适合当前问题的工程方法。
+  编写或修改 Xirang 生成提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求，引导执行者运用已有的专业知识，自主选择适合当前问题的工程方法。
 
-  按照 Agent 作出判断时所需要的知识组织指导，使其在需要时获得与当前工作相关的充分依据。根据阶段、角色和工作情境交付指导，确保独立运行的 Agent 能够从自己的入口获得履行职责所需要的知识。
+  按照执行者作出判断时所需要的知识组织指导，使其在需要时获得与当前工作相关的充分依据。根据阶段、角色和工作情境交付指导，确保 Agent 与 Subagent 都能从自己的入口获得履行职责所需要的知识。
 
   遵循单一事实来源原则（Single Source of Truth），同一知识只在一处维护。根据使用场景，在提示词中直接提供所需内容，或明确何时、从何处读取。
 
@@ -43,14 +43,14 @@ architecture:
 hooks:
   explore.before:
     - >-
-      变更涉及 Agent 提示词时，在 Explore 逐处与用户讨论主要修改，每次只确认一处。 拟写提示词时，规则本身能说清就不举例；只有省略例子会让规则容易被误解时，才保留必要的例子。 指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现； 改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。 将确认的主体措辞和行为意图记入设计记录，由 Propose 带入 design.md，供 Apply 复用。 Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
+      变更涉及 Agent 或 Subagent 提示词时，在 Explore 逐处与用户讨论主要修改，每次只确认一处。 拟写提示词时，规则本身能说清就不举例；只有省略例子会让规则容易被误解时，才保留必要的例子。 指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现； 改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。 将确认的主体措辞和行为意图记入 Decision Record，由 Propose 带入 design.md，供 Apply 复用。 Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
   propose.before:
     - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
   apply.before:
-    - 当本次改动需要验证 Agent 的实际行为时，读取并使用项目的 `.pi/skills/harness-optimization-methodology/SKILL.md`。
-    - Agent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的工作面，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
+    - 当本次改动需要验证 Agent 或 Subagent 的实际行为时，读取并使用项目的 `.pi/skills/harness-optimization-methodology/SKILL.md`。
+    - Agent 与 Subagent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的 Agent 工作台，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
   reviewer.before:
-    - Agent 提示词的含义与措辞由你读生成后的工作面，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
+    - Agent 与 Subagent 提示词的含义与措辞由你读生成后的 Agent 工作台，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
   apply.after:
     - 回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。
   semantic-delta.before:

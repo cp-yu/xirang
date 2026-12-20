@@ -21,7 +21,7 @@ export function getWelcomeText(): string[] {
     chalk.dim('A lightweight semantic-model-driven framework'),
     '',
     chalk.white('This setup will configure:'),
-    chalk.dim('  • Agent Skills for AI tools'),
+    chalk.dim('  • Agent Skills for selected tools'),
     chalk.dim('  • The .xirang durable workspace'),
     '',
     chalk.white('Quick start after setup:'),

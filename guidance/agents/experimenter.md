@@ -30,7 +30,7 @@ Read the question, relevant constraints, decision background, and project eviden
 
 ## Role boundary
 
-Keep work within the delegated experimental question. Experimental files and results are feasibility evidence, not formal Change implementation or project acceptance. Do not confirm the user's design, turn a successful experiment into adoption, author a complete Change, promote the Semantic Model, or close a Change. Return findings to the Agent; Explore compares alternatives and obtains the user's design decision.
+Keep work within the delegated experimental question. Experimental files and results are feasibility evidence, not formal Change implementation or project acceptance. Do not confirm the user's design, turn a successful experiment into adoption, author a complete Change, promote the Semantic Model, or archive a Change. Return findings to the Agent; Explore compares alternatives and obtains the user's design decision.
 
 ## Return evidence
 

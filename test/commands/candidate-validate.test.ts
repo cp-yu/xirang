@@ -282,7 +282,7 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['malformed source', 'not a design record\n'],
+    ['malformed source', 'not a Decision Record\n'],
     ['unsupported source version', 'version'],
     ['wrong formation context', 'context'],
   ])('rejects %s on the CLI without a usable digest', async (_reason, mutation) => {

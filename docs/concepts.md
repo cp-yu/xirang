@@ -113,14 +113,14 @@ Ask whether a future maintainer could choose a different implementation without 
 
 ### Human + Agent Collaboration
 
-In many teams, humans explore and agents draft artifacts. The intended loop is:
+In many teams, users explore with the Agent and the Agent drafts artifacts. The intended loop is:
 
 1. Human provides intent, context, and constraints.
 2. Agent identifies the enduring commitments and expresses them in the appropriate Elements.
 3. Agent records this Change’s solution, constraints and acceptance criteria in `design.md`.
 4. The CLI checks structure; the Agent reviews the Change Plan and Expected Semantic Model against the user's intent before implementation.
 
-This keeps Element Contracts readable for humans and consistent for agents.
+This keeps Element Contracts readable for humans and consistent for Agents.
 
 ## Changes
 

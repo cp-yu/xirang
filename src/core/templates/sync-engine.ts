@@ -20,7 +20,7 @@ import {
 } from '../shared/skill-generation.js';
 import {
   CODEX_AGENT_PROMPT_OPEN,
-  getInternalSubagentTemplates,
+  getSubagentTemplates,
   generateSubagentContent,
   type SubagentArtifactFormat,
   type SubagentTemplate,
@@ -100,7 +100,7 @@ interface ToolSyncPlan {
 
 function templates(workflows: readonly string[], tools: readonly string[]) {
   const skillEntries = tools.length ? getInstallableSkillTemplates(normalizeWorkflowIds(workflows)) : [];
-  const subagentEntries = tools.some(ToolProfileRegistry.supportsSubagents) ? getInternalSubagentTemplates() : [];
+  const subagentEntries = tools.some(ToolProfileRegistry.supportsSubagents) ? getSubagentTemplates() : [];
   return { skillEntries, subagentEntries };
 }
 
@@ -579,7 +579,7 @@ function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, p
   }
 }
 
-const settingsSuggestion = 'Check the agent settings with the owner, correct the syntax or UTF-8 encoding, then retry the refresh.';
+const settingsSuggestion = 'Check the Subagent settings with the owner, correct the syntax or UTF-8 encoding, then retry the refresh.';
 
 // A write interrupted mid-character is recoverable only inside the generated body.
 // Never use replacement decoding to recover a user-selected model.
@@ -612,7 +612,7 @@ function readToolArtifact({ file, kind, owns }: ToolArtifact) {
     if (recovered !== undefined) return { content: recovered, truncated: true };
     const issue = {
       path: file, ...invalid, code: 'TOOL_SETTINGS_INVALID', suggestion: settingsSuggestion,
-      message: 'Invalid UTF-8 in managed agent file; original preserved.',
+      message: 'Invalid UTF-8 in managed Subagent file; original preserved.',
     };
     throw new ArtifactError(`${file}:${invalid.line}: ${issue.message}`, [issue]);
   } catch (error) {

@@ -30,7 +30,7 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 
 ## Human vs Agent Commands
 
-Most CLI commands are designed for **human use** in a terminal. Some commands also support **agent/script use** via JSON output.
+Most CLI commands are designed for **human use** in a terminal. Some commands also support **Agent/script use** via JSON output.
 
 ### Human-Only Commands
 
@@ -44,7 +44,7 @@ These commands are interactive and designed for terminal use:
 
 ### Agent-Compatible Commands
 
-These commands support `--json` output for programmatic use by AI agents and scripts:
+These commands support `--json` output for programmatic use by Agents and scripts:
 
 | Command | Human Use | Agent Use |
 |---------|-----------|-----------|
@@ -136,7 +136,7 @@ Setup does not write project semantics. Project Build or the first Change create
 
 ### `xirang update`
 
-Run `xirang update` after upgrading or rebuilding the CLI. It repairs missing or changed managed skills, agent files and shared references, even at the same version. A change to one file does not cause other up-to-date files in that tool to be rewritten.
+Run `xirang update` after upgrading or rebuilding the CLI. It repairs missing or changed managed skills, Subagent files and shared references, even at the same version. A change to one file does not cause other up-to-date files in that tool to be rewritten.
 
 ```
 xirang update [path] [options]
@@ -152,7 +152,7 @@ xirang update [path] [options]
 
 | Option | Description |
 |--------|-------------|
-| `--force` | Rewrite all applicable managed skills and agent files, including up-to-date files |
+| `--force` | Rewrite all applicable managed skills and Subagent files, including up-to-date files |
 
 Run the command from the project root. Scripts that previously passed another directory must change to it first. `setup [path]` still accepts another target.
 
@@ -405,7 +405,7 @@ xirang status [change] [options]
 # Status for specific change
 xirang status add-dark-mode
 
-# JSON for agent use
+# JSON for Agent use
 xirang status add-dark-mode --json
 ```
 
@@ -568,4 +568,4 @@ Binding sets ownership only: a Change can have several active Records, and each 
 
 `xirang check example --json` compares every confirmed structure field in every bound Decision Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 
-For Build, review the Candidate against the latest Decision Record bound to that Build. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --comparison --json` for comparison and inventory, or `candidate status --inventory --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Decision Record was removed.
+For Build, review the Candidate against the latest Decision Record selected for that Build. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --comparison --json` for comparison and inventory, or `candidate status --inventory --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Decision Record was removed.

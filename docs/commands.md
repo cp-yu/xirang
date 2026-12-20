@@ -16,7 +16,7 @@ Xirang exposes its managed stages as skills. It does not generate a parallel sla
 | `xirang-snack` | Create or update a complete Change from an existing implementation |
 | `xirang-common` | Shared foundation loaded before any stage; selects a stage from a natural-language request |
 
-Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md).
+Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md).
 
 ## Architecture CLI
 

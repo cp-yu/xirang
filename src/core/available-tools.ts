@@ -1,7 +1,7 @@
 /**
  * Available Tools Detection
  *
- * Detects which AI tools are available in a project by scanning
+ * Detects which Agent tools are available in a project by scanning
  * for their configuration directories.
  */
 
@@ -10,7 +10,7 @@ import * as fs from 'fs';
 import { AI_TOOLS, type AIToolOption } from './config.js';
 
 /**
- * Scans the project path for AI tool configuration directories and returns
+ * Scans the project path for Agent tool configuration directories and returns
  * the tools that are present.
  *
  * For tools with `detectionPaths`, checks those specific paths (files or

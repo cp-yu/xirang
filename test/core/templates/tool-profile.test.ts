@@ -4,7 +4,7 @@ import { AI_TOOLS } from '../../../src/core/config.js';
 
 describe('Tool Profile Registry', () => {
   describe('completeness', () => {
-    it('should have a profile for every available AI tool', () => {
+    it('should have a profile for every available Agent tool', () => {
       const availableTools = AI_TOOLS.filter((t) => t.available);
       for (const tool of availableTools) {
         expect(ToolProfileRegistry.has(tool.value)).toBe(true);

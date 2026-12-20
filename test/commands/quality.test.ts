@@ -30,7 +30,7 @@ describe('quality public CLI', () => {
   it('preserves controlled Record repair guidance at baseline', async () => {
     const folder = path.join(root, '.xirang', 'records');
     await fs.mkdir(folder);
-    await fs.writeFile(path.join(folder, 'bad.md'), 'Not a Design Record');
+    await fs.writeFile(path.join(folder, 'bad.md'), 'Not a Decision Record');
     const result = await cli('baseline', 'c1');
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics[0].repair).toMatchObject({

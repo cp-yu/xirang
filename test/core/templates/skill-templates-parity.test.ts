@@ -102,7 +102,7 @@ describe('skill templates split parity', () => {
     ['reviewer', getReviewerSubagentTemplate],
     ['optimizer', getOptimizerSubagentTemplate],
     ['experimenter', getExperimenterSubagentTemplate],
-  ] as const)('routes only the %s rule query to its internal role', (role, template) => {
+  ] as const)('routes only the %s rule query to its Subagent', (role, template) => {
     const queries = [...template().prompt.matchAll(/hooks --read ([a-z]+)\.before/g)];
     expect(queries.map(query => query[1])).toEqual([role]);
   });

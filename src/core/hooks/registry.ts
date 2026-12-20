@@ -15,7 +15,7 @@ interface HookPoint {
 function read(name: string, when: string, ...placements: Placement[]): HookPoint {
   const consumer = placements.map(({ file }) => {
     if (file.startsWith('skills/')) return `xirang-${file.slice('skills/'.length, -'.md'.length)} skill`;
-    if (file.startsWith('agents/')) return `xirang-${file.slice('agents/'.length, -'.md'.length)} agent`;
+    if (file.startsWith('agents/')) return `xirang-${file.slice('agents/'.length, -'.md'.length)} Subagent`;
     return `.xirang/${file}`;
   }).join(', ');
   return { name, when, consumer, delivery: 'read', placements };

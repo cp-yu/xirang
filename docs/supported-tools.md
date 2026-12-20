@@ -35,7 +35,7 @@ For each selected tool, Xirang installs managed skills under the tool's `skills/
 | Trae (`trae`) | `.trae/skills/xirang-*/SKILL.md` |
 | Windsurf (`windsurf`) | `.windsurf/skills/xirang-*/SKILL.md` |
 
-Claude Code, OpenCode, and Pi also receive Markdown role files under their tool's `agents/` directory. Codex receives TOML role files in `.codex/agents/`. Shared references are installed in `.xirang/references/`.
+Claude Code, OpenCode, and Pi also receive Markdown Subagent files under their tool's `agents/` directory. Codex receives TOML Subagent files in `.codex/agents/`. Shared references are installed in `.xirang/references/`.
 
 ## Non-Interactive Setup
 

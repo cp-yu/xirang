@@ -11,7 +11,7 @@ import {
   getSnackSkillTemplate,
   getXirangProposeSkillTemplate,
 } from '../../../../src/core/templates/skill-templates.js';
-import { getInternalSubagentTemplates } from '../../../../src/core/shared/subagent-generation.js';
+import { getSubagentTemplates } from '../../../../src/core/shared/subagent-generation.js';
 import { guidancePlaceholders } from '../../../../src/core/templates/guidance-templates.js';
 import { getCommonSkillTemplate } from '../../../../src/core/templates/workflows/common.js';
 
@@ -74,8 +74,8 @@ describe('current CLI documentation', () => {
         })
       ),
       ...Object.fromEntries(
-        getInternalSubagentTemplates().map((template) => [
-          `agent:${template.name}`,
+        getSubagentTemplates().map((template) => [
+          `subagent:${template.name}`,
           JSON.stringify(template),
         ])
       ),

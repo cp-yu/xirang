@@ -54,10 +54,10 @@ export const groups = {
     ],
     heavy: ['commands/arch-impact', 'integration/arch-command'],
   },
-  'agent-work-surface': {
+  'agent-workbench': {
     light: [
       'core/shared/skill-generation', 'core/shared/subagent-generation', 'core/templates/apply-change',
-      'core/templates/archive-change', 'core/templates/build', 'core/templates/design-record-reference',
+      'core/templates/archive-change', 'core/templates/build', 'core/templates/decision-record-reference',
       'core/templates/explore-template', 'core/templates/fragments/notation-consistency',
       'core/templates/fragments/xirang-fragments', 'core/templates/guidance-source', 'core/templates/manifest',
       'core/templates/optimizer-template', 'core/templates/propose-template', 'core/templates/reviewer-template',
