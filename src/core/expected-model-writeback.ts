@@ -143,7 +143,7 @@ export async function writebackExpectedModel(
   const files = await readDeltaFiles(directory);
   const original = files.get(sourcePath);
   if (original === undefined) fail('WRITEBACK_SOURCE_INVALID', `Path ${cliLiteral(source)} is not a Semantic Delta source file for Change ${cliLiteral(change)}.`,
-    [], `Select a source file from the output of ${cliLiteral(`xirang show ${change} --review --json`)}.`);
+    [], `Select a source file from the output of ${cliLiteral(`xirang show ${change} --editor --json`)}.`);
   const unit = splitFrontmatter(original, sourcePath, null);
   const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
   const entity = entities[0]?.entity;

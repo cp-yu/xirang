@@ -19,15 +19,15 @@ type ReviewEntry = { entity: Exclude<DeltaEntry['entity'], 'relationship'>; iden
 
 interface ShowOptions {
   json?: boolean;
-  review?: boolean;
+  editor?: boolean;
   noInteractive?: boolean;
 }
 
 export class ShowCommand {
   async execute(itemName?: string, options: ShowOptions = {}): Promise<void> {
-    if (options.review && !options.json) {
-      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The editor projection option `--review` requires `--json`.',
-        suggestion: `Run ${cliLiteral(`xirang show ${itemName ?? '<change>'} --review --json`)}.` });
+    if (options.editor && !options.json) {
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The editor projection option `--editor` requires `--json`.',
+        suggestion: `Run ${cliLiteral(`xirang show ${itemName ?? '<change>'} --editor --json`)}.` });
       setExitCode(1);
       return;
     }
@@ -60,7 +60,7 @@ export class ShowCommand {
     }
 
     const changeDir = path.join(root, XIRANG_DIR_NAME, 'changes', itemName);
-    const plan = await projectChangePlan(changeDir, options.review ? undefined : ['proposal.md']);
+    const plan = await projectChangePlan(changeDir, options.editor ? undefined : ['proposal.md']);
     const result = await compileChangeDelta(root, itemName, { plan });
     const { compiled } = result;
     for (const issue of compiled.diagnostics) reportIssue(issue);
@@ -68,7 +68,7 @@ export class ShowCommand {
       setExitCode(1);
       return;
     }
-    if (options.review) {
+    if (options.editor) {
       const common = { change: itemName, title: compiled.title, valid: compiled.valid };
       const before = serializeSemanticModel(result.base.model);
       const after = serializeSemanticModel(compiled.target);

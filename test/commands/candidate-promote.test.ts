@@ -344,7 +344,7 @@ describe('Candidate promotion', () => {
         rename: async (from, to) => {
           await fs.rename(from, to);
           if (to === path.join(model, 'relationships') && attempts.length === 0) {
-            for (const args of [['init', '--from', 'clean'], ['promote', '--digest', reviewDigest!]]) {
+            for (const args of [['init', '--clean'], ['promote', '--digest', reviewDigest!]]) {
               attempts.push(await runCLI(['candidate', ...args], { cwd: root }));
             }
           }
@@ -550,7 +550,7 @@ describe('Candidate promotion', () => {
     }));
     const before = await workspaceSnapshot();
 
-    for (const args of [['init', '--from', 'clean'], ['promote', '--digest', fingerprint]]) {
+    for (const args of [['init', '--clean'], ['promote', '--digest', fingerprint]]) {
       const result = await runCLI(['candidate', ...args, '--json'], { cwd: root });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{

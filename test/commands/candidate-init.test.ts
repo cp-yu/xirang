@@ -5,6 +5,7 @@ import path from 'node:path';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { PARTITIONS } from '../../src/core/model/types.js';
 import { minimalModel, writeModel } from '../helpers/model-fixture.js';
+import { runCLI } from '../helpers/run-cli.js';
 
 async function exists(target: string): Promise<boolean> {
   return fs.stat(target).then(() => true, () => false);
@@ -32,6 +33,38 @@ describe('Candidate initialization', () => {
     expect(await exists(path.join(candidate, 'build.md'))).toBe(true);
     for (const partition of PARTITIONS) await expect(fs.readdir(path.join(candidate, partition))).resolves.toEqual([]);
     expect(await exists(path.join(root, '.xirang', 'model'))).toBe(false);
+  });
+
+  it('exposes three exclusive initialization flags and treats every --from value as a path', async () => {
+    const model = path.join(root, '.xirang', 'model');
+    await writeModel(model, minimalModel());
+    expect((await runCLI(['candidate', 'init', '--current', '--json'], { cwd: root })).exitCode).toBe(0);
+    let metadata = await fs.readFile(path.join(root, '.xirang', 'candidate', 'candidate.yaml'), 'utf8');
+    expect(metadata).toContain('kind: current');
+
+    await fs.rm(path.join(root, '.xirang', 'candidate'), { recursive: true });
+    expect((await runCLI(['candidate', 'init', '--clean', '--json'], { cwd: root })).exitCode).toBe(0);
+    metadata = await fs.readFile(path.join(root, '.xirang', 'candidate', 'candidate.yaml'), 'utf8');
+    expect(metadata).toContain('kind: clean');
+
+    await fs.rm(path.join(root, '.xirang', 'candidate'), { recursive: true });
+    await writeModel(path.join(root, 'clean'), minimalModel());
+    expect((await runCLI(['candidate', 'init', '--from', 'clean', '--json'], { cwd: root })).exitCode).toBe(0);
+    metadata = await fs.readFile(path.join(root, '.xirang', 'candidate', 'candidate.yaml'), 'utf8');
+    expect(metadata).toContain('kind: path');
+    expect(metadata).toContain('reference: clean');
+
+    await fs.rm(path.join(root, '.xirang', 'candidate'), { recursive: true });
+    for (const args of [
+      ['candidate', 'init', '--json'],
+      ['candidate', 'init', '--current', '--clean', '--json'],
+      ['candidate', 'init', '--current', '--from', 'clean', '--json'],
+      ['candidate', 'init', '--clean', '--from', 'clean', '--json'],
+      ['candidate', 'init', '--from-path', 'clean', '--json'],
+    ]) {
+      expect((await runCLI(args, { cwd: root })).exitCode, args.join(' ')).toBe(1);
+    }
+    await expect(fs.access(path.join(root, '.xirang', 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('copies the current Semantic Model partitions byte-for-byte', async () => {

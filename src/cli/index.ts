@@ -192,9 +192,9 @@ function createProgram(): Command {
     .command('show [item-name]')
     .description('Show a Change.')
     .option('--json', 'Output as JSON.')
-    .option('--review', 'Output the read-only editor projection for inspecting the Change.')
+    .option('--editor', 'Output the read-only editor projection for inspecting the Change.')
     .option('--no-interactive', 'Disable interactive prompts.')
-    .action(async (itemName?: string, options?: { json?: boolean; review?: boolean; noInteractive?: boolean; [k: string]: any }) => {
+    .action(async (itemName?: string, options?: { json?: boolean; editor?: boolean; noInteractive?: boolean; [k: string]: any }) => {
       const showCommand = new ShowCommand();
       await showCommand.execute(itemName, options ?? {});
     });

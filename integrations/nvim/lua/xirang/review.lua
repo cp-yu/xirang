@@ -311,7 +311,7 @@ local function refresh(session, initial)
   session.generation = session.generation + 1
   local generation = session.generation
   local argv = vim.deepcopy(defaults.cli)
-  vim.list_extend(argv, { 'show', session.change, '--review', '--json' })
+  vim.list_extend(argv, { 'show', session.change, '--editor', '--json' })
   local callback = function(result)
     vim.schedule(function()
       if generation ~= session.generation or session.closed then return end

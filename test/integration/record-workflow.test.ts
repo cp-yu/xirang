@@ -148,7 +148,7 @@ describe('Record and current Semantic Model workflows', () => {
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the confirmed scope.' },
     ] });
     await run(root, ['record', 'create', file, '--from', payload, '--json']);
-    await run(root, ['candidate', 'init', '--from', 'current']);
+    await run(root, ['candidate', 'init', '--current']);
     const candidate = path.join(managed, 'candidate');
     await fs.mkdir(path.join(candidate, 'records'));
     await fs.copyFile(path.join(managed, 'records', file), path.join(candidate, 'records', file));
@@ -161,7 +161,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.writeFile(pendingFile, 'unchanged');
 
     expect(await run(root, ['__complete', 'contracts'])).toBe('');
-    for (const command of [['init', '--from', 'clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
+    for (const command of [['init', '--clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
       expect((await run(root, ['candidate', ...command, '--json'], 1)).diagnostics[0].code).toBe('WORKSPACE_MISSING');
       expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
     }
@@ -212,7 +212,7 @@ describe('Record and current Semantic Model workflows', () => {
       'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
       'elements/owner.md': added(elementUnit({ identity: 'owner', kind: 'product', parent: null, definition: text })),
     });
-    await run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    await run(root, ['candidate', 'init', '--clean', '--json']);
     await writeModel(candidate, minimalModel());
     const { reviewDigest } = await run(root, ['candidate', 'check', '--json']);
     await writeModel(current, minimalModel());
@@ -236,7 +236,7 @@ describe('Record and current Semantic Model workflows', () => {
       await expect(fs.lstat(path.join(root, '.xirang', 'changes', 'reject-before-write'))).rejects.toMatchObject({ code: 'ENOENT' });
       const search = await run(root, ['arch', 'search', 'unmatched', '--json'], 1);
       expect(search.diagnostics[0].code).toBe(code);
-      const withoutRecords = await run(root, ['status', '--change', name, '--no-records', '--json']);
+      const withoutRecords = await run(root, ['status', name, '--no-records', '--json']);
       expect(withoutRecords.targetSource).toBeUndefined();
       const result = await run(root, ['candidate', 'check', '--json'], 1);
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind: 'current' }) }));
@@ -248,7 +248,7 @@ describe('Record and current Semantic Model workflows', () => {
         code: 'MODEL_INVALID', message: expect.stringContaining(code),
       });
       expect((await run(root, ['record', 'status', file, '--json'], 1)).diagnostics[0].message).toContain(code);
-      expect((await run(root, ['status', '--change', name, '--json'])).records).toEqual([{ filename: file }]);
+      expect((await run(root, ['status', name, '--json'])).records).toEqual([{ filename: file }]);
       expect(await fs.readFile(path.join(root, '.xirang/records', file))).toEqual(before);
       await expect(fs.lstat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
     }
@@ -265,7 +265,7 @@ describe('Record and current Semantic Model workflows', () => {
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
       ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
       ['arch', 'check'],
-      ['candidate', 'init', '--from', 'current', '--json'],
+      ['candidate', 'init', '--current', '--json'],
     ]) {
       const result = await runCLI(args, { cwd: root });
       expect.soft(result.exitCode, args.join(' ')).toBe(1);
@@ -288,7 +288,7 @@ describe('Record and current Semantic Model workflows', () => {
     const source = path.join(root, '.xirang/records', filename);
     const bytes = await fs.readFile(source);
     expect(bytes.toString()).not.toContain('\r');
-    await run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    await run(root, ['candidate', 'init', '--clean', '--json']);
     const candidate = path.join(root, '.xirang', 'candidate');
     await writeModel(candidate, {
       elementKinds: [{ identity: 'project', root: true }],
@@ -302,7 +302,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.copyFile(source, path.join(candidate, 'records', filename));
     const validation = await run(root, ['candidate', 'check', '--json']);
     expect(validation).toEqual({ valid: true, reviewDigest: expect.stringMatching(/^[a-f0-9]{64}$/) });
-    const details = await run(root, ['candidate', 'check', '--details', '--json']);
+    const details = await run(root, ['candidate', 'check', '--comparison', '--json']);
     expect(details.reviewDigest).toBe(validation.reviewDigest);
     expect(details.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     const rejected = await run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
@@ -376,7 +376,7 @@ describe('Record and current Semantic Model workflows', () => {
     await run(root, ['record', 'create', filename, '--from', payload, '--json']);
     expect((await run(root, ['record', 'show', filename, '--json'])).entries).toEqual([entry]);
     await run(root, ['new', 'change', name]);
-    const scaffold = await run(root, ['status', '--change', name, '--json']);
+    const scaffold = await run(root, ['status', name, '--json']);
     expect(scaffold).not.toHaveProperty('targetSource');
     expect(scaffold.formation).toMatchObject({ status: 'blocked',
       artifacts: expect.arrayContaining([expect.objectContaining({ id: 'semantic-delta', status: 'blocked' })]) });
@@ -388,22 +388,22 @@ describe('Record and current Semantic Model workflows', () => {
       [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
     });
     await run(root, ['check', '--change', name, '--preview', '--json']);
-    const status = await run(root, ['status', '--change', name, '--details', '--json']);
+    const status = await run(root, ['status', name, '--files', '--json']);
     expect(status).toMatchObject({ records: [{ filename }] });
     const placeholder = path.join(current, 'relationships', '.gitkeep');
     await fs.mkdir(path.dirname(placeholder), { recursive: true });
     await fs.writeFile(placeholder, '');
-    expect(await run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename }] });
+    expect(await run(root, ['status', name, '--json'])).toMatchObject({ records: [{ filename }] });
     await fs.rm(current, { recursive: true });
     const source = status.formation.artifacts.find((artifact: { id: string }) => artifact.id === 'semantic-delta');
     expect(source.outputs).toEqual(expect.arrayContaining([
       path.join('.xirang', 'changes', name, 'elements', `${id}.md`).split(path.sep).join('/'),
       path.join('.xirang', 'changes', name, 'metamodel', 'product.md').split(path.sep).join('/'),
     ]));
-    expect(await run(root, ['status', '--change', name])).not.toContain('Target source:');
+    expect(await run(root, ['status', name])).not.toContain('Target source:');
     const competingRoot = path.join(root, '.xirang', 'changes', name, 'elements', 'another.md');
     await fs.writeFile(competingRoot, added(elementUnit({ identity: 'another', kind: 'product', parent: null })));
-    expect(await run(root, ['status', '--change', name, '--json'])).toMatchObject({
+    expect(await run(root, ['status', name, '--json'])).toMatchObject({
       records: [{ filename }],
     });
     expect((await validateArchitectureCommand(root, { change: name })).errors).toContainEqual(expect.objectContaining({ code: 'PROJECT_ROOT_DUPLICATE' }));
@@ -434,14 +434,14 @@ describe('Record and current Semantic Model workflows', () => {
     expect(JSON.parse(search.stdout)).toEqual(expect.objectContaining({ data: expect.objectContaining({ matches: [] }) }));
     expect(JSON.parse(search.stdout)).not.toHaveProperty('diagnostics');
     await run(root, ['new', 'change', name]);
-    expect((await run(root, ['status', '--change', name, '--json'])).targetSource).toBeUndefined();
+    expect((await run(root, ['status', name, '--json'])).targetSource).toBeUndefined();
   });
 
   it('rejects a linked Build snapshot before reading it', async context => {
     if (process.platform === 'win32') return context.skip();
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
-    await run(root, ['candidate', 'init', '--from', 'current']);
+    await run(root, ['candidate', 'init', '--current']);
     const records = path.join(root, '.xirang', 'candidate', 'records');
     await fs.mkdir(records);
     await fs.symlink(path.join(root, 'missing'), path.join(records, 'Source.md'));
@@ -469,7 +469,7 @@ describe('Record and current Semantic Model workflows', () => {
     ].join('\n');
     await fs.writeFile(file, legacy);
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({ filename, drift: 'none', blocking: false, changed: { related: [] } });
-    expect(await run(root, ['record', 'check', filename, '--details', '--json'])).toMatchObject({ valid: true, derived: [{ status: 'unchanged' }] });
+    expect(await run(root, ['record', 'check', filename, '--structure', '--json'])).toMatchObject({ valid: true, derived: [{ status: 'unchanged' }] });
     expect(await fs.readFile(file, 'utf8')).toBe(legacy);
     await writeChangeDelta(root, 'compat', { 'proposal.md': '# Compatibility\n', '.delta-noop': '' });
     await run(root, ['record', 'bind', filename, '--change', 'compat', '--json']);
@@ -519,7 +519,7 @@ describe('Record and current Semantic Model workflows', () => {
     });
     await run(root, ['record', 'bind', filename, '--change', 'root-change', '--json']);
     expect(await run(root, ['record', 'list', '--json'])).toEqual({ records: [{ filename, context: 'change', binding: { state: 'bound', change: 'root-change' }, entries: { accepted: 1, excluded: 0, pending: 0 } }] });
-    const status = () => run(root, ['status', '--change', 'root-change', '--no-quality', '--json']);
+    const status = () => run(root, ['status', 'root-change', '--no-quality', '--json']);
     const before = await status();
     expect(before.records).toEqual([{ filename }]);
     expect((await listBoundRecords(root, 'root-change')).map(r => r.filename)).toEqual([filename]);
@@ -529,7 +529,7 @@ describe('Record and current Semantic Model workflows', () => {
     expect((await status()).records).toEqual([{ filename }]);
     await fs.writeFile(current, baseline);
     const { records: _records, ...artifactsOnly } = before;
-    expect(await run(root, ['status', '--change', 'root-change', '--no-quality', '--no-records', '--json'])).toEqual(artifactsOnly);
+    expect(await run(root, ['status', 'root-change', '--no-quality', '--no-records', '--json'])).toEqual(artifactsOnly);
     await run(root, ['check', '--change', 'root-change', '--json']);
   });
 
@@ -573,7 +573,7 @@ describe('Record and current Semantic Model workflows', () => {
     });
     for (const name of names) await bindRecord(root, name, change);
     const bytes = await Promise.all(names.map(file => fs.readFile(path.join(root, relative(file)))));
-    const bindings = async (cwd: string) => (await run(cwd, ['status', '--change', change, '--json'])).records;
+    const bindings = async (cwd: string) => (await run(cwd, ['status', change, '--json'])).records;
     const source = await bindings(root);
     expect(source).toEqual(names.map(filename => ({ filename })));
     expect((await loadHooks(root, 'apply.before')).sections.get('apply.before')).toMatchObject([{ source: 'git' }]);

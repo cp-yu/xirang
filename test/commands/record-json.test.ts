@@ -123,9 +123,12 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse((await run('status', filename)).stdout)).toEqual({
       success: true, data: { ...expected, changed: { related: [], reached: { count: 1 } } },
     });
-    expect(JSON.parse((await run('status', filename, '--details')).stdout).data).toEqual({
+    expect(JSON.parse((await run('status', filename, '--reached')).stdout).data).toEqual({
       ...expected, changed: { related: [], reached: { count: 1, objects: outside } },
     });
+    const retiredStatusOption = await run('status', filename, '--details');
+    expect(retiredStatusOption.exitCode).toBe(1);
+    expect(JSON.parse(retiredStatusOption.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
     const check = { success: true, data: { filename, valid: true, checks: { format: 'passed', structure: 'passed', drift: 'unrelated' } } };
     expect(JSON.parse((await run('check', filename)).stdout)).toEqual(check);
     expect(await runCLI(['record', 'check', filename], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
@@ -135,7 +138,7 @@ describe('Record results and diagnostics', () => {
       'relationship:b\u0000uses\u0000c': bToC,
     } } });
     await fs.writeFile(file, legacy);
-    expect(JSON.parse((await run('status', filename, '--details')).stdout).data).toEqual({
+    expect(JSON.parse((await run('status', filename, '--reached')).stdout).data).toEqual({
       ...expected, changed: { related: [], reached: { count: 1, complete: false, objects: outside } },
     });
     expect(JSON.parse((await run('check', filename)).stdout)).toEqual(check);
@@ -168,9 +171,12 @@ describe('Record results and diagnostics', () => {
     const withoutDetails = await run('check', filename);
     expect(withoutDetails).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(withoutDetails.stdout)).toEqual({ success: false, data });
-    const details = await run('check', filename, '--details');
+    const details = await run('check', filename, '--structure');
     expect(details).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(details.stdout)).toEqual({ success: false, data: { ...data, derived: [{ ref: { relationship }, status: 'added' }] } });
+    const retiredCheckOption = await run('check', filename, '--details');
+    expect(retiredCheckOption.exitCode).toBe(1);
+    expect(JSON.parse(retiredCheckOption.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
   });
 
   it.each(['create', 'update'])('omits unverified lines on YAML conversion failure during %s', async kind => {
