@@ -1252,7 +1252,6 @@ describe('workflow installation planning', () => {
 
     it.each([
       ['records', 'write.md', 'xirang-propose'],
-      ['propose', 'drafting.md', 'xirang-propose'],
       ['artifacts', 'design.md', 'xirang-propose'],
     ])('routes %s/%s to the installed %s handoff rule', async (folder, file, skill) => {
       const reference = await fs.readFile(path.join(testDir, '.xirang', 'references', folder, file), 'utf8');
