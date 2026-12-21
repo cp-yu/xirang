@@ -85,6 +85,7 @@
   - Design: 诊断与模型中的实现边界
   - Contract: `agent-tool-integration` / Section "声明工具路径元数据"
   - Contract: `artifact-workflow-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `artifact-workflow-commands` / Section "Key Examples"
   - Contract: `change-archive` / Section "Edge Cases and Exception Handling"
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Contract: `cli` / Section "诊断与下一步行动"

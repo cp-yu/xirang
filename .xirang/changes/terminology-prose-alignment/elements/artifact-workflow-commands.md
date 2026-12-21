@@ -28,3 +28,25 @@ JSON 的 `data` 按 [Status Command](element:status-command) 的分块交付：`
 当前 Semantic Model 无效时，`xirang new change` 拒绝创建，保留具体错误及可靠定位，说明无效基准阻止创建，另以 `suggestion` 指明修复模型须单独取得用户授权。不能按空基准绕过错误。合法的空模型不属于损坏。
 
 创建和状态命令均拒绝 `--schema`，不新建或解释 `.xirang.yaml`，CLI 不提供 `schema`、`schemas` 或 `templates` 命令。
+
+### Section: Key Examples
+
+#### 依赖发现
+
+`xirang new change add-feature` 创建活动目录、UUID 与对应的 Exchange 归属，但不创建形成制品；重名或名称为 `Add Feature` 时失败。空壳的 `proposal` 为 `ready`，其余缺依赖，整体为 `blocked`。已有 `proposal` 和 `design`，无差量或标记时，`tasks` 缺 `semantic-delta`；仅有关系差量即可满足此依赖并列出路径，缺 `tasks` 时整体仍为 `blocked`。
+
+#### 两个 Element 的声明均有错误
+
+当前模型中 `elements/one.md` 和 `elements/two.md` 的第 3 行均为 `identity: 123`。运行 `xirang new change blocked` 或 `xirang new change blocked --json` 均以 `MODEL_INVALID` 拒绝创建，分别列出两处 `IDENTITY_MISSING` 和对应位置，共用的修复提示和模板路径各出现一次。若错误需要不同的修复提示或模板，则分别保留。`suggestion` 指明修复模型须单独取得用户授权。原模型不变，不创建 Change 或对应的 Exchange。
+
+#### 单一定义
+
+定义损坏时可创建带描述的目录，随后 `xirang status <name>` 报错并指出定义路径；定义正常时 Change 内 `schema: bootstrap` 不影响结果。
+
+#### 同一内置定义下的两条形成路径
+
+Change `a` 与 `b` 都有提案、设计和关系差量，缺 `tasks.md`，即便 `b` 留有 `formation: implementation-first`，两者均为 `blocked`。补上合法 `## Goals: none` 后均为 `ready`。删去唯一差量且无空标记则缺 `semantic-delta`。
+
+#### 程序化创建与名称边界
+
+`add-user-auth`、`add-feature-2`、`refactor` 校验返回 `{ valid: true }`；`Add-Auth`、`add auth`、`add_auth`、`add-auth!`、`-add-auth`、`add-auth-`、`add--auth` 返回 `{ valid: false, error: "..." }`。在 Windows 空格项目目录和 POSIX 项目中缺父目录时合法创建补齐路径，重名和非法名调用分别抛出已存在或校验错误。

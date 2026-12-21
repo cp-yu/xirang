@@ -716,12 +716,14 @@ entries:
       message: Cannot create the Change because the current Semantic Model is invalid.
       suggestion: Obtain separate user authorization before repairing the Semantic Model.
 
-      该授权要求是项目特有的必要信息。删除逐项要求 Agent 报告、停止、不得手建制品、不得编辑或删除模型、不得切换 Build 等流程指令，保留禁止绕过、损坏基准不得用于写入和模型修复须另行授权的边界。仅修改本处已有的附加诊断，不把有效空模型视为损坏。
+      该授权要求是项目特有的必要信息。删除逐项要求 Agent 报告、停止、不得手建制品、不得编辑或删除模型、不得切换 Build 等流程指令，保留禁止绕过、损坏基准不得用于写入和模型修复须另行授权的边界。不把有效空模型视为损坏。
+
+      整体 Review 后，用户确认将原先仅修改附加诊断的范围扩至本处聚合显示的局部去重。当两个 Element 都有错误时，文本与 JSON 均保留每项具体错误和可靠定位，相同的修复提示和模板路径各只显示一次，不同的仍保留。保留现有授权建议、错误码和拒绝创建的行为，不改变其他命令的诊断协议。
   - identity: apply-decision-checklist
     nature: normative
     decision: accepted
     content: |
-      仅针对本次 Change，用户要求：“然后注意后面的apply的时候， 需要有一个checklist文件，按照record中的内容一比一完成修改（这个可以使用subagent/bigmodel/glm-5.3-flash完成，因为不需要思考)”。Propose 须将此安排带入实施与验收要求。Apply 使用单独的 checklist 文件，按完整最新 Decision Record 逐项对应落实，不能仅按大类或实施目标汇总而漏掉已确认修改。用户在 Apply 明确修订分工：只有位置和改文均确定的纯文本替换可交给 bigmodel/glm-5.3-flash 或 kfc-claude/claude-haiku-5-5，本轮改用后者。其他实施任务使用 llmgw/gpt-6.2-sol。核查此前模型分配不符的任务和实际改动，避免沿用有问题的实现。主 Agent 负责一致性和最终验收。这是本次实施安排，不是产品级通用流程。
+      仅针对本次 Change，用户要求：“然后注意后面的apply的时候， 需要有一个checklist文件，按照record中的内容一比一完成修改（这个可以使用subagent/bigmodel/glm-5.3-flash完成，因为不需要思考)”。Propose 须将此安排带入实施与验收要求。Apply 使用单独的 checklist 文件，按完整最新 Decision Record 逐项对应落实，不能仅按大类或实施目标汇总而漏掉已确认修改。用户在 Apply 明确修订分工：只有位置和改文均确定的纯文本替换可交给 bigmodel/glm-5.3-flash 或 kfc-claude/claude-haiku-5-5，本轮改用后者。其他实施任务使用 llmgw/gpt-6.2-sol。用户明确指定本次正式独立 Review 的 Reviewer 使用 llmgw/gpt-6.3-astra，在独立上下文中审查。两项实际行为对照仍使用 llmgw/gpt-6.2-sol。核查此前模型分配不符的任务和实际改动，避免沿用有问题的实现。主 Agent 负责一致性和最终验收。这是本次实施安排，不是产品级通用流程。
   - identity: cli-problem-over-implementation-names
     nature: normative
     decision: accepted
