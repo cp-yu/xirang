@@ -30,6 +30,12 @@ describe('xirang-build workflow', () => {
     }
   });
 
+  it('omits retired Kind presentation fields from promotion guidance', () => {
+    for (const field of ['`nodePresentation`', '`presentation`']) {
+      expect(promotion).not.toContain(field);
+    }
+  });
+
   it('projects the independent Build review response schema', () => {
     const schema = review.match(/```json\s+([\s\S]*?)```/)?.[1];
     expect(JSON.parse(schema!)).toMatchObject({

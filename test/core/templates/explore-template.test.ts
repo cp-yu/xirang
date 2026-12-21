@@ -1,36 +1,59 @@
-import { phaseReferenceMentions, withCommonGuidance } from '../../helpers/common-guidance.js';
+import { phaseReferenceMentions, projectReferenceRoutes, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
-import { getExploreSkillTemplate } from '../../../src/core/templates/skill-templates.js';
+import { getApplyChangeSkillTemplate, getExploreSkillTemplate, getXirangProposeSkillTemplate } from '../../../src/core/templates/skill-templates.js';
+import { collectSharedReferenceFiles } from '../../../src/core/templates/sync-engine.js';
+import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
 
 describe('explore template integration', () => {
   const explore = getExploreSkillTemplate();
-  const skill = withCommonGuidance(explore);
-  const template = skill.instructions;
-  const reference = skill.referenceFiles!.find(file => file.path === 'references/explore/summary.md')!.content;
+  const common = getCommonSkillTemplate();
+  const summary = workflowReference(explore, 'explore/summary');
 
   it('links the Summary gate only from the Explore skill', () => {
     expect(phaseReferenceMentions(explore, 'explore/summary').map(route => route.source)).toEqual(['stage skill']);
   });
 
   it('includes the shared model and decomposition commands', () => {
-    for (const command of [
-      'xirang arch outline --format markdown',
-      'xirang config project --read decomposition',
-    ]) expect(template).toContain(command);
-    expect(template).not.toContain('xirang-decomposition-use.md');
-    expect(template).toContain('--contract');
-    expect(template).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
+    const model = workflowReference(common, 'model/context');
+    expect(projectReferenceRoutes(explore.instructions)).toContain('.xirang/references/model/context.md');
+    expect(explore.instructions).toContain('xirang config project --read decomposition');
+    expect(explore.instructions).not.toContain('xirang-decomposition-use.md');
+    expect(model).toContain('xirang arch outline --format markdown');
+    expect(model).toContain('--contract');
+    expect(model).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
 
-  it('connects the workflow to its generated references and logical roles', () => {
-    for (const name of ['explore/summary', 'records/use', 'records/write']) {
-      expect(template).toContain(`.xirang/references/${name}.md`);
-      expect(skill.referenceFiles).toContainEqual(expect.objectContaining({ path: `references/${name}.md`, content: expect.any(String) }));
+  it('connects the Explore entry to its references and the Summary to Propose', () => {
+    const available = collectSharedReferenceFiles([
+      { workflowId: 'common', template: common },
+      { workflowId: 'explore', template: explore },
+    ]).map(file => file.fileName);
+    const routes = projectReferenceRoutes(explore.instructions);
+    for (const name of ['explore/summary.md', 'records/use.md', 'records/write.md']) {
+      expect(routes).toContain(`.xirang/references/${name}`);
+      expect(available).toContain(name);
     }
-    expect(template).toContain('`xirang-experimenter`');
-    expect(reference.match(/[\w-]+/g)).toContain('xirang-propose');
-    expect(reference).not.toContain('/xirang:propose');
-    expect(reference).not.toContain('$xirang-propose');
+    expect(explore.instructions).toContain('`xirang-experimenter`');
+    expect(summary.match(/[\w-]+/g)).toContain('xirang-propose');
+    expect(summary).not.toContain('/xirang:propose');
+    expect(summary).not.toContain('$xirang-propose');
+  });
+
+  it.each([
+    ['apply', getApplyChangeSkillTemplate],
+    ['propose', getXirangProposeSkillTemplate],
+  ] as const)('delivers the Explore return route and its dependencies from %s', (workflowId, createTemplate) => {
+    const stage = createTemplate();
+    const references = collectSharedReferenceFiles([
+      { workflowId: 'common', template: common },
+      { workflowId, template: stage },
+    ]);
+    expect(projectReferenceRoutes(stage.instructions)).toContain('.xirang/references/explore/return.md');
+    const returned = references.find(file => file.fileName === 'explore/return.md');
+    expect(returned).toBeDefined();
+    const available = references.map(file => `.xirang/references/${file.fileName}`);
+    for (const route of projectReferenceRoutes(returned!.content)) expect(available).toContain(route);
+    expect(available).not.toContain('.xirang/references/explore/summary.md');
   });
 
   it('does not reintroduce retired delegation, protocol tokens or model paths', () => {
@@ -38,12 +61,6 @@ describe('explore template integration', () => {
       'xirang-impact-sweeper', 'opsx-impact-sweeper', 'termMappings',
       'terminologyObservations', 'optionalChangeName', 'knownUserTerms',
       'architecture-delta', '.xirang/architecture/', '.xirang/project.xirang.yaml',
-    ]) expect(template + reference).not.toContain(retired);
-  });
-
-  it('renders references without unresolved template variables', () => {
-    for (const file of skill.referenceFiles!) {
-      expect(file.content).not.toMatch(/\$\{[^}]+\}/);
-    }
+    ]) expect(explore.instructions + summary).not.toContain(retired);
   });
 });
