@@ -4,137 +4,31 @@ identity: tool-paths
 kind: element
 parent: agent-tool-integration
 title: Tool Paths
-definition: Tool Paths 定义 Agent 工具路径元数据：`AIToolOption` 的 `skillsDir`、`agentsDir` 与 `agentFormat` 字段，skill 与 Subagent 制品的写入路径规则与跨平台路径处理。
+definition: Tool Paths 定义各工具在项目内安装 Skill 和原生 Subagent 制品的位置、适用格式及跨平台定位规则。
 ---
 
 ## Contract
 
-### Section: AIToolOption skillsDir field
-
-`AIToolOption` 接口 SHALL 为支持 skill 生成的工具包含可选 `skillsDir` 字段。
-
-- **Interface includes skillsDir field**
-
-  - 在 `AI_TOOLS` 中定义支持 skill 生成的工具条目
-  - 它 SHALL 包含指定项目本地基础目录（如 `.claude`）的 `skillsDir` 字段
-
-- **Skills path follows Agent Skills spec**
-
-  - 为 `skillsDir: '.claude'` 的工具生成 skills
-  - skills SHALL 写入 `<projectRoot>/<skillsDir>/skills/`
-
-### Section: Path configuration for supported tools
-
-`AI_TOOLS` 数组 SHALL 为支持 Agent Skills spec 的工具包含 `skillsDir`。
-
-- **Claude Code paths defined**
-
-  - 查找 `claude` 工具
-  - `skillsDir` SHALL 为 `.claude`
-
-- **Tools without skillsDir**
-
-  - 工具未定义 `skillsDir`
-  - skill generation SHALL 以指示不支持的错误退出
-
-- **Cursor paths defined**
-  - looking up the `cursor` tool
-  - `skillsDir` SHALL be `.cursor`
-
-- **Windsurf paths defined**
-  - looking up the `windsurf` tool
-  - `skillsDir` SHALL be `.windsurf`
-
-### Section: AIToolOption agentsDir 与 agentFormat 字段
-
-`AIToolOption` 接口 SHALL 包含可选字段 `agentsDir` 与 `agentFormat`，用于声明该工具是否支持原生 Subagent 制品及其格式。Subagent 制品写入路径 SHALL 为 `path.join(projectRoot, agentsDir, 'agents', '<name>.<ext>')`。
-
-- **Claude Code 声明 Markdown 格式的 Subagent 制品**
-
-  - 查找 `claude` 工具
-  - `agentsDir` SHALL 为 `.claude`
-  - `agentFormat` SHALL 为 `'markdown'`
-
-- **Codex 声明 TOML 格式的 Subagent 制品**
-
-  - 查找 `codex` 工具
-  - `agentsDir` SHALL 为 `.codex`
-  - `agentFormat` SHALL 为 `'toml'`
-
-- **未声明 agentsDir 的工具不生成 Subagent 制品**
-
-  - 某工具未声明 `agentsDir`
-  - Subagent 制品生成 SHALL 跳过该工具
-  - SHALL NOT 抛出异常
-
-- **接口包含 agentsDir 与 agentFormat 字段**
-  - 某工具 entry 在 `AI_TOOLS` 中声明支持原生 Subagent 制品
-  - 该 entry SHALL 包含 `agentsDir` 字段，指定项目本地基础目录（如 `.claude`）
-  - SHALL 包含 `agentFormat` 字段，取值为 `'markdown'` 或 `'toml'`
-
-- **Codex Subagent 制品路径遵循工具原生规范**
-  - 为 Codex 生成 `xirang-reviewer` Subagent 制品
-  - 系统 SHALL 将其写入 `<projectRoot>/.codex/agents/xirang-reviewer.toml`
-  - SHALL NOT 指向任何全局 Codex 的角色目录
-  - 路径构造 SHALL 使用 `path.join()`
-
-- **Pi 与 OpenCode 声明 Markdown 格式的 Subagent 制品**
-  - 查找 `pi` 与 `opencode` 工具
-  - `pi` 的 `agentsDir` SHALL 为 `.pi`，`agentFormat` SHALL 为 `'markdown'`
-  - `opencode` 的 `agentsDir` SHALL 为 `.opencode`，`agentFormat` SHALL 为 `'markdown'`
-
-- **Claude Subagent 制品路径写入 agents 子目录**
-  - 为 Claude Code 生成 `xirang-reviewer` Subagent 制品
-  - 系统 SHALL 将其写入 `<projectRoot>/.claude/agents/xirang-reviewer.md`
-  - SHALL NOT 写入 `<projectRoot>/.claude/skills/xirang-reviewer/`
-
-- **未声明 agentsDir 的工具不生成 Subagent 制品（subagent-generation）**
-  - 某 `AIToolOption` 未声明 `agentsDir`
-  - `ArtifactSyncEngine` SHALL NOT 为该工具写入任何 Subagent 制品
-  - SHALL NOT 抛出异常
-
-### Section: 显式的 command-generation 支持元数据
-
-`AIToolOption` SHALL NOT 将 adapter-backed command generation 暴露为 active workflow delivery capability；未声明时使用 skills-only 生成行为。
-
-- **回退行为保持确定性**
-
-  - 某工具未声明 command-generation 支持元数据
-  - 系统 SHALL 使用 skills-only generation behavior
-  - SHALL NOT 通过 helper fallback、registry lookup 或模式匹配解析 command generation
-
-- **Codex 声明不支持 adapter-backed commands**
-  - 在 `AI_TOOLS` 中查找 `codex` 工具
-  - Codex SHALL be treated the same as other tools for skills-only workflow generation
-  - 调用方 SHALL NOT branch on Codex command support capability
-
-### Section: Codex skill 路径保持项目本地化
-
-Codex workflow 安装 SHALL 只使用仓库内受管的项目本地 skills 路径。
-
-- **Codex skills 路径遵循 Agent Skills 规约**
-
-  - 为 Codex 生成 workflow 制品
-  - 系统 SHALL 将它们写入 `<projectRoot>/.codex/skills/`
-  - SHALL NOT 指向任何全局 Codex prompt 目录
-  - 路径构造 SHALL 在所有受支持平台上使用 `path.join()` 或 `path.resolve()`
-
 ### Section: 跨平台路径处理
 
-系统 SHALL 在所有支持平台上使用 `path.join()` 或 `path.resolve()` 构造路径，不硬编码路径分隔符。
+在 Windows、macOS 和 Linux 上按各平台的路径规则将登记位置解析到同一项目内的对应目录。实际路径不依赖固定分隔符。Codex 的 Skill 与角色均只安装在本项目，不指向全局提示词或角色目录。
 
-- **Path construction on Windows**
+### Section: 项目内的 Skill 安装位置
 
-  - 在 Windows 上构造 skills 或 agents 路径
-  - 系统 SHALL 使用 `path.join()`
-  - SHALL NOT hardcode forward slashes
+支持 Agent Skills 的工具须登记项目内的基础目录。Skill 安装在对应基础目录的 `skills/` 下。Claude Code、Cursor、Windsurf 和 Codex 的基础目录分别为 `.claude`、`.cursor`、`.windsurf` 和 `.codex`。无法确定所选工具的 Skill 目录时，该工具的 Skill 生成失败并说明问题，不回退到全局目录。
 
-- **Path construction on Unix**
-  - constructing skill paths on macOS or Linux
-  - the system SHALL use `path.join()` for consistency
+阶段入口仅通过 Skill 交付。工具元数据不将基于适配器的命令生成列为可用能力。未声明时不通过回退、注册表查找或模式匹配推断命令支持。Codex 与其他工具遵循相同规则，不为它设置命令生成分支。
 
-- **Windows 路径构造一致**
-  - 在 Windows 上构造 Subagent 制品路径
-  - `agentsDir` 为 `.codex`，`agentFormat` 为 `toml`，`name` 为 `xirang-optimizer`
-  - 路径 SHALL 为 `path.join(projectRoot, '.codex', 'agents', 'xirang-optimizer.toml')`
-  - SHALL 使用 `path.join()` 而非硬编码正斜杠
+### Section: 原生 Subagent 的位置与格式
+
+支持原生 Subagent 的工具须登记安装位置和文件格式。角色文件位于项目根下对应基础目录的 `agents/<name>.<ext>`。Claude Code、Pi 和 OpenCode 分别使用 `.claude`、`.pi` 和 `.opencode` 下的 Markdown 文件（`.md`）；Codex 使用 `.codex` 下的 TOML 文件（`.toml`）。未登记角色安装位置的工具跳过此项，不写角色制品，不因此报错。
+
+### Section: Key Examples
+
+#### 区分 Skill 与角色
+
+Claude Code 将 Skill 安装到 `<projectRoot>/.claude/skills/`，Reviewer 则写入 `<projectRoot>/.claude/agents/xirang-reviewer.md`，不写入 `.claude/skills/xirang-reviewer/`。
+
+#### Windows 与其他平台的 Codex 安装
+
+Windows 上即使项目根使用反斜杠，Skill 仍位于该项目的 `.codex/skills/`，Reviewer 和 Optimizer 分别位于 `.codex/agents/xirang-reviewer.toml` 和 `.codex/agents/xirang-optimizer.toml`。macOS 和 Linux 上相对位置及格式相同。

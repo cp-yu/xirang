@@ -154,6 +154,27 @@ describe('quality public CLI', () => {
     expect(await fs.readFile(file())).toEqual(before);
   });
 
+  it('keeps Quality storage and a competing write lock intact while reporting safe recovery', async () => {
+    expect((await cli('baseline', 'c1')).exitCode).toBe(0);
+    const before = await fs.readFile(file());
+    const lock = path.join(dir, '.quality.json.lock');
+    await fs.writeFile(lock, 'competing write');
+    const args = ['skip-opt', 'c1', '--reason', 'Small change'];
+    const json = await cli(...args);
+    const text = await runCLI(['quality', ...args], { cwd: root });
+    expect(json.exitCode).not.toBe(0);
+    expect(json.stderr).toBe('');
+    expect(text.exitCode).toBe(json.exitCode);
+    const result = JSON.parse(json.stdout);
+    expect(result).toMatchObject({ success: false, diagnostics: [{ code: 'QUALITY_RECORD_WRITE_BUSY', scope: { file: lock },
+      suggestion: expect.stringMatching(/only after verifying that no writer is active/i) }] });
+    const [diagnostic] = result.diagnostics;
+    expect(text.stderr).toContain(diagnostic.message);
+    expect(text.stderr).toContain(diagnostic.suggestion);
+    expect(await fs.readFile(file())).toEqual(before);
+    expect(await fs.readFile(lock, 'utf8')).toBe('competing write');
+  });
+
   it('persists the not-performed disposition and validates the stored spelling', async () => {
     expect((await cli('baseline', 'c1')).exitCode).toBe(0);
     expect(await cli('skip-opt', 'c1', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });

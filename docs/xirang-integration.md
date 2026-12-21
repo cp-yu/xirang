@@ -20,13 +20,12 @@ An Element Contract is the `## Contract` body of its Element unit under `.xirang
 
 ## Change Integration
 
-- Semantic Delta Entries are declared under `.xirang/changes/<name>/{elements,metamodel,relationships}/`.
-- The Change Plan (`proposal.md`, `design.md`, `tasks.md`) can constrain implementation even when the Semantic Delta is empty. Resolve conflicts between the Plan and the target model before implementation; neither silently overrides the other.
+- A complete Change includes both a Change Plan (`proposal.md`, `design.md`, `tasks.md`) and a Semantic Delta. The Plan can constrain implementation even when the Delta is empty. Resolve conflicts between the Plan and the Expected Semantic Model before implementation; neither silently overrides the other.
+- Semantic Delta Entries are declared under `.xirang/changes/<name>/{elements,metamodel,relationships}/`. An empty Delta uses `.delta-noop` instead.
 - `xirang show <name> --json` returns a compiled Change summary with `data.valid`, object-level `data.counts`, `data.objects`, `data.proposal`, and any `diagnostics`.
 - `xirang check <name> --json` checks the Delta, its Expected Semantic Model, tasks and bound Records without writing to the project.
 - `xirang expected <name> --json` returns the index in `data.objects` and object counts in `data.counts`.
-- `xirang archive <name>` applies a valid Semantic Delta and archives the Change in a single operation.
-- `xirang archive <name>` enforces lifecycle gates and moves the complete Change into audit history.
+- `xirang archive <name>` checks and applies the Semantic Delta and archives the Change in a single call. Use it only for authorized delivery. Explicit abandonment uses `--abandon` and leaves the Semantic Model unchanged. See [Archive in the CLI Reference](cli.md#xirang-archive) for delivery conditions.
 
 See [Concepts](concepts.md) for the current Semantic Model and Semantic Delta concepts, and the [Glossary](glossary.md) for project terminology.
 

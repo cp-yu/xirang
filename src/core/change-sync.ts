@@ -1,4 +1,5 @@
 import { CliError } from '../utils/diagnostic-registry.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { ArtifactError } from './artifact-repair.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { readCurrentBaseline } from './model/current-model.js';
@@ -62,7 +63,9 @@ function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: stri
   const errors = diagnostics.filter(item => item.level === 'error');
   if (errors.length) throw new CliError('MODEL_INVALID', errors.map(item => formatSyncDiagnostic({ ...item, source: 'current' })).join('\n'));
   if (semanticModelFingerprint(model) !== fingerprint) {
-    throw new CliError('DELTA_ROUNDTRIP_MISMATCH', 'Semantic Model units do not reconstruct the Expected Semantic Model; verify the Delta and its Section boundaries.');
+    throw Object.assign(new CliError('DELTA_ROUNDTRIP_MISMATCH', 'The Semantic Model produced by applying the Semantic Delta does not match the Expected Semantic Model.'), {
+      suggestion: 'Check the Semantic Delta and its Section boundaries against the Expected Semantic Model.',
+    });
   }
 }
 
@@ -104,7 +107,9 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
 
 export async function assertPreparedDelta(changeDir: string, prepared: PreparedChangeSync): Promise<void> {
   if (archiveSnapshotFingerprint(await readDeltaTree(changeDir)) !== prepared.deltaFingerprint) {
-    throw new CliError('DELTA_CHANGED', `Semantic Delta changed after validation at ${changeDir}; verify the Change and retry`);
+    throw Object.assign(new CliError('DELTA_CHANGED', `Cannot apply the Semantic Delta because it changed at ${cliLiteral(changeDir)} after validation.`), {
+      suggestion: 'Review the changed Semantic Delta before retrying.',
+    });
   }
 }
 
@@ -122,7 +127,9 @@ export async function applyPreparedChangeSync(
     postWrite: async () => {
       const installed = await readModelTree(modelRoot(projectRoot));
       if (archiveSnapshotFingerprint(installed) !== prepared.targetFingerprint) {
-        throw new CliError('DELTA_ROUNDTRIP_MISMATCH', 'Installed Semantic Model does not match the prepared target; verify the model paths and retry');
+        throw Object.assign(new CliError('DELTA_ROUNDTRIP_MISMATCH', 'The written Semantic Model files do not match the Expected Semantic Model.'), {
+          suggestion: 'Check the Semantic Model paths and the outcome of any rollback before retrying.',
+        });
       }
       verifyTargetModel(installed, prepared.targetModelFingerprint);
       await options.postWrite?.();

@@ -15,8 +15,6 @@ Deliver or abandon a Change in the Xirang change workflow.
 
 {{common-prerequisite}}
 
-For workflow-managed writes, read the resolved file definition before its instruction and template, and MUST NOT copy definitions, config projections, or reasoning into artifacts.
-
 **Input**: Change name (optional). Follow the selection rules for the requested mode below.
 
 **Steps**
@@ -35,7 +33,7 @@ For workflow-managed writes, read the resolved file definition before its instru
 4. **Run archive CLI**
    Run `xirang archive "<change-name>"`. Bound Records move with the Change unchanged.
 
-   A single call validates and applies the Delta before moving the Change. MUST NOT write the Semantic Model manually. If the CLI did not complete a new delivery, including cancellation, failure, or a previously archived location, report the result and stop. Do not treat the presence of an old archive as a new delivery.
+   A single call checks and applies the Delta before moving the Change. Do not write the Semantic Model manually. If the CLI did not complete a new delivery, including cancellation, failure, or a previously archived location, report the result and stop. Do not treat the presence of an old archive as a new delivery.
 
    If unrelated uncommitted paths block delivery, commit only implementation that belongs to this Change by the same guide. Leave unrelated work to its owner before retrying.
 

@@ -31,7 +31,7 @@ export interface ArchiveMoveFileSystem {
 }
 
 function incompleteArchive(location: string): Error {
-  return new CliError('ARCHIVE_INCOMPLETE', `Archive is incomplete at ${location}; inspect the workspace before retrying.`);
+  return Object.assign(new CliError('ARCHIVE_INCOMPLETE', 'Cannot archive the Change because an earlier archive operation has not completed.'), { path: location });
 }
 
 async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | 'junction'> {
@@ -156,12 +156,13 @@ export async function moveDirectory(
         } catch (rollbackError) { failures.push(rollbackError); }
       }
       if (createdRecords && !failures.length) await filesystem.rmdir(createdRecords).catch(error => failures.push(error));
+      const retained = captured;
       try {
         if (failures.length) throw new Error('Cannot restore the bound Decision Record files.');
         await filesystem.rename(captured, src);
         captured = undefined;
       } catch (rollbackError) {
-        failures.push(rollbackError, new Error(`Original source retained at ${captured}`));
+        failures.push(rollbackError, new Error(`The original Change remains at ${cliLiteral(retained)}.`));
       }
     }
     try {
@@ -174,12 +175,12 @@ export async function moveDirectory(
       if (!captured && !pendingRemoved) await filesystem.rmdir(pending);
     } catch (rollbackError) { failures.push(rollbackError); }
     if (sourceRoot && !captured) await filesystem.rmdir(sourceRoot).catch(rollbackError => failures.push(rollbackError));
-    if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Archive installation failed and rollback was incomplete'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
+    if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Cannot archive the Change, and rollback was incomplete.'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
     throw error;
   }
   // Disposal is outside the archive transaction; it cannot undo a committed archive.
   if (sourceRoot) await remove(sourceRoot).catch(error => {
-    diagnostic(`Cannot clean up archive staging directory ${cliLiteral(sourceRoot!)} (${cliLiteral(describeError(error))}).`, 'ARCHIVE_STAGING_CLEANUP', options.json);
+    diagnostic(`Cannot remove the temporary archive copy at ${cliLiteral(sourceRoot!)} (${cliLiteral(describeError(error))}).`, 'ARCHIVE_STAGING_CLEANUP', options.json);
   });
 }
 
@@ -224,7 +225,7 @@ export class ArchiveCommand {
       if (options.json) resultData({ archive, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
       else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file)].filter(Boolean).join('\n'));
     };
-    const historyChanged = () => new CliError('ARCHIVE_CHANGED', `Archive state for Change ${cliLiteral(changeName)} changed during lookup.`);
+    const historyChanged = () => new CliError('ARCHIVE_CHANGED', `Cannot archive Change ${cliLiteral(changeName)} because its archive state changed during this command.`);
     const requireCompleteHistory = async (name: string) => {
       const history = await readArchiveHistory(archiveDir, options.abandon);
       const { pending, receipts, changed } = await resolveArchiveHistory(history, name);
@@ -271,7 +272,7 @@ export class ArchiveCommand {
           return undefined;
         });
         if (!current?.isDirectory() || current.dev !== active.dev || current.ino !== active.ino) {
-          throw new CliError('ARCHIVE_CHANGED', `Active Change '${changeName}' changed before archiving; verify and retry.`);
+          throw new CliError('ARCHIVE_CHANGED', `Cannot archive Change ${cliLiteral(changeName)} because it changed during this command.`);
         }
         await ensureUnoccupied();
         const records = await readBoundRecords();
@@ -350,14 +351,14 @@ export class ArchiveCommand {
       const { checklist, goals, corrections } = progress;
       const invalid = checklist === 'invalid';
       if (invalid || goals.pending || corrections.pending) {
-        const message = invalid ? 'Task completion is unknown because `tasks.md` is invalid or unreadable.'
-          : `Tasks in \`tasks.md\` are incomplete: ${formatTaskCounts(progress)}.`;
+        const impact = invalid ? 'Task completion is unknown because `tasks.md` is invalid or unreadable'
+          : `Tasks in \`tasks.md\` are incomplete: ${formatTaskCounts(progress)}`;
         if (options.yes) {
-          const continued = `${message} Continuing because \`--yes\` was supplied.`;
-          if (invalid) reportDiagnostic({ code: 'TASKS_INVALID', level: 'warning', message,
-            suggestion: 'Check the reported tasks against the authorized scope of delivery.' }, options.json, continued);
-          else reportDiagnostic({ code: 'TASKS_GOALS_INCOMPLETE', message }, options.json, continued);
-        } else if (!(await ask(message, `${message} Continue?`))) return;
+          reportDiagnostic({ code: invalid ? 'TASKS_INVALID' : 'TASKS_GOALS_INCOMPLETE', level: 'warning',
+            message: `${impact}; continuing with Archive because \`--yes\` was supplied.`,
+            suggestion: 'Check the reported tasks against the authorized scope of delivery.',
+          }, options.json);
+        } else if (!(await ask(`${impact}.`, `${impact}. Continue?`))) return;
       }
       await move(prepared);
     }

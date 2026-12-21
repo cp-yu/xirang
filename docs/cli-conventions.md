@@ -35,7 +35,7 @@ CLI 的帮助、消息和诊断全部使用英文。
 
 - `message` 只用一句话说明出了什么问题。出错的值加反引号。句首大写，句末加句号。
 - `message` 中不加前缀（如 `Error:`、`✗`），也不重复错误码。级别和错误码由各自的字段承载。
-- 下一步该怎么做写进 `suggestion`，不写进 `message`。
+- 必要的处理建议写进 `suggestion`，不写进 `message`。是否需要提供建议，遵循 Semantic Model 中 `cli` 的「诊断与下一步行动」。
 - 枚举值出错时，列出所有可选值。
 - 操作失败统一以 `Cannot …` 开头，不使用 `Failed to`、`Could not`、`Unable to`。`Invalid`、`Unknown`、`Unsupported`、`Missing` 按含义选用。
 

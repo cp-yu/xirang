@@ -139,7 +139,7 @@ describe('architecture archive workflow', () => {
       contender.child.send('continue');
       const refused = await contender.done;
       expect(refused.code).toBe(1);
-      expect(refused.stdout).toContain('An archive is in progress');
+      expect(JSON.parse(refused.stdout).diagnostics).toMatchObject([{ code: 'ARCHIVE_WRITE_BUSY' }]);
       winner.child.send('continue');
       expect((await winner.done).code).toBe(0);
     } finally {
@@ -183,7 +183,7 @@ describe('architecture archive workflow', () => {
         expect(JSON.parse(stdout).data).toEqual({ archive: path.relative(root, destination), alreadyArchived: true });
       }
       await expect(lookup('partial')).rejects.toMatchObject({
-        code: 1, stderr: '', stdout: expect.stringContaining('Archive is incomplete'),
+        code: 1, stderr: '', stdout: expect.stringContaining('ARCHIVE_INCOMPLETE'),
       });
       running.child.send('continue');
       expect((await running.done).code).toBe(0);

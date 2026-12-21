@@ -30,7 +30,7 @@ Use this shared foundation before Xirang work.
 
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
-3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
+3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what requirements each must satisfy under the applicable conditions and constraints.
 4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
 
 ## Semantic foundation
@@ -69,6 +69,10 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 When a command may produce large output, write it to a file and read only the parts you need.
 
+## CLI results
+
+When choosing how to consume CLI results, read project-root file `.xirang/references/cli/use.md`.
+
 ## Configuration use
 
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it for the same project while the loaded content remains available and unchanged in your own context; reload after project switches, context loss or your own relevant edits. Report query failures.
@@ -82,13 +86,13 @@ Before working on or evaluating a Change's implementation, including its support
 
 ## Independent evidence review
 
-Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the target semantics; only an index with no entries means the Change has no Semantic Delta.
+Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the target semantics.
 
 Use the Verification and Validation guidance to independently identify what the current commit must deliver and preserve within the assigned scope. Assess whether the evidence demonstrates that the implementation meets those requirements and fulfills the user's intent.
 
 Check the completion of non-skipped implementation goals and Required Corrections. Treat skipped items and their references as history.
 
-For each commitment in scope, follow Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a Follow-up Review, check the diff from the previously reviewed commit to HEAD.
+For each commitment in scope, cite the evidence and explain how it supports your judgment. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a Follow-up Review, check the diff from the previously reviewed commit to HEAD.
 
 Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
 
@@ -106,7 +110,7 @@ For each goal under review, comment in prose on:
 
 Add other observations when they help, and end each goal with a brief recommendation.
 
-Report behavior changes outside the agreed scope and any violations of applicable commitments. Check retained behavior at unchanged entry points, the handling of user data and any code left behind when a responsibility moves. If all or part of an existing responsibility no longer belongs where it is implemented now, read `.xirang/references/implementation/code-retirement.md`. Refer independent improvement opportunities to Opt.
+Report behavior changes outside the agreed scope and any violations of applicable commitments. Check retained behavior at unchanged entry points, the handling of user data and any code left behind when a responsibility moves. If all or part of an existing responsibility no longer belongs where it is implemented now, read `.xirang/references/implementation/code-retirement.md`. Refer independent improvement opportunities to Optimization.
 
 You may rely on tests, run results and other objective evidence that apply to the reviewed commit after independently checking their commit, content, coverage and actual results; decide yourself what to rerun or add. Where credible evidence exists, recommend a persistent test only when it would clearly protect against regression. Run only checks without real-world side effects.
 
@@ -117,13 +121,13 @@ For each finding, cite the relevant requirement or scope boundary.
 
 When wording that affects the result allows more than one reading, quote it and explain how each reading affects your assessment. Report proposed revisions to the Change separately from findings about the implementation's compliance with its current requirements.
 
-For implementation evidence cite final committed file paths and line ranges. For an absence claim, cite the search commands and empty results.
+For implementation evidence cite final committed file paths and line ranges. For an absence claim, state the scope you verified and cite the search commands and their results.
 
 For an evidence finding, state what the current implementation produces, which plausible regression would pass the existing verification, and how far the existing evidence reaches.
 
-For each defect, state the expected behavior, what actually happened, and why. If the cause is uncertain, distinguish what the evidence establishes from what remains unknown. A confirmed failure does not require a confirmed cause.
+For each defect, report the expected and actual behavior. State the cause if established; otherwise, explain what remains uncertain.
 
-After independently assessing the current commit, compare the relevant recorded opinions and their commits. For a guarantee an earlier recorded opinion found broken, name that opinion's commit and state what the evidence supports: an incomplete correction, an earlier omission, a new regression, or a changed requirement.
+After independently assessing the current commit, compare the relevant recorded opinions and their commits. If an earlier opinion found a commitment unmet, name that opinion's commit and state what the evidence supports: an incomplete correction, an earlier omission, a new regression, or a changed requirement.
 
 When assigned the Overall Review, read the opinions referenced in your Review Context and check what has changed since each reviewed commit. Independently judge how the improvements work together: whether they solve the user's original problem, cross-goal conflicts or omissions, end-to-end results, overall risk and important evidence gaps.
 

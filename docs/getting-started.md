@@ -4,7 +4,7 @@ This guide explains how Xirang works after you've built and initialized it. For 
 
 ## How It Works
 
-Xirang helps you and your AI coding assistant agree on what to build before any code is written.
+Xirang helps you and your Agent agree on what to build, record that intent and assess the implementation against it. You can also reconcile an existing implementation with the Semantic Model through Snack.
 
 **Default quick path:**
 
@@ -12,28 +12,30 @@ Xirang helps you and your AI coding assistant agree on what to build before any 
 xirang-propose ──► xirang-apply-change ──► xirang-archive-change
 ```
 
-Xirang installs a fixed set of managed stage skills. The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Semantic Delta in the same call that archives a Change. An explicitly abandoned Change can be archived without applying its Delta.
+Start with Propose when the design is ready; use Explore first if a design question needs investigation. The `xirang-archive-change` skill guides authorized delivery through `xirang archive`, which checks and applies the Semantic Delta in the same call that archives the Change. Explicit abandonment archives the Change without applying its Delta.
 
 ## What Xirang Creates
 
-`xirang setup` creates `.xirang/` with project configuration, references and an empty `changes/` directory. Project Build or your first Change creates the Semantic Model. Project Build may also create one active Candidate and durable history:
+`xirang setup` creates the workspace with project configuration, shared references and `changes/archive/`. Build or your first delivered Change creates the Semantic Model. After setup and some project work, the workspace can look like this:
 
 ```
 .xirang/
 ├── model/              # The Semantic Model
-│   ├── metamodel/      # Element and relationship kinds
+│   ├── metamodel/      # Element Kinds and Relationship Kinds
 │   ├── elements/       # Element Declarations with their Contracts
-│   └── relationships/  # Typed semantic relationships
-├── changes/            # Proposed Semantic Deltas
+│   └── relationships/  # Typed Relationships between Elements
+├── changes/            # Active Changes and archive history
+│   ├── archive/
 │   └── <change-name>/
-│       ├── proposal.md
+│       ├── proposal.md # Change Plan
 │       ├── design.md
 │       ├── tasks.md
-│       ├── metamodel/
+│       ├── metamodel/  # Semantic Delta (only partitions with changes)
 │       ├── elements/
 │       └── relationships/
-├── candidate/          # Optional active Project Build Candidate
-├── history/            # Promotion and retired-workspace audit evidence
+├── references/         # Shared Agent workbench references
+├── candidate/          # Optional active Candidate
+├── history/            # Includes Semantic Model Build history
 └── config.yaml         # Project configuration
 ```
 
@@ -41,31 +43,28 @@ Xirang installs a fixed set of managed stage skills. The `xirang-archive-change`
 
 - **`model/`** - The three-partition Semantic Model: `metamodel/` (Element and Relationship Kinds), `elements/` (Element Declarations and their Contracts), and `relationships/`. Each Markdown unit declares its `entity` and stable `identity` in frontmatter; file positions are organizational only.
 
-- **`changes/`** - Proposed Semantic Deltas. Each change mirrors the three partitions under `.xirang/changes/<name>/` with `ADDED`/`MODIFIED`/`REMOVED` operations. Combined validation constructs the Expected Semantic Model before delivery.
+- **`changes/`** - Each complete Change under `.xirang/changes/<name>/` includes the Change Plan and a Semantic Delta. The Delta uses `ADDED`, `MODIFIED` and `REMOVED` operations across the three partitions, or `.delta-noop` if no semantic change is needed. The current Semantic Model and the Delta together determine the Expected Semantic Model.
 
 - **`candidate/`** - Optional active Project Build Candidate that can be promoted atomically into the Semantic Model.
 
 ## Understanding Artifacts
 
-Each change folder contains artifacts that guide the work:
+A complete Change contains these artifacts:
 
 | Artifact | Purpose |
 |----------|---------|
 | `proposal.md` | Why the improvements matter, their scope and impact |
-| `design.md` | Solution, constraints and acceptance criteria |
-| `metamodel/`, `elements/`, `relationships/` | Semantic Delta units showing ADDED/MODIFIED/REMOVED operations |
+| `design.md` | Solution, constraints and Acceptance Criteria |
+| `metamodel/`, `elements/`, `relationships/` | Semantic Delta units with `ADDED`, `MODIFIED` or `REMOVED` operations; use `.delta-noop` instead for an empty Delta |
 | `tasks.md` | Implementation goals, verification directions and any Required Corrections |
 
-**Artifacts build on each other:**
+**Artifact dependencies:**
 
-```
-proposal ──► design ──► delta ──► tasks ──► implement
-   ▲          ▲          ▲                    │
-   └──────────┴──────────┴────────────────────┘
-            update as you learn
+```text
+proposal.md ──► design.md ──► Semantic Delta ──► tasks.md
 ```
 
-You can always go back and refine earlier artifacts as you learn more during implementation.
+These dependencies govern drafting, not the order of implementation work. When implementation reveals a need to change the agreed design, return to Propose to revise the Plan. Revise the Semantic Delta only if the enduring requirements are no longer expressed accurately.
 
 ## How Semantic Delta Units Work
 
@@ -104,29 +103,30 @@ A REMOVED entry names the Section only; it does not carry a description or a rea
 
 ### What Happens on Archive
 
-When you deliver a Change with `xirang archive <change>`, the Semantic Delta is applied to the Semantic Model:
+When you authorize delivery with `xirang archive <change>`, the CLI checks and applies the Semantic Delta to the current Semantic Model. For Section changes:
 
 1. **ADDED** Sections are appended to the Element Contract
 2. **MODIFIED** Sections replace the existing version
 3. **REMOVED** Sections are deleted from the Contract
 
-Delivered Changes move to `.xirang/changes/archive/` for audit history. To keep a Change without applying its Delta, use `xirang archive <change> --abandon`; it moves to `.xirang/changes/archive/abandoned/` and leaves the Semantic Model unchanged.
+Delivered Changes move to `.xirang/changes/archive/` for audit history. To abandon a Change without applying its Delta, use `xirang archive <change> --abandon`. It moves to `.xirang/changes/archive/abandoned/` and leaves the Semantic Model and implementation unchanged.
 
 ## Example: Your First Change
 
 Let's walk through adding dark mode to an application. This example assumes the Semantic Model already has a `ui` Element of kind `capability`, under the Project Root `root`.
 
-### 1. Start the Change (Default)
+### 1. Form the Change
 
 ```text
-You: Propose a change called add-dark-mode.
+You: Propose add-dark-mode from our agreed design: follow the system theme
+     until I choose a theme in settings, and remember that choice.
 
-AI:  Created .xirang/changes/add-dark-mode/
-     ✓ proposal.md — motivation, improvement goals and impact
-     ✓ design.md    — solution and verification
-     ✓ elements/ui.md — Semantic Delta for the existing ui Element
-     ✓ tasks.md     — implementation goal and verification direction
-     Ready for implementation!
+AI:  Created .xirang/changes/add-dark-mode/ with proposal.md, design.md,
+     tasks.md and the Semantic Delta in elements/ui.md.
+     The CLI checks passed. I inferred that the existing React context can
+     apply the theme across pages; that approach is in design.md.
+     The Plan covers navigation and reload, and the Expected Semantic Model
+     preserves the agreed default and saved choice. Ready for Apply.
 ```
 
 ### 2. What Gets Created
@@ -194,47 +194,46 @@ The system SHALL allow users to choose between light and dark themes.
 ```
 You: Implement add-dark-mode.
 
-AI:  Implemented the theme toggle, persistence, and the system default.
-     ✓ G1: Theme Selection verification passed.
+AI:  Implemented the theme toggle. I checked the system default without a
+     saved choice, the immediate theme switch, and persistence through
+     navigation and reload. G1 is complete. The independent Reviewer also
+     checked how the unchanged page layout reads the shared theme state.
+     The Overall Review is complete and no findings are outstanding.
 ```
 
-If the solution or requirements need to change, return to Propose and reconcile the Plan and Semantic Delta before resuming implementation.
+The Agent chooses how to verify the outcomes described in `Verify:` and the Acceptance Criteria. It follows applicable project requirements; the example does not prescribe a test technique or the order of checks. If the agreed design needs a revision, Propose presents the updated Change to you and Apply resumes only when the whole Change is ready and implementation remains authorized.
 
 ### 4. Archive
 
 ```
 You: Deliver and archive add-dark-mode.
 
-AI:  There is no independent full Review yet. Should I obtain one before delivery?
-
-You: Yes, review add-dark-mode first.
-
-AI:  The Reviewer checked the implementation and I resolved the findings.
-
-You: Deliver and archive add-dark-mode.
-
 AI:  Applied the Semantic Delta and archived the Change at
      .xirang/changes/archive/2025-01-24-add-dark-mode/.
 ```
 
-Your Semantic Delta is now part of the Semantic Model, documenting how your system works.
-
-Only one archive can commit at a time in a workspace. Let Archive finish before editing or moving the selected Change, its destination, or any Semantic Model files it writes. Archive does not recover interrupted work automatically. Before retrying, inspect `.xirang/model/` and the active and archived Change directories, including any `.archive-source-*` holding directory or `.xirang-sync-*` staging directory for the Semantic Model named in a warning. An `.archive-lock-*` marker does not block retry when the local PID no longer exists or can be identified as a different process. If a marker still blocks Archive, inspect the workspace and remove it only after confirming its owner is no longer running.
+The delivery request authorizes applying the Semantic Delta; there is no separate Delta acceptance step. If delivery has outstanding gaps, the Agent discloses them and confirms that you still want to deliver in that state. See [Archive in the CLI Reference](cli.md#xirang-archive) for command behavior and recovery precautions.
 
 ## Verifying and Reviewing
 
-Use the CLI to check on your changes:
+Inspect the active Change before delivery:
 
 ```bash
-# List active changes
+# List active Changes
 xirang list
 
-# View change details
+# Read the Change overview and proposal
 xirang show add-dark-mode
 
-# Validate the Semantic Delta and Expected Semantic Model
+# Check the Delta, Expected Semantic Model, tasks and bound Decision Records
 xirang check add-dark-mode
+
+# Inspect the changed objects or read all target Sections of the ui Element
+xirang expected add-dark-mode
+xirang expected add-dark-mode ui
 ```
+
+CLI checks do not establish that the implementation meets the requirements (Verification) or works for users in its intended context (Validation). Apply assesses both with evidence; an independent Reviewer grounds findings in the reviewed commit and follows relevant callers and dependencies, even when their files are unchanged. See [Stage Sequences](workflows.md#standard-change) for Review and delivery conditions.
 
 ## Next Steps
 

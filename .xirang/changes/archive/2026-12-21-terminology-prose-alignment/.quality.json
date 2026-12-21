@@ -1,0 +1,224 @@
+{
+  "baseline": {
+    "baseCommit": "ee23f151b853914a577c202015ce6c5e89861a51",
+    "branchName": "terminology-prose-alignment",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "terminology-prose-alignment",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "terminology-prose-alignment",
+        "changeInstanceId": "6f7de942-424e-4f49-bf03-2ef4ae8daf47",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "ee23f151b853914a577c202015ce6c5e89861a51",
+          "branchName": "terminology-prose-alignment",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "implementation-checklist.md",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "96 项逐项核对及结构字段，含集成复核。仅用作查找依据，不代替独立审查。"
+            },
+            {
+              "path": "behavior/protocol.md",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "两项行为对照的判据、变量控制与限制，邻近 fixture.py、compare.js、pairs.js、variant.py 及四组 diff。"
+            },
+            {
+              "path": "behavior/score.md",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "前后测实际输出及评分索引。可独立查看同目录 before/ 与 after/ 下的八份轨迹、报告、探针和两组模拟 Reviewer 的原始 opinion。"
+            },
+            {
+              "path": "routing-audit.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "此前四个 GLM 任务的现场复核，后续分工见 behavior/lanes.md。"
+            },
+            {
+              "path": "t14-before.json",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "移动前相对路径与 SHA256，目录为 null，可对照原项目根下新位置的本地 raw 和四份跟踪资料。"
+            },
+            {
+              "path": "installed.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "四种工具安装与实际工作台、引用、片段、锚点核对；见 installed-quotes.json、setup-mixed.json、update-mixed.json、refresh.json 和 refresh2.json。"
+            },
+            {
+              "path": "build-check/default.json",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "活动 Candidate 的默认结果，与 inventory.json 对照。"
+            },
+            {
+              "path": "review-test.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "送审提交 pnpm test 的 Linux 两组运行日志，运行环境见 run-env.log。"
+            },
+            {
+              "path": "review-test-nvim.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "送审提交 pnpm test:nvim 独立验证。"
+            },
+            {
+              "path": "review-build.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "送审提交 pnpm build。"
+            },
+            {
+              "path": "review-lint.log",
+              "commit": "fe9f8394530944f67da2a477c6b4cbedc8b1bb16",
+              "description": "送审提交 pnpm lint。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "按职责提供指导",
+            "completeness": "G1 大部分实现。通读安装后的 7 个阶段及公共 Skill、3 个角色和 38 份参考指导，并检查各入口的装配。公共原则、判断分级、授权与进度已有明确归属；但独立 Reviewer 和 Optimizer 均少了公共基础应提供的一条按需入口。G7 的全局可达性结果不能替代这两个角色各自的可达性。",
+            "correctness": "发现 1（交付缺口）：skill-generation「Business Logic」（本 Change 的 elements/skill-generation.md:20,30,53）明确区分公共基础和 Agent 部分，规定两角色内联前者、不加载 common，且“公共基础提供 `.xirang/references/cli/use.md` 的按需入口”。实际 guidance/fragments.md:13–63 截止于配置，guidance/agents/reviewer.md:24–38、optimizer.md:27–41 只展开该基础及模型、实施等入口。链接在 guidance/skills/common.md:12,27,78 的 Agent 专属表中。生成的 .pi/agents/xirang-reviewer.md:30–85 和 .pi/agents/xirang-optimizer.md:30–84 因而没有这条路径。references-home「Business Logic」（elements/references-home.md:74）若单独读“Agent 工作台的公共指导”，只放 common 似也可行，但不能据此忽略 skill-generation 对公共基础的明确指派及 design.md:11–13、验收 1 的独立入口要求。",
+            "coherence": "其余主要责任分配相符。.pi/skills/xirang-common/SKILL.md:12–60,77–116 与 .pi/skills/xirang-explore/SKILL.md:12–40,50–69 分开决策、授权、选择与探索；.xirang/references/explore/return.md:6–17、summary.md:6–15 和 records/use.md:13–37、write.md:4–6,57–69、compile.md:6–16 保留最新完整记录、决定改变后复核、必要确认与会话交接，没有把 Summary 变成文件。artifacts/semantic-delta.md:23–53、tasks.md:26–59 保留空差量及需实施内容的覆盖责任。.pi/skills/xirang-build/SKILL.md:34–44 与 .xirang/references/build/review.md:6–46、promotion.md:4–15 保留继续不初始化、替换须授权、变更复审、按确认版本提升；.pi/skills/xirang-archive-change/SKILL.md:22–44、.xirang/references/archive/abandon.md:2–3 没把手写模型或新增审批交给 Archive。",
+            "risk": "缺的是如何找到指导，不是文件未安装或 CLI 无法运行。.xirang/references/cli/use.md:4–8 说明失败仍可能返回局部数据、截断和字段含义；角色在程序化处理结果时无法按已给指引找到它。没有证据表明本次两项行为样本已经因此误判。此缺口虽非本次新引入，却落在重新确认的独立交付要求内。",
+            "evidence": "在 HEAD 执行 rg -n 'cli/use\\.md|Choosing how' .pi/agents .pi/skills/xirang-*/SKILL.md .xirang/references guidance，仅命中 .pi/skills/xirang-common/SKILL.md:116 和其源的两处；同样搜索既有混合安装现场 /tmp/xirang-tpa.VswCZfiS/mixed-tools.Mwx2wm/{.claude,.codex,.opencode,.pi}/{agents,skills}，仅四份 common 命中。无下游参考指导补上路由。test/core/workflow-installation.test.ts:1124–1173 虽逐入口遍历，cli/use 只列入 common，角色的依赖表也没有它，故此缺失仍通过。核对 Exchange 的 setup-mixed.json、update-mixed.json、refresh*.json、installed.log，Pi 的 48 份交付与现场逐字节相同。src/core/templates/guidance-templates.ts:9–55,85–108、guidance-source.ts:30–49、sync-engine.ts:194–225,334–363,545–564,609–653,776–824 及 src/core/setup.ts:97–124、update.ts:73–96,146–184 支持统一展开和按受管依据同步；不应手改生成副本。",
+            "recommendation": "补齐独立角色的按需入口，宜把触发移入共享基础、避免 Agent 重复登记，不要求各角色预加载全文。复核各工具生成品；若加验证，只核实路由可达，不固化措辞。另请分开修订以下两处目标语义，不要为迁就示例改变 CLI。",
+            "notes": "Change 本身的修订建议（区别于实现缺陷）：① candidate-commands「Key Examples」在 .xirang/changes/terminology-prose-alignment/elements/candidate-commands.md:22–28 写“`xirang candidate status` 提示继续或明确选择重新开始”。若只是指命令族，带 --inventory 时成立；按给出的命令直接执行则不成立。其保留的「Business Logic」（.xirang/model/elements/candidate-commands.md:22）也明说默认不输出重复指导。src/commands/candidate.ts:34–50,93–103、test/commands/candidate-status.test.ts:27–39 与 Exchange 的 build-check/{default,inventory}.json 均证实默认只有状态与计数，带选项才有 nextSteps。按 design.md:21、Record 的 active-candidate-inventory-on-demand，默认由 Build Agent 请用户选择，CLI 不改。② Record 的 affected-model-path-behavior 要求“在本次 Change 涉及的 Element 中，将对具体路径 API 的要求改为跨平台行为要求”。Windows 示例已改，但上述同一 Element「Business Logic」第 26 行仍规定“SHALL 通过 Node.js 路径组件定位”；Delta 只替换 Key Examples。虽未指定具体函数名，仍以特定技术组件约束实现，与仅由配置承载 API 约束的决定不合。按 design.md:291 和验收 8 在目标中保留定位、包含、防链接等结果，工程配置及代码不变。Checklist 89、95 未揭示这两处。"
+          },
+          {
+            "target": "依据充分设计形成 Change",
+            "completeness": "G2 的新建、复杂修订、普通修订、交接与两处 Snack 专项调整已覆盖。入口不要求已有 Summary 或额外编写前记录决定，充分设计可以直接形成 Change；实质未决事项不能以“继续”替代。",
+            "correctness": "按 .pi/skills/xirang-propose/SKILL.md:12–20,40–79,83–110，先确定已有依据及缺口，分别处理开始前阻碍和起草中的局部依赖，按 Proposal、Design、Delta、Tasks 的依赖推进；formation.applyRequires 不是就绪结论。.xirang/references/propose/drafting.md:4–45、closing.md:6–31 和 revision.md:4–34 将完整审查与按影响复核分开，两路都核对完整最新记录、整体校验和目标，披露推导位置、风险和逐项未引用且无需实施的理由。未把可分享的草稿变成额外批准；剩余错误仍阻塞，修复不限一轮。",
+            "coherence": "符合 propose-workflow「设计就绪与 Change 选择」「审查范围与成果呈现」、post-propose-validation「完整机制自查」「收尾确定性校验门禁」及 design.md 验收 2、3。guidance/fragments.md:94–108 的共享核对、披露在相应入口展开；.xirang/references/artifacts/design.md:36、records/write.md:59 的交接指向仍在。对照基线及 .xirang/references/snack/reconcile.md:24–42，专项去掉独立 Diff 提醒和固定修复轮次，成果呈现未撤销。",
+            "risk": "没有发现把决定缺口当格式成功放行的指令。对照仅检验收尾的复合问题；未证明所有设计对话、不同领域或不同模型都有同样表现，也不证明节省成本。",
+            "evidence": "核对 Exchange 的 behavior/protocol.md、fixture.py、variant.py、compare.js、pairs.js、变体差异、前后 p/p2 的实际轨迹与报告。llmgw/gpt-6.2-sol 两版各两次，四次均在 check 成功时拒绝移交，识别未改层级的 15 分钟、30 天、会员限制、20 分钟边界、同行人数和离线凭据缺失，没误判准确历史。重算两次合计 token 329601→321796、工具调用 37→53。受控变体不是全产品升级对比，目标指导的变化可在本提交生成结果中核对。",
+            "recommendation": "本目标可接受。保留按实际影响选择审查范围和完整交接门禁，不从小样本推断普遍提效。"
+          },
+          {
+            "target": "用证据判断质量",
+            "completeness": "G3 的进入与恢复、缺证授权、提前局部审查、独立取证、优化选择与累计复审已落地；独立角色共用的 CLI 入口缺口见发现 1，不重复计为新机制。",
+            "correctness": ".pi/skills/xirang-apply-change/SKILL.md:24–57、.xirang/references/apply/implementation.md:6–25、output.md:4–16 与 quality/review.md:4–20 区分形成阻碍、实施待办和证据缺口。必要证据暂缺时，即使 Goals 为 none 且零修正也不能自行先送整体 Review；明确同意只改变时机，不免除登记、补证、测试或完成条件。quality/review-findings.md:4–28、optimization.md:6–15、cli.md:25–54 保留发现归因、接续、单写入与分序导入。",
+            "coherence": "符合 apply-workflow「审查与优化的进入时机」、reviewer-protocol「审查取证与判断」「证据复用与发现归因」、optimizer-protocol「优化原则与禁止项」和验收 4。.pi/agents/xirang-reviewer.md:22–30,85–130 按承诺要求证据、未改调用方、缺失搜索、原因不确定性及判断后比对历史，不指定固定六步。.pi/agents/xirang-optimizer.md:3–28,80–104 不从 .quality.json 取 Review 意见，按实际收益、行为保持及验证结果取舍。src/core/quality/assignments.ts:109–178,217–227 与 review-tasks.ts:65–91 保留委派基线、恢复和范围区分。",
+            "risk": "用户同意是 Agent 的行为门禁，不是 CLI 新增的授权字段。没有把脚本可创建委派误当作用户许可，也不能用 Reviewer 对照代证所有 Apply 或优化行为。",
+            "evidence": "对照 Exchange 的 behavior 前后 r/r2 四份原始 opinion.json、实际 HEAD、工具轨迹和探针。四次在原测试通过时均定位桌面写回输入和未改移动入口经 Set 丢重复项，引用提交文件、解释影响，未把冻结数组的表现重复计数。两次合计工具调用 55→50，含缓存 token 336179→396205；额外边界探针、缓存与并发不同，不能归因为提示词单一效果。未发现这组重复样本有质量下降。",
+            "recommendation": "接受质量判断和权限调整；与 G1 一起复核角色实际可达的公共指导。"
+          },
+          {
+            "target": "让诊断说清问题",
+            "completeness": "G4 已区分写入竞争、工具目录不可得及损坏基准的附加诊断，保留错误码、授权和操作保护；但多项基准错误时，一次调用重复输出相同修复模板和提示，未达到 design.md:274–289、验收 6 及 G7。",
+            "correctness": "发现 2（已复现）：在 Exchange/1/independent-astra/bad 的隔离项目中，两个 Element Declaration 的第 3 行均为 identity: 123，分别运行本提交的 new change blocked 和添加 --json 的调用。均退出 1，单个 MODEL_INVALID 正确保留 elements/one.md:3、elements/two.md:3 两项 IDENTITY_MISSING 和一次单独授权建议，没有创建 Change 或 Exchange。但文本及 JSON 的 message 都将同一个 Agent prompt 和 model-element-declaration.md 模板路径各输出两遍。应保留每项可靠位置与错误，仅输出一次共同提示和模板。原始 stderr、JSON 见 1/independent-astra/bad/error、result.json。",
+            "coherence": "cli「统一结果与诊断通道」（本 Change 的 elements/cli.md:56–68，尤其第 64 行）明确“修复模板路径与给 Agent 的修复提示在一次调用中只出现一次”；「诊断与下一步行动」:74–78 区分问题与处置。src/utils/change-utils.ts:93–103 在聚合前 errors.map(formatLocatedIssue)，src/utils/output.ts:151–163 与 src/core/artifact-repair.ts:41–59 已将修复内容展开为文本；经 src/cli/index.ts:336–343 到 output.ts:99–120 时，只有结构化 repair 才参加调用级去重。非新引入的格式化行为，但本次明确验收此场景。Record 的 change-creation-invalid-model-diagnostic 限定“仅修改本处已有的附加诊断”，不应据此重写全局错误或丢掉原错误；若理解为连本处聚合显示也必须逐字冻结，则与验收 6 冲突，需先澄清而非默认豁免。",
+            "risk": "多个同类损坏单元会反复指令修复，淹没位置和末尾的额外授权条件。没有观察到绕过授权或数据损坏。test/commands/output.test.ts:173–205 的消息期望也用 errors.map(formatLocatedIssue) 构造，因此保护了拒绝创建和授权分离，却会让重复内容通过。合法空目录及无模型目录仍可创建，见该文件:207–216、src/core/model/current-model.ts:48–84。",
+            "evidence": "另核实 src/core/write-claim.ts:45–89、src/core/archive.ts:244–269、src/commands/candidate.ts:143–158 与 test/commands/output.test.ts:1824–1870、test/commands/candidate-promote.test.ts:340–360：竞争按实际操作名说明可能占用，未建议删锁或重试，其他锁保留各自安全条件。src/core/templates/sync-engine.ts:115–129,695–725,746–768 与 test/core/templates/sync-engine.test.ts:73–95 覆盖工具资料不全时的目录诊断（模拟注册资料，非实际破坏工具配置）。src/core/list.ts:74–80,141–150 的 changedObjects、src/core/project-config.ts:450–461 与 docs/cli-conventions.md:31–38 保留公开标签和项目裁决。src/core/expected-model-writeback.ts:126–144,202–240 及 Neovim 运行记录支持原校验和替换边界未因澄清模型而撤销。",
+            "recommendation": "修正本处聚合时相同模板和提示的重复显示，保留不同错误、必要修复信息和每项位置，授权建议仅用于此调用；不要修改共享 MODEL_INVALID 默认建议。以独立断言检查两种实际输出的出现次数、定位、授权及无写入后果，不再用被测格式化函数生成完整期望。"
+          },
+          {
+            "target": "统一当前说明并保留调研依据",
+            "completeness": "G5、G6 达成。现行英文说明覆盖实际入口与两项权限变化；四份跟踪资料和原始根的本地 raw 均在新历史位置，未扩张 Git 跟踪范围。",
+            "correctness": "README.md:14–27,52–59,78–96、docs/workflows.md:18–60、docs/concepts.md:115–135,179–191,243,291–315、docs/getting-started.md:119–215,236 与实际 Skill 对读：已有充分设计可直接进入 Propose，完整 Change 含计划与差量，创建和修订分流；验证依对象选择，Review 追到未改依赖，Archive 不另设 Delta 批准。docs/cli.md:11,194,327–364,412–430,575 与 docs/supported-tools.md:9–38,60–74 区分命令、原生角色、安装位置及可选呈现。",
+            "coherence": "符合 design.md:293–297、验收 7 的归档与排除边界。scripts/audit-active-command-references.mjs:39–50,74–88 以规范化路径划分历史目录，.gitignore:189 只忽略新位置的原始资料；未将历史示例改成当前命令或产品工作流。",
+            "risk": "raw 仅在本地，单凭 Git 无法证明保存；已在原始项目根比对，不外推到其他克隆。路径与历史排除的本机结果不能替代 Windows、macOS 原生运行。",
+            "evidence": "git diff --name-status ee23f151 HEAD 的调研资料为四个 R100；git ls-tree -r --name-only HEAD -- docs/archive/terminology-audit 仅 README.md、change-checks-crosscheck.md、cli-prompt-terminology.md、semantic-model-terminology.md。用 Path.rglob 逐相对路径重算 SHA256 并记录目录，对照 Exchange/t14-before.json，95/95 一致，旧目录不存在；git check-ignore --stdin 验证 raw 下 90 个后代仍被忽略。结合 active-refs.log 核实历史示例不再作为活动入口；未见历史交付和既有反思被改写。",
+            "recommendation": "接受此目标。后续修正保留原始根的忽略资料，不需重做术语审计或移动历史。"
+          }
+        ],
+        "overall": {
+          "conclusion": "本次完整 Review 针对 fe9f8394530944f67da2a477c6b4cbedc8b1bb16，基线 ee23f151b853914a577c202015ce6c5e89861a51。建议修正后再验收。直接 Propose、缺证须明确同意、按证据审查与现行用户说明已连贯，两项对照在指定样本未见质量退化。但 G1 的独立角色 CLI 入口和 G4 的重复修复信息分别违反验收 1、6，G7 因而不能判定通过；另有两处 candidate-commands 目标语义与决定或真实命令不一致。核对了 31 个目标对象、关联未改入口、按身份组织的独立 Checklist、模型分工记录及七个未跳过目标，无另列 Required Corrections。check 的四类检查通过、19 条覆盖警告不是行为验收；Quality 历史及本次 related 均无先前正式意见。",
+          "recommendation": "先区分实施修正与 Change 修订：补齐公共按需入口，局部处理重复修复信息；按既有决定对齐 Candidate 规则和示例，不改变命令、工程路径约定或选择权限。更新逐项依据后，以新提交复核生成入口、双通道异常与保留行为。已核对 Exchange 的 review-commit、run-env.log、review-build.log、review-lint.log、review-test.log 和 review-test-nvim.log：本提交 Linux 构建和 lint 成功，两组 1474、1259 项测试通过，另有 2 项 Windows 专项跳过，独立 Neovim 1 项通过；本次审查复用这些运行证据，并独立复现了上述 CLI 问题。未验证原生 Windows、macOS 或 CI；行为对照仅两个复合场景各两次前后测，不支持全局成本或跨平台质量结论。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "terminology-prose-alignment",
+        "changeInstanceId": "6f7de942-424e-4f49-bf03-2ef4ae8daf47",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "ee23f151b853914a577c202015ce6c5e89861a51",
+          "branchName": "terminology-prose-alignment",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "r1-roles.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "逐工具、逐角色安装和更新检查；同目录 r1-mixed.diff，独立安装现场 /tmp/xirang-tpa.VswCZfiS/r1-install.MqNvps/{fresh,upgraded}。"
+            },
+            {
+              "path": "r1-r3-tests.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "独立角色交付与 Candidate 路径和状态的定向测试，另有 r3-status.txt、r3-inventory.txt、r3-expected.json。"
+            },
+            {
+              "path": "r2-probe.py",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "可检查的实际 CLI 探针；r2-probe-before、r2-probe-after 分别是改前和当前文本及 JSON 的原始输出，比较相同及不同模板。"
+            },
+            {
+              "path": "r2-tests.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "R2 命令和工作区定向验证。"
+            },
+            {
+              "path": "implementation-checklist.md",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "本地逐项自查与证据索引，原送审版本另存 checklist-fe9f83945.md。"
+            },
+            {
+              "path": "corrections-test.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "复审提交的 Linux 全量日志；环境见 run-env.log。"
+            },
+            {
+              "path": "corrections-test-nvim.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "复审提交独立 Neovim 运行记录。"
+            },
+            {
+              "path": "corrections-lint.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "复审提交的 lint 日志。"
+            },
+            {
+              "path": "corrections-build.log",
+              "commit": "b4eeaa2ea4c8eec036f217d5307a16349c35c069",
+              "description": "复审提交的 build 日志。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1 公共 CLI 入口、R2 创建诊断局部去重、R3 Candidate 状态与路径语义",
+          "basis": "针对整体审查后已提交的三个修正，核对独立角色实际可达性、模型错误聚合中的定位与去重、当前 Candidate 状态输出及路径保护。评估直接回归、既有证据的适用性和变更后的目标承诺。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "建议接受三项修正。相对 #1（fe9f8394530944f67da2a477c6b4cbedc8b1bb16），本次 b4eeaa2ea4c8eec036f217d5307a16349c35c069 补齐了两项交付遗漏，并修正了两处 Candidate 目标表述。核对完整绑定记录、当前计划、目标投影及两次提交间的 14 个文件后，未发现直接回归或新的阻塞项。#1 对 G1、G4 和 G7 的保留理由已消除，其余结论在本次影响范围内仍适用。\n\nR1（tasks.md:113–114，验收 1）：符合 skill-generation「Business Logic」「阶段指导渐进开放」、references-home 和 subagent-generation「Business Logic」。guidance/fragments.md:59–61 在公共基础中给出按需入口；guidance/skills/common.md:11–27 保留文件交付，guidance/agents/reviewer.md:30、optimizer.md:37 各自内联。src/core/templates/guidance-templates.ts:25–46,85–108、sync-engine.ts:102–113,153–180,545–564 分别展开、收集和投影。检索 rg -n 'cli/use.md' guidance .pi/agents .pi/skills .xirang/references，仅源登记和触发各一处，生成入口三处：.pi/skills/xirang-common/SKILL.md:57–64、.pi/agents/xirang-reviewer.md:72–85、.pi/agents/xirang-optimizer.md:75–88。逐份比对 r1-install.MqNvps/{fresh,upgraded} 与旧 mixed-tools.Mwx2wm，含解析 Codex TOML：Pi、Claude Code、Codex、OpenCode 各三个入口新装和更新共 24 份，正文与对应 Pi 交付一致；两角色由零处变为各一处，common 仍一处，均指向同一 .xirang/references/cli/use.md:4–8。无需加载 Agent 规则或预读全文。test/core/workflow-installation.test.ts:1124–1173,1176–1213 按入口查可达性，不锁定措辞。此项可接受。\n\nR2（tasks.md:115–116，design.md:282–285、验收 6）：记录 change-creation-invalid-model-diagnostic 已明确授权本处聚合去重，消除了 #1 对原范围的疑问。符合 cli「统一结果与诊断通道」「诊断与下一步行动」及 artifact-workflow-commands「Edge Cases and Exception Handling」「Key Examples」。src/utils/change-utils.ts:94–122 逐项保留错误、字段和位置，仅在一次创建内按完整提示、模板路径分别去重；src/utils/output.ts:151–160、src/core/artifact-repair.ts:32–46 保留两类定位。拒绝发生在创建目录、写标识及 src/commands/artifact-workflow.ts:228–236 初始化 Exchange 之前。授权建议只附本次异常，src/utils/diagnostic-registry.ts:229 的共享默认值未改。\n\n在 Exchange/2/CLI 审查 中复制 #1 原输入独立运行实际命令及 --json：两项 IDENTITY_MISSING 均保留第 3 行、字段、列与字节偏移；共同提示和模板各一次。加 Kind 后为三处定位、一条提示、两个模板；再加 CRLF 多字节输入和缺分隔符文件，第四行偏移 44 正确，未知位置未臆造，三个模板均可读。三组均退出 1，仅一条 MODEL_INVALID，授权建议一次，双通道一致，逐次比对目录与字节无写入。前两组与 r2-probe-after 原件一致。src/core/model/repair.ts:20–22,59,78 当前共用提示；不同提示同模板由 test/commands/output.test.ts:173–237 注入附加指令验证，并非两个天然不同的提示。该测试独立断言输出，:239–248 保护两类合法空基准。此项可接受。\n\nR3（tasks.md:117–118，验收 1、8）：修正的是目标而非命令。candidate-commands「Business Logic」「Key Examples」（本 Change 的 elements/candidate-commands.md:18–22,42–48）与 semantic-model-build「显式处理 Active Candidate」一致。src/commands/candidate.ts:34–50,93–103、src/core/candidate/workspace.ts:203–278 及原 build-check 两份 JSON、r3-status.txt、r3-inventory.txt 相符。另在委派目录使用非空分区，分别核实完整与缺 build.md 时的文本和 JSON：默认有计数和 not-run，只有 --inventory 增加逐文件清单、历史和 nextSteps，均无写入。.pi/skills/xirang-build/SKILL.md:34–44 仍由 Agent 问用户，继续不初始化、替换须授权。\n\n目标不再指定路径 API，工程配置仍要求平台路径处理。结合前段来源快照和 semantic-model「保持文件组织非规范」，‘拒绝…嵌套目录’指 records 下来源不能嵌套，不是禁止分区内组织目录。src/core/record/paths.ts:8–24,38–48、src/core/candidate/validator.ts:167–224,351–388、promotion.ts:172–191 保留包含关系、祖先与链接检查、来源限制和恢复前保护；test/commands/candidate-status.test.ts:78–105,140–156、candidate-validate.test.ts:92–102,131–156,247–258 对应验证。git diff fe9f83945 HEAD -- src/core/candidate src/commands/candidate.ts .xirang/config.yaml .pi/skills/xirang-build/SKILL.md .xirang/references/build/ 为空。此项可接受。",
+          "recommendation": "建议关闭 R1–R3，不为示例改变 CLI。当前 check 四项通过，20 条覆盖警告与 r2-r3-check.json 一致；不能沿用首轮的 19 条。新增 candidate-commands「Business Logic」只校准已有行为，未漏实施；核对文件已解释。复用 corrections-commit 所指提交的 corrections-{build,lint,test,test-nvim}.log：Linux 构建、lint 通过，测试 1474 + 1260 通过，另 2 项 Windows 专项跳过，独立 Neovim 1 项通过。未验证原生 Windows、macOS 或 CI。比对 behavior/variant.py、四份变体差异和实际 .pi/agents/xirang-reviewer.md:95、.xirang/references/propose/closing.md:6–18，原两项对照的目标段落仍相同，仅支持原样本的局部结论，不证明新入口对模型行为或成本的影响；按验收 5 不追加行为实验。",
+          "subject": "R1 公共 CLI 入口、R2 创建诊断局部去重、R3 Candidate 状态与路径语义"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "复审确认三项修正有效。角色入口已共用同一来源，诊断去重限定在本次创建中；扩大到其他命令会增加协议回归风险。两项行为对照也未显示进一步压缩提示词有稳定收益，暂无值得单独委派的优化。"
+  }
+}

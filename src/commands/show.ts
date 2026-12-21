@@ -26,8 +26,7 @@ interface ShowOptions {
 export class ShowCommand {
   async execute(itemName?: string, options: ShowOptions = {}): Promise<void> {
     if (options.editor && !options.json) {
-      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The editor projection option `--editor` requires `--json`.',
-        suggestion: `Run ${cliLiteral(`xirang show ${itemName ?? '<change>'} --editor --json`)}.` });
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The editor projection option `--editor` requires `--json`.' });
       setExitCode(1);
       return;
     }
@@ -54,7 +53,7 @@ export class ShowCommand {
     if (!changes.includes(itemName)) {
       const suggestions = nearestMatches(itemName, changes);
       reportDiagnostic({ code: 'TARGET_UNKNOWN', message: `Unknown active Change ${cliLiteral(itemName)}.`,
-        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : undefined });
       setExitCode(1);
       return;
     }

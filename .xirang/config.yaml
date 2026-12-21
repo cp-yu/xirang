@@ -14,7 +14,7 @@ context: |
   - Tests must use path.join() for expected path values, not hardcoded strings
   - Consider case sensitivity differences in file systems
 
-  编写或修改 Xirang 生成提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求，引导执行者运用已有的专业知识，自主选择适合当前问题的工程方法。
+  编写或修改 Xirang 生成的提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求。只规定为满足约束所必需的步骤和顺序，具体执行策略由 Agent 或 Subagent 在运行时结合专业知识和现场信息自主决定。
 
   按照执行者作出判断时所需要的知识组织指导，使其在需要时获得与当前工作相关的充分依据。根据阶段、角色和工作情境交付指导，确保 Agent 与 Subagent 都能从自己的入口获得履行职责所需要的知识。
 
@@ -28,6 +28,9 @@ context: |
   提示词不用大写强调词（MUST、SHALL、Do NOT 等），写普通大小写或祈使句。
   模型中文正文：中英之间加空格；英文专名用单数原形，专名本身为复数的除外；句中只保留专名、标识符与结构 token，其余英文普通词译成中文；提到 CLI 命令时写完整形式并加反引号，如 `xirang arch query`。
   修改 CLI 输出文本、JSON 字段、枚举值或错误码时，遵循 `docs/cli-conventions.md`。
+
+  随 Change 逐步修订所涉及的 Element，按需改善措辞和内容组织，包括调整 Section 划分、规则归属和示例编排，保留仍适用的语义承诺。
+   Change 涉及相应Element，如果涉及到描述了具体的实现，先与用户讨论相关描述应当保留、改写还是移除，再按确认结果更新。
 
 proseLanguage: 中文
 git:

@@ -875,9 +875,9 @@ describe('workflow installation planning', () => {
       expect(update).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(normalizeOutputPaths(update.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({
-          code: 'TOOL_SETTINGS_INVALID', scope: expect.objectContaining({ file: agent }), message: expect.stringMatching(/Failed: Codex .*Invalid TOML.*control characters/),
+          code: 'TOOL_SETTINGS_INVALID', scope: expect.objectContaining({ file: agent, ref: 'codex' }), message: expect.stringMatching(/^Invalid TOML.*control characters/),
           location: { line: prefix.split('\n').length, column: 20, offset: Buffer.byteLength(prefix + 'model = "unfinished') },
-          suggestion: expect.stringMatching(/settings/i),
+          suggestion: expect.stringMatching(/owner/i),
         }),
         expect.objectContaining({ code: 'TOOL_RESTART_REQUIRED' }),
       ]));
@@ -1138,8 +1138,8 @@ describe('workflow installation planning', () => {
       'xirang-propose': [...authoring, 'configuration/use'],
       'xirang-explore': [...authoring, 'experiments/routing'],
       'xirang-apply-change': [...modelContext, 'experiments/routing'],
-      'xirang-reviewer': modelContext,
-      'xirang-optimizer': modelContext,
+      'xirang-reviewer': [...modelContext, 'cli/use'],
+      'xirang-optimizer': [...modelContext, 'cli/use'],
     };
     const registered = new Map([
       ...createWorkflowArtifactPlan(WorkflowManifestRegistry.getAllWorkflowIds()).skillTemplates.map(({ dirName, template }) => [dirName, [
@@ -1252,7 +1252,6 @@ describe('workflow installation planning', () => {
 
     it.each([
       ['records', 'write.md', 'xirang-propose'],
-      ['propose', 'drafting.md', 'xirang-propose'],
       ['artifacts', 'design.md', 'xirang-propose'],
     ])('routes %s/%s to the installed %s handoff rule', async (folder, file, skill) => {
       const reference = await fs.readFile(path.join(testDir, '.xirang', 'references', folder, file), 'utf8');

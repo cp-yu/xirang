@@ -67,8 +67,10 @@ export async function requireNoCompetingWrite(directory: string, operation: Oper
   const prefix = `.${operation}-lock-`;
   for (const name of await fs.readdir(directory)) {
     if (name === ownClaim || !name.startsWith(prefix) || !await claimIsLive(name.slice(prefix.length))) continue;
-    const label = operation === 'archive' ? 'An archive' : 'A Candidate write';
-    throw new CliError(operation === 'archive' ? 'ARCHIVE_WRITE_BUSY' : 'CANDIDATE_WRITE_BUSY', `${label} is in progress (${path.join(directory, name)}). Retry once it finishes. If this marker is stale, confirm no ${operation} writer is running and inspect the workspace before removing it.`);
+    if (operation === 'archive') {
+      throw new CliError('ARCHIVE_WRITE_BUSY', 'Cannot archive the Change because another archive operation may still be running.');
+    }
+    throw new CliError('CANDIDATE_WRITE_BUSY', 'Cannot write the Candidate because another write may still be running.');
   }
 }
 

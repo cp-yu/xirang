@@ -8,7 +8,7 @@ Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Status blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` accepts `--format text` or `--format markdown`; use `--json` for JSON output.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` accepts `--format text` or `--format markdown`; use `--json` for JSON output.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -130,7 +130,7 @@ xirang setup --tools all
 ... (other tool configs)
 ```
 
-Setup does not write project semantics. Project Build or the first Change creates the Semantic Model under `.xirang/model/`.
+Setup does not write project semantics. Build or the first delivered Change creates the Semantic Model under `.xirang/model/`.
 
 ---
 
@@ -210,7 +210,7 @@ xirang list --json
 
 ```bash
 xirang expected add-dark-mode
-xirang expected add-dark-mode theme --json
+xirang expected add-dark-mode ui --json
 xirang expected add-dark-mode --all
 ```
 
@@ -276,7 +276,7 @@ xirang show add-dark-mode --json
 
 ### `xirang check`
 
-Validate an active Change; use `arch check` for the current Semantic Model.
+Check an active Change; use `arch check` for the current Semantic Model.
 
 ```
 xirang check [change] [options]
@@ -292,9 +292,9 @@ xirang check [change] [options]
 
 | Option | Description |
 |--------|-------------|
-| `--all` | Validate all active Changes and the current Semantic Model |
-| `--changes` | Validate all active Changes |
-| `--strict` | Enable strict checking |
+| `--all` | Check all active Changes and the current Semantic Model |
+| `--changes` | Check all active Changes |
+| `--strict` | Treat warnings as errors |
 | `--json` | Output as JSON |
 | `--concurrency <n>` | Max parallel checks (default: 6, or `XIRANG_CONCURRENCY` env) |
 | `--no-interactive` | Disable prompts |
@@ -305,20 +305,20 @@ xirang check [change] [options]
 # Interactive check
 xirang check
 
-# Validate a specific change
+# Check a specific Change
 xirang check add-dark-mode
 
-# Validate all changes
+# Check all active Changes
 xirang check --changes
 
-# Validate everything with JSON output (for CI/scripts)
+# Check all active Changes and the current Semantic Model (for CI/scripts)
 xirang check --all --json
 
 # Strict checking with increased parallelism
 xirang check --all --strict --concurrency 12
 ```
 
-With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. `check` only validates; `expected <change>` returns changed objects and object-level counts. No presentation artifact is persisted.
+With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Use `xirang expected <change>` for the changed objects and object-level counts. Both commands are read-only. Passing `check` does not establish readiness for Apply or prove the implementation works.
 
 ---
 
@@ -326,18 +326,18 @@ With no issues, the default check is silent. `--all` and `--changes` return `dat
 
 ### `xirang archive`
 
-End an active Change. Delivery validates and applies the Semantic Delta to the Semantic Model, then archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
+End an active Change. Delivery checks and applies the Semantic Delta and archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
 
 ```bash
 xirang archive add-dark-mode --json
 xirang archive alternative-design --abandon
 ```
 
-- Delivery writes to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. Pending goals or Required Corrections and invalid or unreadable task lists require confirmation. Before delivery, the Agent discloses incomplete artifacts, pending and skipped work, reasons and any missing full Review. The user authorizes delivery with outstanding gaps. The CLI preserves Quality as-is and does not require a Review record.
+- Delivery writes to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. The Agent obtains authorization for delivery, which includes applying the Delta. Before delivery, the Agent discloses incomplete artifacts, pending and skipped work and their known reasons, and any Overall Review that was neither obtained nor skipped at your request. If there are gaps, the Agent needs your authorization to deliver in that state. Already authorized skips do not need reconfirmation. The CLI preserves the Quality record as-is. It requires confirmation if goals or Required Corrections are pending or the task list is invalid or unreadable, but it does not require an independent Review record.
 - After a new delivery or abandonment, the CLI moves local Exchange material to `.xirang/exchange/archive/YYYY-MM-DD-<change>/` in the original checkout. A local failure produces a warning without reversing the formal archive.
 - `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports progress for Goals and Required Corrections and asks for confirmation unless `--yes` is supplied.
 - Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `data.archive` in JSON mode; new archives that move bound Records also return the filenames in text or `data.movedRecords`. The Archive delivery behavior uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `data.alreadyArchived: true` in JSON mode or an “Already archived” notice on stderr in text mode. Apply later edits through a new Change.
-- Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Semantic Model files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
+- Only one Xirang archive can write at a time in a workspace. Keep the selected Change, its bound Decision Records, the archive destination and the Semantic Model files being written exclusive to Archive until it returns. Archive does not coordinate external writers or overwrite an existing destination. If Archive reports an incomplete destination or execution is interrupted, inspect the Git diff, the model, the active and archived Change directories and the bound Records before retrying. Check any holding or staging directory named by the CLI. Preserve unrelated work; do not remove a write lock unless you can establish that its owner is no longer running.
 - **Breaking:** standalone `xirang sync` and archive's `--no-sync`, `--no-validate`, and `--no-verify` are no longer accepted.
 
 ### `xirang quality`
@@ -409,7 +409,7 @@ xirang status add-dark-mode
 xirang status add-dark-mode --json
 ```
 
-Read `formation.status` (`ready` or `blocked`) for artifact readiness and `formation.artifacts` for dependencies and outputs. `implementation` reports separate `goals` and `corrections` with pending IDs, plus skipped items and reasons. A malformed task list is `invalid`, not partial progress. `quality.status` distinguishes `skipped`, `absent`, `present` and `unreadable`. `blockers` identify the problem and its owner. A successful status query may report blocked formation.
+Read `formation.status` (`ready` or `blocked`) for artifact readiness and `formation.artifacts` for dependencies and outputs. `formation.applyRequires` lists the artifacts marked as required for Apply; this list does not establish semantic readiness. `implementation` reports separate `goals` and `corrections` with pending IDs, plus skipped items and reasons. A malformed task list is `invalid`, not partial progress. `quality.status` distinguishes `skipped`, `absent`, `present` and `unreadable`. `blockers` identify the problem and its owner. A successful status query may report blocked formation.
 
 ### Artifact guidance and current state
 
@@ -425,7 +425,9 @@ Use `status <name> --json` for artifact paths, dependencies, separate goal and R
 
 ### `xirang new change`
 
-`xirang new change <name> [--description <text>]` creates an active Change directory. The name `archive` is reserved for archived Changes. It assigns the Change a stable instance ID. Propose and Snack use the same artifact definition: proposal → design → Semantic Delta → tasks. An old `formation` marker does not waive `tasks.md`. For an existing Change, declare remaining implementation goals or use `## Goals: none` before any Required Corrections.
+`xirang new change <name> [--description <text>]` creates an active Change directory and assigns it a stable instance ID. It does not form the complete Change. The name `archive` is reserved. An invalid current Semantic Model blocks creation; repairing it requires separate user authorization. An empty starting model is allowed.
+
+Propose and Snack use the same artifact dependencies: proposal → design → Semantic Delta → tasks. An old `formation` marker does not waive `tasks.md`. Declare any implementation goals, or use `## Goals: none` before any Required Corrections.
 
 ## Configuration Commands
 

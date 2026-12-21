@@ -4,15 +4,21 @@
 ## Closing
 
 10. Run the closing gate: conduct the Propose Review, then run the deterministic checks.
-    - Before checking the complete version, rerun `xirang record list` and apply the shared selection and binding rules to every applicable Record. Load the compilation reference when one applies. Do not reuse an entry-time no-Record decision if a Record now applies.
-    - Review the entire Change against all applicable sources of confirmed intent: the latest Decision Records in full, the confirmed Design Summary, and the user's decisions during Propose. Apply the shared Record handoff gate. Resolve target-affecting pending decisions and justify non-applicability or no effect.
-    - For commitments in the Expected Semantic Model, check the actual wording at each responsible level of abstraction, including relevant unchanged content. Compare conditions, numbers, examples, timing, exceptions and outcomes. Check what each statement requires, forbids or leaves open.
+
+Review the entire Change.
 
 {{propose-plan-check}}
-- Challenge the complete mechanism and its acceptance outcomes: try relevant boundary or competing-event sequences, tracing initial state, event order and expected outcome against invariants, timing and failure behavior. Apply Evidence and judgment to the assumptions supporting those outcomes. An approach failure alone does not establish an intent mismatch or an unachievable goal. Do not substitute a list of scenario names for the reasoning. Repair expression or derivation errors without changing confirmed decisions; otherwise use Documentation and gap handling.
-- Reapply the draft review risk check to the whole Change. Check that the solution addresses the identified risks; raise any newly identified or materially changed risk with the user during review before reporting readiness.
-- After applying any user rulings, run `xirang check "<name>"` to validate the complete Change. When the check passes, run `xirang expected "<name>"` and compare the changed objects and counts with the intended scope. Do not archive the Change or write the Semantic Model.
+
+- Assess whether the proposed solution meets the acceptance criteria under relevant boundary conditions, competing events and failures.
+- Apply the draft review risk check to the whole Change. Check that the solution addresses the identified risks.
+- After applying any user rulings, run `xirang check "<name>"` to check the complete Change. When the check passes, run `xirang expected "<name>"` and compare the changed objects and counts with the intended scope. Do not archive the Change or write the Semantic Model.
+
 {{propose-validation-outcome}}
 
-11. Finish with `xirang status "<name>"`. Summarize artifacts created or updated and check errors and warnings. Artifact completion and CLI success do not establish semantic readiness: unresolved material decisions affecting target behavior, scope or implementation approach block ready-for-apply; disclosed inferred details do not block readiness solely because they lacked separate confirmation. Report readiness for `xirang-apply-change` separately, without claiming unconfirmed content came from Explore. Do NOT generate a presentation artifact or run a separate Diff command.
-    Separate observed CLI results, Agent semantic findings and remaining evidence gaps. Support readiness with concise findings from the actual semantic and dependency checks, identifying relevant artifact locations and any unresolved issue; do not infer coverage or coherence from artifact counts, valid references or declared dependencies. No full review transcript or new report artifact is required.
+11. Finish with `xirang status "<name>"`. Present the complete Change and your findings together.
+
+    Explain what would change and why, including the semantic impact of structural changes. Identify any details you inferred, their basis and where they appear in the Change. If you made no additions of your own, say so briefly the first time.
+
+    Summarize the artifacts created or updated and the CLI results, including errors and warnings. Explain any risks and applicability decisions that affect the user's judgment.
+
+    State separately whether the Change is ready for `xirang-apply-change`. Support your assessment with concise findings from the semantic and dependency checks, citing relevant artifact locations. Identify any unresolved issues and remaining evidence gaps.

@@ -13,7 +13,7 @@ Xirang's managed stage surface is skills-only.
 
 The shared `xirang-common` skill provides the common foundation and stage selection; setup installs it alongside the stage skills.
 
-The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Delta and archives the Change in one call. Explicit abandonment preserves the Change without applying the Delta.
+The `xirang-archive-change` skill guides authorized delivery through `xirang archive`, which checks and applies the Semantic Delta and archives the Change in one call. Explicit abandonment preserves the Change without applying the Delta.
 
 ## Notes
 

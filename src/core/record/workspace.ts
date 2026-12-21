@@ -128,7 +128,7 @@ export async function withRecordWriteLock<T>(projectRoot: string, action: () => 
     await fs.mkdir(lock);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    workspaceError('RECORD_WRITE_BUSY', `Decision Record write lock ${cliLiteral(lock)} already exists.`);
+    throw Object.assign(new RecordWorkspaceError('RECORD_WRITE_BUSY', 'Cannot write Decision Records because another write may still be running.'), { path: lock });
   }
   try { return await action(); }
   finally {

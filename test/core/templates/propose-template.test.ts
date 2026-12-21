@@ -22,15 +22,17 @@ describe('Propose Review', () => {
     expect(target?.content).toBeTruthy();
   });
 
-  it.each(['propose/revision', 'propose/closing'] as const)(
-    'projects the same plan checks and validation policy in %s', phase => {
-      const body = workflowReference(getXirangProposeSkillTemplate(), phase);
-      for (const name of ['propose-plan-check', 'propose-validation-outcome'] as const) {
-        const rule = guidancePlaceholders[name]().body;
-        expect(body.split(rule)).toHaveLength(2);
-      }
-    },
-  );
+  it.each([
+    ['propose/closing', 'propose-plan-check'],
+    ['propose/closing', 'propose-validation-outcome'],
+    ['propose/revision', 'propose-plan-check'],
+    ['propose/revision', 'propose-validation-outcome'],
+    ['propose/revision', 'propose-disclosure'],
+    ['propose/drafting', 'propose-disclosure'],
+  ] as const)('expands %s with one copy of %s', (phase, name) => {
+    const body = workflowReference(getXirangProposeSkillTemplate(), phase);
+    expect(body.split(guidancePlaceholders[name]().body)).toHaveLength(2);
+  });
 
   it('links to tasks guidance and delivers its grammar through that reference', () => {
     const skill = getXirangProposeSkillTemplate();

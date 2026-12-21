@@ -74,12 +74,6 @@ Snack SHALL 使用 current Semantic Model 的 Project Root、stable elements、a
   - SHALL 在写入依赖内容前按决策规则解决实质疑问
   - MUST NOT 按文件名或固定层级 pattern 猜测
 
-### Section: Snack 执行一次自检
-
-Snack SHALL 运行 `xirang check "<name>"` 校验整个 Change，并以 `xirang expected "<name>"` 审阅改动。依据实现证据与用户决定判断警告的实际影响。确需修正且属于本职责的问题按制品指导修复一轮、复检一次。保留已有任务及处置；超出职责的问题报告给责任方，不为消除警告生成或修改任务。
-
-无 error 时对照实现证据和已授权意图审阅完整计划与最终生效差异，即使语义差异为空也核实实际改进。若出现依据不支持的操作，修正职责内相应制品，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
-
 ### Section: 仅对已授权结构 reconciliation 应用拆分指导
 
 Snack Workflow SHALL 仅当 conversation context、current Semantic Model 与 implementation evidence 共同证明本次已发生实现需要新增或重组 durable hierarchy 时消费 normalized `decomposition`。拆分指导 SHALL 帮助形成目标结构，SHALL NOT 将文件、symbol、import 或 call 变化直接提升为 Element 或 containment。
@@ -122,7 +116,7 @@ Snack SHALL 依次调和 `proposal.md`、`design.md`、Semantic Delta 和 `tasks
 
 ### Section: Key Examples
 
-以下场景 SHALL 区分实际形成方式、授权和实施范围。
+以下场景区分实际形成方式、授权和实施范围。
 
 #### 创建与再次调和
 
@@ -142,10 +136,16 @@ A → B → C，B 和 C 已包含实现，另有用户确认纳入的未提交�
 
 #### 调和已有的跳过目标
 
-已有意图先行 Change 的某 Section 只被已跳过的 G1 引用。Snack 核对实现证据与用户决定，保留 G1 的处置，不为消除警告改写 tasks。若另有职责内的差量格式错误，修复一轮并复检，说明实际预览和剩余问题；目标仍未确定时不宣称完成。
+已有意图先行 Change 的某 Section 只被已跳过的 G1 引用。Snack 核对实现证据与用户决定，保留 G1 的处置，不为消除警告改写任务。若另有职责内的差量格式错误，修复并复检，说明实际预览和剩余问题；目标仍未确定时不宣称完成。
 
 ### Section: 实现证据与影响分析
 
 Snack SHALL 对照确认的改进目标检查已有实现。缺口不能由代码倒推为范围缩小；用户可继续开发后再调和，或交 Propose 规划。区分事实与推断，重要推断在 Plan 中说明依据；写入前解决影响目标的实质疑问。
 
 从证据定位相关 Element，判断实现如何达成改进。结合意图辨别持久要求，逐层对照声明、契约及父级自身承诺，检查层级和关系是否足以表达职责，确定哪些模型对象的语义确实改变。只发生行为变化时无需虚构结构变化，只有实现变化时允许空 Delta。
+
+### Section: Snack 自检与修复
+
+Snack 运行 `xirang check "<name>"` 校验整个 Change，并以 `xirang expected "<name>"` 审阅改动。依据实现证据与用户决定判断警告的实际影响。按制品指导修复职责内的问题并复检受影响的结果，根据证据判断是否继续。保留已有任务及处置；超出职责的问题报告给责任方，不为消除警告生成或修改任务。
+
+没有错误时对照实现证据和已授权意图审阅完整计划与最终生效差异，即使语义差异为空也核实实际改进。若出现依据不支持的操作，修正职责内相应制品，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。

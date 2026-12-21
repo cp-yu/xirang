@@ -15,7 +15,7 @@ Use this shared foundation before Xirang work.
 
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
-3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
+3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what requirements each must satisfy under the applicable conditions and constraints.
 4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
 
 ## Semantic foundation
@@ -53,6 +53,10 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 ## Large output
 
 When a command may produce large output, write it to a file and read only the parts you need.
+
+## CLI results
+
+When choosing how to consume CLI results, read project-root file `.xirang/references/cli/use.md`.
 
 ## Configuration use
 
@@ -101,6 +105,8 @@ This scope includes the Change taking shape before artifacts exist. It does not 
 
 Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. When work resumes or circumstances change, use the overall objective and current evidence to decide what work to reuse, revise, or redo. When asking a Subagent to resume an assignment, explain where the work stands and how to proceed.
 
+Limit progress updates to new information that helps the user understand the work or make a decision.
+
 Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated Subagent that will resume this session, or the authorized scope's output is complete.
 
 There is no default waiting budget for a delegated task. A wait timing out is not a task failure. Keep waiting without prompting just because time has passed; honor any reminder the user explicitly requested.
@@ -111,6 +117,5 @@ Before authoring or revising a Change artifact, Record, Candidate unit or other 
 
 | Trigger | Project-root reference |
 |---|---|
-| Choosing how to consume CLI results | .xirang/references/cli/use.md |
 | User requests a project configuration edit | .xirang/references/configuration/edit.md |
 | Create or revise project decomposition guidance | .xirang/references/model/decomposition-authoring.md |

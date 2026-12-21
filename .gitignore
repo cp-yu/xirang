@@ -186,4 +186,4 @@ opencode.json
 .xirang/changes/archive/*/.quality-evidence/
 
 # Terminology audit intermediate results (local only)
-.xirang/docs/terminology-audit/raw/
+/docs/archive/terminology-audit/raw/

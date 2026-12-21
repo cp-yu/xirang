@@ -24,7 +24,7 @@ Xirang is a human-intent programming framework for Agent-driven software develop
 └── config.yaml           # Project configuration
 ```
 
-Every Element has a stable `identity` and a Kind declared in the Metamodel. An Element's contract is the `## Contract` body of its `elements/` unit. A Change Plan (`proposal.md`, `design.md`, `tasks.md`) defines the intended improvements, solution and work for this Change. Its Semantic Delta records what must change in the lasting project semantics.
+Every Element has a stable `identity` and a Kind declared in the Metamodel. Its Element Contract is the `## Contract` body of its `elements/` unit. A complete Change consists of a Change Plan (`proposal.md`, `design.md`, `tasks.md`) for the intended improvements and how to deliver them, and a Semantic Delta for changes to the enduring requirements. An empty Semantic Delta is marked by `.delta-noop`.
 
 ## Requirements
 
@@ -52,12 +52,12 @@ Then use the managed stage skills installed for your Agent tool:
 
 | Skill | Purpose |
 |---|---|
-| `xirang-explore` | Investigate an idea and resolve ambiguous intent |
-| `xirang-propose` | Create a complete change proposal and semantic deltas |
-| `xirang-apply-change` | Implement improvements and assess requirements and intended outcomes with evidence |
+| `xirang-explore` | Clarify intent, scope and design when decisions are still open |
+| `xirang-propose` | Create or revise a complete Change from a sufficiently established design |
+| `xirang-apply-change` | Implement the agreed improvements, verify the results and coordinate independent Review |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
-| `xirang-snack` | Reconcile already-written code into Xirang artifacts |
+| `xirang-snack` | Form or reconcile a complete Change from an existing implementation |
 
 Tool-specific invocation syntax is documented in [Supported Tools](docs/supported-tools.md).
 
@@ -77,22 +77,25 @@ There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallb
 
 ## Change Realization
 
+If the design is ready, start with Propose; Explore is available when a design question needs investigation. For example:
+
 ```text
-You: Propose a change called add-dark-mode.
-AI:  Created .xirang/changes/add-dark-mode/
-     - proposal.md
-     - design.md
-     - tasks.md
-     - elements/, metamodel/, relationships/ delta units
+You: Propose add-dark-mode from our agreed design.
+AI:  Created the Change Plan and the Semantic Delta for the ui Element.
+     The Change passed the CLI checks. The Plan and Expected Semantic Model
+     reflect the agreed behavior and acceptance criteria. Ready for Apply.
 
 You: Implement add-dark-mode.
-AI:  Implemented each behavior through RED -> GREEN -> REFACTOR
-     and marked checks only after validation passed.
+AI:  Verified that the theme follows the system preference until the user
+     chooses one and that the choice survives navigation and reload.
+     The independent Review is complete and its findings are resolved.
 
 You: Deliver and archive add-dark-mode.
-AI:  Verified and synced the semantic deltas, then moved the change to
-     .xirang/changes/archive/YYYY-MM-DD-add-dark-mode/
+AI:  Applied the Semantic Delta and moved the Change to
+     .xirang/changes/archive/YYYY-MM-DD-add-dark-mode/.
 ```
+
+See [Stage Sequences](docs/workflows.md) for revisions, verification and delivery conditions.
 
 ## Documentation
 

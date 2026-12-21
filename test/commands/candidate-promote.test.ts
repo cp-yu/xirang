@@ -338,24 +338,29 @@ describe('Candidate promotion', () => {
     const model = path.join(root, '.xirang', 'model');
     if (first) await fs.rm(model, { recursive: true });
     const { reviewDigest } = await validateCandidate(root);
-    const attempts: { exitCode: number | null; stderr: string }[] = [];
+    let checkedContention = false;
     const result = await promoteCandidate(root, reviewDigest!, {
       transactionFilesystem: {
         rename: async (from, to) => {
           await fs.rename(from, to);
-          if (to === path.join(model, 'relationships') && attempts.length === 0) {
-            for (const args of [['init', '--clean'], ['promote', '--digest', reviewDigest!]]) {
-              attempts.push(await runCLI(['candidate', ...args], { cwd: root }));
-            }
+          if (to !== path.join(model, 'relationships') || checkedContention) return;
+          checkedContention = true;
+          for (const args of [['init', '--clean'], ['promote', '--digest', reviewDigest!]]) {
+            const base = 'Cannot write the Candidate because another write may still be running';
+            const message = (args[0] === 'promote' ? `${base}; no active Build Record was removed` : base) + '.';
+            const json = await runCLI(['candidate', ...args, '--json'], { cwd: root });
+            const text = await runCLI(['candidate', ...args], { cwd: root });
+            expect(json).toMatchObject({ exitCode: 1, stderr: '' });
+            expect(JSON.parse(json.stdout)).toEqual({ success: false, diagnostics: [{
+              code: 'CANDIDATE_WRITE_BUSY', level: 'error', scope: { kind: 'command', ref: `candidate ${args[0]}` }, message,
+            }] });
+            expect(text).toMatchObject({ exitCode: 1, stdout: '', stderr: `error[CANDIDATE_WRITE_BUSY] ${message}\n` });
           }
+          expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
         },
       },
     });
-    expect(attempts).toHaveLength(2);
-    for (const attempt of attempts) {
-      expect(attempt.exitCode).toBe(1);
-      expect(attempt.stderr).toMatch(/Candidate write is in progress/);
-    }
+    expect(checkedContention).toBe(true);
     expect(await exists(candidate)).toBe(false);
     expect(await exists(path.join(model, 'elements', 'project.root.md'))).toBe(true);
     expect(await fs.readFile(path.join(root, result.historyPath, 'records', 'promotion-source.md'))).toEqual(record.bytes);
