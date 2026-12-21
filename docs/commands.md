@@ -1,6 +1,6 @@
 # Stage Skills and Semantic Model Commands
 
-`xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete Semantic Model. The three partitions are logical: empty partitions need not exist on disk or in Git. The initial delivery does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
+`xirang setup` installs the workspace and Agent guidance without writing project semantics. It does not accept `--project-definition`. Use Build or deliver the first Change to establish the Semantic Model. Empty partitions need not exist on disk or in Git. Xirang does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
 
 Xirang exposes its managed stages as skills. It does not generate a parallel slash-command surface.
 
@@ -8,15 +8,15 @@ Xirang exposes its managed stages as skills. It does not generate a parallel sla
 
 | Skill | Purpose |
 |---|---|
-| `xirang-explore` | Investigate requirements without modifying code or artifacts |
-| `xirang-propose` | Create or revise a complete Change Plan and Semantic Delta |
-| `xirang-apply-change` | Implement and verify the agreed improvements and their combined effect |
+| `xirang-explore` | Clarify intent and design without implementing the Change or drafting its artifacts |
+| `xirang-propose` | Create or revise a complete Change from a sufficiently established design |
+| `xirang-apply-change` | Implement the agreed improvements, verify their individual and combined results, and coordinate independent Review |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
 | `xirang-snack` | Create or update a complete Change from an existing implementation |
 | `xirang-common` | Shared foundation loaded before any stage; selects a stage from a natural-language request |
 
-Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md).
+Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md) for entry points and [Stage Sequences](workflows.md) for how the stages work together.
 
 ## Semantic Model CLI
 
@@ -26,7 +26,7 @@ Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md
 xirang arch outline [--definitions] [--definition-depth <n>] [--relationships] [--metamodel] [--format text|markdown] [--json]
 ```
 
-Projects all Elements in preorder with `parent` and `depth`. `selection` shows which expansions are loaded. To include all Definitions, Relationships and Metamodel Kinds, use `xirang arch outline --definitions --definition-depth <n> --relationships --metamodel` with `n` at least the deepest Element's depth. Definition depth controls only which Element Definitions are loaded; it does not hide Elements or load Contracts.
+Projects all Elements in preorder with `parent` and `depth`. `selection` shows which expansions are loaded. To include `definition` text for every Element, along with Relationships and Metamodel Kinds, use `xirang arch outline --definitions --definition-depth <n> --relationships --metamodel` with `n` at least the deepest Element's depth. The definition depth controls which `definition` fields are expanded; it does not hide Elements or load Contracts.
 
 ### Search
 
@@ -58,7 +58,7 @@ Reads complete Declarations for explicit stable identities, with complete owned 
 xirang arch check [--json]
 ```
 
-Checks the current Semantic Model under `.xirang/model/`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check <change>` to validate a Change, then `xirang expected <change>` to see its changed objects and counts.
+Checks the current Semantic Model under `.xirang/model/`. JSON reports `scope`, `valid` and error and warning counts. Use `xirang check <change>` to check a Change, then `xirang expected <change>` to see its changed objects and counts.
 
 ### Plan a removal
 

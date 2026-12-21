@@ -17,14 +17,13 @@ Xirang has one persisted Semantic Model in three partitions:
 
 The three partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
 
-Every model contains one Project Root. Each element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each element has at most one Contract.
+Every Semantic Model contains one Project Root. Each Element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each Element has at most one Contract.
 
 Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `contractFormat` values are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
 
-To reuse another Element’s meaning in a Definition or Section, link to its stable identity, for example `[login](element:auth.login)`. The complete target model must contain that Element. `xirang arch impact` identifies direct references by Definition or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
+To reuse another Element’s meaning in an Element Declaration or Section, link to its stable identity, for example `[login](element:auth.login)`. The referenced Element must exist in the same Semantic Model. `xirang arch impact` identifies direct references by Declaration or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
-
-**Changes** remain separate until Archive. A change-local Semantic Delta — three partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — determines one Expected Semantic Model, which is validated before Archive applies the Delta.
+A Change remains separate from the current Semantic Model until delivery. The Expected Semantic Model combines that current Semantic Model with the Change's Semantic Delta. The Change Plan describes the specific improvements and how to deliver them; it does not define the Expected Semantic Model.
 
 ## Element Contracts
 
@@ -83,25 +82,25 @@ Invalid credentials SHALL produce an error message and no token.
 - AND the user must re-authenticate
 ```
 
-**Key elements:**
+**Key parts:**
 
-| Element | Purpose |
-|---------|---------|
+| Part | Purpose |
+|------|---------|
 | `entity: element-declaration` | Frontmatter type marking this unit as an Element Declaration |
-| `identity` | Stable identity of the element that owns this Contract |
+| `identity` | Stable identity of the Element that owns this Contract |
 | `kind` / `parent` | Element Kind and refinement parent of the Declaration |
 | `## Contract` | Element Contract body of the Element unit |
 | `### Section:` | One independently evolvable mechanism or rule body with the commitments it implies; the unit a Semantic Delta addresses |
 
 ### Why Structure Contracts This Way
 
-**Sections keep a mechanism together.** Express the conditions, behavior and guarantees in the form that best explains them: prose, tables, diagrams, formulas or state machines.
+**Sections keep a mechanism together.** Express the conditions, behavior and commitments in the form that best explains them: prose, tables, diagrams, formulas or state machines.
 
 **Rules and Examples jointly define the commitment.** An Example is an optional addition that clarifies a boundary a general rule leaves open. Examples are written together in the `Key Examples` Section; the headings inside it only organize the text, and the parser does not treat them as structure. How to choose and write Examples is covered by the authoring guidance Xirang gives Agents.
 
 ### What a Contract Is (and Is Not)
 
-An Element Contract is not an implementation plan. It is the `## Contract` body of its Element unit and may define observable behavior, parent guarantees, data shape, or another contract appropriate to the owning element kind.
+An Element Contract is not an implementation plan. It may define observable behavior, commitments that apply across child Elements, data shape, or other requirements appropriate to the owning Element Kind.
 
 Good Contract content:
 - Observable behavior users or downstream systems rely on
@@ -113,60 +112,53 @@ Ask whether a future maintainer could choose a different implementation without 
 
 ### Human + Agent Collaboration
 
-In many teams, users explore with the Agent and the Agent drafts artifacts. The intended loop is:
-
-1. Human provides intent, context, and constraints.
-2. Agent identifies the enduring commitments and expresses them in the appropriate Elements.
-3. Agent records this Change’s solution, constraints and acceptance criteria in `design.md`.
-4. The CLI checks structure; the Agent reviews the Change Plan and Expected Semantic Model against the user's intent before implementation.
-
-This keeps Element Contracts readable for humans and consistent for Agents.
+Users confirm the design and make substantive trade-offs. The Agent records the intended improvements and agreed solution in the Change Plan and expresses changes to enduring commitments in the Semantic Delta. In Propose Review, the Agent compares both the Plan and the Expected Semantic Model against the confirmed intent. That includes relevant commitments at different levels of abstraction even if their text did not change. CLI checks support this judgment but cannot replace it.
 
 ## Changes
 
-A change is a proposed modification to your system, packaged as a folder with everything needed to understand and implement it.
+A Change is a user-authorized unit of project evolution. It contains a Change Plan and a Semantic Delta, not just a proposal or a list of model edits.
 
 ### Change Structure
 
 ```
 .xirang/changes/add-dark-mode/
-├── proposal.md           # Why and what
-├── design.md             # How (technical approach)
-├── tasks.md              # Implementation checklist
-├── metamodel/            # Semantic Delta: Element/Relationship Kinds
+├── proposal.md           # Change Plan: why and what
+├── design.md             # Change Plan: solution and Acceptance Criteria
+├── tasks.md              # Change Plan: implementation goals and verification directions
+├── metamodel/            # Semantic Delta: Element Kinds and Relationship Kinds
 ├── elements/             # Semantic Delta: Element Declarations and Contracts
-└── relationships/        # Semantic Delta: relationships
+└── relationships/        # Semantic Delta: Relationships
 ```
 
-Each change is self-contained. It has:
+The two parts have distinct responsibilities:
 - **Change Plan** — the intended improvements, solution, constraints and implementation goals
 - **Semantic Delta** — changes to the enduring model, using `ADDED`, `MODIFIED` or `REMOVED`, or an explicit `.delta-noop` for an empty Delta
 
-Both guide implementation. Resolve conflicts before proceeding rather than silently giving one precedence.
+Together with the current Semantic Model, both guide implementation. Resolve conflicts before proceeding rather than silently giving one precedence.
 
 ### Why Changes Are Folders
 
 Packaging a change as a folder has several benefits:
 
-1. **Everything together.** Proposal, design, tasks, and the Semantic Delta live in one place. No hunting through different locations.
+1. **Everything together.** The Change Plan and Semantic Delta live in one place.
 
-2. **Parallel work.** Multiple changes can exist simultaneously without conflicting. Work on `add-dark-mode` while `fix-auth-bug` is also in progress.
+2. **Parallel work.** Multiple Changes can be active at once. For example, `add-dark-mode` and `fix-auth-bug` can be developed independently if their requirements and implementation do not conflict.
 
-3. **Clean history.** When archived, changes move to `changes/archive/` with their full context preserved. You can look back and understand not just what changed, but why.
+3. **Clean history.** Archived Changes move to `changes/archive/` with their artifacts preserved.
 
-4. **Review-friendly.** A change folder is easy to review — open it, read the proposal, check the design, see the Semantic Delta.
+4. **Focused reading.** You can inspect the Plan and see which parts of the Semantic Model the Delta changes, without restating unaffected content in each Change.
 
 ## Artifacts
 
-Artifacts are the documents within a change that guide the work.
+Artifacts are the files within a Change. They record what the Change is meant to accomplish and how to deliver it.
 
 ### The Artifact Flow
 
-```
-proposal ──► design ──► semantic-delta ──► tasks ──► implement
+```text
+proposal.md ──► design.md ──► Semantic Delta ──► tasks.md
 ```
 
-Artifacts build on each other. Each artifact provides context for the next.
+These are artifact dependencies, not a fixed sequence of implementation or verification steps.
 
 ### Artifact Types
 
@@ -176,15 +168,15 @@ Explain why the Change is worth making in `## Why`. Under `## Improvement Goals`
 
 #### Design (`design.md`)
 
-Explain how the chosen solution achieves the improvements, which constraints apply, and why. Point to existing model commitments the solution relies on. Describe how to verify each outcome and the combined result.
+Explain how the chosen solution achieves the improvements, which constraints apply, and why. Point to existing commitments the solution relies on. State the Acceptance Criteria: what individual and combined outcomes count as success and what evidence is required.
 
-#### Semantic Delta
+#### Semantic Delta artifact
 
 Record changes to lasting semantics. A refactor can have a binding design and implementation work without any Semantic Delta entries. See [Semantic Delta](#semantic-delta) below.
 
 #### Tasks (`tasks.md`)
 
-Both Propose and Snack require this file. Organize work by verifiable outcomes rather than file edits. A goal needs at least one `Proposal:`, `Design:` or `Contract:` reference and exactly one `Verify:` line. For example:
+Both Propose and Snack require this file. Organize work by verifiable outcomes rather than file edits. A goal needs at least one `Proposal:`, `Design:` or `Contract:` reference and exactly one `Verify:` line. State what must be checked to establish completion: conformance to requirements, fitness for intended use, or both, as applicable to that goal. Refer to the applicable criteria and evidence requirements; leave the choice of method to Apply unless the Change or project requires a specific one. For example:
 
 ```markdown
 ## Goals
@@ -193,10 +185,10 @@ Both Propose and Snack require this file. Organize work by verifiable outcomes r
   - Proposal: Theme selection
   - Design: Read the saved choice before consulting the system preference
   - Contract: `ui` / Section "Theme Selection"
-  - Verify: Switch from the system default, navigate and reload. The chosen theme should persist.
+  - Verify: The chosen theme applies immediately, persists through navigation and reload, and takes precedence over the system default.
 ```
 
-Reference every Delta Section that needs implementation with a `Contract:` line on a non-skipped goal. If there are no implementation goals, declare `## Goals: none`. Track Required Corrections separately. Neither an empty goal list nor completed checkboxes prove that the improvements work together. See the [complete example](getting-started.md#example-your-first-change).
+Reference every Delta Section that needs implementation with a `Contract:` line on a non-skipped goal. If removing an Element with a Contract requires implementation, reference at least one of its Sections in the current Semantic Model. Do not invent work for wording-only changes; Propose names and explains each unreferenced Section that requires no implementation. If there are no implementation goals, declare `## Goals: none`. Track Required Corrections separately. Neither an empty goal list nor completed checkboxes prove that the improvements work together. See the [complete example](getting-started.md#example-your-first-change).
 
 ## Semantic Delta
 
@@ -244,11 +236,11 @@ A MODIFIED Section carries its complete target content. A REMOVED entry names th
 
 ### Why Deltas Instead of Full Contracts
 
-**Clarity.** A delta shows exactly what's changing. Reading a full Contract, you'd have to diff it mentally against the current version.
+**Clarity.** The Semantic Delta shows what changes without repeating the rest of the Contract.
 
-**Conflict avoidance.** Two changes can touch the same Contract without conflicting, as long as they modify different Sections.
+**Focused changes.** Two Changes can address different Sections of the same Contract without editing the same Section. Their effects can still interact.
 
-**Review efficiency.** Reviewers see the change, not the unchanged context. Focus on what matters.
+**Review context.** The Delta is a starting point, not the boundary of Review. Propose checks relevant unchanged commitments, and the Reviewer follows relevant callers and dependencies in the reviewed commit even when their files are not in the diff.
 
 **Brownfield fit.** Most work modifies existing behavior. Deltas make modifications first-class, not an afterthought.
 
@@ -260,7 +252,7 @@ Xirang ships one artifact definition at `definitions/change-artifacts.yaml`. It 
 
 ## Archive
 
-Archive applies a valid Semantic Delta and moves a Change to history. Abandonment moves the Change to history without applying its Delta.
+Archive ends an active Change with the user's authorization. Delivery checks and applies its Semantic Delta and moves the Change to history. Abandonment archives the Change without applying its Delta or undoing implementation.
 
 ### What Happens When You Deliver a Change
 
@@ -273,7 +265,7 @@ Before archive:
 │       └── auth.md ◄─────────────────┐
 └── changes/                          │
     └── add-2fa/                      │
-        ├── proposal.md               │ sync
+        ├── proposal.md               │ apply Delta
         ├── design.md                 │
         ├── tasks.md                  │
         └── elements/                 │
@@ -298,67 +290,31 @@ After archive:
 
 ### The Archive Process
 
-**Deliver.** `xirang archive <name>` validates and applies the Semantic Delta, then moves the Change directory to dated archive history. A recoverable move failure rolls back the current call's model writes; forced process termination has no automatic recovery.
+**Deliver.** `xirang archive <name>` checks and applies the Semantic Delta, then moves the Change and its bound Decision Records to dated archive history. The delivery authorization covers applying the Delta; the Agent does not edit the current Semantic Model by hand. If there are outstanding gaps, the Agent explains them and proceeds only with your authorization to deliver in that state. A recoverable move failure rolls back the current call's model writes; forced process termination has no automatic recovery.
 
 **Abandon.** `xirang archive <name> --abandon` preserves the active Change in `changes/archive/abandoned/` without applying the Delta or changing the implementation. The archive keeps original artifacts in either case. Use a new Change for later revisions, including to restore earlier behavior.
 
 ### Why Archive Matters
 
-**Clean state.** Active changes (`changes/`) shows only work in progress. Delivered and abandoned Changes move to separate archive locations.
+**Clean state.** Delivered and abandoned Changes leave the active list and move to separate archive locations.
 
-**Audit trail.** The archive preserves the full context of every change — not just what changed, but the proposal explaining why, the design explaining how, and the tasks showing the work done.
+**Audit trail.** The archive preserves the Change Plan and Semantic Delta, including the reasons, design and tracked work, alongside any bound Decision Records.
 
-**Model evolution.** Delivery applies validated changes across the three partitions and keeps the Semantic Delta that was applied. Abandonment preserves the proposed Delta, if present, without applying it.
+**Model evolution.** Delivery updates the current Semantic Model across the affected partitions. Abandonment preserves the proposed Delta, if present, without applying it.
 
 ## How It All Fits Together
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                              Xirang FLOW                                   │
-│                                                                              │
-│   ┌────────────────┐                                                         │
-│   │  1. START      │  xirang-propose                                           │
-│   │     CHANGE     │                                                         │
-│   └───────┬────────┘                                                         │
-│           │                                                                  │
-│           ▼                                                                  │
-│   ┌────────────────┐                                                         │
-│   │  2. CREATE     │  xirang-propose                                           │
-│   │     ARTIFACTS  │  Creates proposal → design → delta → tasks                 │
-│   │                │  (based on artifact dependencies)                          │
-│   └───────┬────────┘                                                         │
-│           │                                                                  │
-│           ▼                                                                  │
-│   ┌────────────────┐                                                         │
-│   │  3. IMPLEMENT  │  xirang-apply-change                                     │
-│   │     TASKS      │  Work through tasks, checking them off                  │
-│   │                │◄──── Update artifacts as you learn                      │
-│   └───────┬────────┘                                                         │
-│           │                                                                  │
-│           ▼                                                                  │
-│   ┌────────────────┐                                                         │
-│   │  4. VERIFY     │  embedded in xirang-apply-change                         │
-│   │     WORK       │  Review implementation and resolve findings               │
-│   └───────┬────────┘                                                         │
-│           │                                                                  │
-│           ▼                                                                  │
-│   ┌────────────────┐     ┌──────────────────────────────────────────────┐    │
-│   │  5. ARCHIVE    │────►│  The Semantic Delta syncs atomically       │    │
-│   │     CHANGE     │     │  Change folder moves to archive/             │    │
-│   └────────────────┘     │  The Semantic Model is now updated           │    │
-│                          └──────────────────────────────────────────────┘    │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+```text
+Sufficiently established design ─► Propose ─► Apply ─► Archive
+                                      ▲          │
+                                      └──────────┘  revise the agreed design when needed
 ```
 
-**The virtuous cycle:**
+- **Formation:** Propose forms or revises the complete Change from a sufficiently established design. Snack offers an alternative starting from an existing implementation.
+- **Implementation:** Apply uses the Plan and Expected Semantic Model to implement, verify and validate the improvements. It coordinates independent Review and resolves findings. Verification and Validation can inform the work throughout Apply; they are not a fixed sequence after all tasks are checked off.
+- **Archive:** Authorized delivery applies the Semantic Delta and preserves the Change in history. Explicit abandonment preserves the Change without applying its Delta.
 
-1. The Semantic Model describes current intent and contracts
-2. Changes propose Element and relationship modifications as one Semantic Delta
-3. Implementation makes the authorized changes real
-4. Validation checks the Expected Semantic Model
-5. Archive atomically syncs the approved delta
-6. Next change builds on the updated model
+See [Stage Sequences](workflows.md) for readiness, revision and Review conditions.
 
 ## Glossary
 
