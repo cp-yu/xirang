@@ -6,19 +6,19 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { listArchiveChoices, listDatedArchiveChoices, pendingArchivePath, readArchiveHistory, resolveArchiveHistory } from '../../src/core/archive-paths.js';
+import * as artifactRepairs from '../../src/core/artifact-repair.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import { withWriteClaim } from '../../src/core/write-claim.js';
 import { prepareChangeSync } from '../../src/core/change-sync.js';
-import { currentBaselineDiagnostics, readCurrentBaseline } from '../../src/core/model/current-model.js';
 import { parseSemanticDeltaFiles } from '../../src/core/model/delta.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from '../../src/core/model/parser.js';
 import { serializeElementUnit } from '../../src/core/model/serializer.js';
 import type { ModelDiagnostic } from '../../src/core/model/types.js';
 import { getActiveChangeIds } from '../../src/utils/item-discovery.js';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
-import { addGuidance, formatLocatedIssue, resultData, withOutput } from '../../src/utils/output.js';
+import { addGuidance, resultData, withOutput } from '../../src/utils/output.js';
 import { diagnosticRegistry } from '../../src/utils/diagnostic-registry.js';
 import { runCLI } from '../helpers/run-cli.js';
 
@@ -170,37 +170,69 @@ it('uses registered diagnostic codes without inventing a suggestion for invalid 
   expect(diagnosticRegistry).not.toHaveProperty('COMMAND_ERROR');
 });
 
-it('withholds Change creation against a damaged model and separates authorization from located errors', async () => {
-  const config = path.join(root, '.xirang', 'config.yaml');
-  const model = path.join(root, '.xirang', 'model');
+it.each([false, true])('withholds Change creation and deduplicates repair guidance (distinct prompt: %s)', async distinctPrompt => {
+  const workspace = path.join(root, '.xirang');
+  const model = path.join(workspace, 'model');
   await fs.mkdir(path.join(model, 'elements'), { recursive: true });
-  await fs.writeFile(config, 'extensions: []\n');
+  await fs.writeFile(path.join(workspace, 'config.yaml'), 'extensions: []\n');
   const files = [
     { file: path.join('elements', 'first.md'), contents: '---\nentity: element-declaration\nidentity: [\n---\n' },
-    { file: path.join('elements', 'second.md'), contents: '---\nentity: element-declaration\nidentity: 123\n---\n' },
+    { file: path.join('elements', 'no-closing-delimiter.md'), contents: '---\nentity: element-declaration\nidentity: 123\n' },
+    { file: path.join('elements', 'one.md'), contents: '---\nentity: element-declaration\nidentity: 123\n---\n' },
+    { file: path.join('elements', 'two.md'), contents: '---\nentity: element-declaration\n# note\nidentity: 123\n---\n' },
   ];
   for (const { file, contents } of files) await fs.writeFile(path.join(model, file), contents);
-  const errors = currentBaselineDiagnostics(await readCurrentBaseline(root)).filter(issue => issue.level === 'error');
-  const [unlocated, located] = files.map(({ file }) => file.split(path.sep).join('/'));
-  const repair = { templatePath: expect.any(String), agentPrompt: expect.any(String) };
-  expect(errors).toMatchObject([
-    { code: 'UNIT_FRONTMATTER_MALFORMED', path: unlocated, repair },
-    { code: 'IDENTITY_MISSING', path: located, line: 3, repair: { ...repair, location: { line: 3 } } },
-  ]);
-  const message = [...errors.map(formatLocatedIssue), 'Cannot create the Change because the current Semantic Model is invalid.'].join('\n');
+
+  // Current Semantic Model repairs share a prompt; vary it without changing the template or location.
+  const extraInstruction = 'Check the intended Element identity.';
+  if (distinctPrompt) {
+    const { artifactRepair } = artifactRepairs;
+    const spy = vi.spyOn(artifactRepairs, 'artifactRepair').mockImplementation((template, instructions, field, location) =>
+      artifactRepair(template, template === 'model-element-declaration.md' && location?.line === 4 ? extraInstruction : instructions, field, location));
+    onTestFinished(() => { spy.mockRestore(); });
+  }
+
   const suggestion = 'Obtain separate user authorization before repairing the Semantic Model.';
   const args = ['new', 'change', 'blocked'];
   const json = await runCLI([...args, '--json'], { cwd: root });
   const text = await runCLI(args, { cwd: root });
   expect(json).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(text).toMatchObject({ exitCode: 1, stdout: '', stderr: `error[MODEL_INVALID] ${message}\n${suggestion}\n` });
-  expect(JSON.parse(json.stdout)).toEqual({ success: false, diagnostics: [{
-    code: 'MODEL_INVALID', level: 'error', scope: { kind: 'command', ref: 'new change' }, message, suggestion,
+  expect(text).toMatchObject({ exitCode: 1, stdout: '' });
+  const result = JSON.parse(json.stdout);
+  expect(result).toEqual({ success: false, diagnostics: [{
+    code: 'MODEL_INVALID', level: 'error', scope: { kind: 'command', ref: 'new change' }, message: expect.any(String), suggestion,
   }] });
+  const prefix = 'error[MODEL_INVALID] ';
+  expect(text.stderr.startsWith(prefix)).toBe(true);
+  const textLines = text.stderr.slice(prefix.length).trimEnd().split('\n');
+  expect(textLines.pop()).toBe(suggestion);
+  expect(text.stderr.split(prefix)).toHaveLength(2);
+
+  const [first, noClosingDelimiter, one, two] = files.map(({ file }) => file.split(path.sep).join('/'));
+  const locations = [
+    [`${first}:4: UNIT_FRONTMATTER_MALFORMED: `, 'Position: 4:1 (byte offset 44)'],
+    [`${noClosingDelimiter}: UNIT_FRONTMATTER_MALFORMED: `],
+    [`${one}:3: IDENTITY_MISSING: `, 'Field: ["identity"]', 'Position: 3:1 (byte offset 32)'],
+    [`${two}:4: IDENTITY_MISSING: `, 'Field: ["identity"]', 'Position: 4:1 (byte offset 39)'],
+  ];
+  for (const lines of [textLines, (result.diagnostics[0].message as string).split('\n')]) {
+    for (const [error, ...details] of locations) {
+      expect(lines.filter(line => line.startsWith(error)), error).toHaveLength(1);
+      const index = lines.findIndex(line => line.startsWith(error));
+      expect(lines.slice(index + 1, index + 1 + details.length)).toEqual(details);
+    }
+    const templates = lines.filter(line => line.startsWith('Template: ')).map(line => path.basename(line.slice('Template: '.length)));
+    expect(templates.sort()).toEqual(['model-element-declaration.md', 'model.md']);
+    const prompts = lines.filter(line => line.startsWith('Agent prompt: '));
+    expect(prompts).toHaveLength(distinctPrompt ? 2 : 1);
+    expect(prompts.filter(line => line.includes(extraInstruction))).toHaveLength(distinctPrompt ? 1 : 0);
+    expect(lines.at(-1)).toBe('Cannot create the Change because the current Semantic Model is invalid.');
+    expect(lines).not.toContain(suggestion);
+  }
   expect(diagnosticRegistry.MODEL_INVALID).not.toHaveProperty('suggestion');
   for (const { file, contents } of files) expect(await fs.readFile(path.join(model, file), 'utf8')).toBe(contents);
   for (const directory of ['changes', 'exchange']) {
-    await expect(fs.access(path.join(root, '.xirang', directory, 'blocked'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.access(path.join(workspace, directory))).rejects.toMatchObject({ code: 'ENOENT' });
   }
 });
 

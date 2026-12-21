@@ -1,7 +1,8 @@
 import { CliError } from './diagnostic-registry.js';
-import { formatLocatedIssue } from './output.js';
+import { issueMessage } from './output.js';
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
+import { formatArtifactRepair } from '../core/artifact-repair.js';
 import { currentBaselineDiagnostics, readCurrentBaseline } from '../core/model/current-model.js';
 import { writeChangeInstanceId } from '../core/change-instance.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../core/config.js';
@@ -93,7 +94,20 @@ export async function createChange(projectRoot: string, name: string): Promise<s
   const baseline = await readCurrentBaseline(projectRoot);
   const errors = currentBaselineDiagnostics(baseline).filter(issue => issue.level === 'error');
   if (errors.length) {
-    const diagnostics = errors.map(formatLocatedIssue);
+    const seenAgentPrompts = new Set<string>();
+    const seenTemplatePaths = new Set<string>();
+    const diagnostics = errors.map(issue => {
+      const message = issueMessage(issue);
+      if (!issue.repair) return message;
+      const { agentPrompt, templatePath, field, location } = issue.repair;
+      const repair = formatArtifactRepair({ field, location,
+        agentPrompt: seenAgentPrompts.has(agentPrompt) ? undefined : agentPrompt,
+        templatePath: seenTemplatePaths.has(templatePath) ? undefined : templatePath,
+      });
+      seenAgentPrompts.add(agentPrompt);
+      seenTemplatePaths.add(templatePath);
+      return repair ? `${message}\n${repair}` : message;
+    });
     if (baseline.exists || errors.some(issue => issue.path === '.')) {
       diagnostics.push('Cannot create the Change because the current Semantic Model is invalid.');
       throw Object.assign(new CliError('MODEL_INVALID', diagnostics.join('\n')), {
