@@ -13,8 +13,9 @@
   - Contract: `explore-brainstorming` / Section "2-3 方案对比"
   - Contract: `explore-role` / Section "交付 Design Summary"
   - Contract: `explore-role` / Section "形成有依据的设计判断"
+  - Contract: `semantic-model-build` / Section "显式处理 Active Candidate"
   - Contract: `skill-generation` / Section "Business Logic"
-  - Verify: 按验收 1、2、8 核实共享指导在相应入口可达，进度只传递新增信息，决定变化不会沿用失效结论；核对 Build 授权与提升、Archive 交付、空差量和任务覆盖规则未变。确认退役字段提醒、Archive 编写职责、Summary 文件名要求和 Explore 特有提交禁令均不再出现。
+  - Verify: 按验收 1、2、8 核实共享指导在相应入口可达，进度只传递新增信息，决定变化不会沿用失效结论；核对 Build 呈现活动 Candidate 的基准和完整性状态、按需查询文件清单，继续时不重新初始化，替换须经授权；确认 Build 提升、Archive 交付、空差量和任务覆盖规则未变。确认退役字段提醒、Archive 编写职责、Summary 文件名要求和 Explore 特有提交禁令均不再出现。
 
 - [ ] G2: 使 Propose 能从充分设计直接形成或修订完整 Change，按实际影响审查，向用户呈现有依据的结论；同步限定的两处 Snack 调整。
   - Proposal: 依据充分设计形成 Change

@@ -18,7 +18,7 @@ skill-generation、references-home、agent-workbench-projection 和 subagent-gen
 
 `skills/archive-change.md` 删除编写制品的整段提醒。archive、archive-role 只核实条件并由 CLI 归档，保留 `Do not write the Semantic Model manually.`。
 
-`skills/build.md` 与 `references/build/promotion.md` 分别采用以下内容。semantic-model-build 与 candidate-commands 仍要求继续时不初始化、替换须授权，按独立审阅和用户确认的精确版本提升。删去退役呈现字段、预设多轮审阅的解释；保留变化、失败后的复查和禁止自动重试。**不修改 skill-generation「阶段指导渐进开放」表的 Build 行或其步骤编号。**
+`skills/build.md` 与 `references/build/promotion.md` 分别采用以下内容。semantic-model-build 要求向用户呈现活动 Candidate 的基准和完整性状态，按需查询文件清单。candidate-commands 的默认状态提供分区计数，不等于逐文件清单；需要清单时使用 `xirang candidate status --inventory`。继续时不初始化、替换须授权，按独立审阅和用户确认的精确版本提升。删去退役呈现字段、预设多轮审阅的解释；保留变化、失败后的复查和禁止自动重试。**不修改 skill-generation「阶段指导渐进开放」表的 Build 行或其步骤编号。**
 
 > If a Candidate is active, use `xirang candidate status --inventory` when inventory is needed and present its `baseline` and `completeness`. Ask the user whether to continue it or discard it and start a new one.
 

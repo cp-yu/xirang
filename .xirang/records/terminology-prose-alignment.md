@@ -804,6 +804,13 @@ entries:
       Follow `.xirang/references/quality/review.md` to delegate Reviews and `.xirang/references/quality/review-findings.md` to handle findings.
 
       无论任务是否有待办，必要证据暂不可得时，只有用户明确同意先审后补才可带着该缺口及仅因该缺口未完成的工作发起整体 Review。例：Snack 根据已有实现形成 Change 并声明 `## Goals: none`，无待办修正，项目要求的真实环境验证暂不可得。待办为零不构成自行先审的授权。只规定授权边界，不增加固定询问步骤。保留缺口登记和待办、补证责任、所需测试通过、提前局部审查及实施完成条件。除 apply、apply-workflow 和 review 外，一并对齐 change-implementation、quality 和 apply-quality-integration 中的现行规则和示例。不改变 Snack 专项范围。
+  - identity: active-candidate-inventory-on-demand
+    nature: normative
+    decision: accepted
+    content: |
+      用户在 Apply 核对后确认：保留已确认的 Build 第 2 步英文稿，修订 semantic-model-build 的「显式处理 Active Candidate」：
+      进入 Build 时已有活动 Candidate，Agent 向用户呈现其基准和完整性状态，按需查询文件清单。由用户明确选择继续，或授权丢弃后重新初始化。
+      原模型要求无条件展示清单，既有指导和 CLI 已按需提供清单。默认状态中的分区计数不是逐文件清单。保留继续时不重新初始化、替换必须明确授权的边界，不改变 CLI 行为，也不改 skill-generation 中 Build 表行及步骤编号。
 structure:
   elements:
     - identity: agent-tool-integration
