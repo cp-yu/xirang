@@ -16,7 +16,7 @@
 - Choose an efficient implementation that fulfills the goal. For a defect, identify and fix its cause.
 - After editing, use the Verification and Validation guidance to assess the updated implementation, including affected dependencies and existing behavior that must be preserved. Confirm that any original failure is resolved. Reuse existing evidence where it remains valid for the implementation, conditions and outcomes being assessed.
 - For config, schema, template and instruction changes, take evidence from their runtime or generated-surface consumers.
-- For the same guarantee failing again after a correction, follow .xirang/references/quality/review-findings.md before editing again.
+- If the same requirement is unmet again after a correction, follow `.xirang/references/quality/review-findings.md` before editing again.
 - Group all verification steps that require the user’s participation into one request. Follow common’s Authorization for operations with external side effects.
 - Verify affected behavior, commit the work and keep reproducible evidence. Mark a goal or correction complete only after its implementation and verification are established.
 

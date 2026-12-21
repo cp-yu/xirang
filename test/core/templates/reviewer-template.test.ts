@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { generateSubagentContent } from '../../../src/core/shared/subagent-generation.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
+import { projectReferenceRoutes } from '../../helpers/common-guidance.js';
 
 describe('reviewer subagent template', () => {
   it('routes semantic navigation and evidence checks to shared references', () => {
     const { prompt, referenceDependencies } = getReviewerSubagentTemplate();
 
-    expect(prompt).toContain('model/context.md');
-    expect(prompt).toContain('.xirang/references/model/expected.md');
+    expect(projectReferenceRoutes(prompt)).toEqual(expect.arrayContaining([
+      '.xirang/references/model/context.md',
+      '.xirang/references/model/expected.md',
+      '.xirang/references/implementation/coding.md',
+    ]));
     expect(referenceDependencies?.map(file => file.path)).toContain('references/model/expected.md');
-    expect(prompt).toContain('implementation/coding.md');
   });
 
   it('provides read-only responsibility without tool-level denial', () => {

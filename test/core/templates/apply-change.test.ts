@@ -57,8 +57,7 @@ describe('apply change workflow template', () => {
 
   it('links the output reference only from the stage skill', () => {
     const apply = getApplyChangeSkillTemplate();
-    const output = expect.stringContaining('.xirang/references/apply/output.md');
-    expect(phaseReferenceMentions(apply, 'apply/output')).toEqual([{ source: 'stage skill', clause: output }]);
+    expect(phaseReferenceMentions(apply, 'apply/output').map(({ source }) => source)).toEqual(['stage skill']);
   });
 
   it('includes the shared Review reference among early Review routes', () => {

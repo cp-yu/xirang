@@ -13,13 +13,13 @@ Fix confirmed failures with a common cause together. Obtain any missing evidence
 
 Resolve any mismatch between the implementation and the agreed scope or requirements under common's Decisions: correct the implementation or have Propose revise the Change.
 
-Combine related choices for the user by decision, explain how each option affects the intended improvements and continue independent corrections. Have Propose capture confirmed scope and interpretation decisions. For a mistaken finding preserve the opinion and explain your contrary evidence. Route implementation-quality opportunities to Opt.
+Combine related choices for the user by decision, explain how each option affects the intended improvements and continue independent corrections. Have Propose capture confirmed scope and interpretation decisions. For a mistaken finding preserve the opinion and explain your contrary evidence. Route implementation-quality opportunities to Optimization.
 
 Correct, verify and commit as described in .xirang/references/apply/implementation.md. Track Required Corrections in tasks.md when they need ongoing attention, span steps or may carry over to another session.
 
 ## Recurring failures
 
-When a guarantee fails again after a correction, compare the current requirement with what the previous correction addressed and what its evidence actually established. Determine whether the repair was incomplete, the case was missed, a regression occurred, the requirement changed or a new variant surfaced. Reassess the underlying mechanism and the suitability of the approach before making further changes.
+When the same requirement is unmet again after a correction, compare the current requirement with what the previous correction addressed and what its evidence actually established. Determine whether the repair was incomplete, the case was missed, a regression occurred, the requirement changed or a new variant surfaced. Reassess the underlying mechanism and the suitability of the approach before making further changes.
 
 If further investment appears disproportionate to the intended outcome, explain the trade-offs and recommend whether to revise the target, change the approach or continue.
 

@@ -3,7 +3,7 @@
 ---
 # Review after Optimization
 
-Judge the retained Opt changes together by their actual effect, risk and verification evidence. Check which conclusions from the previous Review still apply.
+Judge the retained optimization changes together by their actual effect, risk and verification evidence. Check which conclusions from the previous Review still apply.
 
 Request a Follow-up Review when the changes affect a mechanism that several entries or stored data rely on, carry a serious risk or leave real uncertainty about whether behavior is preserved.
 
