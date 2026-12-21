@@ -72,6 +72,10 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 When a command may produce large output, write it to a file and read only the parts you need.
 
+## CLI results
+
+When choosing how to consume CLI results, read project-root file `.xirang/references/cli/use.md`.
+
 ## Configuration use
 
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it for the same project while the loaded content remains available and unchanged in your own context; reload after project switches, context loss or your own relevant edits. Report query failures.

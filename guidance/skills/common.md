@@ -75,6 +75,5 @@ Before authoring or revising a Change artifact, Record, Candidate unit or other 
 
 | Trigger | Project-root reference |
 |---|---|
-| Choosing how to consume CLI results | .xirang/references/cli/use.md |
 | User requests a project configuration edit | .xirang/references/configuration/edit.md |
 | Create or revise project decomposition guidance | .xirang/references/model/decomposition-authoring.md |

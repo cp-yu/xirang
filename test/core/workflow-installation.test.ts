@@ -1138,8 +1138,8 @@ describe('workflow installation planning', () => {
       'xirang-propose': [...authoring, 'configuration/use'],
       'xirang-explore': [...authoring, 'experiments/routing'],
       'xirang-apply-change': [...modelContext, 'experiments/routing'],
-      'xirang-reviewer': modelContext,
-      'xirang-optimizer': modelContext,
+      'xirang-reviewer': [...modelContext, 'cli/use'],
+      'xirang-optimizer': [...modelContext, 'cli/use'],
     };
     const registered = new Map([
       ...createWorkflowArtifactPlan(WorkflowManifestRegistry.getAllWorkflowIds()).skillTemplates.map(({ dirName, template }) => [dirName, [
