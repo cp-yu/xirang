@@ -163,7 +163,7 @@ export class UpdateCommand {
         cleaned++;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-        throw new Error(`Cannot remove retired artifact ${file}: ${(error as Error).message}`, { cause: error });
+        throw Object.assign(new Error(`Cannot remove the retired command file at ${cliLiteral(file)} (${cliLiteral((error as Error).message)}).`, { cause: error }), { path: file });
       }
     };
     try {
@@ -178,7 +178,7 @@ export class UpdateCommand {
         }
       }
     } finally {
-      if (cleaned) diagnostic(`Removed ${cleaned} retired workflow artifact(s).`, 'TOOL_ARTIFACTS_RETIRED');
+      if (cleaned) diagnostic(`Removed ${cleaned} retired command ${cleaned === 1 ? 'file' : 'files'}.`, 'TOOL_ARTIFACTS_RETIRED');
     }
   }
 }

@@ -167,9 +167,7 @@ export class SetupCommand {
     }
 
     if (validTools.length === 0) {
-      throw new CliError('TOOL_NONE_AVAILABLE',
-        'No Agent tools are available for skill generation.'
-      );
+      throw new CliError('TOOL_NONE_AVAILABLE', 'No supported Agent tools are available to install Xirang Skills.');
     }
 
     // Interactive mode: show searchable multi-select
@@ -309,7 +307,7 @@ export class SetupCommand {
       if (!tool.skillsDir) {
         const validToolsWithSkills = getToolsWithSkillsDir();
         throw new CliError('ARGUMENT_INVALID',
-          `Agent tool ${cliLiteral(toolId)} does not support skill generation; supported tools are ${validToolsWithSkills.map(cliLiteral).join(', ')}.`
+          `Cannot install Xirang Skills for ${cliLiteral(toolId)}; supported tools are ${validToolsWithSkills.map(cliLiteral).join(', ')}.`
         );
       }
     }

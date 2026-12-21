@@ -158,7 +158,7 @@ export interface ConfigIssue {
   /** Logical path segments; a hook name or literal YAML key can contain dots. */
   parts?: readonly PropertyKey[];
   message: string;
-  suggestion: string;
+  suggestion?: string;
   repair?: ArtifactRepair;
   line?: number;
 }
@@ -252,7 +252,7 @@ export function readProjectConfigFile(projectRoot: string) {
   let raw: unknown;
   if (!file.present) {
     issues.push({ level: 'error', code: 'CONFIG_FILE_MISSING', field: '', message: `Project configuration file not found: ${file.path}`,
-      suggestion: 'Use xirang setup to create the project configuration.' });
+      suggestion: 'Run `xirang setup` to create the project configuration.' });
     return { ...file, config: null, raw, document, source, lines, issues };
   }
   try {
@@ -261,7 +261,7 @@ export function readProjectConfigFile(projectRoot: string) {
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {
       issues.push({ level: 'error', code: 'CONFIG_UNREADABLE', field: '', line: invalid.line, message: 'Expected UTF-8 at line ' + invalid.line,
-        suggestion: 'Check the active configuration file.', repair: projectRepair() });
+        repair: projectRepair() });
       return { ...file, config: null, raw, document, source, lines, issues };
     }
     source = bytes.toString('utf8');
@@ -274,8 +274,7 @@ export function readProjectConfigFile(projectRoot: string) {
       for (const warning of document.warnings) {
         const parts = tagged.get(warning.pos[0]);
         issues.push({ level: 'warning', code: 'CONFIG_WARNING', parts, field: parts?.join('.') ?? '',
-          line: lines.linePos(warning.pos[0]).line, message: warning.message,
-          suggestion: 'Check the YAML syntax and tags in the project configuration.' });
+          line: lines.linePos(warning.pos[0]).line, message: warning.message });
       }
     }
   } catch (error) {
@@ -284,7 +283,6 @@ export function readProjectConfigFile(projectRoot: string) {
     const reason = error instanceof Error ? error.message : String(error);
     issues.push({ level: 'error', code: 'CONFIG_UNREADABLE', field: '',
       message: location ? reason + ' at line ' + location.line : reason,
-      suggestion: 'Check the active configuration file.',
       repair: source !== undefined ? projectRepair(location) : undefined });
   }
   const config = isPlainRecord(raw) ? interpretProjectConfig(raw) : null;
@@ -328,7 +326,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     ignoredAncestors.delete(value);
   }
   const invalid = (parts: PropertyKey[], describe: (path: PropertyKey[], original?: string) => string,
-    code = 'CONFIG_VALUE_INVALID', suggestion = 'Check the spelling and supported values with `xirang config`.') => {
+    code = 'CONFIG_VALUE_INVALID', suggestion?: string) => {
     let owner: unknown = raw;
     const path = parts.map(key => {
       const label = typeof key === 'string' ? diagnosticKey(owner, key) : key;
@@ -459,7 +457,7 @@ function configDiagnostic(issue: ConfigIssue, { path, config, level, runtime, af
     scope: { kind: 'config', ref: issue.field || path, file: path, ...(line !== undefined && { line }) },
     ...(affects && issue.field && (issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' || (impact === 'warning' && issue.code === 'CONFIG_VALUE_INVALID')) &&
       { affects: affected ?? [issue.field] }),
-    suggestion: `${askConfig} ${issue.suggestion}`, repair: issue.repair,
+    suggestion: issue.suggestion ? `${askConfig} ${issue.suggestion}` : askConfig, repair: issue.repair,
   };
 }
 

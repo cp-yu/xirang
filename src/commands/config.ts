@@ -235,7 +235,7 @@ export function registerConfigCommand(program: Command): void {
         const unknown = keyValidation.reason === 'unknown';
         reportDiagnostic({ code: unknown ? 'CONFIG_KEY_UNKNOWN' : 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key },
           message: `${unknown ? 'Unknown' : 'Invalid'} configuration key ${cliLiteral(key)} (${keyValidation.detail}).`,
-          suggestion: 'Use `xirang config list` to see available keys.' + (unknown ? ' For an intentional custom key, use `--allow-unknown`.' : '') });
+          ...(unknown && { suggestion: 'Use `xirang config list` to see available keys, or `--allow-unknown` for an intentional custom key.' }) });
         setExitCode(1);
         return;
       }

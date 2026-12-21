@@ -842,6 +842,12 @@ describe('config command integration', () => {
     expect(JSON.parse(unknown.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN',
       scope: { kind: 'config-key', ref: 'featureFlag' }, candidates: expect.arrayContaining(['featureFlags', 'featureFlags.real']),
     })]);
+    const [unknownKey] = JSON.parse(unknown.stdout).diagnostics;
+    expect(unknownKey).not.toHaveProperty('suggestion');
+    const unknownText = await runCLI(['config', 'get', 'featureFlag'], cwd);
+    expect(unknownText).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(unknownText.stderr).toContain(unknownKey.message);
+    expect(unknownText.stderr).not.toContain('xirang config list');
     const unset = await runCLI(['config', 'get', 'featureFlags.missing', '--json'], cwd);
     expect(unset.exitCode).toBe(1);
     expect(JSON.parse(unset.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_KEY_UNSET',
@@ -864,7 +870,10 @@ describe('config command integration', () => {
     for (const args of [['get', key], ['set', key, 'true']]) {
       const result = await runCLI(['config', ...args, '--json'], options);
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-      expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ code, scope: { kind: 'config-key', ref: key } })]);
+      const [issue] = JSON.parse(result.stdout).diagnostics;
+      expect(issue).toMatchObject({ code, scope: { kind: 'config-key', ref: key } });
+      if (code === 'CONFIG_KEY_UNKNOWN' && args[0] === 'set') expect(issue.suggestion).toContain('`--allow-unknown`');
+      else expect(issue).not.toHaveProperty('suggestion');
     }
     const explicit = await runCLI(['config', 'set', key, 'true', '--allow-unknown', '--json'], options);
     if (code === 'CONFIG_KEY_INVALID') {

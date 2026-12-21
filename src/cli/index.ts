@@ -297,7 +297,7 @@ function commanderDiagnostic(content: string, usage: string) {
         : `${quoted(problem[0].toUpperCase() + problem.slice(1)).replace(/\.$/, '')}.`;
   const help = `Run ${cliLiteral(usage + ' --help')} for the supported arguments and options.`;
   const suggestion = suggested ? `Try ${suggested[2].split(', ').map(cliLiteral).join(' or ')}. ${help}` : help;
-  return { code: 'ARGUMENT_INVALID', message, suggestion };
+  return { code: 'ARGUMENT_INVALID', message, suggestion: choice || excess ? undefined : suggestion };
 }
 
 export async function runCli(argv: string[] = process.argv): Promise<void> {

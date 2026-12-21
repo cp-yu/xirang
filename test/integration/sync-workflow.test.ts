@@ -177,7 +177,7 @@ describe('Semantic Model sync workflow', () => {
     const postWrite = async () => { throw new Error('archive move started'); };
     await expect(applyPreparedChangeSync(root, { ...prepared, targetFingerprint: 'different target' }, {
       postWrite,
-    })).rejects.toThrow('Installed Semantic Model does not match the prepared target');
+    })).rejects.toMatchObject({ code: 'DELTA_ROUNDTRIP_MISMATCH', suggestion: expect.stringMatching(/rollback before retrying/i) });
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 

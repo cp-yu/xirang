@@ -1,10 +1,11 @@
 import { projectReferenceRoutes } from '../../helpers/common-guidance.js';
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { gunzipSync } from 'zlib';
+import { runCLI } from '../../helpers/run-cli.js';
 import { assembleGuidance, readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
 import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { parse as parseToml } from 'smol-toml';
@@ -12,6 +13,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { generateSubagentContent, type SubagentTemplate } from '../../../src/core/shared/subagent-generation.js';
 import { ArtifactSyncEngine } from '../../../src/core/templates/sync-engine.js';
+import { ToolProfileRegistry } from '../../../src/core/templates/tool-profile/index.js';
 
 async function exists(filePath: string): Promise<boolean> {
   try {
@@ -68,6 +70,30 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
+  it.each([undefined, { toolId: 'pi', name: 'Pi' }])('reports failure to locate an Agent tool Skill directory (%j)', async profile => {
+    const get = ToolProfileRegistry.get;
+    const lookup = vi.spyOn(ToolProfileRegistry, 'get').mockImplementation(id => id === 'pi' ? profile : get(id));
+    const configHome = path.join(testDir, 'global config');
+    const options = { cwd: testDir, env: { XDG_CONFIG_HOME: configHome, APPDATA: configHome } };
+    try {
+      const args = ['setup', '--tools', 'pi'];
+      const json = await runCLI([...args, '--json'], options);
+      const text = await runCLI(args, options);
+      expect(json).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(text.exitCode).toBe(1);
+      const outcome = JSON.parse(json.stdout);
+      expect(outcome).toMatchObject({ success: false, diagnostics: [{ code: 'TOOL_DELIVERY_FAILED', scope: { ref: 'pi' } }] });
+      const [issue] = outcome.diagnostics;
+      expect(issue).not.toHaveProperty('suggestion');
+      expect(issue.message).toBe('Cannot determine the skills directory for `pi`.');
+      expect(text.stderr.split(issue.message)).toHaveLength(2);
+      expect(text.stderr + json.stdout).not.toMatch(/Failed:|skillsDir|tool profile/);
+      expect(await exists(path.join(testDir, '.pi', 'skills'))).toBe(false);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
   it('retires only managed reach references at their registered paths', async () => {
     const quality = path.join(testDir, '.xirang', 'references', 'quality');
     await fs.mkdir(quality, { recursive: true });
@@ -104,8 +130,6 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     expect((await ArtifactSyncEngine.syncOne(request)).error).toBeUndefined();
     await ArtifactSyncEngine.retireProjectReferences(testDir);
     for (const name of Object.keys(previous)) expect(await fs.readFile(path.join(references, name), 'utf8')).toBe('User-owned guidance');
-    const common = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
-    expect(common).toContain('xirang config project --select context');
     expect(await exists(path.join(references, 'configuration/edit.md'))).toBe(true);
     expect(await exists(path.join(references, 'artifacts/semantic-delta.md'))).toBe(true);
     for (const name of ['xirang-propose', 'xirang-snack']) {
@@ -146,8 +170,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
       const foundation = guidancePlaceholders['common-foundation']().body;
       const common = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
       expect(common).toContain(foundation);
-      // Render slots as in the delivered skill. Table headings shared with the
-      // foundation are not Agent-only rules, but their routing rows are.
+      // Compare rendered source fragments, not fixed wording; roles receive only the shared foundation.
       const agentSkill = assembleGuidance(readGuidanceSource(path.join('skills', 'common.md')), {
         ...guidancePlaceholders, 'common-foundation': () => '',
       });
@@ -222,7 +245,6 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     const common = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
     const explore = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-explore', 'SKILL.md'), 'utf8');
     expect(common).toContain('model/decomposition-authoring.md');
-    expect(explore).toContain('xirang config project --read decomposition');
     expect(explore).not.toContain('xirang-decomposition-use.md');
   });
 

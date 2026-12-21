@@ -472,7 +472,7 @@ git:
       const afterInterruptedWrite = await fs.readFile(model);
 
       for (const mode of [{}, { abandon: true }]) {
-        await expect(archiveCommand.execute(name, { ...mode, yes: true })).rejects.toThrow(/Archive is incomplete/);
+        await expect(archiveCommand.execute(name, { ...mode, yes: true })).rejects.toMatchObject({ code: 'ARCHIVE_INCOMPLETE' });
       }
       await expect(fs.readFile(model)).resolves.toEqual(afterInterruptedWrite);
       await expect(fs.readFile(path.join(source, 'elements', 'existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
@@ -552,7 +552,7 @@ git:
           await deliver;
           await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
         } else {
-          await expect(deliver).rejects.toThrow(/An archive is in progress/);
+          await expect(deliver).rejects.toMatchObject({ code: 'ARCHIVE_WRITE_BUSY' });
           await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('Original');
         }
         expect(signal).toHaveBeenCalledWith(pid, 0);
@@ -1282,7 +1282,7 @@ git:
       await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
       await expect(fs.access(pendingArchivePath(dest))).resolves.toBeUndefined();
 
-      await expect(archiveCommand.execute(name)).rejects.toThrow(/Archive is incomplete.*inspect the workspace/);
+      await expect(archiveCommand.execute(name)).rejects.toMatchObject({ code: 'ARCHIVE_INCOMPLETE', path: dest });
     });
 
     it('does not treat a partial archive as complete when both compensations fail', async () => {
@@ -1315,7 +1315,7 @@ git:
       await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe(COMPLETED_TASKS);
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/Archive is incomplete/);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toMatchObject({ code: 'ARCHIVE_INCOMPLETE', path: dest });
       expect(console.log).not.toHaveBeenCalled();
     });
 
@@ -1352,7 +1352,7 @@ git:
       await expect(fs.access(dest)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.access(pendingArchivePath(dest))).resolves.toBeUndefined();
 
-      await expect(archiveCommand.execute(name, { abandon: true, yes: true, json: true })).rejects.toThrow(/Archive is incomplete.*inspect the workspace/);
+      await expect(archiveCommand.execute(name, { abandon: true, yes: true, json: true })).rejects.toMatchObject({ code: 'ARCHIVE_INCOMPLETE', path: dest });
       expect(console.log).not.toHaveBeenCalled();
       if (olderDelivery) await expect(fs.readdir(older)).resolves.toEqual([]);
     });
@@ -1462,7 +1462,7 @@ git:
         await Promise.race([winnerWriting, winner.then(error => { throw error ?? new Error('expected a pending model write'); })]);
         const result = new ArchiveCommand().execute(conflict === 'different' ? 'other-change' : 'contended',
           conflict === 'abandon' ? { abandon: true, yes: true } : { yes: true });
-        await expect(result).rejects.toThrow(/already exists|archive is in progress/i);
+        await expect(result).rejects.toMatchObject({ code: expect.stringMatching(/^ARCHIVE_(?:ALREADY_EXISTS|WRITE_BUSY)$/) });
       } finally {
         releaseWinner();
         await winner;
@@ -1517,7 +1517,7 @@ git:
         winner = start('first-claim');
         await Promise.race([writePaused, winner.then(error => { throw error ?? new Error('expected a pending write'); })]);
         releaseContender();
-        expect(await loser).toMatchObject({ message: expect.stringContaining('An archive is in progress') });
+        expect(await loser).toMatchObject({ code: 'ARCHIVE_WRITE_BUSY' });
       } finally {
         releaseContender();
         releaseWinner();
@@ -1782,7 +1782,10 @@ git:
       const { confirm } = await import('@inquirer/prompts');
       vi.mocked(confirm).mockImplementationOnce(() => Object.assign(fs.writeFile(deltaFile, duringPrompt).then(() => true), { cancel: () => {} }));
 
-      await expect(archiveCommand.execute('confirmation-drift')).rejects.toThrow(/Semantic Delta changed/);
+      await expect(archiveCommand.execute('confirmation-drift')).rejects.toMatchObject({
+        code: 'DELTA_CHANGED', message: expect.stringContaining(source),
+        suggestion: expect.stringMatching(/review.*Semantic Delta before retrying/i),
+      });
       await expect(fs.readFile(modelFile)).resolves.toEqual(before);
       await expect(fs.readFile(deltaFile, 'utf8')).resolves.toBe(duringPrompt);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -1839,7 +1842,7 @@ git:
         return true;
       })(), { cancel: () => {} }));
 
-      await expect(archiveCommand.execute(name)).rejects.toThrow(/Semantic Delta changed/);
+      await expect(archiveCommand.execute(name)).rejects.toMatchObject({ code: 'DELTA_CHANGED' });
       await expect(fs.readFile(existing)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, first))).resolves.toEqual(substituted);
       await expect(fs.access(path.join(source, second))).rejects.toMatchObject({ code: 'ENOENT' });

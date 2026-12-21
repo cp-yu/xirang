@@ -1,4 +1,5 @@
 import { diagnostic } from '../../utils/output.js';
+import { cliLiteral } from '../../utils/cli-text.js';
 /**
  * Shared Artifact Sync Engine.
  *
@@ -285,7 +286,7 @@ const LEGACY_AGENT_HASHES: Readonly<Record<string, string>> = {
 };
 
 function reportPreservedUserOwned(file: string): void {
-  diagnostic(`Preserved user-owned file: ${file}; move it or explicitly adopt managed content before refreshing this surface.`, 'TOOL_FILE_UNMANAGED');
+  diagnostic(`Xirang preserved the user-owned file at ${cliLiteral(file)}.`, 'TOOL_FILE_UNMANAGED');
 }
 
 async function canReplaceManagedFile(file: string, owned: (content: string) => boolean): Promise<boolean> {
@@ -346,7 +347,9 @@ async function writeSharedReferences(
     if (!await canReplaceManagedFile(file, content => hasManagedReferenceMarker(content) ||
       content.replace(/\r\n/g, '\n') === normalized
     )) {
-      throw new Error(`Cannot deliver the built-in reference at ${file}: move the user-owned object before refreshing this workspace.`);
+      throw Object.assign(new Error(`Cannot deliver the built-in reference at ${cliLiteral(file)} because it would replace a user-owned object.`), {
+        suggestion: 'Review the object with its owner before moving it.',
+      });
     }
     const current = await fs.promises.readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
@@ -561,7 +564,7 @@ function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, p
   }
 }
 
-const settingsSuggestion = 'Check the Subagent settings with the owner, correct the syntax or UTF-8 encoding, then retry the refresh.';
+const settingsSuggestion = 'Work with the owner to correct the Subagent settings before refreshing Xirang guidance.';
 
 // A write interrupted mid-character is recoverable only inside the generated body.
 // Never use replacement decoding to recover a user-selected model.
@@ -613,7 +616,7 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
     const blocked = blockedArtifactParent(request.projectPath, file);
     if (blocked !== undefined) {
       if (required) {
-        const error = new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
+        const error = new Error(`Cannot deliver ${cliLiteral(file)} because ${cliLiteral(blocked)} is not a real directory; the existing object was preserved.`);
         throw Object.assign(error, { path: blocked });
       }
       continue;
@@ -622,7 +625,7 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
     if (current === null) {
       if (refreshing || required) reportPreservedUserOwned(file);
       else if (mode === 'changed') preserved.push(file);
-      if (required) throw Object.assign(new Error(`Cannot deliver ${file}: user-owned object preserved.`), { path: file });
+      if (required) throw Object.assign(new Error(`Cannot deliver ${cliLiteral(file)} because it would replace a user-owned object.`), { path: file });
       continue;
     }
     // Render with the same user settings we inspected for ownership.
@@ -640,7 +643,7 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
         const issue = { path: file, line, location: { line, column, offset }, code: 'TOOL_SETTINGS_INVALID', message, suggestion: settingsSuggestion };
         throw new ArtifactError(`${file}:${line}:${column}: ${message}`, [issue]);
       }
-      throw Object.assign(new Error(`Cannot inspect generated guidance at ${file}`, { cause: error }), { path: file });
+      throw Object.assign(new Error(`Cannot render Xirang guidance for ${cliLiteral(file)}.`, { cause: error }), { path: file });
     }
     if (mode !== 'all' && !current?.truncated && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
     if (!refreshing && mode === 'changed') {
@@ -698,7 +701,10 @@ async function syncTool(
     skillsWritten: 0, agentsWritten: 0, skillsRemoved: 0, commandsRemoved: 0,
   };
   try {
-    if (!plan) throw new Error(`No tool profile or skillsDir for ${request.toolId}`);
+    if (!plan) {
+      const message = `Cannot determine the skills directory for ${cliLiteral(request.toolId)}.`;
+      throw new ArtifactError(message, [{ code: 'TOOL_DELIVERY_FAILED', path: '', message }]);
+    }
     if (refresh !== 'none') {
       await prepareReferences?.(plan);
       let skillsWritten = 0;
@@ -733,24 +739,24 @@ function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
 
 export function reportToolRefresh(summary: ArtifactSyncSummary) {
   if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
-    diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'TOOL_RESTART_REQUIRED');
+    diagnostic('New or refreshed Xirang guidance takes effect in a new Agent tool session.', 'TOOL_RESTART_REQUIRED');
   }
 }
 
 /** Keep each tool's diagnostic separate from independent configuration failures. */
 export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: NodeJS.ErrnoException): void {
-  const issues: LocatedIssue[] = [];
+  const issues: (LocatedIssue & { id?: string })[] = [];
   const messages: string[] = [];
   for (const { toolName, toolId, error } of summary.failed) {
     if (!error) continue;
-    messages.push(`Failed: ${toolName} (${error.message})`);
-    const { path: file, code } = error as NodeJS.ErrnoException;
-    const details = error instanceof ArtifactError ? error.issues : [
-      { code: 'TOOL_DELIVERY_FAILED', ...(code && { causeCode: code }), path: file ?? '', message: error.message },
-    ];
-    for (const detail of details) {
-      const issue = { ...detail, id: toolId, message: `Failed: ${toolName} (${detail.message})` };
-      issues.push(issue);
+    if (error instanceof ArtifactError) {
+      messages.push(error.message);
+      for (const detail of error.issues) issues.push({ ...detail, id: toolId });
+    } else {
+      const message = `${cliLiteral(toolName)}: ${error.message}`;
+      messages.push(message);
+      const { path: file, code } = error as NodeJS.ErrnoException;
+      issues.push({ code: 'TOOL_DELIVERY_FAILED', ...(code && { causeCode: code }), path: file ?? '', id: toolId, message });
     }
   }
   if (configError) {

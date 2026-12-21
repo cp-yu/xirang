@@ -148,7 +148,7 @@ describe('UpdateCommand', () => {
     });
     const stderr = vi.spyOn(console, 'error');
     await expect(updateCommand.execute(testDir)).rejects.toThrow(blocked);
-    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('Removed 1 retired workflow artifact'));
+    expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/Removed 1.*command file/));
     await expect(fs.access(first)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.readFile(blocked, 'utf8')).resolves.toBe(managedOldSkill);
     await expect(fs.readFile(foreign)).resolves.toEqual(foreignBytes);
@@ -581,7 +581,7 @@ Old instructions content
     try {
       if (process.platform !== 'win32' && process.getuid?.() === 0) return context.skip('Root bypasses directory permissions');
       const error = await updateCommand.execute(testDir).then(() => undefined, (cause: Error) => cause.message);
-      expect(error).toMatch(/Failed: Claude Code \((?:EACCES|EPERM):/);
+      expect(error).toMatch(/`Claude Code`: (?:EACCES|EPERM):/);
       expect(error).toContain(path.dirname(target));
     } finally {
       await fs.chmod(blocked, mode);

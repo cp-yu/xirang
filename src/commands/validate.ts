@@ -82,8 +82,7 @@ function reportDiscoveryFailures({ failures }: Awaited<ReturnType<typeof discove
   for (const { error, file } of relevant) {
     reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED',
       message: `Cannot discover active Changes at ${cliLiteral(file)} (${cliLiteral(describeError(error))}).`,
-      scope: { kind: 'directory', ref: file, file },
-      suggestion: 'Check access to the Change directories and their `proposal.md` files.' });
+      scope: { kind: 'directory', ref: file, file } });
   }
   return relevant.length > 0;
 }

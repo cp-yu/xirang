@@ -111,7 +111,8 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
     if (!required && (error as NodeJS.ErrnoException).code === 'ENOENT' && !fs.lstatSync(file, { throwIfNoEntry: false })) {
       return { valid: true, config: defaults };
     }
-    diagnostic(`${file}: ${(error as Error).message}`, 'GLOBAL_CONFIG_WARNING');
+    reportDiagnostic({ code: 'GLOBAL_CONFIG_WARNING', message: `Cannot read global configuration ${cliLiteral(file)} (${cliLiteral((error as Error).message)}).`,
+      path: file, suggestion: 'Restore access to the regular configuration file before writing global settings.' });
     return { valid: false, config: defaults };
   }
   let raw: unknown;
