@@ -147,7 +147,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 - create installer classes for each shell: `ZshInstaller`, `BashInstaller`, `FishInstaller`, `PowerShellInstaller`
 - implement a common `CompletionInstaller` interface with methods:
 - `install(script: string): Promise<InstallationResult>` - Installs completion script
-- `uninstall(): Promise<{ success: boolean; message: string }>` - Removes completion
+- `uninstall(): Promise<{ success: boolean; message: string; instructions?: string[] }>` - Removes completion
 - each installer handles shell-specific paths, config files, and installation patterns
 
 #### Factory pattern for shell selection

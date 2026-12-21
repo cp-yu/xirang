@@ -504,7 +504,7 @@ xirang completion <subcommand> [shell]
 
 **Supported shells:** `bash`, `zsh`, `fish`, `powershell`
 
-To install or uninstall completions with an existing nonempty PowerShell profile, make `pwsh` (or Windows PowerShell on Windows) available on `PATH`. Xirang uses the native parser without running your profile. If it cannot safely identify the configuration, it leaves the profile and script unchanged. Generating the script does not require PowerShell.
+**PowerShell:** `xirang completion install powershell` installs only `XirangCompletion.ps1`. Run the printed command to load it now, or add that command once to your PowerShell profile (`$PROFILE`) for future sessions. If you use both Windows PowerShell and PowerShell 7, choose which profiles to update. Remove the import yourself when you run `xirang completion uninstall powershell`. Neither operation reads or edits profiles or requires a PowerShell executable. In JSON mode, both return the instructions in `data.instructions`.
 
 **Examples:**
 

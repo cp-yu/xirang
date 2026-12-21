@@ -7,7 +7,7 @@
   - Contract: `workspace-init-update` / Section "Key Examples"
   - Contract: `workspace-update` / Section "Key Examples"
   - Verify: 按验收标准 8、9，对照初始化、普通更新和强制刷新前后的路径、内容与清理结果；交叉核对旧路径和生成者不同的情况，确认不再凭 OPSX 登记、专属摘要或其他工具的标记删除文件。核实息壤自身清理、未配置工具保护及失败重跑仍成立。
-- [ ] G2: 统一 PowerShell 补全的 Xirang 名称，只管理脚本并提供手动导入指引
+- [x] G2: 统一 PowerShell 补全的 Xirang 名称，只管理脚本并提供手动导入指引
   - Proposal: 统一 PowerShell 补全名称
   - Design: PowerShell 补全独立命名
   - Contract: `completion-command` / Section "脚本与动态建议"
@@ -43,10 +43,10 @@
 
 ## Required Corrections
 
-- [ ] R1: 通过取消自动配置，保护 PowerShell 用户文件和其中的示例与导入
+- [x] R1: 通过取消自动配置，保护 PowerShell 用户文件和其中的示例与导入
   - Contract: `completion-command` / Section "安装与卸载"
   - Verify: 未安装 PowerShell 或配置缺失、语法错误、含弯引号示例、命名块或等价路径导入时，安装与重装均只写脚本及必要备份。核实含空格与字面 `$` 的导入指引。
-- [ ] R2: 卸载只移除脚本，引导用户自行移除 PowerShell 导入
+- [x] R2: 卸载只移除脚本，引导用户自行移除 PowerShell 导入
   - Contract: `completion-command` / Section "安装与卸载"
   - Verify: 导入存在、标记残缺或跨块时，确认卸载不改配置，指明要自行移除的导入；取消或缺少确认时脚本和配置均不变。
 - [x] R3: 让记录文件头未知字段的诊断指向可执行的用户处置

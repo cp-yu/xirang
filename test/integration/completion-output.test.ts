@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hasPowerShell } from '../helpers/powershell.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 describe('real completion installer output', () => {
@@ -60,23 +59,24 @@ describe('real completion installer output', () => {
     expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
   });
 
-  it('keeps script generation independent of PowerShell and reports unavailable parsing without writing', async () => {
-    const profile = path.join(home, 'profile.ps1');
-    const target = path.join(home, 'XirangCompletion.ps1');
+  it('provides a literal PowerShell import without reading or creating a profile or requiring a shell', async () => {
+    const dir = path.join(home, "User's $literal folder");
+    const profile = path.join(dir, 'profile.ps1');
+    const target = path.join(dir, 'XirangCompletion.ps1');
     const env = { PROFILE: profile, PATH: home };
-    await fs.writeFile(profile, '# Existing configuration\n');
-    expect((await runCLI(['completion', 'generate', 'powershell'], { env })).exitCode).toBe(0);
-    const result = await runCLI(['completion', 'install', 'powershell', '--json'], { env });
-    expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [
-      { code: 'COMPLETION_INSTALL_FAILED', message: expect.stringContaining('PowerShell') },
-    ] });
-    expect(await fs.readFile(profile, 'utf8')).toBe('# Existing configuration\n');
-    await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    const result = await runCLI(['completion', 'install', 'powershell', '--verbose', '--json'], { env });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const { installedPath, instructions } = JSON.parse(result.stdout).data;
+    expect(installedPath).toEqual(target);
+    expect(instructions.join('\n')).toContain(`. '${target.replaceAll("'", "''")}'`);
+    expect(await fs.readdir(dir)).toEqual(['XirangCompletion.ps1']);
+    const removed = await runCLI(['completion', 'uninstall', 'powershell', '--yes', '--json'], { env });
+    expect(removed.exitCode, removed.stderr).toBe(0);
+    expect(JSON.parse(removed.stdout).data.instructions.join('\n')).toContain(target);
+    expect(await fs.readdir(dir)).toEqual([]);
   });
 
-  it.for(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async (shell, context) => {
-    if (shell === 'powershell' && !hasPowerShell) return context.skip();
+  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');
@@ -101,8 +101,7 @@ describe('real completion installer output', () => {
     }
   });
 
-  it.for(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async (shell, context) => {
-    if (shell === 'powershell' && !hasPowerShell) return context.skip();
+  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async shell => {
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');
@@ -119,7 +118,12 @@ describe('real completion installer output', () => {
       }
       const removed = await runCLI(['completion', 'uninstall', shell, '--yes', ...(json ? ['--json'] : [])], { env });
       expect(removed.exitCode, removed.stderr).toBe(0);
-      if (json) {
+      if (shell === 'powershell') {
+        const instructions = json ? JSON.parse(removed.stdout).data.instructions.join('\n') : removed.stdout;
+        expect(instructions).toContain(path.join(home, 'XirangCompletion.ps1'));
+        expect(instructions).toContain('$PROFILE');
+        expect(await fs.readFile(profile, 'utf8')).toBe('# User configuration\n');
+      } else if (json) {
         expect(removed.stderr).toBe('');
         expect(JSON.parse(removed.stdout)).toEqual({ success: true });
       } else expect(removed.stdout).toBe('');

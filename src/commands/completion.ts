@@ -147,7 +147,7 @@ export class CompletionCommand {
         for (const warning of result.warnings ?? []) reportDiagnostic({ code: 'COMPLETION_WARNING', ...warning }, json, warning.message);
         if (json) {
           const instructions = result.instructions?.length ? result.instructions :
-            result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured ? [`Restart the ${cliLiteral(shell)} shell to activate completions.`] : [];
+            result.zshrcConfigured || result.bashrcConfigured ? [`Restart the ${cliLiteral(shell)} shell to activate completions.`] : [];
           const data = { ...(verbose ? { installedPath: result.installedPath, backupPath: result.backupPath } : {}), ...(instructions.length ? { instructions } : {}) };
           if (Object.keys(data).length) resultData(data);
           return;
@@ -160,28 +160,25 @@ export class CompletionCommand {
           }
 
           // Check if any shell config was updated
-          const configWasUpdated = result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured;
+          const configWasUpdated = result.zshrcConfigured || result.bashrcConfigured;
 
           if (configWasUpdated) {
             const configPaths: Record<string, string> = {
               zsh: '~/.zshrc',
               bash: '~/.bashrc',
               fish: '~/.config/fish/config.fish',
-              powershell: '$PROFILE',
             };
             const configPath = configPaths[shell] || 'config file';
             console.log(`Updated ${cliLiteral(configPath)} to load completions.`);
           }
         }
 
-        // Print instructions (only shown if .zshrc wasn't auto-configured)
         if (result.instructions && result.instructions.length > 0) {
           for (const instruction of result.instructions) {
             console.log(instruction);
           }
         } else {
-          // Check if any shell config was updated (InstallationResult has: zshrcConfigured, bashrcConfigured, profileConfigured)
-          const configWasUpdated = result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured;
+          const configWasUpdated = result.zshrcConfigured || result.bashrcConfigured;
 
           if (configWasUpdated) {
 
@@ -190,7 +187,6 @@ export class CompletionCommand {
               zsh: 'exec zsh',
               bash: 'exec bash',
               fish: 'exec fish',
-              powershell: '. $PROFILE',
             };
             const reloadCmd = reloadCommands[shell] || `restart your ${shell} shell`;
 
@@ -227,12 +223,13 @@ export class CompletionCommand {
         zsh: '~/.zshrc',
         bash: '~/.bashrc',
         fish: 'Fish configuration',  // Fish doesn't modify profile, just removes script file
-        powershell: '$PROFILE',
       };
       const configPath = configPaths[shell] || `${shell} configuration`;
 
       const confirmed = await confirm({
-        message: `Remove Xirang completions from ${cliLiteral(configPath)}?`,
+        message: shell === 'powershell'
+          ? 'Remove the PowerShell completion script only, leaving profile imports for you to remove?'
+          : `Remove Xirang completions from ${cliLiteral(configPath)}?`,
         default: false,
       });
 
@@ -245,13 +242,12 @@ export class CompletionCommand {
 
     try {
       const result = await installer.uninstall();
-
-
-      if (result.success) {
-
-      } else {
+      if (!result.success) {
         diagnostic(result.message, 'COMPLETION_UNINSTALL_FAILED');
         setExitCode(1);
+      } else if (result.instructions?.length) {
+        if (isJsonOutput()) resultData({ instructions: result.instructions });
+        else for (const instruction of result.instructions) console.log(instruction);
       }
     } catch (error) {
       diagnostic(`Cannot uninstall the completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, 'COMPLETION_UNINSTALL_FAILED');
