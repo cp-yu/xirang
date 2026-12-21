@@ -23,7 +23,6 @@ export interface InstallationResult {
   isOhMyZsh?: boolean;
   zshrcConfigured?: boolean;
   bashrcConfigured?: boolean;
-  profileConfigured?: boolean;
 }
 
 /**
@@ -31,7 +30,7 @@ export interface InstallationResult {
  */
 export interface CompletionInstaller {
   install(script: string): Promise<InstallationResult>;
-  uninstall(): Promise<{ success: boolean; message: string }>;
+  uninstall(): Promise<{ success: boolean; message: string; instructions?: string[] }>;
 }
 
 /**

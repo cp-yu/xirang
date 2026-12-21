@@ -1,422 +1,122 @@
-import { diagnostic } from '../../../utils/output.js';
+import { constants, promises as fs, statSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { cliLiteral } from '../../../utils/cli-text.js';
-import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
-import { FileSystemUtils } from '../../../utils/file-system.js';
-import { InstallationResult } from '../factory.js';
+import type { InstallationResult } from '../factory.js';
 
-/**
- * Installer for PowerShell completion scripts.
- * Works with both Windows PowerShell 5.1 and PowerShell Core 7+
- */
+// PowerShell also treats typographic single quotes as string delimiters.
+function importCommand(scriptPath: string): string {
+  const literal = `'${scriptPath.replace(/['\u2018-\u201b]/g, '$&$&')}'`;
+  // On POSIX the PowerShell provider treats even a literal backslash as a separator.
+  // Use the filesystem directly so the guard and loader both address the installed file.
+  if (path.sep === '/' && scriptPath.includes('\\')) {
+    return `if ([IO.File]::Exists(${literal})) { . ([scriptblock]::Create([IO.File]::ReadAllText(${literal}))) }`;
+  }
+  return `if (Test-Path -LiteralPath ${literal} -PathType Leaf) { . ${literal} }`;
+}
+
+async function conflictsWithProfile(profile: string, target: string, installing: boolean): Promise<boolean> {
+  if (profile === target) return true;
+  if (profile.toLowerCase() !== target.toLowerCase()) return false;
+
+  // Case sensitivity belongs to the directory, not the OS. Check metadata only.
+  const a = statSync(profile, { bigint: true, throwIfNoEntry: false });
+  const b = statSync(target, { bigint: true, throwIfNoEntry: false });
+  if (a && b) return a.dev === b.dev && a.ino === b.ino;
+  if (a || b || !installing) return false;
+
+  // Neither name exists yet. Probe a temporary sibling, never the profile itself.
+  const dir = path.dirname(target);
+  await fs.mkdir(dir, { recursive: true });
+  const probe = await fs.mkdtemp(path.join(dir, '.xirang-case-'));
+  try {
+    const other = path.basename(probe).replace('.xirang-', '.XIRANG-');
+    return !!statSync(path.join(dir, other), { throwIfNoEntry: false });
+  } finally {
+    await fs.rmdir(probe);
+  }
+}
+
+/** Manage only the script. The user chooses which PowerShell profiles load it. */
 export class PowerShellInstaller {
-  private readonly homeDir: string;
+  constructor(private readonly homeDir = os.homedir()) {}
 
-  /**
-   * Markers for PowerShell profile configuration management
-   */
-  private readonly PROFILE_MARKERS = {
-    start: '# Xirang:START',
-    end: '# Xirang:END',
-  };
-
-  constructor(homeDir: string = os.homedir()) {
-    this.homeDir = homeDir;
-  }
-
-  /**
-   * Detect the encoding of a file by inspecting its BOM (Byte Order Mark).
-   * Returns the Node.js BufferEncoding and the raw BOM bytes to preserve on write.
-   */
-  private detectEncoding(buffer: Buffer): { encoding: BufferEncoding; bom: Buffer } {
-    // UTF-16 LE BOM: FF FE
-    if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
-      return { encoding: 'utf16le', bom: Buffer.from([0xff, 0xfe]) };
-    }
-    // UTF-16 BE BOM: FE FF — not natively supported by Node
-    if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
-      throw new Error(
-        'File is encoded as UTF-16 BE which is not supported. ' +
-          'Please re-save as UTF-8 or UTF-16 LE, then retry.',
-      );
-    }
-    // UTF-8 BOM: EF BB BF
-    if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
-      return { encoding: 'utf-8', bom: Buffer.from([0xef, 0xbb, 0xbf]) };
-    }
-    // No BOM → default UTF-8
-    return { encoding: 'utf-8', bom: Buffer.alloc(0) };
-  }
-
-  /**
-   * Read a profile file, preserving its encoding metadata for round-trip writes.
-   * Throws if the file uses UTF-16 BE (unsupported by Node).
-   */
-  private async readProfileFile(filePath: string): Promise<{ content: string; encoding: BufferEncoding; bom: Buffer }> {
-    const raw = await fs.readFile(filePath);
-    const { encoding, bom } = this.detectEncoding(raw);
-    const content = raw.subarray(bom.length).toString(encoding);
-    return { content, encoding, bom };
-  }
-
-  /**
-   * Write a profile file, preserving the original BOM and encoding.
-   */
-  private async writeProfileFile(filePath: string, content: string, encoding: BufferEncoding, bom: Buffer): Promise<void> {
-    const body = Buffer.from(content, encoding);
-    await fs.writeFile(filePath, Buffer.concat([bom, body]));
-  }
-
-  /**
-   * Get PowerShell profile path
-   * Prefers $PROFILE environment variable, falls back to platform defaults
-   *
-   * @returns Profile path
-   */
   getProfilePath(): string {
-    // Check $PROFILE environment variable (set when running in PowerShell)
-    if (process.env.PROFILE) {
-      return process.env.PROFILE;
-    }
-
-    // Fall back to platform-specific defaults
-    if (process.platform === 'win32') {
-      // Windows: Documents/PowerShell/Microsoft.PowerShell_profile.ps1
-      return path.join(this.homeDir, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1');
-    } else {
-      // macOS/Linux: .config/powershell/Microsoft.PowerShell_profile.ps1
-      return path.join(this.homeDir, '.config', 'powershell', 'Microsoft.PowerShell_profile.ps1');
-    }
+    if (process.env.PROFILE) return process.env.PROFILE;
+    const dir = process.platform === 'win32'
+      ? path.join(this.homeDir, 'Documents', 'PowerShell')
+      : path.join(this.homeDir, '.config', 'powershell');
+    return path.join(dir, 'Microsoft.PowerShell_profile.ps1');
   }
 
-  /**
-   * Get all PowerShell profile paths to configure.
-   * On Windows, returns both PowerShell Core and Windows PowerShell 5.1 paths.
-   * On Unix, returns PowerShell Core path only.
-   */
-  private getAllProfilePaths(): string[] {
-    // If PROFILE env var is set, use only that path
-    if (process.env.PROFILE) {
-      return [process.env.PROFILE];
-    }
-
-    if (process.platform === 'win32') {
-      return [
-        // PowerShell Core 6+ (cross-platform)
-        path.join(this.homeDir, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1'),
-        // Windows PowerShell 5.1 (Windows-only)
-        path.join(this.homeDir, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1'),
-      ];
-    } else {
-      // Unix systems: PowerShell Core only
-      return [path.join(this.homeDir, '.config', 'powershell', 'Microsoft.PowerShell_profile.ps1')];
-    }
-  }
-
-  /**
-   * Get the installation path for the completion script
-   *
-   * @returns Installation path
-   */
   getInstallationPath(): string {
-    const profilePath = this.getProfilePath();
-    const profileDir = path.dirname(profilePath);
-    return path.join(profileDir, 'OPSXCompletion.ps1');
+    return path.resolve(path.dirname(this.getProfilePath()), 'XirangCompletion.ps1');
   }
 
-  /**
-   * Backup an existing completion file if it exists
-   *
-   * @param targetPath - Path to the file to backup
-   * @returns Path to the backup file, or undefined if no backup was needed
-   */
-  async backupExistingFile(targetPath: string): Promise<string | undefined> {
+  private async scriptPath(operation: 'install' | 'uninstall'): Promise<string> {
+    const target = this.getInstallationPath();
+    if (await conflictsWithProfile(path.resolve(this.getProfilePath()), target, operation === 'install')) {
+      throw new Error('The PowerShell profile and completion script paths conflict');
+    }
+    return target;
+  }
+
+  async backupExistingFile(target: string): Promise<string | undefined> {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backup = `${target}.backup-${timestamp}`;
     try {
-      await fs.access(targetPath);
-      // File exists, create a backup
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backupPath = `${targetPath}.backup-${timestamp}`;
-      await fs.copyFile(targetPath, backupPath);
-      return backupPath;
-    } catch {
-      // File doesn't exist, no backup needed
-      return undefined;
+      await fs.copyFile(target, backup, constants.COPYFILE_EXCL);
+      return backup;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
     }
   }
 
-  /**
-   * Generate PowerShell profile configuration content
-   *
-   * @param scriptPath - Path to the completion script
-   * @returns Configuration content
-   */
-  private generateProfileConfig(scriptPath: string): string {
-    return [
-      '# Xirang shell completions configuration',
-      `if (Test-Path "${scriptPath}") {`,
-      `    . "${scriptPath}"`,
-      '}',
-    ].join('\n');
-  }
-
-  /**
-   * Configure PowerShell profile to source the completion script
-   *
-   * @param scriptPath - Path to the completion script
-   * @returns true if configured successfully, false otherwise
-   */
-  async configureProfile(scriptPath: string): Promise<boolean> {
-    const profilePaths = this.getAllProfilePaths();
-    let anyConfigured = false;
-
-    for (const profilePath of profilePaths) {
-      try {
-        // Create profile file if it doesn't exist
-        const profileDir = path.dirname(profilePath);
-        await fs.mkdir(profileDir, { recursive: true });
-
-        let profileContent = '';
-        let fileEncoding: BufferEncoding = 'utf-8';
-        let fileBom: Buffer = Buffer.alloc(0);
-        try {
-          const file = await this.readProfileFile(profilePath);
-          profileContent = file.content;
-          fileEncoding = file.encoding;
-          fileBom = file.bom;
-        } catch (err: any) {
-          // If the file doesn't exist that's fine — we'll create it as UTF-8.
-          // Any other read error (permissions, unsupported encoding, etc.) → skip this profile.
-          if (err?.code === 'ENOENT') {
-            // keep defaults
-          } else {
-            diagnostic(`Cannot process PowerShell profile ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
-            continue;
-          }
-        }
-
-        // Check if already configured
-        const scriptLine = `. "${scriptPath}"`;
-        if (profileContent.includes(scriptLine)) {
-          continue; // Already configured, skip
-        }
-
-        // Add Xirang completion configuration with markers
-        const xirangBlock = [
-          '',
-          '# Xirang:START - Xirang completion (managed block, do not edit manually)',
-          scriptLine,
-          '# Xirang:END',
-          '',
-        ].join('\n');
-
-        const newContent = profileContent + xirangBlock;
-        await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
-        anyConfigured = true;
-      } catch (error) {
-        // Continue to next profile if this one fails
-        diagnostic(`Cannot configure ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
-      }
-    }
-
-    return anyConfigured;
-  }
-
-  /**
-   * Remove PowerShell profile configuration
-   * Used during uninstallation
-   *
-   * @returns true if removed successfully, false otherwise
-   */
-  async removeProfileConfig(): Promise<boolean> {
-    const profilePaths = this.getAllProfilePaths();
-    let anyRemoved = false;
-
-    for (const profilePath of profilePaths) {
-      try {
-        // Read profile content with encoding detection
-        let profileContent: string;
-        let fileEncoding: BufferEncoding = 'utf-8';
-        let fileBom: Buffer = Buffer.alloc(0);
-        try {
-          const file = await this.readProfileFile(profilePath);
-          profileContent = file.content;
-          fileEncoding = file.encoding;
-          fileBom = file.bom;
-        } catch (err: any) {
-          if (err?.code === 'ENOENT') {
-            continue; // Profile doesn't exist, nothing to remove
-          }
-          diagnostic(`Cannot read ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
-          continue;
-        }
-
-        // Remove Xirang:START -> Xirang:END block
-        const startMarker = '# Xirang:START';
-        const endMarker = '# Xirang:END';
-        const startIndex = profileContent.indexOf(startMarker);
-
-        if (startIndex === -1) {
-          continue; // No Xirang block found
-        }
-
-        const endIndex = profileContent.indexOf(endMarker, startIndex);
-        if (endIndex === -1) {
-          diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
-          continue;
-        }
-
-        // Remove the block (including markers and surrounding newlines)
-        const beforeBlock = profileContent.substring(0, startIndex);
-        const afterBlock = profileContent.substring(endIndex + endMarker.length);
-
-        // Clean up extra newlines
-        const newContent = (beforeBlock.trimEnd() + '\n' + afterBlock.trimStart()).trim() + '\n';
-
-        await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
-        anyRemoved = true;
-      } catch (error) {
-        diagnostic(`Cannot clean ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
-      }
-    }
-
-    return anyRemoved;
-  }
-
-  /**
-   * Install the completion script
-   *
-   * @param completionScript - The completion script content to install
-   * @returns Installation result with status and instructions
-   */
-  async install(completionScript: string): Promise<InstallationResult> {
+  async install(script: string): Promise<InstallationResult> {
     try {
-      const targetPath = this.getInstallationPath();
-
-      // Check if already installed with same content
-      let isUpdate = false;
+      const installedPath = await this.scriptPath('install');
+      const instructions = [
+        'Run this command now or add it once to your PowerShell profile (`$PROFILE`) for future sessions:',
+        importCommand(installedPath),
+      ];
+      let existing: Buffer | undefined;
       try {
-        const existingContent = await fs.readFile(targetPath, 'utf-8');
-        if (existingContent === completionScript) {
-          // Already installed and up to date
-          return {
-            success: true,
-            installedPath: targetPath,
-            message: 'The installed completion script is up to date.',
-            instructions: [
-              'If completions are not working, try restarting PowerShell or run: . $PROFILE',
-            ],
-          };
-        }
-        // File exists but content is different - this is an update
-        isUpdate = true;
-      } catch (error: any) {
-        // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
+        const stat = await fs.lstat(installedPath);
+        if (!stat.isFile() || stat.nlink !== 1) throw new Error('The completion target is not a standalone file');
+        existing = await fs.readFile(installedPath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
-
-      // Ensure the directory exists
-      const targetDir = path.dirname(targetPath);
-      await fs.mkdir(targetDir, { recursive: true });
-
-      // Backup existing file if updating
-      const backupPath = isUpdate ? await this.backupExistingFile(targetPath) : undefined;
-
-      // Write the completion script
-      await fs.writeFile(targetPath, completionScript, 'utf-8');
-
-      // Auto-configure PowerShell profile
-      const profileConfigured = await this.configureProfile(targetPath);
-
-      // Generate instructions if profile wasn't auto-configured
-      const instructions = profileConfigured ? undefined : this.generateInstructions(targetPath);
-
-      // Determine appropriate message
-      let message: string;
-      if (isUpdate) {
-        message = backupPath
-          ? 'Completion script updated successfully (previous version backed up)'
-          : 'Completion script updated successfully';
-      } else {
-        message = profileConfigured
-          ? 'Completion script installed and PowerShell profile configured successfully'
-          : 'Completion script installed successfully for PowerShell';
+      if (existing?.equals(Buffer.from(script))) {
+        return { success: true, installedPath, instructions, message: 'The installed completion script is up to date.' };
       }
-
+      await fs.mkdir(path.dirname(installedPath), { recursive: true });
+      const backupPath = existing ? await this.backupExistingFile(installedPath) : undefined;
+      await fs.writeFile(installedPath, script, { flag: backupPath ? 'w' : 'wx' });
       return {
-        success: true,
-        installedPath: targetPath,
-        backupPath,
-        profileConfigured,
-        message,
-        instructions,
+        success: true, installedPath, backupPath, instructions,
+        message: backupPath ? 'Completion script updated successfully (previous version backed up)' : 'Completion script installed successfully for PowerShell',
       };
     } catch (error) {
-      return {
-        success: false,
-        message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
-      };
+      return { success: false, message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).` };
     }
   }
 
-  /**
-   * Generate user instructions for enabling completions
-   *
-   * @param installedPath - Path where the script was installed
-   * @returns Array of instruction strings
-   */
-  private generateInstructions(installedPath: string): string[] {
-    const profilePath = this.getProfilePath();
-
-    return [
-      '',
-      `To enable completions, add the following to your PowerShell profile (${profilePath}):`,
-      '',
-      '  # Source Xirang completions',
-      `  if (Test-Path "${installedPath}") {`,
-      `      . "${installedPath}"`,
-      '  }',
-      '',
-      'Then restart PowerShell or run: . $PROFILE',
-    ];
-  }
-
-  /**
-   * Uninstall the completion script
-   *
-   * @param options - Optional uninstall options
-   * @param options.yes - Skip confirmation prompt (handled by command layer)
-   * @returns Uninstallation result
-   */
-  async uninstall(options?: { yes?: boolean }): Promise<{ success: boolean; message: string }> {
+  async uninstall() {
     try {
-      const targetPath = this.getInstallationPath();
-
-      // Check if installed
-      try {
-        await fs.access(targetPath);
-      } catch {
-        return {
-          success: false,
-          message: 'No completion script is installed.',
-        };
-      }
-
-      // Remove the completion script
-      await fs.unlink(targetPath);
-
-      // Remove profile configuration
-      await this.removeProfileConfig();
-
+      const target = await this.scriptPath('uninstall');
+      await fs.unlink(target);
       return {
         success: true,
         message: 'Uninstalled the completion script.',
+        instructions: [`Remove the import for ${cliLiteral(target)} from any PowerShell profile (\`$PROFILE\`) where you added it.`],
       };
     } catch (error) {
-      return {
-        success: false,
-        message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
-      };
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return { success: false, message: 'No completion script is installed.' };
+      }
+      return { success: false, message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).` };
     }
   }
 }

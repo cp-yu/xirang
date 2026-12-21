@@ -23,7 +23,7 @@ setup/update SHALL 交付固定六阶段 skills：propose、explore、apply、ar
 
 只有 setup SHALL 创建项目配置，采用无 configVersion 的当前模板。update 保留已有项目文件、值、注释和排版，不自动迁移、补键或改写。不可解析或存在不兼容旧键时报告来源、原因、已有可靠位置、简短修复提示与模板获取方式，不静默采用默认值。
 
-受管 Agent 工作台按当前模板同步，默认将必要数据写 stdout，具体警告、错误和必要生效引导写 stderr，无结果和诊断的成功操作静默。JSON 模式不交互，以单个对象交付结果与诊断，缺少工具选择或必要确认时明确失败，不执行相应安装或迁移。受管清理按明确名单与所有权依据保留用户内容。对明确支持迁移的非活动 workspace，用户确认后完整移动到 .xirang/history/legacy-<timestamp>/ 并以 manifest 记录原始相对路径，运行时使用当前活动路径。
+受管 Agent 工作台按当前模板同步，默认将必要数据写 stdout，具体警告、错误和必要生效引导写 stderr，无结果和诊断的成功操作静默。JSON 模式不交互，以单个对象交付结果与诊断，缺少工具选择或必要确认时明确失败，不执行相应安装或迁移。受管清理只处理明确登记且有息壤所有权依据的退役制品。用户可以同时使用 OpenSpec。`xirang setup` 与 `xirang update`（包括 `--force`）保留 OpenSpec 和 OPSX 制品，不将其他工具的生成者标记作为息壤的所有权依据。对明确支持迁移的非活动 workspace，用户确认后完整移动到 .xirang/history/legacy-<timestamp>/ 并以 manifest 记录原始相对路径，运行时使用当前活动路径。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -52,3 +52,7 @@ setup/update SHALL 交付固定六阶段 skills：propose、explore、apply、ar
 #### 非活动工作区确认
 
 支持迁移的 workspace 在用户确认后完整进入 history 且 manifest 记录原路径；用户拒绝时命令失败、原目录完整不变。
+
+#### 同一项目使用息壤与 OpenSpec
+
+在 Windows、macOS 或 Linux 上，已选工具的目录中同时有 `opsx-new-change`、`opsx-impact-sweeper`、用户自建 skill 和有明确登记及所有权依据的息壤退役制品。运行 `xirang setup`、`xirang update` 或 `xirang update --force` 时，前两项及用户文件的路径和字节不变。即使某个已登记的退役路径上只有 OpenSpec 生成的文件，也保留该文件。息壤仍交付所选工具的工作台，并按各入口的适用范围清理自己的退役制品。

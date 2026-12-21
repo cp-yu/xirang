@@ -1,0 +1,54 @@
+## Goals
+
+- [x] G1: 限定息壤工作台的清理范围，使两套工具可在同一项目共存
+  - Proposal: 允许息壤与 OpenSpec 共存
+  - Design: 按制品归属划清清理边界
+  - Contract: `workspace-init-update` / Section "Business Logic"
+  - Contract: `workspace-init-update` / Section "Key Examples"
+  - Contract: `workspace-update` / Section "Key Examples"
+  - Verify: 按验收标准 8、9，对照初始化、普通更新和强制刷新前后的路径、内容与清理结果；交叉核对旧路径和生成者不同的情况，确认不再凭 OPSX 登记、专属摘要或其他工具的标记删除文件。核实息壤自身清理、未配置工具保护及失败重跑仍成立。
+- [x] G2: 统一 PowerShell 补全的 Xirang 名称，只管理脚本并提供手动导入指引
+  - Proposal: 统一 PowerShell 补全名称
+  - Design: PowerShell 补全独立命名
+  - Contract: `completion-command` / Section "脚本与动态建议"
+  - Contract: `completion-command` / Section "安装与卸载"
+  - Contract: `completion-command` / Section "Key Examples"
+  - Verify: 按验收标准 1 核对脚本及配置的实际引用、各类动态建议与原生交互；确认没有旧别名、旧安装识别或迁移。核实跨平台路径、大小写别名、POSIX 字面反斜杠、脚本备份、重复安装与确认卸载；以文本和 JSON 指引实际加载脚本，区分实际运行证据与平台覆盖缺口。
+- [x] G3: 让 Proposal 明确表达改进目标、破坏性影响与必要行动，保持 Tasks 引用有效
+  - Proposal: 让 Proposal 说清改进目标与破坏性影响
+  - Design: 以改进目标组织 Proposal
+  - Contract: `proposal-document` / Section "Proposal 说明动机与范围"
+  - Contract: `tasks-document` / Section "Tasks 安排执行与验证"
+  - Verify: 按验收标准 2–4 读取实际生成的指导、模板和现行示例，核对改进目标的范围、标记和说明要求，确认旧标题不再用于新模板，三类引用仍可定位且原有解析和校验未改变。
+- [x] G4: 统一记录文件头约束，确保所有读取入口拒绝退役字段并保留原件
+  - Proposal: 仅以文件名管理 Decision Record
+  - Design: 记录格式与发现范围
+  - Contract: `decision-record` / Section "以条目与结构两部分表达确认内容"
+  - Contract: `deterministic-operations` / Section "管理 Decision Record 生命周期"
+  - Contract: `decision-record-operations` / Section "Business Logic"
+  - Contract: `decision-record-operations` / Section "Key Examples"
+  - Verify: 按验收标准 5 核对完整读取、绑定头读取及经 Change 和 Candidate 间接读取的结果。任一旧字段或两者并存均不再被接受或写回；核实文本与 JSON 的诊断位置、对应模板、失败或警告边界、绑定与原件保护，合法记录仍可按文件名操作。
+- [x] G5: 让记录发现独立于 Change 目录中的历史文件
+  - Proposal: 仅以文件名管理 Decision Record
+  - Design: 记录格式与发现范围
+  - Contract: `decision-record-operations` / Section "Business Logic"
+  - Contract: `decision-record-operations` / Section "Key Examples"
+  - Verify: 按验收标准 7 核对旧位置有无遗留文件或目录时的列表与诊断，确认不再探查旧位置、不改动其内容，现行目录内的非法记录不会被忽略。
+- [x] G6: 保全本仓库活动记录并核实最终工作区可继续使用
+  - Proposal: 仅以文件名管理 Decision Record
+  - Proposal: 允许息壤与 OpenSpec 共存
+  - Design: 本仓库活动记录保真
+  - Contract: `decision-record` / Section "保持标识稳定和内容最新"
+  - Verify: 按验收标准 5–9 对比原始字节与同一模型下的记录状态，确认仅指定文件头少两行，其他记录和历史未变。核对来源变化时拒绝覆盖、中断后不重复写入、交付版本不含一次性处理，以及刷新工作台后记录发现和受管清理边界同时成立。
+
+## Required Corrections
+
+- [x] R1: 通过取消自动配置，保护 PowerShell 用户文件和其中的示例与导入
+  - Contract: `completion-command` / Section "安装与卸载"
+  - Verify: 未安装 PowerShell 或配置缺失、语法错误、含弯引号示例、命名块或等价路径导入时，安装与重装均只写脚本及必要备份。核实含空格与字面 `$` 的导入指引。
+- [x] R2: 卸载只移除脚本，引导用户自行移除 PowerShell 导入
+  - Contract: `completion-command` / Section "安装与卸载"
+  - Verify: 导入存在、标记残缺或跨块时，确认卸载不改配置，指明要自行移除的导入；取消或缺少确认时脚本和配置均不变。
+- [x] R3: 让记录文件头未知字段的诊断指向可执行的用户处置
+  - Contract: `decision-record-operations` / Section "Business Logic"
+  - Verify: 旧字段单独及同时出现时，完整与绑定读取都保留正确模板，不要求提交无法核实的修复或让 Agent 直接编辑。核对原件保留和可受控修复的对照情形。

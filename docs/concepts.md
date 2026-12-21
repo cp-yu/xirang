@@ -172,7 +172,7 @@ Artifacts build on each other. Each artifact provides context for the next.
 
 #### Proposal (`proposal.md`)
 
-Name the improvements, explain why they matter, and describe scope and impact. A reader should be able to judge the value of the Change without reading the solution.
+Explain why the Change is worth making in `## Why`. Under `## Improvement Goals`, name each improvement and describe the intended outcome, scope and important exclusions. Mark each breaking change with **BREAKING** and explain what will stop working and what affected users need to do, if anything. In `## Impact`, identify who or what is affected and how.
 
 #### Design (`design.md`)
 

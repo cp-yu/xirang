@@ -7,7 +7,7 @@ const payload: DecisionRecordPayload = {
   schemaVersion: 4, context: 'build', relatedIdentities: [],
   entries: [
     { identity: 'loan-limit', nature: 'normative', decision: 'accepted' as const, content: '最多借阅 5 本；闭馆日顺延。\n当前画像为 A、C 时，事件 ABC、ACD 可以入选；事件 AB 不行（缺少 C）。' },
-    { identity: 'rationale', nature: 'informative', decision: 'accepted' as const, content: '用户要求保留的方案说明。' },
+    { identity: 'rationale', nature: 'informative', decision: 'accepted' as const, content: '用户要求保留的方案说明：explorationId 和 slug。' },
   ],
   structure: {
     elements: [
@@ -24,7 +24,7 @@ const payload: DecisionRecordPayload = {
   },
 };
 const document: DecisionRecordDocument = {
-  metadata: { entity: 'decision-record', explorationId: '20260729T120000Z-a1b2c3d4', slug: 'library', semanticModelFingerprint: 'f'.repeat(64) },
+  metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64) },
   payload, baseline: { modelState: 'absent', objects: {} },
 };
 
@@ -115,10 +115,8 @@ describe('Decision Record 文档', () => {
       .toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
   });
 
-  it('拒绝损坏的身份、指纹、基准和未知元数据', () => {
+  it('拒绝损坏的指纹、基准和未知元数据', () => {
     for (const metadata of [
-      { ...document.metadata, explorationId: '../outside' },
-      { ...document.metadata, slug: '../outside' },
       { ...document.metadata, semanticModelFingerprint: 'invalid' },
       { ...document.metadata, unknown: true },
     ]) expect(() => renderDecisionRecord({ ...document, metadata })).toThrow();

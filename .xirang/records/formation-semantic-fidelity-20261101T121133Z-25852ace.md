@@ -1,7 +1,5 @@
 ---
 entity: decision-record
-explorationId: 20261101T121133Z-25852ace
-slug: formation-semantic-fidelity
 semanticModelFingerprint: 87601d7e6c3ab22f4180d8d2c5edd3faeb4059b340f2baa73ec5bc9d45df6dce
 ---
 schemaVersion: 4

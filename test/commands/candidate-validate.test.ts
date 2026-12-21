@@ -192,20 +192,29 @@ describe('Candidate validation', () => {
     expect(await readTree(root)).toEqual(before);
   });
 
-  it('rejects a retired Decision Record entity as Candidate provenance with the document template', async () => {
+  it.each([
+    ['a retired entity', 'entity: confirmed-design-record'],
+    ['an undeclared field', 'slug: library\nentity: decision-record'],
+  ])('rejects Candidate provenance with %s and points to the Record template', async (_, header) => {
     const { record, sourcePath } = await provenance();
-    const old = record.bytes.toString('utf8').replace('entity: decision-record', 'entity: confirmed-design-record');
+    await fs.writeFile(sourcePath, record.bytes);
+    const reviewed = await validateCandidate(root);
+    expect(reviewed).toMatchObject({ valid: true, reviewDigest: expect.any(String) });
+    const old = record.bytes.toString('utf8').replace('entity: decision-record', header);
     await fs.writeFile(sourcePath, old);
     const before = await readTree(root);
     const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     const [issue] = JSON.parse(result.stdout).diagnostics;
-    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', scope: { file: 'records/Source.md' } });
+    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', level: 'error', scope: { file: 'records/Source.md', line: 2 } });
     expect(path.basename(issue.repair.templatePath)).toBe('record.md');
     expect(result.stdout).not.toContain('reviewDigest');
     const template = await fs.readFile(issue.repair.templatePath, 'utf8');
     expect(template).toContain('entity: decision-record');
-    await expect(promoteCandidate(root, 'f'.repeat(64))).rejects.toThrow('CANDIDATE_RECORD_SOURCE_INVALID');
+    const text = await runCLI(['candidate', 'check'], { cwd: root });
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(issue.repair.templatePath);
+    await expect(promoteCandidate(root, reviewed.reviewDigest!)).rejects.toThrow('CANDIDATE_RECORD_SOURCE_INVALID');
     expect(await readTree(root)).toEqual(before);
   });
 

@@ -398,14 +398,41 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { location: { line, column: 1, offset: Buffer.byteLength(prefix) } } });
   });
 
-  it.each(['slug', 'explorationId'])('does not echo invalid Record metadata in %s', async field => {
+  it.each([
+    ['explorationId', 'explorationId: 20260729T120000Z-a1b2c3d4'],
+    ['slug', 'slug: library'],
+    ['slug', 'slug: library\nexplorationId: 20260729T120000Z-a1b2c3d4'],
+    ['slug', 'slug: |\n  PRIVATE\n  other detail'],
+  ])('rejects undeclared Record metadata starting with %s (%j)', async (field, metadata) => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');
     const valid = await fs.readFile(file, 'utf8');
-    await fs.writeFile(file, valid.replace('entity:', field + ': |\n  PRIVATE\n  other detail\nentity:'));
-    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'RECORD_METADATA_INVALID', repair: { field: [field] } });
-    expect(result.stdout + result.stderr).not.toMatch(/PRIVATE|other detail/);
+    const damaged = valid.replace('entity:', metadata + '\nentity:').replaceAll('\n', '\r\n');
+    await fs.writeFile(file, damaged);
+    const show = ['record', 'show', 'design.md'];
+    const json = await runCLI([...show, '--json'], { cwd: root });
+    expect(json).toMatchObject({ exitCode: 1, stderr: '' });
+    const [issue] = JSON.parse(json.stdout).diagnostics;
+    expect(issue).toMatchObject({
+      code: 'RECORD_PAYLOAD_INVALID', level: 'error',
+      scope: { kind: 'record', ref: 'design.md', file: '.xirang/records/design.md', line: 2 },
+      repair: { field: [field], location: { line: 2, column: 1, offset: 5 } },
+    });
+    expect(issue.repair.agentPrompt).not.toContain('--digest');
+    expect(issue.repair.agentPrompt).toContain('xirang record check');
+    expect(path.basename(issue.repair.templatePath)).toBe('record.md');
+    expect(parseDecisionRecord(await fs.readFile(issue.repair.templatePath)).metadata.entity).toBe('decision-record');
+    const text = await runCLI(show, { cwd: root });
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(issue.repair.templatePath);
+    expect(text.stderr).toContain('.xirang/records/design.md:2:');
+    expect(json.stdout + text.stderr).not.toMatch(/PRIVATE|other detail/);
+
+    const patch = await input('patch.json', { entries: { remove: ['B'] } });
+    const update = await runCLI(['record', 'update', 'design.md', '--from', patch, '--json'], { cwd: root });
+    expect(update.exitCode).toBe(1);
+    expect(JSON.parse(update.stdout).diagnostics).toEqual([issue]);
+    expect(await fs.readFile(file, 'utf8')).toBe(damaged);
   });
 
   it('locates the repeated YAML key in Record input and metadata', async () => {

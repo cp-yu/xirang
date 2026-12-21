@@ -3,19 +3,7 @@ import { promises as fs } from 'node:fs';
 import { validateChangeName } from '../../utils/change-utils.js';
 import path from 'node:path';
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_FILENAME_LENGTH = 255;
-const EXPLORATION_ID = /^\d{8}T\d{6}Z-[a-f0-9]{8}$/;
-
-export function validateRecordSlug(slug: string): string {
-  if (!SLUG.test(slug)) throw new Error('Invalid Decision Record slug.');
-  return slug;
-}
-
-export function validateExplorationId(identity: string): string {
-  if (!EXPLORATION_ID.test(identity)) throw new Error('Invalid exploration identity.');
-  return identity;
-}
 
 export function validateRecordFilename(filename: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw Object.assign(new Error(`Invalid Decision Record filename ${cliLiteral(filename)}.`), { code: 'ARGUMENT_INVALID' });

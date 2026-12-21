@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   assertContainedPath,
   projectRelativePosix,
-  validateExplorationId,
-  validateRecordSlug,
   validateRecordFilename,
 } from '../../../src/core/record/paths.js';
 
@@ -12,14 +10,6 @@ describe('record paths', () => {
   it('accepts contained portable filenames and rejects escapes and Windows reserved names on every platform', () => {
     for (const name of ['design.md', 'design_2-accepted.md']) expect(validateRecordFilename(name)).toBe(name);
     for (const name of ['../design.md', 'folder/design.md', 'folder\\design.md', 'C:design.md', 'CON.md', 'nul.md', 'COM1.md', '.hidden.md']) expect(() => validateRecordFilename(name)).toThrow('filename');
-  });
-  it('rejects invalid slugs and exploration identities', () => {
-    for (const slug of ['', 'Upper', '../escape', 'two words', '-leading']) {
-      expect(() => validateRecordSlug(slug)).toThrow();
-    }
-    for (const id of ['', '../x', '2026-aabb', '20260729T120000Z-ABCDEF12']) {
-      expect(() => validateExplorationId(id)).toThrow();
-    }
   });
 
   it('checks containment and presents POSIX paths with Windows semantics', () => {

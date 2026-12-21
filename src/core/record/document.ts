@@ -6,7 +6,6 @@ import { validateChangeName } from '../../utils/change-utils.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
-import { validateExplorationId, validateRecordSlug } from './paths.js';
 import type { DecisionRecordDocument, DecisionRecordMetadata, DecisionRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
 import { DECISION_RECORD_ENTITY } from './types.js';
 
@@ -161,16 +160,11 @@ export function normalizeRecordPayload(value: unknown, source: PayloadSource = '
 
 export function parseRecordMetadata(data: Record<string, unknown>): DecisionRecordMetadata {
   if (data.entity === 'change-structural-definition') fail('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported; explicit user handling is required', 'entity');
-  exactKeys(data, ['entity', 'explorationId', 'slug', 'change', 'semanticModelFingerprint'], 'metadata');
+  exactKeys(data, ['entity', 'change', 'semanticModelFingerprint'], 'metadata');
   if (data.entity !== DECISION_RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `Field \`entity\` must be ${cliLiteral(DECISION_RECORD_ENTITY)}.`, 'entity');
-  for (const [key, validate] of [['explorationId', validateExplorationId], ['slug', validateRecordSlug]] as const) {
-    if (data[key] === undefined) continue;
-    try { validate(String(data[key])); }
-    catch (error) { fail('RECORD_METADATA_INVALID', (error as Error).message, key); }
-  }
   if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('RECORD_METADATA_INVALID', 'Field `semanticModelFingerprint` must be a SHA-256 digest.', 'semanticModelFingerprint');
   if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('RECORD_METADATA_INVALID', 'Field `change` must name an active Change.', 'change');
-  return { entity: DECISION_RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
+  return { entity: DECISION_RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
 }
 
 function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
@@ -233,7 +227,14 @@ function readHeader(content: string, location: string) {
       failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
-    throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
+    const issue = recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
+    // Unknown header fields also prevent verifying the source of a repair.
+    if (issue.code === 'RECORD_PAYLOAD_INVALID' && issue.repair) {
+      issue.repair.agentPrompt = 'Ask the user to compare the header with the template and remove only confirmed obsolete fields. '
+        + 'Preserve the binding, decisions and historical baseline. The Agent cannot edit the file directly or submit a repair for unverifiable metadata. '
+        + 'For an active Record, inspect the original with `xirang record repair <filename>` and recheck with `xirang record check <filename>` after the user corrects it.';
+    }
+    throw issue;
   }
 }
 
@@ -353,8 +354,6 @@ export function renderDecisionRecord(document: DecisionRecordDocument): string {
   if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound');
   return [
     '---', `entity: ${metadata.entity}`,
-    ...(metadata.explorationId ? [`explorationId: ${renderScalar(metadata.explorationId)}`] : []),
-    ...(metadata.slug ? [`slug: ${renderScalar(metadata.slug)}`] : []),
     ...(metadata.change ? [`change: ${renderScalar(metadata.change)}`] : []),
     `semanticModelFingerprint: ${renderScalar(metadata.semanticModelFingerprint)}`, '---',
     stringifyYaml(payload, { lineWidth: 0 }).trimEnd(), BASELINE_OPEN,

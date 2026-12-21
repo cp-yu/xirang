@@ -33,7 +33,6 @@ export type RecordWorkspaceErrorCode =
   | 'RECORD_PAYLOAD_EMPTY'
   | 'MANAGED_PATH_UNSAFE'
   | 'RECORD_ALREADY_EXISTS'
-  | 'RECORD_VERSION_UNSUPPORTED'
   ;
 
 export class RecordWorkspaceError extends Error {
@@ -115,9 +114,9 @@ async function ensureRecordRoot(projectRoot: string): Promise<string> {
   const root = await assertProjectRoot(projectRoot);
   const xirang = path.join(root, '.xirang');
   await ensureDirectory(xirang);
-  const changes = path.join(xirang, RECORDS_DIRECTORY);
-  await ensureDirectory(changes);
-  return changes;
+  const records = path.join(xirang, RECORDS_DIRECTORY);
+  await ensureDirectory(records);
+  return records;
 }
 
 /** CLI Record mutations share a workspace lock. A competing operation fails without writing. */
@@ -173,8 +172,8 @@ async function readRecordFile(root: string, filename: string) {
   return { filename, absolutePath, bytes: await fs.readFile(absolutePath) };
 }
 
-async function readRecord(projectRoot: string, changesRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
-  const { absolutePath, bytes } = await readRecordFile(changesRoot, filename);
+async function readRecord(projectRoot: string, recordsRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
+  const { absolutePath, bytes } = await readRecordFile(recordsRoot, filename);
   const file = projectRelativePosix(projectRoot, absolutePath);
   return { path: file, absolutePath, bytes, document: parseDecisionRecord(bytes, file) };
 }
@@ -192,14 +191,6 @@ async function atomicWrite(target: string, content: string, beforeReplace?: () =
 }
 
 export async function listRecords(projectRoot: string): Promise<RecordWorkspaceRecord[]> {
-  const root = await assertProjectRoot(projectRoot);
-  const xirang = await inspectDirectory(path.join(root, '.xirang'));
-  if (xirang) {
-    const legacy = await inspectDirectory(path.join(xirang, 'changes'));
-    if (legacy && (await fs.readdir(legacy)).some(name => name.startsWith('.explore-'))) {
-      workspaceError('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported and were left unchanged.');
-    }
-  }
   const records = await activeRecordNames(projectRoot);
   if (!records) return [];
   return Promise.all(records.names.map(filename => readRecord(projectRoot, records.root, filename)));
@@ -307,11 +298,11 @@ export async function createRecord(
   context: RecordSemanticContext,
 ): Promise<RecordWorkspaceRecord> {
   validateRecordFilename(filename);
-  const changesRoot = await ensureRecordRoot(projectRoot);
+  const recordsRoot = await ensureRecordRoot(projectRoot);
   return withRecordWriteLock(projectRoot, async () => {
     const payload = normalizeRecordPayload(input);
     assertRecordStructure(payload.structure, context.model);
-    const absolutePath = assertContainedPath(changesRoot, path.join(changesRoot, filename));
+    const absolutePath = assertContainedPath(recordsRoot, path.join(recordsRoot, filename));
     if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     const document: DecisionRecordDocument = {
       metadata: {
@@ -322,18 +313,18 @@ export async function createRecord(
       baseline: captureRelevantBaseline(context.model, payload),
     };
     await atomicWrite(absolutePath, renderDecisionRecord(document));
-    return readRecord(path.resolve(projectRoot), changesRoot, filename);
+    return readRecord(path.resolve(projectRoot), recordsRoot, filename);
   });
 }
 
 export async function updateRecord(
   projectRoot: string,
-  explorationId: string,
+  filename: string,
   patch: unknown,
   context: RecordSemanticContext,
 ): Promise<RecordUpdateResult> {
   return withRecordWriteLock(projectRoot, async () => {
-    const current = await showRecord(projectRoot, explorationId);
+    const current = await showRecord(projectRoot, filename);
     const payload = applyRecordPatch(current.document.payload, patch);
     assertRecordStructure(payload.structure, context.model);
     const document: DecisionRecordDocument = {
@@ -343,7 +334,7 @@ export async function updateRecord(
     };
     await atomicWrite(current.absolutePath, renderDecisionRecord(document));
     return {
-      record: await showRecord(projectRoot, explorationId),
+      record: await showRecord(projectRoot, filename),
       diff: diffRecordPayloads(current.document.payload, payload),
       derived: compareStructure(payload.structure, context.model),
       summary: summarizeRecord(payload),
@@ -353,17 +344,17 @@ export async function updateRecord(
 
 export async function renameRecord(
   projectRoot: string,
-  explorationId: string,
+  currentFilename: string,
   filename: string,
 ): Promise<RecordWorkspaceRecord> {
   validateRecordFilename(filename);
   return withRecordWriteLock(projectRoot, async () => {
-    const current = await showRecord(projectRoot, explorationId);
-    if (filename === explorationId) return current;
+    const current = await showRecord(projectRoot, currentFilename);
+    if (filename === currentFilename) return current;
     const root = path.dirname(current.absolutePath);
     const target = path.join(root, filename);
     const aliased = !!await lstat(target);
-    if (aliased && (filename.toLowerCase() !== explorationId.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
+    if (aliased && (filename.toLowerCase() !== currentFilename.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
       workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     }
     await fs.rename(current.absolutePath, target);
@@ -371,9 +362,9 @@ export async function renameRecord(
   });
 }
 
-export async function discardRecord(projectRoot: string, explorationId: string): Promise<void> {
+export async function discardRecord(projectRoot: string, filename: string): Promise<void> {
   await withRecordWriteLock(projectRoot, async () => {
-    const current = await showRecord(projectRoot, explorationId);
+    const current = await showRecord(projectRoot, filename);
     await fs.unlink(current.absolutePath);
   });
 }

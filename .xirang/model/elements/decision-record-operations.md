@@ -17,7 +17,7 @@ Record 操作 SHALL 以受管文件名管理 Change 和 Build 的独立非空记
 
 Record lifecycle SHALL 仅操作 canonical `.xirang/records/` 下按合法且与目录中的名称完全一致（包括大小写）的文件名称寻址的 managed regular files，使用 Node.js path APIs、containment、lstat、symlink 拒绝。Windows、macOS 与 Linux SHALL 采用同一隔离语义。
 
-xirang record 的 create、list、show、status、check、update、rename、bind、repair 与 discard SHALL 使用 .xirang/records/ 内的文件名称作为记录唯一标识符，不再维护 explorationId 与 slug 的双重标识，也不引入记录修订号。CLI SHALL 保留格式化和结构化编辑能力；合法文件可由用户直接编写或编辑，读取时按当前内容校验，不依赖只有 CLI 才能更新的记录版本字段。CLI SHALL NOT 提供 consume、`record coverage` 或其兼容入口。Change 和 Build 均无需逐条提交原子细节的位置与摘录，不生成或核验 Record 覆盖文件、覆盖指纹或覆盖状态。
+`xirang record` 的所有操作都以 `.xirang/records/` 内的文件名作为记录唯一标识，不引入记录修订号。`xirang record list` 只从该目录发现记录。记录发现不探查 Change 目录，其他位置的遗留文件或目录不影响记录操作。CLI SHALL 保留格式化和结构化编辑能力；合法文件可由用户直接编写或编辑，读取时按当前内容校验，不依赖只有 CLI 才能更新的记录版本字段。CLI SHALL NOT 提供 consume、`record coverage` 或其兼容入口。Change 和 Build 均无需逐条提交原子细节的位置与摘录，不生成或核验 Record 覆盖文件、覆盖指纹或覆盖状态。
 
 Build 与 Change SHALL 使用独立的非空记录实例。条目 SHALL 显式包含 identity、nature、decision、content，结构只承载已确认目标；缺失状态不得默认 accepted，无法解析的格式须报错并保留文件，不自动迁移、删除或创建兼容副本。CLI SHALL 保留内部模型基准供 drift 检查，不将其作为普通命令回执。
 
@@ -49,7 +49,7 @@ record show <filename> --entry <identity> SHALL 支持重复 --entry，返回文
 
 `xirang record bind <filename> --change "<name>"` SHALL 将一份 Change-context Record 绑定到显式指定的活动 Change，不从 cwd 猜测目标，也不读取或修改该 Change 的制品。一份 Record SHALL 至多绑定一个 Change；一个 Change MAY 绑定多份 Record。绑定 SHALL 只记录归属，保留其余文件字节（包含注释与换行），不复制、移动或归档 Record，不检查覆盖，Record 保持活动并可继续 update。成功且无必要结果时静默。
 
-**记录格式与模板。** 创建、完整读取和仅读取绑定信息时，以 [Decision Record](element:decision-record) 声明的文件类型为准。不将旧格式作为当前记录读取或自动转换。格式不符时，按 [CLI 的格式诊断规则](element:cli) 指出错误并保留原件。诊断对本次调用的影响由实际入口决定。模板由当前格式定义生成，按实际出错的输入选择：完整文件用 `record.md`，创建输入用 `record-create.yaml`，更新补丁用 `record-update.yaml`。经其他命令读取时，完整记录的错误仍指向完整文件模板。文本诊断给出模板路径，JSON 诊断的 `repair.templatePath` 指向同一文件。路径从实际安装位置解析，在 Windows、macOS 和 Linux 上均能直接定位对应模板。
+**记录格式与模板。** 创建、完整读取和仅读取绑定信息时，按 [Decision Record](element:decision-record) 的文件头约束校验类型及字段，出现未声明的字段即报告格式错误。不将旧格式作为当前记录读取或自动转换。格式不符时，按 [CLI 的格式诊断规则](element:cli) 指出错误并保留原件。诊断对本次调用的影响由实际入口决定。模板由当前格式定义生成，按实际出错的输入选择：完整文件用 `record.md`，创建输入用 `record-create.yaml`，更新补丁用 `record-update.yaml`。经其他命令读取时，完整记录的错误仍指向完整文件模板。文本诊断给出模板路径，JSON 诊断的 `repair.templatePath` 指向同一文件。路径从实际安装位置解析，在 Windows、macOS 和 Linux 上均能直接定位对应模板。
 
 **格式修复。** 只对不能按当前格式读取的原记录提供 `xirang record repair <filename>`。格式失败时交付来源、原因、已有可靠位置、模板获取方式、简短修复提示及命令用法。此入口允许取得原件及其摘要，无法解码时可取得原始字节。通过 stdin 提交的候选由调用者保留。正常回执不附修复材料。Agent 按权限提交完整候选而非增量补丁。CLI SHALL 在共同写锁内核对自取得原文以来文件未变，验证文件标识、上下文、格式、非空、结构引用及可核实的绑定、原确认内容、决策和历史基准一致，校验通过才在同目录原子替换。修复不自动刷新基准或接受 drift，不绕过普通更新的确认授权。无法机械判定的原意由 Agent 对照原文与用户裁定核实。普通设计变动仍走 update。
 
@@ -102,3 +102,9 @@ r.md 绑定 C 且含 2 条 accepted、1 条 pending，s.md 未绑定。`record l
 #### 读取的记录和提交的补丁格式不同
 
 已有记录的文件头是 `entity: confirmed-design-record`。在 Windows 上将 CLI 安装在含空格的目录中，运行 `xirang record show r.md` 或通过 Change 检查读取该文件头，均报告格式错误，原件不变。诊断给出的路径能打开该安装的 `record.md`，其中声明 `entity: decision-record`。即使提交了合法补丁，更新时读到上述错误的原件仍指向 `record.md`。若原记录合法而 `xirang record update r.md` 提交的补丁格式错误，则指向 `record-update.yaml`；`xirang record create new.md` 的创建输入格式错误则指向 `record-create.yaml`。
+
+#### 记录发现与文件头校验
+
+Windows、macOS 或 Linux 项目中，`.xirang/records/` 只有合法的 `r.md`，`.xirang/changes/` 下另有 `.explore-old.md` 和 `.explore-draft/`。`xirang record list` 仅列出 `r.md`，不因另外两项产生警告或错误，也不改动它们。
+
+若在 `r.md` 的文件头加入 `explorationId`、`slug` 或两者，`xirang record show r.md` 报告格式错误并指向 `record.md`，原件不变。仅读取绑定信息时该文件头同样无效。

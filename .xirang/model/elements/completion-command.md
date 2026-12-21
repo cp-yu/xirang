@@ -161,7 +161,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 - create installer classes for each shell: `ZshInstaller`, `BashInstaller`, `FishInstaller`, `PowerShellInstaller`
 - implement a common `CompletionInstaller` interface with methods:
 - `install(script: string): Promise<InstallationResult>` - Installs completion script
-- `uninstall(): Promise<{ success: boolean; message: string }>` - Removes completion
+- `uninstall(): Promise<{ success: boolean; message: string; instructions?: string[] }>` - Removes completion
 - each installer handles shell-specific paths, config files, and installation patterns
 
 #### Factory pattern for shell selection
@@ -204,7 +204,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 #### 安装 PowerShell completion
 
 - 用户执行 `xirang completion install powershell`
-- 通过 `$PROFILE` 或默认路径检测 PowerShell profile 并写入 completion
+- 根据 `PROFILE` 环境变量或平台默认路径定位脚本目录。安装和重装提供手动导入指引；配置文件不存在时不创建。
 
 #### 自动检测 shell 安装
 
@@ -283,9 +283,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 - 默认交互模式执行 `xirang completion uninstall powershell`
 - prompt for confirmation (unless `--yes` flag provided)
-- if user confirms, remove completion import from PowerShell profile using marker-based removal
-- remove completion script file
-- 成功无必要结果和诊断时默认静默
+- 确认后只删除 `XirangCompletion.ps1`，提示用户从使用该脚本的 PowerShell 配置中自行移除导入。
 
 #### Unsupported shell
 
@@ -347,15 +345,23 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 #### Windows 配置路径
 
-Windows 的 PowerShell profile 位于带空格路径时，按平台路径规则定位配置和登记脚本。安装后 JSON 的详细结果保留实际路径；卸载只移除受管导入和脚本，用户其余配置保留。
+Windows 的 PowerShell 配置路径含空格时，`xirang completion install powershell --verbose --json` 的安装详情与手动导入指引指向同一实际脚本。按指引加载脚本即可启用补全。确认卸载只移除该脚本。
+
+#### PowerShell 用户配置保持原样
+
+配置中含有多行字符串、注释、残缺标记或指向同一脚本的其他导入时，安装、重装和卸载均保留原文件。用户根据提示自行管理导入，即使本机没有可调用的 PowerShell，仍可安装和卸载脚本。
 
 ### Section: 脚本与动态建议
 
 每种 shell SHALL 使用专属生成器与安装器，通过统一接口与穷尽的工厂选择实现，注入 Commander.js 的 program 并合并显式登记的参数类型，不维护另一份静态命令表。动态来源按项目发现，使用 2 秒缓存；普通 Change 须有 proposal，归档位置参数还可包含尚无 proposal 的合法活动目录及稳定历史，以无日期名称去重、活动优先，排除保留名、未完成和已撤回项。Element identity 从当前 Semantic Model 读取。
 
+PowerShell 脚本定义并调用 `Get-XirangChanges`、`Get-XirangArchiveChanges` 和 `Get-XirangContracts`，分别取得普通 Change、归档参数和带 Contract 的 Element 标识。组合建议复用相应函数。
+
 ### Section: 安装与卸载
 
-安装 SHALL 按平台路径和各 shell 约定写入显式登记的脚本，按受管标记维护必要配置，不按名称模式删除用户文件。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
+安装按平台路径和各 shell 约定写入显式登记的脚本。Bash 和 Zsh 按受管标记维护必要配置。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容，不按名称模式删除用户文件。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
+
+在 Windows、macOS 和 Linux 上，PowerShell 补全只管理 `XirangCompletion.ps1`。安装、重装和卸载不读取、执行、创建或修改 PowerShell 配置，也不依赖本机 PowerShell。安装及重装提供能按实际路径加载脚本的命令，提示用户自行添加导入；确认卸载只移除该脚本，提示用户自行移除相应导入。文本和 JSON 结果均提供所需指引。
 
 ### Section: 检测与安装的可验证性
 

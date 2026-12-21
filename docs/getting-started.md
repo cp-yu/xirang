@@ -122,7 +122,7 @@ Let's walk through adding dark mode to an application. This example assumes the 
 You: Propose a change called add-dark-mode.
 
 AI:  Created .xirang/changes/add-dark-mode/
-     ✓ proposal.md — why we're doing this, what's changing
+     ✓ proposal.md — motivation, improvement goals and impact
      ✓ design.md    — solution and verification
      ✓ elements/ui.md — Semantic Delta for the existing ui Element
      ✓ tasks.md     — implementation goal and verification direction
@@ -139,11 +139,11 @@ AI:  Created .xirang/changes/add-dark-mode/
 ## Why
 Users want a less glaring interface at night without selecting a theme every time.
 
-## What Changes
-- **Theme selection**: Follow the system preference until the user chooses a theme in settings. Remember that choice.
+## Improvement Goals
+- **Theme selection**: Follow the system preference until the user chooses a theme in settings. Remember that choice. Per-page overrides are out of scope.
 
 ## Impact
-The settings screen and all themed pages are affected. Per-page overrides are out of scope.
+The settings screen and all themed pages are affected.
 ```
 
 **design.md** - Explains the solution:

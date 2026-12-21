@@ -1,0 +1,388 @@
+{
+  "baseline": {
+    "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+    "branchName": "retire-openspec-terminology",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "retire-openspec-terminology",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence-1f2597a08/v-test",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Full pnpm test with Fish available, v-build, v-lint, v-nvim in the same directory."
+            },
+            {
+              "path": "evidence-1f2597a08/v-shell",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Linux PowerShell 7.6.5 TabExpansion2 (probe.ps1) against baseline and current installation, old and new imports retained separately; shellprobe.sh for steps."
+            },
+            {
+              "path": "evidence-1f2597a08/v-coexist",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Temporary CLI install and mixed-tool projects; compare coexist-before, coexist.py, includes Candidate source checks."
+            },
+            {
+              "path": "evidence-1f2597a08/v-route",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "CRLF legacy fields at six real CLI entry points in isolated projects; route.py supplies probes."
+            },
+            {
+              "path": "evidence-1f2597a08/v-record",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Byte and drift comparison of seven records following refresh; dry, applied and manifest preserve original digests and guarded cutover evidence. Compare 3a34d36e4 to HEAD for source/target."
+            }
+          ],
+          "gaps": [
+            "Native Windows (including Windows PowerShell 5.1) and macOS not available. Two Windows-only archive cases skipped. PowerShell 7.6.5 tested on Linux via TabExpansion2, not live keystrokes. No CI."
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "允许息壤与 OpenSpec 共存",
+            "completeness": "G1 以及 G6 的工作台部分已交付。工具级清理名单撤下 OPSX 工作流、角色、提示词、旧参考及角色摘要；更新后的历史清理仅保留登记的息壤命令，不将旧 Codex skill 路径换成另一个猜测路径。",
+            "correctness": "独立构建 HEAD 后，在同一个混装项目分别运行 setup、普通 update 和 update --force。OPSX 路径中带息壤标记、息壤旧路径中仅有 OpenSpec／OPSX 标记、未配置工具残留及自建 skill 均逐字节保持；同时所选工具工作台交付、应删的息壤制品按入口删除。另使第二个工具的历史命令目录不可写：update 报出已删一项和失败路径，保留两份非目标命令；恢复权限重试只删剩余受管项。",
+            "coherence": "符合 design.md「按制品归属划清清理边界」及验收 8、9，Expected workspace-init-update / Business Logic、Key Examples 和 workspace-update / Key Examples；未把退役逻辑移除误作用户数据迁移。setup 仍走共享同步（src/core/setup.ts:100–123）；普通与强制刷新复用同一工具清理（src/core/templates/sync-engine.ts:659–719、803–815）；批次成功后按已配置工具清理历史命令（src/core/update.ts:89–96、146–182）。",
+            "risk": "删除属不可逆操作，仍依赖明确登记与现存所有权证据；尤其要覆盖历史目录、同名异属与工具配置不同的组合。未在原生 Windows、macOS 实测。",
+            "evidence": "独立记录 work.ibG5SU/workbench-record-results、retry-and-tab-results；核阅登记提交的 v-coexist 和 coexist-before。src/core/shared/artifact-ownership.ts:7–24 只接受 xirang 作者及版本证据；src/core/templates/sync-engine.ts:182–189、498–517、654–683 去掉旧责任。`git grep -nE 'opsx-implementer|opsx-impact-sweeper|opsx-new-change|opsx-apply-phase2-optimization|opsx-apply.prompt' HEAD -- src` 无匹配。现有 test/core/workflow-installation.test.ts:524–604 及 test/core/update.test.ts:133–157 还覆盖跨入口和部分清理。",
+            "recommendation": "该目标可接受；跨平台结论保持为代码和现有测试支持，不声称原生平台验证。"
+          },
+          {
+            "target": "统一 PowerShell 补全名称",
+            "completeness": "G2 的新脚本、三个 Verb-Noun 函数、真实动态建议和普通安装往返已交付，未保留旧别名或迁移。但安装与卸载不能可靠区分合法 PowerShell 配置中的字面文本，以及当前版本确实写出的受管导入。",
+            "correctness": "发现一（用户配置被改写）：含有标记和新目标导入示例的合法 PowerShell here-string 应原样保留。实际安装把字符串里的导入文本误判为已配置，加载后 Get-XirangChanges 不存在；随后卸载删掉字符串内三行用户文本。原因是 src/core/completions/installers/powershell-installer.ts:186–202、212–244、277–284 按行文本匹配，不区分 PowerShell 字符串与真实导入。发现二（新受管导入未卸载）：当旧导入块的结束标记注释缺失但旧配置仍可执行时，安装成功并追加可执行的新块；卸载返回成功及警告并删除脚本，却留下刚写出的新导入，重载报找不到 XirangCompletion.ps1。追加与全局嵌套深度判断不一致：src/core/completions/installers/powershell-installer.ts:191–202、220–244、398–420。平衡且独立的正常新旧块逐字节往返通过。",
+            "coherence": "两处违反 design.md「PowerShell 补全独立命名」和验收 1，以及 Expected completion-command / 安装与卸载 的「卸载仅在确认或显式 --yes 时移除相应脚本与受管配置，保留用户内容」；案例使用实际生成的拼写，不依赖「受管」是否包括等价但手写的导入形式。修正只需可靠管理本版配置，而不是识别、修复或迁移 OPSX。",
+            "risk": "合法的用户字符串内容会丢失；遇到遗留残缺标记，退出码 0 与悬空导入并存，污染之后的 PowerShell 启动。此为实际复现，不是 Windows 兼容性推测。",
+            "evidence": "Exchange 的 review-powershell.py 及 work.ibG5SU/pwsh-results 保存 Linux PowerShell 7.6.5 隔离 HOME/PROFILE 的正常与两个失败对照。独立 TabExpansion2 输出与基线逐项相同（retry-and-tab-results）；src/core/completions/templates/powershell-templates.ts:6–30、src/core/completions/generators/powershell-generator.ts:197–218 保持原 __complete 数据来源。`git grep -nE 'Get-OPSX|OPSXCompletion' HEAD -- src` 为空。现有 test/core/completions/installers/powershell-installer.test.ts:285–337、701–745 覆盖混合/相邻标记和 UTF‑16 LE 正常往返，但把残缺嵌套块单独交给移除函数，未验证先安装再卸载，也未区分 PowerShell 字面文本，因此上述失败可随现有测试一同通过。Windows 5.1、原生 macOS 与实时交互未实测。",
+            "recommendation": "修正后复审；用真实配置的安装—加载—卸载往返保护两个边界，任何无法确认的受管配置不应在删除目标后报告完成。"
+          },
+          {
+            "target": "让 Proposal 说清改进目标与破坏性影响",
+            "completeness": "G3 已覆盖 Expected Model、生成指导及模板、现行文档示例、Change 实际 Proposal 和 Tasks 引用。无需重写既有 Proposal 或增加标题解析。",
+            "correctness": "沿临时项目实际生成的 Propose skill 和 drafting reference 进入 Proposal 工作指导，作一次语义判断：它要求按成果而非文件改动组织目标，范围和重要排除项明确；**BREAKING** 是逐项标识，尚须指出失效用法及必要行动，未暗示没有行动时要臆造迁移步骤。Why 与 Impact 仍分别说明价值和影响；本 Change 三项标记均给出可执行行动。六项 Tasks 引用可按目标名回查，Contract 仍按 identity 与 Section 解析。",
+            "coherence": "符合 design.md「以改进目标组织 Proposal」及验收 2–4，Expected proposal-document / Proposal 说明动机与范围 和不变的 tasks-document / Tasks 安排执行与验证。这里的「能按改进目标名称回查 Proposal」是人或 Agent 可根据名称定位，不是新设标题解析或语义门禁；若解释为必须自动查找，会与 design.md:23 的明确排除冲突。",
+            "risk": "外部消费者若硬编码原标题需修改匹配规则；这是已披露的唯一标题兼容变化。保留历史文本和既有 Proposal 不构成遗漏。",
+            "evidence": "独立生成内容见 work.ibG5SU/workbench-record-results；与提交的 `.xirang/references/artifacts/proposal.md`:21–43、guidance/references/artifacts/proposal.md:11–33、docs/getting-started.md:137–146 一致。`git grep -n '## What Changes' HEAD -- src guidance docs ':!docs/reflection'` 无匹配；三类引用语法见 src/core/parsers/task-structure.ts:37–45、184–212，代码无差异；`node bin/xirang.js check retire-openspec-terminology --json` 对真实 Tasks 和 Change 均通过。",
+            "recommendation": "该目标可接受；遵守项目 hook，不加措辞断言型持久测试。"
+          },
+          {
+            "target": "仅以文件名管理 Decision Record",
+            "completeness": "G4–G6 的严格文件头、按文件名发现与操作、记录保真及间接入口已基本交付。缺口是用户碰到退役字段后收到不适用的修复指引；拒绝格式本身正确。",
+            "correctness": "文件头仅允许 entity、change、semanticModelFingerprint；渲染不写旧字段，完整读与绑定头读共用约束。CLI 实测任一或两个旧字段均定位并指向可打开的 record.md，原件不变；旧位置文件和目录不影响合法列表，现行非法文件仍报错。独立以 3a34d36e4 的源字节对 HEAD：仅指定文件头两行被删除，其他六份记录和 current model 字节相同，旧、新版在同模型的 show/status 输出完全一致且仍 relevant。另确认诊断违约：任一旧字段出现时，repair.agentPrompt 明确指向带摘要的 `xirang record repair` 提交入口，并说不可直接编辑；按提示提交仅删旧行的候选，两种旧字段均必然报 RECORD_SOURCE_UNVERIFIABLE。通用提示由 src/core/record/document.ts:190–192、214–231 挂载，但原件保真检查在同文件:268–295 重用严格解析，先于 src/core/record/workspace.ts:276–289 的替换安全地拒绝。普通可修复的 entity 判别值异常作为对照成功。",
+            "coherence": "按 design.md「记录格式与发现范围」「本仓库活动记录保真」、验收 5–7 以及 Expected decision-record / 以条目与结构两部分表达确认内容、deterministic-operations / 管理 Decision Record 生命周期、decision-record-operations / Business Logic、Key Examples，拒绝旧格式且不自动迁移是有意的。指引只能指向可执行且在授权内的行动（不变的 cli / 按现行格式诊断制品）；本 Change 的 proposal.md:12 已明确持有者按模板手工移除旧字段，当前 CLI 未将这种用户处置与 Agent 不可直接改写的权限分开。不建议放宽正式修复或允许 Agent 手改。",
+            "risk": "从 CLI 诊断开始而未读发行说明的用户/Agent 会尝试必定失败的步骤，或误以为旧记录无法处理；这不等于数据丢失。一次性切换最终状态已逐字节证实：登记的 dry/applied 记载摘要冲突、差异拒绝和不写重跑，但没有提交可复审的临时补丁/完整切换脚本，不能独立认定实际切换每个时点都做了并发复查；仅看最终相同字节，漏掉替换前复查也可能通过。",
+            "evidence": "独立 work.ibG5SU/workbench-record-results、record-repair-results；src/core/record/document.ts:161–168、234–236、305–316、343–354，src/core/record/workspace.ts:193–250；通过 Change 状态/校验、Quality、归档和 Candidate 的证据 v-route、v-coexist 与调用点 src/core/validation/change-records.ts:18–32、src/core/archive.ts:255–279、src/core/candidate/validator.ts:306–322 一致。归档只警告并保留原件，Candidate 拒绝且无 reviewDigest。创建/补丁按实际来源选模板（src/commands/record.ts:48–59、259–265）；现有 test/commands/record-json.test.ts 的旧头用例查模板和原件，没有检验指导所指的命令能否用于该旧头。`git grep -nE 'explorationId|recordId|\\.explore-' HEAD -- src` 无匹配，`git diff 3a34d36e4 HEAD -- .xirang/model .xirang/changes/archive` 为空。",
+            "recommendation": "保留严格读写和已完成的字节切换；纠正退役字段诊断所给的行动，并验证任一字段的拒绝、正确模板与可执行指引同时成立。"
+          }
+        ],
+        "overall": {
+          "conclusion": "审查 1f2597a08f2884dc55b8cdc8d9158af1a1c6538a；六项实施目标均标完成，无 Required Corrections 或既有意见。共存和 Proposal 成立，Decision Record 的数据与发现边界成立；PowerShell 配置保护和卸载存在两个确认缺陷，记录迁移诊断存在一个确认缺口。独立核对最终提交、绑定记录和七项语义 Delta；当前 `check` 通过并不能发现这三项行为问题。登记证据 v-test 在两批共 2,730 项通过、2 项 Windows 归档跳过，另有 build/lint/Neovim 成功；本人从 Git 提交独立重建并运行上述定向探针，未运行 CI。原生 Windows、macOS 和实时按键未验证。",
+          "recommendation": "暂不建议验收。先修 PowerShell 配置识别和安装/卸载联动，再修 Decision Record 的诊断行动；保留本次确认的旧脚本与旧记录不自动迁移边界。针对修正复审，不需重做已通过的改进。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evidence-ff03d71d7/r-test",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "Full suite, plus r-lint, r-nvim, r-build."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-ps",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "R1 & R2: Linux PowerShell 7.6.5 install/load/uninstall/reload and retention, see repro.py and reprored. r-shell: actual TabExpansion2."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-usage",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "R3: see r3.py and route.py, r-route for control and routing."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-record",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "No writes. Original restricted temporary CLI construction in cutover.py is for inspection only; do not run it. Baseline evidence in assignment 1."
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1–R3：PowerShell 配置示例与残缺标记、未知文件头字段处置",
+          "basis": "复核首轮三个问题、用户内容与错误边界，确认纠正指引没有引入迁移支持。用户已明确无需在原生 Windows 和 macOS 环境运行。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd，对照首轮意见 1 的 1f2597a08f2884dc55b8cdc8d9158af1a1c6538a。R1 未完整纠正；R2、R3 已解决。\n\nR1：首轮普通 here-string 的原例已通过；独立构建后在隔离 HOME/PROFILE 的 Linux PowerShell 7.6.5 中，ASCII 单/双引号 here-string、普通 ASCII 多行字符串、块注释也均能实际激活补全并在卸载后逐字节还原。近邻反例：把同一管理块示例放入 PowerShell 合法的 Unicode 单引号多行字面字符串（`$sample = ‘typographic quotation` 起始，后续以 `’` 结束）。原配置可正常加载；安装退出 0 但未激活补全，卸载退出 0 并删除了字符串中的三行，而非真实受管配置。Exchange 的 pwsh-check.py 与 work.Pn3uD5/pwsh-check 保留往返及字节 diff。原因是 src/core/completions/installers/powershell-installer.ts:14–50 的词法扫描仅识别 ASCII 引号；安装在 :229–244 将该示例当成现有导入，卸载在 :255–284、:306–311 将之当成受管块写回。该现象属于首轮问题同一机制下的不完整纠正，不是要求改变。它违反 tasks.md R1 和 design.md 验收 1，以及 Expected completion-command / 安装与卸载 的用户配置保留承诺。test/core/completions/installers/powershell-installer.test.ts:756–773 仅使用 ASCII 引号和块注释，登记的 r-ps 同样未覆盖合法 Unicode 引号，所以上述失败可与现有全部测试通过并存。\n\nR2：旧标记缺结束注释时，新块实际启用补全；卸载只移除新块及新脚本，旧脚本和配置比对相同，重新加载无悬空导入。新块自身残缺时，CLI 非零失败并保留目标脚本及配置原字节，重载仍能使用；正常的 UTF-16 LE/CRLF 配置和重复安装往返也通过。新行为来自独立块定位与先清理配置后删脚本（同文件 :255–284、:298–313、:423–449）；符合 tasks.md R2 和同一 completion-command Section。未引入 OPSX 查找、别名或迁移。TabExpansion2 登记证据 r-shell 与未改动的生成器及脚本模板一致；未声称测试实时按键。\n\nR3：符合 tasks.md R3、design.md 验收 5、Expected decision-record-operations / Business Logic。独立用 CRLF 的绑定 Record 验证两旧字段分别、同时以及另一未知字段：record show、Change status 和 check 的文本与 JSON 保留来源、位置、可打开的 record.md；指引请求用户移除已确认退役字段并复检，不再指示提交不可核实的修复，也不让 Agent 直接编辑。严格解析不变：尝试受控提交仍报 RECORD_SOURCE_UNVERIFIABLE，原件逐字节保留；模拟用户修正后 check 通过，可核实的 entity 错误仍可走正常 repair，创建/补丁错误分别指向各自模板。见 src/core/record/document.ts:161–167、214–243、275–305、312–323；Exchange 的 work.Pn3uD5/record-check 有独立结果，r-route/r-coexist 及未变的入口路由支持归档警告/原件保留和 Candidate 阻断。未增加兼容或自动迁移。\n\n保留结论：`git diff --name-only 1f2597a08 HEAD -- .xirang/records .xirang/model .xirang/changes/archive guidance docs` 无变更；从原字节提交 3a34d36e4 至 HEAD 在上述记录、模型、历史目录仍只改变指定活动记录的两行，现行 CLI 只读检查其漂移仍为 relevant，真实 Change 的 check 四项通过。新增登记的 cutover.py 可静态核对受限候选与写入保护，未运行，不把脚本核对视为实际并发重放。G1 共存和 G3 Proposal 不受纠正代码差异影响，登记的 r-coexist 仍支持首轮结论。登记 r-test 两批合计 2,736 通过、2 跳过；本轮按授权不运行 CI 或原生 Windows/macOS，也未写真实记录。",
+          "recommendation": "R2、R3 可关闭；R1 保持未完成，先解决合法 PowerShell 字符串仍被当成导入的风险再验收。不以扩大标记匹配或加入旧安装迁移回避问题；修正后以真实 PowerShell 加载和字节回读复验原例、Unicode 引号反例、正常独立块及无法安全清理时保留脚本。",
+          "subject": "R1–R3：PowerShell 配置示例与残缺标记、未知文件头字段处置"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 3,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0dd106289281ca4191a45dd43ad78ebc9f88e5ad",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2
+          ],
+          "evidence": [
+            {
+              "path": "evidence-0dd106289/n-test",
+              "commit": "0dd106289281ca4191a45dd43ad78ebc9f88e5ad",
+              "description": "Full suite with temporary pwsh on PATH, plus n-lint, n-nvim, n-build. n-missing isolates the no-shell environment only."
+            },
+            {
+              "path": "evidence-0dd106289/n-roundtrip",
+              "commit": "0dd106289281ca4191a45dd43ad78ebc9f88e5ad",
+              "description": "Linux PowerShell 7.6.5: 10 scenarios including failure expected for incomplete current block. See native-real.py (assignment 2 probe adapted for this build); n-shell covers TabExpansion2."
+            },
+            {
+              "path": "evidence-0dd106289/n-safe",
+              "commit": "0dd106289281ca4191a45dd43ad78ebc9f88e5ad",
+              "description": "See native-safe.py: absence, invalid syntax, abnormal parser output and sentinel for unintended execution, text and JSON."
+            },
+            {
+              "path": "evidence-0dd106289/n-record",
+              "commit": "0dd106289281ca4191a45dd43ad78ebc9f88e5ad",
+              "description": "Read-only comparison with original baseline plus user-approved decision change, see native-record.py. Reuse earlier evidence for unrelated content."
+            }
+          ],
+          "gaps": [
+            "用户明确不需要原生 Windows 和 macOS 运行；使用 Linux 真实 PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1：原生解析 PowerShell 配置，保护示例并在无法判断时拒绝修改",
+          "basis": "复审 2 发现合法弯引号反例后，用户选择 A：需要辨别已有配置时依赖本机 PowerShell 原生解析，不执行配置，无法安全判断时拒绝修改。核实修订的计划、目标与实际安装和卸载，检查原例及邻近回归，确认既有结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 0dd106289281ca4191a45dd43ad78ebc9f88e5ad。用户确认的方案 A 与 Proposal「统一 PowerShell 补全名称」、design.md「PowerShell 补全独立命名」及验收 1、tasks.md R1、Expected `completion-command` /「安装与卸载」「Key Examples」一致。原弯引号缺陷已修复，但「无法安全判断时保留脚本及配置」尚未交付；安装和卸载各有一处可使原本有效的配置在重载时失败。\n\n已确认：从两个 Git 提交独立编译到 Exchange；在隔离 HOME/PROFILE 的 Linux PowerShell 7.6.5 中，弯引号原例（另含非 BMP 字符）、here-string、块注释及未调用函数中的示例不阻碍实际激活；正常卸载后逐字节还原，重装不重写同内容脚本。安装、重装和卸载均未触发配置中的落盘哨兵。无 PowerShell 或原配置语法无效时，安装和卸载都以非零退出，未改变原件或制造备份。UTF-16 LE/CRLF 配置中前序旧块缺结束标记时，新块可正常往返，旧脚本和内容保留；当前块缺结束标记时卸载失败且保留脚本及配置。实现用 `-NoProfile` 和 `Parser.ParseInput` 将原文作为数据解析（src/core/completions/installers/powershell-profile.ts:3–40），先汇总现有配置再写（src/core/completions/installers/powershell-installer.ts:153–198、244–249、258–275）。`git grep -nE 'let hereEnd|function profileLines' HEAD -- src/core/completions/installers` 仅命中新原生投影；`git grep -nE 'Get-OPSX|OPSXCompletion' HEAD -- src` 无匹配。\n\n1. 安装可写坏可加载的配置。测试配置只有合法的顶层 `begin { $sample = 'profile worked' }`（实际分行）。安装前真实 PowerShell 加载成功；安装退出 0、写脚本并提示重启，但加载新配置报 `unexpected token '.'`；之后卸载因该语法错误返回 1，配置及新脚本仍留在原处。原因是预检只解析原文，找不到目标时在文件末尾无条件追加裸 dot-source，不验证候选是否合法；命名块后只允许其他命名块（powershell-installer.ts:166–198、270–275；CLI 成功回执见 src/commands/completion.ts:144–153）。复审 2 的 ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd 同样会写坏配置，未被当时意见覆盖，但该版本还能卸载并恢复；本次错误拒绝机制使其不能自行恢复。违反 design.md:17 和验收 1 及 Expected `completion-command` /「安装与卸载」的安全失败要求。即使把「需要辨别已有配置时」窄读成只识别既有受管行，正常安装也不能把合法用户配置变成语法错误。\n\n2. 卸载漏掉实际运行的受管导入。若用户把完整的、实际目标未变的管理块放入顶层 `begin`，卸载前加载成功且补全函数存在；当前卸载退出 0 并删除脚本，配置字节却不变，重新加载报目标不存在。原生投影只枚举 `EndBlock.Statements` 中的 dot-source，却在整个文件取注释标记（powershell-profile.ts:11–22、43–54）；识别不到导入时，完整标记按无目标处理，最终仍 unlink（powershell-installer.ts:207–235、244–249、345–365）。不是字符串示例，也无须把任意嵌套代码视为受管：即使认为移入命名块之后不宜自动编辑，也应拒绝删除脚本；此例在 ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd 确认能正常卸载并重载，是新回归。违反 R1、design.md 验收 1 及 Expected `completion-command` /「安装与卸载」；复审 2 关于普通独立块及其前序残缺标记的结论仍成立。\n\n3. 较轻的往返偏差：合法弯引号示例末尾无换行时，安装后可用，卸载后示例仍在且可重载，但原配置多一个 LF。安装为新增块补分隔换行，卸载只删除标记行和导入行（powershell-installer.ts:169–178、224–229）。用无末尾换行的普通配置对照，ff03d71d 与当前版均如此，属先前未涵盖的保真边界。R1 要求「示例及其余用户配置不变」；按原样/字节保留理解未达成，若只指内容或执行行为保留，则此例仅有格式变化，不是前两项的功能性破坏。\n\n证据：Exchange `check-powershell.py`、`independent-powershell-results.txt` 及该次运行的 `review-cases.aec31cln/` 输入和前后字节。登记证据 n-test 在该提交两批共 2,745 通过、2 跳过；n-roundtrip、n-safe 与独立正例一致，n-shell 的 TabExpansion2 可支持正常安装和既有动态来源。现有 test/core/completions/installers/powershell-installer.test.ts:356–391 验证现有配置预检，:782–801 的样本都以换行收尾且只在不执行的函数体测试非顶层导入，:819–837 验证普通残缺标记。它们能随上述三种失败一同通过；`git grep -nE 'named (block|begin)|begin \\{|no (final|trailing) (newline|EOL)|unterminated line' HEAD -- test/core/completions/installers/powershell-installer.test.ts test/integration/completion-output.test.ts` 无匹配。相较复审 2，补全生成器、模板、命令路由、R3 记录实现和工作台相关代码无差异，先前 R3、G1 和 G3 结论仍适用；记录差异仅见本 Change 的已确认解析决定及文件头排序，不是指定切换记录，现行 `xirang check retire-openspec-terminology --json` 四项通过。未重做无关验证或执行切换脚本；按授权未运行 CI、原生 Windows/macOS 或物理按键测试。",
+          "recommendation": "暂不验收 R1。保留方案 A 和原例修正；在写入前确认拟写配置仍合法且导入可由卸载安全管理，对不能识别或安全清理的实际导入不要删除脚本。为命名块增加真实安装/加载/卸载回归用例：能安全往返则成功，否则应诊断并保留原件。补测无末尾换行的按字节往返，不借此扩展旧安装迁移。R2 原例和 R3 无需重审。",
+          "subject": "R1：原生解析 PowerShell 配置，保护示例并在无法判断时拒绝修改"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+        "role": "review",
+        "assignment": {
+          "references": [
+            3
+          ],
+          "evidence": [
+            {
+              "path": "evidence-0afc32836/f-test",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Full tests with Linux PowerShell, plus f-lint, f-nvim and f-build."
+            },
+            {
+              "path": "evidence-0afc32836/f-bounds",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "See bounded-load.py and bounded-red. Named blocks (safe refusal on appending, real uninstall), no-final-newline byte retention, residual and ambiguous imports, actual reload."
+            },
+            {
+              "path": "evidence-0afc32836/f-roundtrip",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Linux PowerShell 7.6.5: 10 earlier cases, see native-real.py; f-shell uses TabExpansion2."
+            },
+            {
+              "path": "evidence-0afc32836/f-safe",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "See native-safe.py. Text/JSON safe refusal, profile execution sentinel."
+            },
+            {
+              "path": "evidence-0afc32836/f-record",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Read-only comparison, see native-record.py. Other areas have no changes since the prior assignment."
+            }
+          ],
+          "gaps": [
+            "用户明确不需要原生 Windows 和 macOS 运行；使用 Linux 真实 PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1：复核候选配置检查、命名块中的实际导入与末尾换行保真",
+          "basis": "针对复审 3 的两项功能性反例与一项保真偏差，复核真实的安装、卸载、重载结果、原件保护和修正可能引起的邻近回归。复用未失效证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 0afc328364d3d1fab44457a4af78c54238ede016，对照意见 3 的 0dd106289281ca4191a45dd43ad78ebc9f88e5ad。意见 3 的两个阻断原例和一个末尾换行原例已纠正；R1 仍有阻断，因卸载可留下悬空导入或误删用户导入。Change 未改变用户选择的原生解析、只解析不执行和不能安全判断即拒绝的决定；tasks.md R1 扩大了对原承诺的验证。\n\n原例及保留行为：从两个提交独立编译到 Exchange，在隔离 Linux HOME/PROFILE 中使用真实 PowerShell 7.6.5。只有合法 `begin`、`process` 或 `end` 块时，安装以候选语法错误拒绝，原配置逐字节未改、无脚本产生且仍可加载；完整受管块在任一命名块内时，实际加载成功，卸载只撤去受管块和脚本，重载成功。无末尾换行的普通 UTF-8 与含弯引号示例的 UTF-16 LE/CRLF 都可安装、加载、重装、卸载并逐字节恢复；UTF-8 BOM 的 here-string/块注释及旧块缺结束标记也正常往返，CLI 未触发配置内的落盘哨兵。无解析器、原配置语法错误、当前标记未闭合、同一行混合命令、条件内导入及改写为单引号的受管行均能在不能安全编辑时保留原件。不需支持任意 PowerShell 程序的自动改写。候选预检和末尾分隔符处理见 src/core/completions/installers/powershell-installer.ts:168–207、238–246；顶层命名块中的导入投影见 src/core/completions/installers/powershell-profile.ts:18–32。\n\n1. 残留导入仍可丢失目标（不完整纠正，不是新回归）。一个正常可加载的配置中，受管块引用绝对路径，块外另有用户导入引用同一绝对路径但插入 `/./`；卸载本应诊断并保留脚本和配置，实测退出 0、删受管块和脚本，保留的用户导入在下次加载时报找不到脚本。`$PSScriptRoot/XirangCompletion.ps1` 同样复现。原生解析只保留与目标逐字符相等的字符串常量，把可归一的路径及未判定的表达式都视作没有目标；候选检查据此放行删除（powershell-profile.ts:18–31、56–73；powershell-installer.ts:188–200、380–386）。同一输入在意见 3 的提交也失败。这里不要求执行或推导任意动态表达式：仅 `/./` 静态绝对路径对照就足以确定目标相同，且普通的同样绝对拼写、不同引号的用户导入已能安全拒绝。违反 tasks.md R1「残留导入」、design.md:17 和验收 1、Expected `completion-command` /「安装与卸载」的安全失败承诺。\n\n2. 跨命名块配对误删用户导入（新回归）。`begin` 内只有未匹配的 START，`end` 内只有另一个孤立的 END，`process` 内有单独的用户 dot-source，无所属受管标记。前置加载证实用户导入实际运行。卸载退出 0，删除 `process` 中的用户导入和脚本，却保留两条无关标记。解析器扩大到各命名块时仅传偏移，不传语法归属；编辑器仍把整个文件视为一条标记序列（powershell-profile.ts:12–32、56–73；powershell-installer.ts:221–252）。意见 3 的提交在此输入也错误删除脚本，但未改用户那一行；当前新增了配置数据删除。Expected `completion-command` /「安装与卸载」要求「按受管标记及导入目标共同定位配置块」，结合 design.md:15–17 和 tasks.md R1，不能把不同语法块中的两个注释当成同一受管配置；若无法确认归属，保留双方并失败。\n\n3. 候选预检对空配置仍有缺口（先前遗漏）。合法 Linux PROFILE 目录名含字面量 `$literal`，原文件是 0 字节时，安装成功但实际加载把双引号路径中的 `$literal` 当成变量，找不到真实安装目标；同路径仅加一个原有注释后，当前安装能拒绝并保留原件。意见 3 的提交连非空对照也会写入。空配置路径不要求依赖解析器，但仍须遵守 design.md:13 和 Expected `completion-command` /「安装与卸载」的导入与安装使用同一目标；实现既直接内插未经 PowerShell 转义的路径，又在 `!content` 时绕过候选检查（powershell-installer.ts:9–11、163–180、188–195）。这不是命名块原例未修，也不要求为正常空配置新增运行时依赖。\n\n证据：本次 Exchange 的 `check-powershell.py`、`independent-powershell-results.txt`、`review-cases.uvac8ytz/` 保存实际加载、退出状态及前后字节。登记的 f-bounds/f-roundtrip/f-safe 支持有限正例；f-test 两批共 2,757 通过、2 跳过。test/core/completions/installers/powershell-installer.test.ts:394–444 覆盖每次只在一个命名块内的标记、原样恢复与不同引号但相同字符串值的残留导入；上述三个行为可与现有测试全部通过并存。`git grep -nE 'PSScriptRoot|cross.named|empty-\\$literal|residual-dot-component' HEAD -- test/core/completions/installers/powershell-installer.test.ts test/integration/completion-output.test.ts` 无匹配。对上次提交，生成器/模板、命令入口、记录实现、模型及历史路径无差异，f-shell 的 TabExpansion2 和既有 G1/G3/R3 证据仍适用；`xirang check retire-openspec-terminology --json` 四项通过。不把这些证据扩大到原生 Windows/macOS、物理按键或 CI，未执行切换脚本。",
+          "recommendation": "暂不验收 R1。保留意见 3 已通过的三处修正；先让实际同目标的残留导入触发保留原件的拒绝，并按原生语法归属约束标记配对，避免跨块删用户行。修正空配置候选的路径字面量处理。补充真实 PowerShell 回归：静态等价路径仍有引用时保留两份原件，跨命名块的无标记用户导入不被改写，以及含字面量美元符号的空配置场景。无需重做无关领域或扩大旧安装迁移。",
+          "subject": "R1：复核候选配置检查、命名块中的实际导入与末尾换行保真"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 5,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            4
+          ],
+          "evidence": [
+            {
+              "path": "evidence-5f8dc99fd/m-test",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Full suite, plus m-lint, m-nvim and m-build. m-no-ps: installer and integration suites with no PowerShell on PATH."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-real",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "See manual-real.py and probe.ps1. CLI without shell available first, then real Linux PowerShell 7.6.5 executes the returned instruction for eight cases. User-controlled profile loading and TabExpansion2 compared to baseshell."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-tty",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Real interactive cancellation and acceptance, see manual-interactive.exp."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-record",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Read-only comparison, see m-record.py. Other areas have no changes since the prior assignment."
+            }
+          ],
+          "gaps": [
+            "用户明确无需原生 Windows、macOS 实测。使用 Linux PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G2、R1、R2：改为只管理 PowerShell 脚本，由用户按提示管理导入",
+          "basis": "用户在意见 4 后选择 B，撤销原生解析和自动维护配置的方案。复核修订的计划、语义与脚本安装、重装、确认卸载、文本和 JSON 手动指引、原件保护及相关回归。已有手动导入由用户移除；CLI 不判断、移除或迁移配置中的任何引用。复用其他领域仍适用的证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "定向复审 5f8dc99fdf04ca55f773b1c2140c3c4360ef404b。脚本与配置分责已经实现；R1、R2 的配置保全与卸载确认成立，但 G2 的手动指引和脚本路径仍有两个独立的 Linux 反例。\n\n当前依据是方案 B。开始复核时，活动 Decision Record `retire-openspec-terminology.md`:73–82 已明确撤销 A、采纳 B；`proposal.md:10`、`design.md:11–17` 和验收 1、`tasks.md:10–16,46–51` 与 Expected `completion-command` /「脚本与动态建议」「安装与卸载」「Key Examples」一致。意见 1（1f2597a08f2884dc55b8cdc8d9158af1a1c6538a）的 here-string 和残缺标记问题、意见 4（0afc328364d3d1fab44457a4af78c54238ede016）的跨命名块误删和卸载前未识别等价引用，是旧授权下的缺陷：不再编辑或分类配置，消除了修改用户内容的机制；确认卸载仍会删除被用户引用的脚本，这次是有意的职责变更，不是未完成解析器修正。原有未加防护的导入仍可能在重载时报找不到脚本，提示已明确由用户移除。原有空配置及字面 `$` 路径的问题在当前手动命令的真实加载中不再出现。\n\nR1/R2 及保留行为：从 Git 提交编译到 Exchange 临时目录，并逐字比较相关 CLI 构建输出（除映射注释），再从仓库入口独立执行。隔离 HOME/PROFILE 且 CLI 的 PATH 无 PowerShell 时，缺失、空白（零字节）、非法编码、跨命名块、here-string／弯引号、等价及动态导入、UTF-16 和用户手动配置八种用例均验证脚本安装、同内容不重写、异内容逐字节备份、配置及 OPSX 脚本不动；未触发配置哨兵。文本和 JSON 指令在含空格、引号、`$`、方括号、反引号及中文的路径上可用，用户手工加入的新指令在卸载后不再加载脚本。真实 TTY 下 JSON 无 `--yes` 非零且指明授权后如何重试；文本拒绝取消、接受删除脚本并给出手动移除指引，两者均保留原配置、备份。实现见 `src/cli/index.ts:205–220`、`src/core/completions/factory.ts:28–34,72–82`、`src/core/completions/installers/powershell-installer.ts:34–89`、`src/commands/completion.ts:143–179,209–250`。`git grep -nE 'profileConfigured|getAllProfilePaths|profileChanges|readProfileFile|writeProfileFile|powershell-profile|Get-OPSX|OPSXCompletion' HEAD -- src` 无匹配。`src/core/completions/templates/powershell-templates.ts:6–30` 和 `src/core/completions/generators/powershell-generator.ts:197–218` 保持三类动态来源，实测 `TabExpansion2` 的活动 Change、归档参数、Contract、组合及静态选项与既有证据一致。\n\n1. 可复现的加载失败：以含字面反斜杠的合法 Linux 目录 `back\\slash` 设置 `PROFILE`。安装成功，脚本确实位于 JSON 的 `installedPath`，但执行文本、JSON 给出的命令均退出 0 且未注册补全。真实 PowerShell 7.6.5 中，`.NET File.Exists` 为真，`Test-Path -LiteralPath` 为假；另建仅用于查询的对照文件后，`Get-Item -LiteralPath` 实际解析为不同的 `back/slash`。目录名改用普通空格，对照正常。原因是 `src/core/completions/installers/powershell-installer.ts:7–11,25–31,46–52` 只保护 PowerShell 字符串字面量和通配符，`-LiteralPath` 不阻止文件系统提供程序把反斜杠按路径分隔符处理，条件将失败静默吞掉。`design.md:17` 的「按字面量处理路径中的特殊字符」若仅指语法引号，这段实现做到了；但验收 1 和 Expected `completion-command` /「安装与卸载」明确要求按实际路径加载同一脚本，因此语法正确不足以通过。该反例属于当前交付的手动指引机制，不是恢复意见 4 所审的原生解析或配置改写。\n\n2. 新的过度拒绝：在本次 Linux 大小写敏感文件系统中，显式 `PROFILE` 为 `xirangcompletion.ps1`，同目录 `XirangCompletion.ps1` 为不同 inode 的目标脚本。应保留配置并正常重装或确认卸载脚本，实际两命令均以路径冲突退出 1，两个文件仍完整。`src/core/completions/installers/powershell-installer.ts:25–31,46–49,76–79` 在各平台一律把路径小写后比较，将不同路径误判为同一文件。保护真正同路径的配置有必要；不能因此把 Linux 的不同目标判作同一目标。影响仅限显式选择这种配置路径的用户，违反 `design.md:15–17` 和 Expected `completion-command` /「安装与卸载」的按平台路径管理目标脚本；不是跨块误删的延续。\n\n证据界限：本次 `review.PMFhcekE/{probe.py,results.txt,tty.exp,tty.txt,path-probe.py,path-results.txt}` 保留复现和对照。现有 `test/core/completions/installers/powershell-installer.test.ts:140–202` 验证普通配置保真与真实同名冲突，`test/integration/completion-output.test.ts:62–76,104–131` 核对指令文本、目标与各 shell 的输出；两反例可随现有用例一同通过，`git grep -nEi 'backslash|back\\\\slash|case.distinct|toLowerCase' HEAD -- test/core/completions/installers/powershell-installer.test.ts test/integration/completion-output.test.ts` 无匹配。登记的 m-test 有 2,715 项通过、2 项跳过，m-no-ps 47 项通过，构建、lint、Neovim 证据成功；本次未重跑全套。`xirang check retire-openspec-terminology --json` 四项通过；与意见 4 的提交相比，模型、生成器及动态 provider、记录实现、非本 Change 活动记录及归档均无差异，仅绑定记录记录了新裁定。G1/G3/R3 的既有证据未因本次变更失效，未重做。按用户要求未在原生 Windows/macOS 实测，也未实测 Windows PowerShell 5.1、物理按键或运行 CI，未执行切换脚本。",
+          "recommendation": "保留方案 B 及已验证的配置保全、确认和脚本生命周期，不恢复对配置的识别或维护。暂不验收 G2：先修复真实 PowerShell 路径定位，使文本和 JSON 命令都加载安装的同一脚本；如需排除 PowerShell 无法直接表示的路径，应明确限制并取得授权，不能继续静默交付无效指引。另修正同路径保护，让大小写敏感文件系统上明确不同的配置与目标可正常分开操作，同时保留真正相同目标的保护。定向补测两处及其正例即可，不必重做无关领域。",
+          "subject": "G2、R1、R2：改为只管理 PowerShell 脚本，由用户按提示管理导入"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 6,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+        "role": "review",
+        "assignment": {
+          "references": [
+            5
+          ],
+          "evidence": [
+            {
+              "path": "evidence-522aa74c6/p-paths",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Linux PowerShell 7.6.5. See path-check.py and probe.ps1. Text/JSON, same-named alias, TabExpansion2 and guards after uninstall. Case-distinct and conflicting profiles. Run the CLI probes after pnpm test finishes rebuilding dist."
+            },
+            {
+              "path": "evidence-522aa74c6/p-test",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Full suite, plus p-lint, p-nvim and p-build. p-no-ps isolates the lack of PowerShell; one native load test skipped only in that separate control."
+            },
+            {
+              "path": "evidence-522aa74c6/p-real",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Rechecked manual instructions and no profile editing with prior fixtures. See manual-real.py, p-tty, p-record."
+            }
+          ],
+          "gaps": [
+            "用户明确无需原生 Windows、macOS 实测。使用 Linux PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G2：POSIX 字面反斜杠路径及同目录大小写不同的配置名",
+          "basis": "复核意见 5 两项路径问题、实际导入与目标路径的一致性及修改引起的直接回归。用户选择的方案 B 不变。R1、R2 等未受影响结论复用此前的独立证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 522aa74c6ce650e904d5006c96d52d84c14931bf。意见 5（5f8dc99fdf04ca55f773b1c2140c3c4360ef404b）的两个路径问题均已修正；在定向验证范围内未发现直接回归。方案 B 及其职责边界未变。判断依据是 `proposal.md:10`、`design.md:11–17` 和验收 1、`tasks.md:10–16`，以及 Expected `completion-command` /「安装与卸载」「脚本与动态建议」「Key Examples」。\n\n1. POSIX 字面反斜杠：`src/core/completions/installers/powershell-installer.ts:7–16,76–96` 的特殊路径分支让存在检查和脚本读取都直接使用同一字面路径，不再交给会把反斜杠当分隔符的 PowerShell 文件系统提供程序；普通路径继续使用原有导入方式。独立复测意见 5 的 `back\\slash`，并保留分隔符别名 `back/slash` 下一个同名对照脚本：文本、JSON 给出的指令均加载实际安装目标，未加载别名；将指令按用户动作加入独立临时配置，真实 PowerShell 7.6.5 的 `TabExpansion2` 六项结果与既有证据一致。普通空格路径、同时带反斜杠和引号／`$`／方括号／反引号／中文的路径也成立。确认卸载只删除实际目标；重新加载同一指令不会退到别名，也不会报缺失脚本。\n\n2. 大小写不同的配置名：`src/core/completions/installers/powershell-installer.ts:18–38,52–61,106–119` 不再把大小写相同的比较结果直接当成文件冲突。对于相近拼写，先用设备号和 inode 判断是否为同一文件；两个路径都不存在时，仅临时探测目标目录的大小写行为，不打开配置内容。独立从两个文件都存在、只存在小写配置、两者均缺失三种初始状态验证：Linux 同目录 `xirangcompletion.ps1` 与 `XirangCompletion.ps1` 可正确区分、安装、重装及卸载；配置有则逐字节保留，无则不创建，临时探测目录无残留。同一路径（文件存在或缺失）、大小写不同但确实指向同一文件的硬链接和符号链接均被拒绝，原件保留。这既解决了原有过度拒绝，也保留了真正冲突的保护。\n\n回归与证据：从提交编译到 Exchange 临时目录并与实际 CLI 相关产物比对（除映射注释），从仓库入口独立执行 `review.eujP0XQK/verify_paths.py`，结果见同目录 `path-results.txt`。CLI 运行时的 PATH 无 PowerShell；同内容不重写、异内容先备份、JSON 缺确认无写入、确认卸载的手动指引、配置及 OPSX 脚本保护均通过。现有 `test/integration/completion-output.test.ts:62–85` 真实加载文本与 JSON 指令并设置同名别名对照；`test/core/completions/installers/powershell-installer.test.ts:196–242` 可区分过度拒绝与同文件保护。登记的 p-test 有 2,719 项通过、2 项跳过；p-no-ps 有 50 项通过、1 项真实 PowerShell 载入用例按设计跳过。本次未重跑全套；`xirang check retire-openspec-terminology --json` 四项通过。与意见 5 的提交相比，命令入口、生成器及动态 provider、语义、记录和归档无差异，R1/R2 其余独立证据继续适用。真实大小写不敏感卷、原生 Windows/macOS、Windows PowerShell 5.1 及物理按键未验证；未运行 CI 或切换脚本。",
+          "recommendation": "接受本次 G2 的两项路径修正，保持方案 B。保留现有定向回归测试；不需要为此重做未受影响领域，也不把 Linux 结果当成原生平台验证。",
+          "subject": "G2：POSIX 字面反斜杠路径及同目录大小写不同的配置名"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "本次已删除跨工具清理、旧记录发现和 PowerShell 配置管理，保留的路径区分及保真检查均有实际反例。复审未发现有明确收益的进一步简化，不再为此改动已验证的文件操作边界。"
+  }
+}
