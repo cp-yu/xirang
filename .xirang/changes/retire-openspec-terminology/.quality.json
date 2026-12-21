@@ -210,6 +210,67 @@
           "subject": "R1：原生解析 PowerShell 配置，保护示例并在无法判断时拒绝修改"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+        "role": "review",
+        "assignment": {
+          "references": [
+            3
+          ],
+          "evidence": [
+            {
+              "path": "evidence-0afc32836/f-test",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Full tests with Linux PowerShell, plus f-lint, f-nvim and f-build."
+            },
+            {
+              "path": "evidence-0afc32836/f-bounds",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "See bounded-load.py and bounded-red. Named blocks (safe refusal on appending, real uninstall), no-final-newline byte retention, residual and ambiguous imports, actual reload."
+            },
+            {
+              "path": "evidence-0afc32836/f-roundtrip",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Linux PowerShell 7.6.5: 10 earlier cases, see native-real.py; f-shell uses TabExpansion2."
+            },
+            {
+              "path": "evidence-0afc32836/f-safe",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "See native-safe.py. Text/JSON safe refusal, profile execution sentinel."
+            },
+            {
+              "path": "evidence-0afc32836/f-record",
+              "commit": "0afc328364d3d1fab44457a4af78c54238ede016",
+              "description": "Read-only comparison, see native-record.py. Other areas have no changes since the prior assignment."
+            }
+          ],
+          "gaps": [
+            "用户明确不需要原生 Windows 和 macOS 运行；使用 Linux 真实 PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1：复核候选配置检查、命名块中的实际导入与末尾换行保真",
+          "basis": "针对复审 3 的两项功能性反例与一项保真偏差，复核真实的安装、卸载、重载结果、原件保护和修正可能引起的邻近回归。复用未失效证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 0afc328364d3d1fab44457a4af78c54238ede016，对照意见 3 的 0dd106289281ca4191a45dd43ad78ebc9f88e5ad。意见 3 的两个阻断原例和一个末尾换行原例已纠正；R1 仍有阻断，因卸载可留下悬空导入或误删用户导入。Change 未改变用户选择的原生解析、只解析不执行和不能安全判断即拒绝的决定；tasks.md R1 扩大了对原承诺的验证。\n\n原例及保留行为：从两个提交独立编译到 Exchange，在隔离 Linux HOME/PROFILE 中使用真实 PowerShell 7.6.5。只有合法 `begin`、`process` 或 `end` 块时，安装以候选语法错误拒绝，原配置逐字节未改、无脚本产生且仍可加载；完整受管块在任一命名块内时，实际加载成功，卸载只撤去受管块和脚本，重载成功。无末尾换行的普通 UTF-8 与含弯引号示例的 UTF-16 LE/CRLF 都可安装、加载、重装、卸载并逐字节恢复；UTF-8 BOM 的 here-string/块注释及旧块缺结束标记也正常往返，CLI 未触发配置内的落盘哨兵。无解析器、原配置语法错误、当前标记未闭合、同一行混合命令、条件内导入及改写为单引号的受管行均能在不能安全编辑时保留原件。不需支持任意 PowerShell 程序的自动改写。候选预检和末尾分隔符处理见 src/core/completions/installers/powershell-installer.ts:168–207、238–246；顶层命名块中的导入投影见 src/core/completions/installers/powershell-profile.ts:18–32。\n\n1. 残留导入仍可丢失目标（不完整纠正，不是新回归）。一个正常可加载的配置中，受管块引用绝对路径，块外另有用户导入引用同一绝对路径但插入 `/./`；卸载本应诊断并保留脚本和配置，实测退出 0、删受管块和脚本，保留的用户导入在下次加载时报找不到脚本。`$PSScriptRoot/XirangCompletion.ps1` 同样复现。原生解析只保留与目标逐字符相等的字符串常量，把可归一的路径及未判定的表达式都视作没有目标；候选检查据此放行删除（powershell-profile.ts:18–31、56–73；powershell-installer.ts:188–200、380–386）。同一输入在意见 3 的提交也失败。这里不要求执行或推导任意动态表达式：仅 `/./` 静态绝对路径对照就足以确定目标相同，且普通的同样绝对拼写、不同引号的用户导入已能安全拒绝。违反 tasks.md R1「残留导入」、design.md:17 和验收 1、Expected `completion-command` /「安装与卸载」的安全失败承诺。\n\n2. 跨命名块配对误删用户导入（新回归）。`begin` 内只有未匹配的 START，`end` 内只有另一个孤立的 END，`process` 内有单独的用户 dot-source，无所属受管标记。前置加载证实用户导入实际运行。卸载退出 0，删除 `process` 中的用户导入和脚本，却保留两条无关标记。解析器扩大到各命名块时仅传偏移，不传语法归属；编辑器仍把整个文件视为一条标记序列（powershell-profile.ts:12–32、56–73；powershell-installer.ts:221–252）。意见 3 的提交在此输入也错误删除脚本，但未改用户那一行；当前新增了配置数据删除。Expected `completion-command` /「安装与卸载」要求「按受管标记及导入目标共同定位配置块」，结合 design.md:15–17 和 tasks.md R1，不能把不同语法块中的两个注释当成同一受管配置；若无法确认归属，保留双方并失败。\n\n3. 候选预检对空配置仍有缺口（先前遗漏）。合法 Linux PROFILE 目录名含字面量 `$literal`，原文件是 0 字节时，安装成功但实际加载把双引号路径中的 `$literal` 当成变量，找不到真实安装目标；同路径仅加一个原有注释后，当前安装能拒绝并保留原件。意见 3 的提交连非空对照也会写入。空配置路径不要求依赖解析器，但仍须遵守 design.md:13 和 Expected `completion-command` /「安装与卸载」的导入与安装使用同一目标；实现既直接内插未经 PowerShell 转义的路径，又在 `!content` 时绕过候选检查（powershell-installer.ts:9–11、163–180、188–195）。这不是命名块原例未修，也不要求为正常空配置新增运行时依赖。\n\n证据：本次 Exchange 的 `check-powershell.py`、`independent-powershell-results.txt`、`review-cases.uvac8ytz/` 保存实际加载、退出状态及前后字节。登记的 f-bounds/f-roundtrip/f-safe 支持有限正例；f-test 两批共 2,757 通过、2 跳过。test/core/completions/installers/powershell-installer.test.ts:394–444 覆盖每次只在一个命名块内的标记、原样恢复与不同引号但相同字符串值的残留导入；上述三个行为可与现有测试全部通过并存。`git grep -nE 'PSScriptRoot|cross.named|empty-\\$literal|residual-dot-component' HEAD -- test/core/completions/installers/powershell-installer.test.ts test/integration/completion-output.test.ts` 无匹配。对上次提交，生成器/模板、命令入口、记录实现、模型及历史路径无差异，f-shell 的 TabExpansion2 和既有 G1/G3/R3 证据仍适用；`xirang check retire-openspec-terminology --json` 四项通过。不把这些证据扩大到原生 Windows/macOS、物理按键或 CI，未执行切换脚本。",
+          "recommendation": "暂不验收 R1。保留意见 3 已通过的三处修正；先让实际同目标的残留导入触发保留原件的拒绝，并按原生语法归属约束标记配对，避免跨块删用户行。修正空配置候选的路径字面量处理。补充真实 PowerShell 回归：静态等价路径仍有引用时保留两份原件，跨命名块的无标记用户导入不被改写，以及含字面量美元符号的空配置场景。无需重做无关领域或扩大旧安装迁移。",
+          "subject": "R1：复核候选配置检查、命名块中的实际导入与末尾换行保真"
+        }
+      }
     }
   ],
   "opt": null

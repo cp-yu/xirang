@@ -72,10 +72,14 @@ entries:
       已确定保留的历史术语不再讨论，其余正文中的 spec、workflow 等存量问题随 T10 处理，不修改历史归档。
   - identity: powershell-native-profile-parsing
     nature: normative
+    decision: excluded
+    content: |
+      用户改选方案 B，撤销此前选择的方案 A（辨别已有配置时使用本机 PowerShell 原生解析器，只解析不执行，无法安全判断时拒绝修改）。原生解析能识别语法，但静态分析无法可靠推导任意配置表达式的执行结果，不再由息壤判定配置导入的归属或残留引用。
+  - identity: powershell-script-only
+    nature: normative
     decision: accepted
     content: |
-      用户选择方案 A。安装或卸载 PowerShell 补全需要辨别已有配置时，调用本机 PowerShell 原生解析器，只解析、不执行用户配置。无法安全判断时拒绝修改。相关操作要求本机有可用的 PowerShell。
-      多行字符串（包括使用弯引号的合法字符串）和注释中的受管块示例是用户内容，不能据此跳过安装或删除示例。手写扫描器曾漏掉合法语法，因此不再靠手写规则猜测。
+      用户选择方案 B。PowerShell 补全只安装和卸载 XirangCompletion.ps1，取消自动修改 PowerShell 配置。用户按提示自行管理配置中的导入，安装后自行添加，卸载时自行移除。以此替代原先自动管理配置及依赖本机 PowerShell 解析既有配置的约定，避免误改用户内容或尝试穷尽动态导入。其他 shell 不受影响。
 structure:
   elements: []
   relationships: []

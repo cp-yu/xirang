@@ -7,13 +7,13 @@
   - Contract: `workspace-init-update` / Section "Key Examples"
   - Contract: `workspace-update` / Section "Key Examples"
   - Verify: 按验收标准 8、9，对照初始化、普通更新和强制刷新前后的路径、内容与清理结果；交叉核对旧路径和生成者不同的情况，确认不再凭 OPSX 登记、专属摘要或其他工具的标记删除文件。核实息壤自身清理、未配置工具保护及失败重跑仍成立。
-- [x] G2: 使 PowerShell 从生成到卸载使用同一组 Xirang 名称
+- [ ] G2: 统一 PowerShell 补全的 Xirang 名称，只管理脚本并提供手动导入指引
   - Proposal: 统一 PowerShell 补全名称
   - Design: PowerShell 补全独立命名
   - Contract: `completion-command` / Section "脚本与动态建议"
   - Contract: `completion-command` / Section "安装与卸载"
   - Contract: `completion-command` / Section "Key Examples"
-  - Verify: 按验收标准 1 核对脚本及配置的实际引用、各类动态建议与原生交互；确认没有旧别名、旧安装识别或迁移。核实跨平台路径、已有其他导入、重复安装与卸载时只管理当前目标，区分实际运行证据与平台覆盖缺口。
+  - Verify: 按验收标准 1 核对脚本及配置的实际引用、各类动态建议与原生交互；确认没有旧别名、旧安装识别或迁移。核实跨平台路径、脚本备份、重复安装与确认卸载；以文本和 JSON 指引实际加载脚本，区分实际运行证据与平台覆盖缺口。
 - [x] G3: 让 Proposal 明确表达改进目标、破坏性影响与必要行动，保持 Tasks 引用有效
   - Proposal: 让 Proposal 说清改进目标与破坏性影响
   - Design: 以改进目标组织 Proposal
@@ -43,12 +43,12 @@
 
 ## Required Corrections
 
-- [x] R1: 让 PowerShell 安装与卸载区分实际导入和多行文本中的配置示例
+- [ ] R1: 通过取消自动配置，保护 PowerShell 用户文件和其中的示例与导入
   - Contract: `completion-command` / Section "安装与卸载"
-  - Verify: 确认原生解析不执行用户配置。多行字符串（含弯引号）或块注释中包含完整示例时，安装后能实际加载补全，卸载后示例及其余用户配置不变。验证命名块、残留导入和无末尾换行的往返。解析器不可用或无法安全判断时，脚本及配置均不变。
-- [x] R2: 让独立的 PowerShell 受管导入在前序标记残缺时仍可安全卸载
+  - Verify: 未安装 PowerShell 或配置缺失、语法错误、含弯引号示例、命名块或等价路径导入时，安装与重装均只写脚本及必要备份。核实含空格与字面 `$` 的导入指引。
+- [ ] R2: 卸载只移除脚本，引导用户自行移除 PowerShell 导入
   - Contract: `completion-command` / Section "安装与卸载"
-  - Verify: 旧块缺失结束标记时安装、加载、卸载并重载，确认移除新导入且保留旧内容；不能安全清理时不得先删除脚本并报告成功。
+  - Verify: 导入存在、标记残缺或跨块时，确认卸载不改配置，指明要自行移除的导入；取消或缺少确认时脚本和配置均不变。
 - [x] R3: 让记录文件头未知字段的诊断指向可执行的用户处置
   - Contract: `decision-record-operations` / Section "Business Logic"
   - Verify: 旧字段单独及同时出现时，完整与绑定读取都保留正确模板，不要求提交无法核实的修复或让 Agent 直接编辑。核对原件保留和可受控修复的对照情形。

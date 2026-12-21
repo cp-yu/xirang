@@ -190,7 +190,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 #### 安装 PowerShell completion
 
 - 用户执行 `xirang completion install powershell`
-- 通过 `$PROFILE` 或默认路径检测 PowerShell profile 并写入 completion
+- 根据 `PROFILE` 环境变量或平台默认路径定位脚本目录。安装和重装提供手动导入指引；配置文件不存在时不创建。
 
 #### 自动检测 shell 安装
 
@@ -269,9 +269,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 - 默认交互模式执行 `xirang completion uninstall powershell`
 - prompt for confirmation (unless `--yes` flag provided)
-- if user confirms, remove completion import from PowerShell profile using marker-based removal
-- remove completion script file
-- 成功无必要结果和诊断时默认静默
+- 确认后只删除 `XirangCompletion.ps1`，提示用户从使用该脚本的 PowerShell 配置中自行移除导入。
 
 #### Unsupported shell
 
@@ -333,11 +331,11 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 #### Windows 配置路径
 
-Windows 的 PowerShell 配置文件位于带空格的路径时，`xirang completion install powershell --verbose --json` 按平台路径定位配置文件，写入 `XirangCompletion.ps1`。详细结果和配置中的导入指向同一实际路径。确认卸载后，只移除该脚本与对应的受管导入，其他导入和用户配置保留。
+Windows 的 PowerShell 配置路径含空格时，`xirang completion install powershell --verbose --json` 的安装详情与手动导入指引指向同一实际脚本。按指引加载脚本即可启用补全。确认卸载只移除该脚本。
 
-#### PowerShell 配置中的导入示例
+#### PowerShell 用户配置保持原样
 
-配置中只有多行字符串（如 `‘…’`）或块注释包含完整受管块示例时，安装后加载配置能启用补全。卸载只移除实际受管导入及其脚本，示例保持原样。
+配置中含有多行字符串、注释、残缺标记或指向同一脚本的其他导入时，安装、重装和卸载均保留原文件。用户根据提示自行管理导入，即使本机没有可调用的 PowerShell，仍可安装和卸载脚本。
 
 ### Section: 脚本与动态建议
 
@@ -347,8 +345,6 @@ PowerShell 脚本定义并调用 `Get-XirangChanges`、`Get-XirangArchiveChanges
 
 ### Section: 安装与卸载
 
-安装 SHALL 按平台路径和各 shell 约定写入显式登记的脚本，按受管标记维护必要配置，不按名称模式删除用户文件。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
+安装按平台路径和各 shell 约定写入显式登记的脚本。Bash 和 Zsh 按受管标记维护必要配置。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容，不按名称模式删除用户文件。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
 
-在 Windows、macOS 和 Linux 上，PowerShell 补全以 `XirangCompletion.ps1` 为唯一脚本名。安装结果、配置导入与卸载使用同一目标路径。卸载按受管标记及导入目标共同定位配置块，保留指向其他脚本的导入。
-
-安装或卸载需要辨别已有配置时，使用本机 PowerShell 原生解析器识别实际导入和标记注释，只解析、不执行用户配置。解析器不可用或无法安全判断时，操作失败并说明原因，脚本和配置保持原样。
+在 Windows、macOS 和 Linux 上，PowerShell 补全只管理 `XirangCompletion.ps1`。安装、重装和卸载不读取、执行、创建或修改 PowerShell 配置，也不依赖本机 PowerShell。安装及重装提供能按实际路径加载脚本的命令，提示用户自行添加导入；确认卸载只移除该脚本，提示用户自行移除相应导入。文本和 JSON 结果均提供所需指引。
