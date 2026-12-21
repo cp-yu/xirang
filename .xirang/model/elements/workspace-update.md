@@ -110,4 +110,4 @@ Pi 仅 Apply skill 正文漂移，角色文件均已同步且可读，角色目�
 
 #### 历史路径及中途失败
 
-Claude、Cursor、Windsurf、Codex、Gemini、Continue、Cline 的受管旧入口按各自登记清理，Cline 当前 `.cline` 与历史 `.clinerules` 分开定位；未配置工具对应的旧入口保持。已删一项后因权限无法删除下一项时，报告已删数量与失败路径，未删项仍在，权限恢复后重跑完成清理。
+Claude、Cursor、Windsurf、Codex、Gemini、Continue、Cline 仅清理各自登记且归属息壤的退役入口。Codex 的 `opsx-new-change` 保留；Cline 当前 `.cline` 与历史 `.clinerules` 分开定位。未配置工具对应的旧入口保持。已删一项后因权限无法删除下一项时，报告已删数量与失败路径，未删项仍在，权限恢复后重跑完成清理。

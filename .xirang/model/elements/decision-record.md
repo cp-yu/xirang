@@ -11,7 +11,7 @@ definition: Decision Record 是由 [Decision Record 机制](element:decision-rec
 
 ### Section: 以条目与结构两部分表达确认内容
 
-Decision Record 文件通过 frontmatter 中的 `entity: decision-record` 声明类型。文件头保留语义基准指纹及适用的 Change 绑定，正文用 `schemaVersion: 4` 标明结构版本。条目的决定状态相互独立，同一记录可以同时包含待定、采纳和排除的条目。
+Decision Record 文件头只允许 `entity: decision-record`、语义基准指纹 `semanticModelFingerprint` 和适用时的 Change 绑定 `change`。前两项必填，正文用 `schemaVersion: 4` 标明结构版本。条目的决定状态相互独立，同一记录可以同时包含待定、采纳和排除的条目。
 
 记录 SHALL 包含条目与结构两部分。每个条目具有稳定标识 `identity`、nature（normative 或 informative）、decision（pending、accepted 或 excluded）及自由文本 content，可用多行文本保留条件、例外、具体例子和必要依据，不设 examples、counterexamples、timing 等固定细节子字段。nature 表达内容性质，decision 表达决策状态，不等同于用户亲自确认：可推导默认值已附依据呈现、用户回复时未反对的，允许标为 accepted，content 必须标明“Agent 推导、用户未反对”。尚未呈现或用户尚未回复的推导不因此成为 accepted。除这一例外，采纳或排除由用户决定。nature 与 decision 相互独立；有条目不等于已确认，更不等于实现义务。
 
