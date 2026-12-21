@@ -71,16 +71,12 @@ async function scan(roots) {
   return findings;
 }
 
-// The terminology audit quotes old CLI output; the OPSX diagram describes the retired workflow.
-const snapshots = new Set([
-  '.xirang/docs/terminology-audit/cli-prompt-terminology.md',
-  '.xirang/docs/terminology-audit/semantic-model-terminology.md',
-  '.xirang/docs/workflow-state-machine.md',
-]);
+// The terminology audit and the retired OPSX workflow diagram are historical.
+const workflowSnapshot = '.xirang/docs/workflow-state-machine.md';
 const active = [];
 const historical = await scan(historyRoots);
 for (const finding of await scan(activeRoots)) {
-  if (snapshots.has(finding.file) || finding.file.startsWith('.xirang/docs/terminology-audit/raw/')) historical.push(finding);
+  if (finding.file === workflowSnapshot || finding.file.startsWith('docs/archive/terminology-audit/')) historical.push(finding);
   else if (!allowedActive.has(finding.file)) active.push(finding);
 }
 
