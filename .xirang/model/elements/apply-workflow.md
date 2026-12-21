@@ -29,9 +29,11 @@ Apply 期间 Agent 的每次提交 SHALL 按 `xirang config project --read git.c
 
 ### Section: 准备与恢复
 
-`xirang-apply-change` SHALL 先确定并告知实际 Change，通过 `xirang status "<name>"` 取得制品路径和进度。`blocked` 或缺少必要制品时，指出形成制品或清单的具体缺口并交 Propose。加载共享模型上下文，先读完整 Plan，再按 `model/expected.md` 结合 `xirang expected` 索引与设计指向的对象读取改动及不变的依赖。核对全 Change 与已确认设计，不能把 `ready` 直接当作语义就绪。任务进度只描述任务本身，Dashboard 以 “Tasks Done” 标示任务全部完成的分类。
+每次进入 `xirang-apply-change` 都告知用户要实施的 Change。用户已指定或上下文已明确时直接采用，不明确则运行 `xirang list` 并请用户选择。运行 `xirang status <name>`，若 `formation.status` 为 `blocked` 或必要制品缺失，停止并把具体缺口交给 Propose。否则从 `implementation` 获取待办目标和修正标识。任务进度只描述任务本身。
 
-恢复时以实施基线、`tasks.md`、Git、Quality 与本次 Exchange 判断已完成的工作。缺少判断所需的评价细节时读取正式历史，对照已确认决定及其实际落实情况。从第一个尚未完成的适用步骤继续。接续中断且未交付的 OPT 时，向原执行者或接手者明示恢复原委派，交代进展与下一步；已有交付文件时先核实并处理原件。用户明确要求从头验证时保留已有历史，针对当前已提交状态重新取得独立整体评价。
+读取共享模型上下文，按状态提供的路径读取完整 Change Plan，再按 `model/expected.md` 结合 `xirang expected <name>` 索引与设计指向的对象，读取目标语义及不变的依赖。对照确认设计核对整个 Change，不能只凭 `ready` 判断语义就绪。
+
+恢复时在实际检出核对基线，结合 `tasks.md`、Git、`xirang quality status <name>` 和本次 Exchange 确定进度，从首个未完成的适用步骤继续。按需核实正式历史与已有交付，按 [优化接续规则](element:optimization-execution) 恢复中断的委派。用户要求从头验证时保留历史，针对当前已提交状态重新取得独立整体评价。
 
 ### Section: 实施与证据
 
@@ -39,13 +41,13 @@ Apply SHALL 在进入 Implementation 时读取 `.xirang/references/apply/impleme
 
 ### Section: 审查与优化的进入时机
 
-Apply SHALL 在相应决策点提供指导。实施中可为已完成、已提交且可独立验证的实施目标安排提前审查，前提是对剩余工作的收益值得额外成本。其余实施可继续。各项改进已实现，实施目标和修正均已完成、经用户跳过或仅等待暂不可得的证据时，请求整体 Review 并在 Review Context 记录缺口；用户明确要求跳过时尊重该决定。单个目标完成不自动推进整个 Change。
+Apply 在相应决策点提供指导。实施中可为已完成、已提交且可独立验证的实施目标安排提前审查，前提是对剩余工作的收益值得额外成本。其余实施可继续。除用户明确要求跳过外，各项改进已落实、实施目标和 Required Correction 均已完成或由用户明确跳过时，请求整体 Review。无论是否有待办，必要证据暂不可得时，只有用户明确同意先审后补，才可带着该缺口及仅因此未完成的工作发起整体 Review。按 `quality/review.md` 在 Review Context 记录缺口。单个目标完成不自动推进整个 Change。
 
 实际委派时使用 `quality/review.md`；处理意见或自查发现同一保证再次失守时使用 `quality/review-findings.md`。处理整轮发现后按 `correctionReview` 判断是否需要复审。并行各组为一轮，修正及必要复审后另行委派当前提交的整体评价。整体审查处理后可通过 `quality/optimization.md` 委派 OPT，结束时按 `optimizationReview` 判断累计保留改动是否需要复审。完成判断与交接由 `apply/output.md` 承担。
 
 ### Section: Key Examples
 
-以下场景 SHALL 核对实际恢复位置与后续动作。
+以下场景核对实际恢复位置与后续动作。
 
 #### 初次进入与恢复位置
 
@@ -61,4 +63,4 @@ G1 已完成、G2 仍需实现，G1 早审正在进行，继续 G2。之后整�
 
 #### 任务进度不等于实施完成
 
-所有任务已完成，整体评价尚未返回。只报告任务已完成，不触发完成 Hook。Dashboard 按任务分类时使用 “Tasks Done”，不把它标成 “Completed Changes”。
+所有任务已完成，整体评价尚未返回。只报告任务已完成，不触发完成 Hook。

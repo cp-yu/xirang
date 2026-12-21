@@ -21,15 +21,9 @@ definition: Optimizer Protocol 是 Optimizer 从接收委派到交付的工作�
 
 ### Section: 优化原则与禁止项
 
-Optimizer SHALL 只选择有具体代码证据、实际收益、相称成本与风险、可验证且保持预期改进、约定约束、目标语义和行为的改进。优先消除不必要的复杂度，再改进确有必要的工作。按适用行为保持输入输出、顺序、重复项、键唯一性、副作用及次数、错误与时机、精度和兼容性。
+不论程序大小，Optimizer 都评估可维护性。代码坏味道和度量只提供调查线索。选择的优化须有具体代码证据和可验证的实际收益，成本与风险须和收益相称。优化保留预期改进、约定约束、目标语义和行为。优先消除不必要的复杂度，再改进确有必要的工作。按适用行为保持输入输出、顺序、重复项、键唯一性、副作用及次数、错误与时机、精度和兼容性。
 
 评估 Change 各部分的内聚与耦合。对跨部分重复实现或零散修改同一处代码的情况，核实是否需要共享机制。需要的依赖保持显式、最小，不强行拆开相互依赖的部分。
-
-### Section: 跨工具 skill 路径兼容
-
-Optimizer 的 Subagent 制品 SHALL 经现有 per-tool renderer 和路径 API 生成，在 macOS、Linux、Windows 上使用一致角色权限。报告引用与 CLI 关联采用项目相对 POSIX 逻辑路径，实际文件访问用平台 path API。
-
-- **Windows 路径**：反斜杠输入经规范化后与同一文件证据关联一致，不要求 Opt 手工生成哈希。
 
 ### Section: 依据影响追踪执行范围
 
@@ -57,7 +51,7 @@ Optimizer SHALL 先核查已有行为证据及其所属测试，缺少覆盖时�
 
 ### Section: Optimizer scope 从改动路径导航
 
-Optimizer SHALL 从 `xirang quality changed-files "<change>"` 给出的实施基线到 HEAD 的已提交路径与未提交路径的并集开始导航，读取实现文件内容并按需要追踪调用和依赖。若路径列表含 Change 的 `.quality.json`，跳过该文件并使用 Context `related` 中的 OPT 交付；路径查询失败时停止并报告。不能依据分支名推定范围，或以局部差异代替最终文件内容。
+Optimizer 从 `xirang quality changed-files "<change>"` 给出的实施基线到 HEAD 的已提交路径与未提交路径的并集开始导航，核实删除项（`D`）及其调用方，读取最终文件内容并按需追踪调用与依赖。若路径列表含 Change 的 `.quality.json`，跳过该文件并使用 Context `related` 中的 OPT 交付；路径查询失败时停止并报告。不能依据分支名推定范围，或以局部差异代替最终文件内容。
 
 ### Section: Key Examples
 
@@ -78,3 +72,7 @@ Agent 只提供原始根、Change 名和编号。Opt Context 的实施检出与�
 #### 先取得行为依据
 
 已有测试仅覆盖普通输入，待优化的分支还涉及重复项和错误时机。修改前核实原实现对这两种情况的实际结果，修改后对照验证并报告局部测试结果。只在改后观察或把未运行的测试写成成功均不满足要求。
+
+### Section: 跨平台角色权限与证据引用
+
+按 [原生 Subagent 交付规则](element:subagent-generation) 生成各工具的角色制品。Windows、macOS 与 Linux 上角色权限一致。报告引用和 CLI 关联使用项目相对 POSIX 路径，各平台按本地路径规则定位同一文件；Windows 的反斜杠输入经规范化后关联同一份证据，不要求 Optimizer 手工生成哈希。
