@@ -13,7 +13,7 @@
   - Contract: `completion-command` / Section "脚本与动态建议"
   - Contract: `completion-command` / Section "安装与卸载"
   - Contract: `completion-command` / Section "Key Examples"
-  - Verify: 按验收标准 1 核对脚本及配置的实际引用、各类动态建议与原生交互；确认没有旧别名、旧安装识别或迁移。核实跨平台路径、脚本备份、重复安装与确认卸载；以文本和 JSON 指引实际加载脚本，区分实际运行证据与平台覆盖缺口。
+  - Verify: 按验收标准 1 核对脚本及配置的实际引用、各类动态建议与原生交互；确认没有旧别名、旧安装识别或迁移。核实跨平台路径、大小写别名、POSIX 字面反斜杠、脚本备份、重复安装与确认卸载；以文本和 JSON 指引实际加载脚本，区分实际运行证据与平台覆盖缺口。
 - [x] G3: 让 Proposal 明确表达改进目标、破坏性影响与必要行动，保持 Tasks 引用有效
   - Proposal: 让 Proposal 说清改进目标与破坏性影响
   - Design: 以改进目标组织 Proposal

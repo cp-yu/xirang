@@ -193,6 +193,47 @@ describe('PowerShellInstaller', () => {
       expect(await fs.readdir(root)).toEqual([]);
     });
 
+    it('uses filesystem identity when the script and profile differ only in case', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'xirangcompletion.ps1');
+      const target = path.join(testHomeDir, 'XirangCompletion.ps1');
+      await fs.writeFile(profile, '# user profile');
+      const sameFile = await fs.access(target).then(() => true, () => false);
+      const first = await installer.install('# first');
+      expect(first.success).toBe(!sameFile);
+      if (!sameFile) {
+        expect(first.installedPath).toBe(target);
+        const update = await installer.install('# second');
+        expect(update.success).toBe(true);
+        expect(await fs.readFile(update.backupPath!, 'utf8')).toBe('# first');
+        expect(await fs.readFile(target, 'utf8')).toBe('# second');
+      }
+      expect((await installer.uninstall()).success).toBe(!sameFile);
+      expect(await fs.readFile(profile, 'utf8')).toBe('# user profile');
+      if (!sameFile) await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('does not create a missing profile through a case alias', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'xirangcompletion.ps1');
+      const target = path.join(testHomeDir, 'XirangCompletion.ps1');
+      await fs.writeFile(target, '# probe');
+      const aliased = await fs.access(profile).then(() => true, () => false);
+      await fs.unlink(target);
+      expect((await installer.install('# first')).success).toBe(!aliased);
+      await expect(fs.access(profile)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await fs.readdir(testHomeDir)).toEqual(aliased ? [] : [path.basename(target)]);
+    });
+
+    it('protects a profile even when its case variant is another link to it', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'xirangcompletion.ps1');
+      const target = path.join(testHomeDir, 'XirangCompletion.ps1');
+      await fs.writeFile(profile, '# user profile');
+      if (!await fs.access(target).then(() => true, () => false)) await fs.link(profile, target);
+      expect((await installer.install('# new')).success).toBe(false);
+      expect((await installer.uninstall()).success).toBe(false);
+      expect(await fs.readFile(profile, 'utf8')).toBe('# user profile');
+      expect(await fs.readFile(target, 'utf8')).toBe('# user profile');
+    });
+
     it('refuses to overwrite or unlink a profile that is itself named like the script', async () => {
       const profile = process.env.PROFILE = path.join(testHomeDir, 'XirangCompletion.ps1');
       await fs.writeFile(profile, '# user');

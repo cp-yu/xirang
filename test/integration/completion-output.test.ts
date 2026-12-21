@@ -59,6 +59,31 @@ describe('real completion installer output', () => {
     expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
   });
 
+  it('loads the literal POSIX path rather than its PowerShell separator alias', async context => {
+    if (process.platform === 'win32' || spawnSync('pwsh', ['--version']).status !== 0) return context.skip();
+    const dir = path.join(home, 'back\\slash');
+    const target = path.join(dir, 'XirangCompletion.ps1');
+    const alias = path.join(home, 'back', 'slash', 'XirangCompletion.ps1');
+    await fs.mkdir(path.dirname(alias), { recursive: true });
+    await fs.writeFile(alias, "throw 'wrong script'");
+    const env = { PROFILE: path.join(dir, 'profile.ps1'), HOME: home };
+    for (const json of [true, false]) {
+      const result = await runCLI(['completion', 'install', 'powershell', ...(json ? ['--json'] : [])], { env });
+      expect(result.exitCode, result.stderr).toBe(0);
+      const command = json ? JSON.parse(result.stdout).data.instructions.at(-1) : result.stdout.trimEnd().split('\n').at(-1);
+      const loaded = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+        `$ErrorActionPreference='Stop'; ${command}; (Get-Command Get-XirangChanges).Name`], {
+        cwd: home, env: { ...process.env, ...env }, encoding: 'utf8',
+      });
+      expect(loaded.status, loaded.stderr).toBe(0);
+      expect(loaded.stdout.trim()).toBe('Get-XirangChanges');
+    }
+    const removed = await runCLI(['completion', 'uninstall', 'powershell', '--yes'], { env });
+    expect(removed.exitCode).toBe(0);
+    await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await fs.readFile(alias, 'utf8')).toBe("throw 'wrong script'");
+  });
+
   it('provides a literal PowerShell import without reading or creating a profile or requiring a shell', async () => {
     const dir = path.join(home, "User's $literal folder");
     const profile = path.join(dir, 'profile.ps1');

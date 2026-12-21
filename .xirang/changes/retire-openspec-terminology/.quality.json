@@ -271,6 +271,63 @@
           "subject": "R1：复核候选配置检查、命名块中的实际导入与末尾换行保真"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 5,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            4
+          ],
+          "evidence": [
+            {
+              "path": "evidence-5f8dc99fd/m-test",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Full suite, plus m-lint, m-nvim and m-build. m-no-ps: installer and integration suites with no PowerShell on PATH."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-real",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "See manual-real.py and probe.ps1. CLI without shell available first, then real Linux PowerShell 7.6.5 executes the returned instruction for eight cases. User-controlled profile loading and TabExpansion2 compared to baseshell."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-tty",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Real interactive cancellation and acceptance, see manual-interactive.exp."
+            },
+            {
+              "path": "evidence-5f8dc99fd/m-record",
+              "commit": "5f8dc99fdf04ca55f773b1c2140c3c4360ef404b",
+              "description": "Read-only comparison, see m-record.py. Other areas have no changes since the prior assignment."
+            }
+          ],
+          "gaps": [
+            "用户明确无需原生 Windows、macOS 实测。使用 Linux PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G2、R1、R2：改为只管理 PowerShell 脚本，由用户按提示管理导入",
+          "basis": "用户在意见 4 后选择 B，撤销原生解析和自动维护配置的方案。复核修订的计划、语义与脚本安装、重装、确认卸载、文本和 JSON 手动指引、原件保护及相关回归。已有手动导入由用户移除；CLI 不判断、移除或迁移配置中的任何引用。复用其他领域仍适用的证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "定向复审 5f8dc99fdf04ca55f773b1c2140c3c4360ef404b。脚本与配置分责已经实现；R1、R2 的配置保全与卸载确认成立，但 G2 的手动指引和脚本路径仍有两个独立的 Linux 反例。\n\n当前依据是方案 B。开始复核时，活动 Decision Record `retire-openspec-terminology.md`:73–82 已明确撤销 A、采纳 B；`proposal.md:10`、`design.md:11–17` 和验收 1、`tasks.md:10–16,46–51` 与 Expected `completion-command` /「脚本与动态建议」「安装与卸载」「Key Examples」一致。意见 1（1f2597a08f2884dc55b8cdc8d9158af1a1c6538a）的 here-string 和残缺标记问题、意见 4（0afc328364d3d1fab44457a4af78c54238ede016）的跨命名块误删和卸载前未识别等价引用，是旧授权下的缺陷：不再编辑或分类配置，消除了修改用户内容的机制；确认卸载仍会删除被用户引用的脚本，这次是有意的职责变更，不是未完成解析器修正。原有未加防护的导入仍可能在重载时报找不到脚本，提示已明确由用户移除。原有空配置及字面 `$` 路径的问题在当前手动命令的真实加载中不再出现。\n\nR1/R2 及保留行为：从 Git 提交编译到 Exchange 临时目录，并逐字比较相关 CLI 构建输出（除映射注释），再从仓库入口独立执行。隔离 HOME/PROFILE 且 CLI 的 PATH 无 PowerShell 时，缺失、空白（零字节）、非法编码、跨命名块、here-string／弯引号、等价及动态导入、UTF-16 和用户手动配置八种用例均验证脚本安装、同内容不重写、异内容逐字节备份、配置及 OPSX 脚本不动；未触发配置哨兵。文本和 JSON 指令在含空格、引号、`$`、方括号、反引号及中文的路径上可用，用户手工加入的新指令在卸载后不再加载脚本。真实 TTY 下 JSON 无 `--yes` 非零且指明授权后如何重试；文本拒绝取消、接受删除脚本并给出手动移除指引，两者均保留原配置、备份。实现见 `src/cli/index.ts:205–220`、`src/core/completions/factory.ts:28–34,72–82`、`src/core/completions/installers/powershell-installer.ts:34–89`、`src/commands/completion.ts:143–179,209–250`。`git grep -nE 'profileConfigured|getAllProfilePaths|profileChanges|readProfileFile|writeProfileFile|powershell-profile|Get-OPSX|OPSXCompletion' HEAD -- src` 无匹配。`src/core/completions/templates/powershell-templates.ts:6–30` 和 `src/core/completions/generators/powershell-generator.ts:197–218` 保持三类动态来源，实测 `TabExpansion2` 的活动 Change、归档参数、Contract、组合及静态选项与既有证据一致。\n\n1. 可复现的加载失败：以含字面反斜杠的合法 Linux 目录 `back\\slash` 设置 `PROFILE`。安装成功，脚本确实位于 JSON 的 `installedPath`，但执行文本、JSON 给出的命令均退出 0 且未注册补全。真实 PowerShell 7.6.5 中，`.NET File.Exists` 为真，`Test-Path -LiteralPath` 为假；另建仅用于查询的对照文件后，`Get-Item -LiteralPath` 实际解析为不同的 `back/slash`。目录名改用普通空格，对照正常。原因是 `src/core/completions/installers/powershell-installer.ts:7–11,25–31,46–52` 只保护 PowerShell 字符串字面量和通配符，`-LiteralPath` 不阻止文件系统提供程序把反斜杠按路径分隔符处理，条件将失败静默吞掉。`design.md:17` 的「按字面量处理路径中的特殊字符」若仅指语法引号，这段实现做到了；但验收 1 和 Expected `completion-command` /「安装与卸载」明确要求按实际路径加载同一脚本，因此语法正确不足以通过。该反例属于当前交付的手动指引机制，不是恢复意见 4 所审的原生解析或配置改写。\n\n2. 新的过度拒绝：在本次 Linux 大小写敏感文件系统中，显式 `PROFILE` 为 `xirangcompletion.ps1`，同目录 `XirangCompletion.ps1` 为不同 inode 的目标脚本。应保留配置并正常重装或确认卸载脚本，实际两命令均以路径冲突退出 1，两个文件仍完整。`src/core/completions/installers/powershell-installer.ts:25–31,46–49,76–79` 在各平台一律把路径小写后比较，将不同路径误判为同一文件。保护真正同路径的配置有必要；不能因此把 Linux 的不同目标判作同一目标。影响仅限显式选择这种配置路径的用户，违反 `design.md:15–17` 和 Expected `completion-command` /「安装与卸载」的按平台路径管理目标脚本；不是跨块误删的延续。\n\n证据界限：本次 `review.PMFhcekE/{probe.py,results.txt,tty.exp,tty.txt,path-probe.py,path-results.txt}` 保留复现和对照。现有 `test/core/completions/installers/powershell-installer.test.ts:140–202` 验证普通配置保真与真实同名冲突，`test/integration/completion-output.test.ts:62–76,104–131` 核对指令文本、目标与各 shell 的输出；两反例可随现有用例一同通过，`git grep -nEi 'backslash|back\\\\slash|case.distinct|toLowerCase' HEAD -- test/core/completions/installers/powershell-installer.test.ts test/integration/completion-output.test.ts` 无匹配。登记的 m-test 有 2,715 项通过、2 项跳过，m-no-ps 47 项通过，构建、lint、Neovim 证据成功；本次未重跑全套。`xirang check retire-openspec-terminology --json` 四项通过；与意见 4 的提交相比，模型、生成器及动态 provider、记录实现、非本 Change 活动记录及归档均无差异，仅绑定记录记录了新裁定。G1/G3/R3 的既有证据未因本次变更失效，未重做。按用户要求未在原生 Windows/macOS 实测，也未实测 Windows PowerShell 5.1、物理按键或运行 CI，未执行切换脚本。",
+          "recommendation": "保留方案 B 及已验证的配置保全、确认和脚本生命周期，不恢复对配置的识别或维护。暂不验收 G2：先修复真实 PowerShell 路径定位，使文本和 JSON 命令都加载安装的同一脚本；如需排除 PowerShell 无法直接表示的路径，应明确限制并取得授权，不能继续静默交付无效指引。另修正同路径保护，让大小写敏感文件系统上明确不同的配置与目标可正常分开操作，同时保留真正相同目标的保护。定向补测两处及其正例即可，不必重做无关领域。",
+          "subject": "G2、R1、R2：改为只管理 PowerShell 脚本，由用户按提示管理导入"
+        }
+      }
     }
   ],
   "opt": null
