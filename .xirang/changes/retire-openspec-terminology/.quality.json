@@ -328,7 +328,61 @@
           "subject": "G2、R1、R2：改为只管理 PowerShell 脚本，由用户按提示管理导入"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 6,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+        "role": "review",
+        "assignment": {
+          "references": [
+            5
+          ],
+          "evidence": [
+            {
+              "path": "evidence-522aa74c6/p-paths",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Linux PowerShell 7.6.5. See path-check.py and probe.ps1. Text/JSON, same-named alias, TabExpansion2 and guards after uninstall. Case-distinct and conflicting profiles. Run the CLI probes after pnpm test finishes rebuilding dist."
+            },
+            {
+              "path": "evidence-522aa74c6/p-test",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Full suite, plus p-lint, p-nvim and p-build. p-no-ps isolates the lack of PowerShell; one native load test skipped only in that separate control."
+            },
+            {
+              "path": "evidence-522aa74c6/p-real",
+              "commit": "522aa74c6ce650e904d5006c96d52d84c14931bf",
+              "description": "Rechecked manual instructions and no profile editing with prior fixtures. See manual-real.py, p-tty, p-record."
+            }
+          ],
+          "gaps": [
+            "用户明确无需原生 Windows、macOS 实测。使用 Linux PowerShell 7.6.5、路径模拟和 TabExpansion2，未实测 Windows PowerShell 5.1、物理按键或运行 CI。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G2：POSIX 字面反斜杠路径及同目录大小写不同的配置名",
+          "basis": "复核意见 5 两项路径问题、实际导入与目标路径的一致性及修改引起的直接回归。用户选择的方案 B 不变。R1、R2 等未受影响结论复用此前的独立证据。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 522aa74c6ce650e904d5006c96d52d84c14931bf。意见 5（5f8dc99fdf04ca55f773b1c2140c3c4360ef404b）的两个路径问题均已修正；在定向验证范围内未发现直接回归。方案 B 及其职责边界未变。判断依据是 `proposal.md:10`、`design.md:11–17` 和验收 1、`tasks.md:10–16`，以及 Expected `completion-command` /「安装与卸载」「脚本与动态建议」「Key Examples」。\n\n1. POSIX 字面反斜杠：`src/core/completions/installers/powershell-installer.ts:7–16,76–96` 的特殊路径分支让存在检查和脚本读取都直接使用同一字面路径，不再交给会把反斜杠当分隔符的 PowerShell 文件系统提供程序；普通路径继续使用原有导入方式。独立复测意见 5 的 `back\\slash`，并保留分隔符别名 `back/slash` 下一个同名对照脚本：文本、JSON 给出的指令均加载实际安装目标，未加载别名；将指令按用户动作加入独立临时配置，真实 PowerShell 7.6.5 的 `TabExpansion2` 六项结果与既有证据一致。普通空格路径、同时带反斜杠和引号／`$`／方括号／反引号／中文的路径也成立。确认卸载只删除实际目标；重新加载同一指令不会退到别名，也不会报缺失脚本。\n\n2. 大小写不同的配置名：`src/core/completions/installers/powershell-installer.ts:18–38,52–61,106–119` 不再把大小写相同的比较结果直接当成文件冲突。对于相近拼写，先用设备号和 inode 判断是否为同一文件；两个路径都不存在时，仅临时探测目标目录的大小写行为，不打开配置内容。独立从两个文件都存在、只存在小写配置、两者均缺失三种初始状态验证：Linux 同目录 `xirangcompletion.ps1` 与 `XirangCompletion.ps1` 可正确区分、安装、重装及卸载；配置有则逐字节保留，无则不创建，临时探测目录无残留。同一路径（文件存在或缺失）、大小写不同但确实指向同一文件的硬链接和符号链接均被拒绝，原件保留。这既解决了原有过度拒绝，也保留了真正冲突的保护。\n\n回归与证据：从提交编译到 Exchange 临时目录并与实际 CLI 相关产物比对（除映射注释），从仓库入口独立执行 `review.eujP0XQK/verify_paths.py`，结果见同目录 `path-results.txt`。CLI 运行时的 PATH 无 PowerShell；同内容不重写、异内容先备份、JSON 缺确认无写入、确认卸载的手动指引、配置及 OPSX 脚本保护均通过。现有 `test/integration/completion-output.test.ts:62–85` 真实加载文本与 JSON 指令并设置同名别名对照；`test/core/completions/installers/powershell-installer.test.ts:196–242` 可区分过度拒绝与同文件保护。登记的 p-test 有 2,719 项通过、2 项跳过；p-no-ps 有 50 项通过、1 项真实 PowerShell 载入用例按设计跳过。本次未重跑全套；`xirang check retire-openspec-terminology --json` 四项通过。与意见 5 的提交相比，命令入口、生成器及动态 provider、语义、记录和归档无差异，R1/R2 其余独立证据继续适用。真实大小写不敏感卷、原生 Windows/macOS、Windows PowerShell 5.1 及物理按键未验证；未运行 CI 或切换脚本。",
+          "recommendation": "接受本次 G2 的两项路径修正，保持方案 B。保留现有定向回归测试；不需要为此重做未受影响领域，也不把 Linux 结果当成原生平台验证。",
+          "subject": "G2：POSIX 字面反斜杠路径及同目录大小写不同的配置名"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "本次已删除跨工具清理、旧记录发现和 PowerShell 配置管理，保留的路径区分及保真检查均有实际反例。复审未发现有明确收益的进一步简化，不再为此改动已验证的文件操作边界。"
+  }
 }
