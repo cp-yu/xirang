@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "ee23f151b853914a577c202015ce6c5e89861a51",
+    "branchName": "terminology-prose-alignment",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "terminology-prose-alignment",
+  "reviews": [],
+  "opt": null
+}
