@@ -1,6 +1,6 @@
 ---
-change: terminology-prose-alignment
 entity: decision-record
+change: terminology-prose-alignment
 semanticModelFingerprint: d55540541447a6742cbefb95d562eb2b20544b41c9f3918439563a905766c1a3
 ---
 schemaVersion: 4
@@ -721,7 +721,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      仅针对本次 Change，用户要求：“然后注意后面的apply的时候， 需要有一个checklist文件，按照record中的内容一比一完成修改（这个可以使用subagent/bigmodel/glm-5.3-flash完成，因为不需要思考)”。Propose 须将此安排带入实施与验收要求。Apply 使用单独的 checklist 文件，按完整最新 Decision Record 逐项对应落实，不能仅按大类或实施目标汇总而漏掉已确认修改。用户允许后续在 Apply 使用 Subagent，模型 bigmodel/glm-5.3-flash，完成这项按记录逐项落实的工作，并非必须委派。此阶段不启动委派或预先实施。该安排不是新增产品级通用流程。
+      仅针对本次 Change，用户要求：“然后注意后面的apply的时候， 需要有一个checklist文件，按照record中的内容一比一完成修改（这个可以使用subagent/bigmodel/glm-5.3-flash完成，因为不需要思考)”。Propose 须将此安排带入实施与验收要求。Apply 使用单独的 checklist 文件，按完整最新 Decision Record 逐项对应落实，不能仅按大类或实施目标汇总而漏掉已确认修改。用户在 Apply 明确修订分工：只有位置和改文均确定的纯文本替换可交给 bigmodel/glm-5.3-flash 或 kfc-claude/claude-haiku-5-5，本轮改用后者。其他实施任务使用 llmgw/gpt-6.2-sol。核查此前模型分配不符的任务和实际改动，避免沿用有问题的实现。主 Agent 负责一致性和最终验收。这是本次实施安排，不是产品级通用流程。
   - identity: cli-problem-over-implementation-names
     nature: normative
     decision: accepted
@@ -750,7 +750,7 @@ entries:
       1. Reviewer 去掉固定六步验证协议后，能否仍发现同样的缺陷并提供充分证据。
       2. Propose 将具体审查清单精简为目标导向的审查指导后，能否仍发现跨层级的语义遗漏、矛盾和约束变化。
 
-      关注减少过程约束时能否保持原有工作质量。其他改动不另做 Agent 行为实验或前后对照。保留本次实施 Checklist 逐项核对、生成结果审查、适用自动化测试及独立 Review。行为对照的指定模型与用户允许用于机械性逐项实施的 bigmodel/glm-5.3-flash 用途不同，不能相互代替。按项目 Harness Optimization 方法评估。本决定不授权 Explore 提前实施或运行对照。
+      关注减少过程约束时能否保持原有工作质量。其他改动不另做 Agent 行为实验或前后对照。保留本次实施 Checklist 逐项核对、生成结果审查、适用自动化测试及独立 Review。纯文本替换所用模型不得替代行为对照的指定模型。按项目 Harness Optimization 方法评估。本决定不授权 Explore 提前实施或运行对照。
   - identity: affected-model-path-behavior
     nature: normative
     decision: accepted
