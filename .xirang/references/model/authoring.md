@@ -13,7 +13,7 @@ Identify the collaborations, dependencies, and constraints between Elements that
 
 ## Hierarchy formation
 
-For hierarchy formation, every sibling set SHALL use one decomposition dimension.
+For hierarchy formation, use one decomposition dimension per sibling set.
 
 Refine an Element where a distinct part of it warrants independent understanding or evolution. Make each child's boundary and its contribution to the parent clear in relation to its siblings.
 
@@ -33,7 +33,7 @@ Review each affected Element's Declaration and Contract together, in the context
 
 ## Element Definition
 
-A Definition SHALL express the essential characteristics of the concept an Element represents, why it stands as a concept in its own right, and where its boundaries lie at its level of abstraction. Distinguish it from its parent, children, and siblings where needed.
+Express the essential characteristics of the concept an Element represents, why it stands as a concept in its own right, and where its boundaries lie at its level of abstraction. Distinguish it from its parent, children, and siblings where needed.
 
 Include a detail only when it is essential to understanding the concept itself or distinguishing it from other concepts.
 
@@ -43,7 +43,7 @@ The Definition establishes what the concept means. The Element Contract specifie
 
 ## Element Contract
 
-An Element Contract SHALL express completely the responsibilities, guarantees, constraints, and behavior the host Element carries at its own abstraction level.
+In the Element Contract, fully express the Element's responsibilities, requirements, constraints, and behavior at its own level of abstraction.
 
 Judge completeness at that level: can a reader who understands the concepts used in the Contract determine when its commitments apply, what they require, and whether they are fulfilled, without reading its children's Contracts?
 
@@ -57,7 +57,7 @@ Everything a Contract states is binding. State explicitly which behaviors and ou
 
 Distinguish enduring project requirements from decisions made for this Change. Ask: once the Change is complete, could a future maintainer choose a different approach without violating the user's intent for the project?
 
-Express the guarantees that must hold regardless of the approach. Include a particular approach in the Contract only when that choice itself is an enduring requirement.
+Specify what must hold regardless of the approach. Include a particular approach in the Contract only when that choice itself is an enduring requirement.
 
 Record the solution, implementation decisions, constraints specific to this Change, and their rationale in `design.md`.
 
@@ -65,7 +65,7 @@ When choosing between a child Element and a Section, ask what a separate Definit
 
 If it would introduce a distinct concept with its own meaning and boundaries, model it as a child Element. If it would describe what must hold for the current Element, express it in the current Element's Contract.
 
-Organize the Contract into Sections by independently evolvable mechanisms or bodies of rules. Keep each mechanism's conditions, behavior, and guarantees together.
+Organize the Contract into Sections by independently evolvable mechanisms or bodies of rules. Keep each mechanism's conditions, behavior, and commitments together.
 
 Where the title is not prescribed, name the Section for the mechanism or body of rules it defines. Choose a title that remains accurate as the details evolve.
 

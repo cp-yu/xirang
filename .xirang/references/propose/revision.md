@@ -12,17 +12,23 @@ Before writing each affected artifact, read the corresponding file: Definition f
 
 Assess the revision by its semantic complexity, uncertainty and impact on existing commitments, not by the number of Elements, Sections or files involved. For a complex revision, follow the full applicable Propose workflow.
 
-For a straightforward revision, update the Change directly. Limit the Propose Review to the edits and any other content they could make inaccurate or incomplete. Check affected commitments, acceptance criteria, design decisions, goals and verification directions. Expand the review when new findings reveal wider consequences or unresolved dependencies.
+For a straightforward revision, update the Change directly. Limit the Propose Review to the edits and any other content they could make inaccurate or incomplete.
 
-Use the current Change, applicable confirmation sources and artifact guidance. Apply the handoff gate in `.xirang/references/records/use.md` to the complete current Records before the final check. Check the affected commitments against those sources, including conditions, exceptions, numbers, timing, positive and negative cases and unchanged clauses outside the edited text. Resolve omissions, conflicts and target-affecting pending decisions.
+Base the review on all applicable sources of confirmed intent. Apply the shared Record handoff gate before the final check.
 
-- Validation. Assess whether the Change Plan and the Expected Semantic Model faithfully and completely express the user's confirmed intent within their respective scopes. Look for omissions, contradictions, and unintended constraints.
+- Check whether the Change Plan accurately and completely describes the agreed improvements and how to deliver them.
+- Check whether the Expected Semantic Model accurately expresses the confirmed intent at every relevant level of abstraction, including in unchanged content.
 - Can the solution in `design.md` achieve each improvement? Would the acceptance criteria reveal failures in the individual or combined results? Check that required evidence is accounted for.
 - Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. Check skipped work separately against the recorded decisions.
-- Check every occurrence of revised decisions; preserve accurate historical descriptions in the Plan. Correct source-determined errors; for substantive decisions present the findings and request one user ruling at a time.
 
 For a straightforward revision, run `xirang check "<name>"` on the final artifacts after rulings.
 
-- Errors from deterministic checks or the Propose Review block ready-for-apply. Fix at most one round and recheck once. Report remaining errors and keep handoff blocked. Formatting repairs may only restate existing commitments, never invent restrictions or behavior. Recheck affected semantic conclusions after repairs. A `warning` does not by itself block handoff. Assess each warning against the current target semantics, project evidence and user decisions. Resolve any issue that prevents the Change from meeting its commitments before handoff. Explain new or changed effects on the user's decision. For coverage warnings, follow the tasks guidance to determine whether required work is missing. For any unreferenced Section requiring no implementation, name it and explain why in review.
+- Errors from deterministic checks or the Propose Review block ready-for-apply. Correct errors and recheck the affected results. Report remaining errors and keep handoff blocked. Formatting repairs may only restate existing commitments, never invent restrictions or behavior. Recheck affected semantic conclusions after repairs. A `warning` does not by itself block handoff. Assess each warning against the current target semantics, project evidence and user decisions. Resolve any issue that prevents the Change from meeting its commitments before handoff. Explain new or changed effects on the user's decision. For coverage warnings, follow the tasks guidance to determine whether required work is missing. For any unreferenced Section requiring no implementation, name it and explain why in review.
 
-During review, explain applicability exceptions that affect the user’s judgment. Give reasons when confirmed content does not apply or a pending question has no effect on the target. Distinguish CLI results from semantic judgments and missing evidence. Report material changes and their effects, inferred details with their basis and locations, risks and evidence gaps. Resume authorized implementation once the whole Change is ready.
+Present the revision to the user:
+
+Identify any details you inferred, their basis and where they appear. Explain any risks, warnings, evidence gaps and applicability decisions that affect the user's judgment.
+
+For previously discussed content, explain only material changes and their effects.
+
+Resume authorized implementation once the whole Change is ready.

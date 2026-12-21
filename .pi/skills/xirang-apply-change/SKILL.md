@@ -23,35 +23,35 @@ Write every commit message in Apply by the guide from `xirang config project --r
 
 ## Design questions throughout Apply
 
-Settle design questions that arise during Apply under common's Decisions. Prioritize resolving them. While a decision is pending, pause implementation and further verification that depend on it, and continue unaffected work. If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. For design rulings obtained directly, switch to the `xirang-propose` skill to record them. Leave revision depth and design edits to Propose.
+Prioritize design questions and resolve them under common's Decisions. While a decision is pending, pause implementation and further verification that depend on it, and continue unaffected work.
 
-When the Change needs revision, switch to Propose. Resume Apply once the Change is ready for implementation. Reassess affected goals, implementation and verification evidence against the revised Change. Recheck affected independent opinions.
+- If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`.
+- If you obtain a design ruling directly or the Change needs revision, switch to the `xirang-propose` skill.
+
+Reassess affected goals, implementation, verification evidence and independent opinions against the revised Change.
 
 ## Flow Outline
 
 1. Preparation — follow Preparation below, including Resume.
 2. Baseline — run `xirang quality baseline "<name>"`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice.
 3. Implementation — read .xirang/references/apply/implementation.md; when working from tasks.md, read .xirang/references/artifacts/tasks.md.
-4. Review — request the full Review when all improvements have been implemented. Every implementation goal and Required Correction must be complete, skipped by the user or pending only for evidence you cannot obtain yet; record those gaps in the Review Context. Every Change receives at least one full Review unless the user explicitly asks to skip it. Read .xirang/references/quality/review.md to delegate Reviews and .xirang/references/quality/review-findings.md to handle their opinions.
+4. Review — Unless the user explicitly asks to skip it, request a full Review once all improvements are implemented and every implementation goal and Required Correction is complete or explicitly skipped by the user.
+
+   If required evidence is temporarily unavailable, proceeding with a full Review despite that gap and any resulting pending work requires the user's explicit approval.
+
+   Follow `.xirang/references/quality/review.md` to delegate Reviews and `.xirang/references/quality/review-findings.md` to handle findings.
+
 5. Optimization — read .xirang/references/quality/optimization.md.
 6. Completion — read .xirang/references/apply/output.md.
 
 ## Preparation
 
-1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list` and ask. Always announce "Using change: <name>".
-2. Run `xirang status "<name>"`. Check `formation.status` and `blockers`, then `implementation` for pending Goal and Required Correction IDs. On a task dashboard, use “Tasks Done” for the completed task category.
-3. Load the shared Xirang Semantic Model context before reading change artifacts.
-Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
-4. Stop when `formation.status` is `blocked` or required artifacts are missing, and return the specific gaps in formation artifacts or the task list to Propose. Read the Plan files among the Change artifact paths returned by status.
-5. After reading the Plan, follow `.xirang/references/model/expected.md` to read the target semantics. Use the change index and the Element references in `design.md` to identify the commitments the solution changes or relies on.
-6. Check that the Change Plan and the Expected Semantic Model are consistent with each other and with the confirmed design. Start or resume implementation only when the whole Change is free of unresolved conflicts or decisions that could alter its goals, scope, or agreed approach.
+1. Identify the Change from the user's request or explicit context. If unclear, run `xirang list` and ask the user to select one. Tell the user which Change you will implement.
+2. Run `xirang status "<name>"`. If `formation.status` is `blocked` or required artifacts are missing, stop and return the specific gaps to Propose. Otherwise, check `implementation` for pending Goal and Required Correction IDs. Use `blockers` and the returned artifact paths to identify formation gaps.
+3. Read `.xirang/references/model/context.md`, then read the complete Change Plan using the paths returned by `xirang status`.
+4. After reading the Plan, follow `.xirang/references/model/expected.md` to read the target semantics. Use the change index and the Element references in `design.md` to identify the commitments the solution changes or relies on.
+5. Check that the Change Plan and the Expected Semantic Model are consistent with each other and with the confirmed design. Start or resume implementation only when the whole Change is free of unresolved conflicts or decisions that could alter its goals, scope, or agreed approach.
 
 ### Resume
 
-When resuming, run the baseline check in the active checkout, establish where the work stands from tasks.md, Git, the Quality status and this Change's Exchange, and continue at the first Flow Outline step that remains. To resume an interrupted Opt assignment that has not delivered, ask the original Optimizer or a replacement to resume it under the same assignmentId. Confirm the previous writer has stopped and the work can safely continue before handing it over. Protect work of uncertain origin and report the gap.
-
-Use `xirang quality status "<name>"` to locate `assignments` and their `outstanding` IDs. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
-
-## Review and Opt Subagents
-
-`xirang-reviewer` and `xirang-optimizer` each carry their own protocol and obtain the Change, target semantics, evidence and rules they need.
+Check the baseline in the active checkout. Use `tasks.md`, Git, `xirang quality status "<name>"` and the Change's Exchange to determine where the work stands and resume from the first unfinished step.

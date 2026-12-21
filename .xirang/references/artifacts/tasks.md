@@ -37,7 +37,7 @@ Preserve existing corrections, refinements and skip decisions when revising `tas
 
 Start with `## Goals` and one or more `- [ ] G<n>: <goal>` entries, or use `## Goals: none` when there are no implementation goals.
 
-Each goal MUST include one or more nested references to what it delivers. Use any combination of:
+Include one or more nested references to what each goal delivers. Use any combination of:
 
 - `Proposal: <improvement goal>`
 - `Design: <solution, decision, or constraint>`
@@ -45,11 +45,14 @@ Each goal MUST include one or more nested references to what it delivers. Use an
 
 Make each reference specific enough to locate the relevant content.
 
-Include exactly one `Verify:` line stating what to check to establish the goal's completion. Refer to applicable requirements and criteria for intended use rather than repeating them. Limit the judgment to the goal's scope. Include relevant combined results, migration outcomes and behavior that must be preserved.
+Include exactly one `Verify:` line stating what to check to establish the goal's completion. Within the goal's scope, address conformance to requirements, fitness for intended use, or both. Refer to applicable acceptance criteria and evidence requirements rather than repeating them. Include relevant combined results, migration outcomes and behavior that must be preserved.
 
 If no reference fits, check whether the work is necessary. Address any omission in the relevant artifact before adding or changing a goal.
 
-Every ADDED, MODIFIED or REMOVED Delta Section that needs implementation MUST be referenced by a non-skipped goal. When removing an Element requires implementation work, a non-skipped goal MUST reference at least one of its Sections in the current Semantic Model if it has a Contract. Only `Contract:` references on non-skipped goals count toward this coverage.
+Use `Contract:` references in non-skipped goals to cover:
+
+- Every ADDED, MODIFIED or REMOVED Delta Section that requires implementation.
+- At least one Section of each removed Element in the current Semantic Model, if the Element has a Contract and its removal requires implementation.
 
 When the Change removes behavior, state in `Verify:` how to confirm that the behavior no longer occurs.
 

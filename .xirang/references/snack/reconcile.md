@@ -25,9 +25,9 @@ When the work is complete and no implementation goals have been recorded, write 
 
 ## Self-check
 
-Run `xirang check "<name>"` to validate the complete Change. Assess warnings against implementation evidence and user decisions. Refer any missing implementation goals to Propose. For issues requiring correction within Snack's scope, repair the source artifacts once using their guidance, then rerun the command. Refer issues outside Snack's scope to their owner. Errors or unresolved decisions affecting the target block completion.
+Run `xirang check "<name>"` to validate the complete Change. Assess warnings against implementation evidence and user decisions. Refer any missing implementation goals to Propose. For issues requiring correction within Snack's scope, repair the source artifacts using their guidance, then rerun the command. Refer issues outside Snack's scope to their owner. Errors or unresolved decisions affecting the target block completion.
 
-When the check passes, run `xirang expected "<name>"`. Review the Change Plan, changed objects and counts against the user's intent and the implementation evidence. Check the actual improvements even when the Semantic Delta is empty. Do NOT generate a presentation artifact or run a separate Diff command.
+When the check passes, run `xirang expected "<name>"`. Review the Change Plan, changed objects and counts against the user's intent and the implementation evidence. Check the actual improvements even when the Semantic Delta is empty.
 
 Follow the output of `xirang hooks --read snack.after`.
 

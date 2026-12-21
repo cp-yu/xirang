@@ -1,6 +1,6 @@
 ---
 name: "xirang-propose"
-description: "Create or update a complete Change with the user: organize the actual draft, resolve local gaps, and review it according to complexity before implementation."
+description: "Create or revise a complete Change from a sufficiently established design. Resolve gaps and review the result before implementation."
 license: "MIT"
 compatibility: "Requires xirang CLI."
 metadata:
@@ -9,11 +9,13 @@ metadata:
   generatedBy: "0.3.1"
 ---
 
-Propose a new change or update an existing change by organizing the actual draft with the user. Reuse the confirmed design, discuss ideas and gaps discovered while writing, and complete the Semantic Delta and Change Plan for implementation. Explore maintains the intermediate design and feasibility evidence; Propose writes and reviews the complete Change without inventing material decisions.
+Form or revise a complete Change from confirmed design, whether it comes from the conversation, a design document or Explore. Turn that design into the Semantic Delta and Change Plan without inventing material decisions.
 
 ## Readiness boundary
 
-Before creating or updating Change artifacts, apply Documentation and gap handling to identify decisions requiring user judgment. Complete the necessary read-only discovery and permitted record maintenance, then stop for any unresolved material decision requiring user judgment that affects this target.
+Begin drafting or revising Change artifacts only when the design is ready. Until then, investigate the problem, discuss unresolved questions and maintain Decision Records as needed.
+
+If a new decision arises during drafting, pause only the work that depends on it and continue unaffected work.
 
 Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
@@ -31,13 +33,19 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
 
 | Aspect | Value |
 |--------|-------|
-| **Stage** | `PROPOSE` - Artifact generation (no implementation) |
+| **Stage** | Propose (no implementation) |
 | **Allowed** | Generate proposal, design, tasks, and three-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
 | **Forbidden** | Implement code, modify the Semantic Model, or write project files outside the selected Change except CLI-managed Decision Record maintenance and binding |
 
 ## Confirmed design inputs
 
-Load `.xirang/references/records/use.md` at entry. It owns record discovery, confirmation authority, reload/selective reads and user-facing presentation. When selecting or binding an applicable Change-context record, load `.xirang/references/records/compile.md`. Before writing or revising a record, load `.xirang/references/records/write.md`. Follow **User-facing record presentation** in `.xirang/references/records/use.md` at record loads and after updates. A record is formation evidence, not a complete Delta.
+Follow the Decision Record guidance:
+
+- At entry: `.xirang/references/records/use.md`
+- When selecting or binding a record: `.xirang/references/records/compile.md`
+- Before writing or revising a record: `.xirang/references/records/write.md`
+
+A record is formation evidence, not a complete Delta.
 
 ## Documentation and gap handling
 
@@ -49,20 +57,22 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
   Before presenting a draft and after a local revision, check the affected behavior against the confirmed design and applicable project requirements. Compare the conditions, actions, timing and outcomes of each relevant branch, including defaults, error handling and restrictions.
 
-  Correct errors in wording or reasoning directly. Apply each user decision within its confirmed scope. Use Decision gap for substantive choices.
-- **Decision gap**: when the options and consequences are clear, ask the user to decide directly. For exploration, use **Stage handoff**.
+  Correct errors in wording or reasoning directly. Apply each user decision within its confirmed scope.
 - **Propagation and disclosure**: after confirmation, record the decision through the shared protocol. Once the target Change is selected, load the compilation reference if not available and bind the newly applicable Record to the selected Change before continuing, including the first Record created during drafting or review.
 
   For each confirmed decision or permitted elaboration:
 
-  - Revise the Change Plan if it changes the intended improvements, solution, implementation work, or acceptance criteria.
+  - Revise the Change Plan if it changes the intended improvements, agreed solution, implementation work, or acceptance criteria. Leave implementation methods not specified by the Change to Apply.
   - Revise the Semantic Delta if the Expected Semantic Model would otherwise fail to express the project's enduring requirements accurately.
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 
 ## Stage handoff
 
-While a material decision is unresolved, do not write dependent content. If the question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. Resume Propose once the question is resolved.
+- If the options and consequences are clear, ask the user to decide directly.
+- If the question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`.
+
+Resume Propose once the question is resolved.
 
 ## Target semantics
 
@@ -72,26 +82,25 @@ When the available context is insufficient to determine what the Expected Semant
 
 When revising an existing Change, follow `.xirang/references/propose/revision.md`.
 
-1. Resolve a provisional kebab-case change ID. Ask one focused question when the requested change itself is unclear. Report status only at readiness, blocker, and final-summary points; do not emit per-artifact progress updates. Discuss decision gaps under **Documentation and gap handling**.
-2. Gather read-only evidence before any write.
-   - Run `xirang list` and inspect relevant existing change artifacts when present.
-   - Run `xirang record list`. Select records under the compilation reference and apply the shared **Inputs and authority** protocol to each complete latest record, Summary, and current context. Unresolved conflicts and pending decisions affecting the target block Formation. With no record, check for an explicit user exemption or a statement that this design has no normative content; obtain an undeclared record decision here before compiling. Do not infer exemption or create an empty record.
+1. Resolve a provisional kebab-case Change ID.
+2. Gather the relevant project evidence and design inputs.
+   - Run `xirang list` and inspect relevant existing Change artifacts.
+   - Run `xirang record list`. Check the complete, current contents of each applicable record against the current context. Resolve conflicts and pending decisions affecting the target before proceeding.
    - Establish the baseline through the shared context and the model query result.
    - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use the fully expanded `arch outline` form only when those are insufficient or model diagnostics require it.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.
-   - Reuse a confirmed, still-current `Design Summary` when the conversation contains one, and state that it is being reused.
-   - Otherwise establish the problem, intended outcome, constraints, impact scope, approach and acceptance criteria through project evidence and focused questions, without treating a supplied approach as complete intent. Resolve material gaps, including Semantic Delta decisions across Definition, Contract and structural scope. Multi-subsystem scope is evidence, not an automatic Explore requirement; report a gap only when it cannot form one coherent change scope.
-   - If readiness is incomplete, list the concrete missing items and use **Stage handoff**. Apply the Readiness boundary before any Change artifact write; CLI-managed record maintenance follows the shared confirmation rules.
-   - If the user explicitly overrides the readiness recommendation, continue within that authorization, but the override does not authorize guessing source decisions. Ask one focused question at a time for every unresolved material behavior or architecture decision before authoring dependent content.
-   - For an existing change, assess readiness from existing artifacts, current input, the confirmed Design Summary, the current Semantic Model, and implementation evidence together.
-   - Keep readiness, missing-item, and override state in the conversation only; do not copy it into change artifacts.
-4. Resolve change identity after readiness passes or is explicitly overridden.
-   - If the user explicitly requests a new change and the ID is unused, run `xirang new change "<name>"`.
-   - If the user explicitly requests a new change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
-   - If the user explicitly requests an existing change, update that change in place without asking for another ID.
-   - If intent is ambiguous and the ID exists, ask whether to update the existing change or create an independent new change; in non-interactive mode, fail and request an explicit choice.
-   - Run `xirang status "<name>"` for `workflow`, `formation.applyRequires`, artifact order, dependencies and `blockers`.
+   - Assess whether the available design inputs sufficiently establish the problem, intended outcome, constraints, scope, approach and acceptance criteria for a coherent Change.
+   - For an existing Change, consider its artifacts alongside the user's current input, the current Semantic Model and relevant implementation evidence.
+   - Identify unresolved decisions affecting the Semantic Delta, including Element Definitions, Contracts and model structure.
+   - If the design is not ready, explain what is missing and follow Stage handoff.
+   - Keep the readiness assessment in the conversation only.
+4. Resolve the Change identity once the design is ready.
+   - If the user explicitly requests a new Change and the ID is unused, run `xirang new change "<name>"`.
+   - If the user explicitly requests a new Change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
+   - If the user explicitly requests an existing Change, update that Change in place without asking for another ID.
+   - If intent is ambiguous and the ID exists, ask whether to update the existing Change or create an independent new Change; in non-interactive mode, fail and request an explicit choice.
+   - Run `xirang status "<name>"` for `workflow`, `formation.applyRequires`, artifact order, output paths, dependencies and `blockers`.
    - Bind the selected records under the compilation reference.
 
 For a new Change or a complex revision, read `.xirang/references/propose/drafting.md` once preparation passes and `.xirang/references/propose/closing.md` when all artifacts are complete.
