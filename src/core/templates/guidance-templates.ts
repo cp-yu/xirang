@@ -36,6 +36,7 @@ const sharedFragments = {
   'change-impact-analysis': fragment('change-impact-analysis'),
   'propose-plan-check': fragment('propose-plan-check'),
   'propose-validation-outcome': fragment('propose-validation-outcome'),
+  'propose-disclosure': fragment('propose-disclosure'),
   'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
 };
 const fragmentNames = Object.keys(sharedFragments);

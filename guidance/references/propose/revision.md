@@ -9,9 +9,7 @@ Use this path for both direct requests and returns from Apply. Confirm the inten
 
 Assess the revision by its semantic complexity, uncertainty and impact on existing commitments, not by the number of Elements, Sections or files involved. For a complex revision, follow the full applicable Propose workflow.
 
-For a straightforward revision, update the Change directly. Limit the Propose Review to the edits and any other content they could make inaccurate or incomplete. Check affected commitments, acceptance criteria, design decisions, goals and verification directions. Expand the review when new findings reveal wider consequences or unresolved dependencies.
-
-Use the current Change, applicable confirmation sources and artifact guidance. Apply the handoff gate in `.xirang/references/records/use.md` to the complete current Records before the final check. Check the affected commitments against those sources, including conditions, exceptions, numbers, timing, positive and negative cases and unchanged clauses outside the edited text. Resolve omissions, conflicts and target-affecting pending decisions.
+For a straightforward revision, update the Change directly. Limit the Propose Review to the edits and any other content they could make inaccurate or incomplete.
 
 {{propose-plan-check}}
 
@@ -19,4 +17,8 @@ For a straightforward revision, run `xirang check "<name>"` on the final artifac
 
 {{propose-validation-outcome}}
 
-During review, explain applicability exceptions that affect the user’s judgment. Give reasons when confirmed content does not apply or a pending question has no effect on the target. Distinguish CLI results from semantic judgments and missing evidence. Report material changes and their effects, inferred details with their basis and locations, risks and evidence gaps. Resume authorized implementation once the whole Change is ready.
+Present the revision to the user:
+
+{{propose-disclosure}}
+
+Resume authorized implementation once the whole Change is ready.
