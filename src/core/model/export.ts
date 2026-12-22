@@ -33,6 +33,8 @@ function destination(root: string, directory: string) {
 export function exportSemanticModel(root: string, directory: string, model: SemanticModel): void {
   const { base, missing } = destination(root, directory);
   const files = serializeSemanticModel(model);
+  const names = new Set<string>();
+  let nextAlias = 0;
   const created: { name: string; stat?: fs.BigIntStats }[] = [];
   // Log the path before any further I/O. If stat fails, report it rather than deleting blindly.
   const remember = (name: string, fd?: number) => {
@@ -49,7 +51,13 @@ export function exportSemanticModel(root: string, directory: string, model: Sema
     const output = missing.reduce((parent, part) => mkdir(path.join(parent, part)), base);
     for (const partition of PARTITIONS) mkdir(path.join(output, partition));
     for (const [relative, content] of files) {
-      const name = path.join(output, path.dirname(relative), visibleFilename(path.basename(relative)));
+      // The serializer uses identity-based keys. Keep those names where portable, but
+      // never let component limits, device names or case folding drop a semantic unit.
+      const key = relative.toLowerCase();
+      const file = visibleFilename(path.basename(relative));
+      const fallback = file.length > 255 || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(file) || names.has(key);
+      const name = path.join(output, path.dirname(relative), fallback ? `%${++nextAlias}${path.extname(file)}` : file);
+      names.add(key);
       const fd = fs.openSync(name, 'wx');
       try {
         remember(name, fd);

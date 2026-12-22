@@ -231,7 +231,7 @@ Choose one of three alternatives to the index:
 
 - Pass identities for complete target content, including unchanged Sections.
 - `--all` expands all changed objects but lists unchanged Sections by title with `included: false`.
-- `--export <directory>` writes a snapshot of the complete Expected Semantic Model in the same three partitions as `.xirang/model/`. It includes unchanged content, not removed objects or previous versions. Export again to a new directory after revising the Semantic Delta.
+- `--export <directory>` writes a snapshot of the complete Expected Semantic Model in the same three partitions as `.xirang/model/`. It includes unchanged content, not removed objects or previous versions. Use the declared identities, not filenames: long, reserved or case-conflicting names may use short aliases. Export again to a new directory after revising the Semantic Delta.
 
 In details, `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
 

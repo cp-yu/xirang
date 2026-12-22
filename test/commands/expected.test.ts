@@ -439,3 +439,31 @@ it('distinguishes removing the old root from moving a child to the root', async 
   expect(objects[0].change.parent).toEqual({ before: 'root', after: null });
   expect(objects[1].change.parent).toEqual({ before: null });
 });
+
+it('round-trips identities that cannot share portable snapshot filenames', async ({ onTestFinished }) => {
+  const out = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-names-'));
+  onTestFinished(() => fs.rm(out, { recursive: true, force: true }));
+  const long = 'a'.repeat(253);
+  const kind = 'b'.repeat(253);
+  const link = 'c'.repeat(253);
+  const added = (identity: string) => elementUnit({ identity, kind }).replace('entity:', 'operation: ADDED\nentity:');
+  await writeChangeDelta(root, 'demo', {
+    [path.posix.join('elements', 'long.md')]: added(long),
+    [path.posix.join('elements', 'device.md')]: added('CON'),
+    [path.posix.join('elements', 'case.md')]: added('ITEM'),
+    [path.posix.join('metamodel', 'kind.md')]: `---\nentity: element-kind\nidentity: ${kind}\noperation: ADDED\ncontract: optional\n---\n`,
+    [path.posix.join('metamodel', 'link.md')]: `---\nentity: relationship-kind\nidentity: ${link}\noperation: ADDED\n---\n`,
+    [path.posix.join('relationships', 'edge.yaml')]: `relationships:\n  - operation: ADDED\n    source: ${long}\n    kind: ${link}\n    target: CON\n`,
+  });
+  const result = await run('--export', out);
+  expect(result.exitCode, result.stderr).toBe(0);
+  const { model, diagnostics } = await parseSemanticModel(out);
+  expect(diagnostics).toEqual([]);
+  expect(model.elements.map(e => e.declaration.identity).sort()).toEqual(['CON', 'ITEM', long, 'item', 'root']);
+  expect(model.elementKinds.map(k => k.identity)).toContain(kind);
+  expect(model.relationshipKinds.map(k => k.identity)).toContain(link);
+  expect(model.relationships).toEqual([{ source: long, kind: link, target: 'CON' }]);
+  const names = (await fs.readdir(path.join(out, 'elements'))).map(name => name.toLowerCase());
+  expect(new Set(names).size).toBe(5);
+  expect(names).not.toContain('con.md');
+});
