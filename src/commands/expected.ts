@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { exportFailureReason, exportSemanticModel } from '../core/model/export.js';
 import { reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { diffArrays } from 'diff';
@@ -22,7 +24,7 @@ interface Detail {
   entity: DetailEntity;
   identity: string;
   operation: Operation;
-  change: { declaration?: string[]; fields?: string[]; sections?: ElementChangeObject['change']['sections']; before?: Fields };
+  change: Partial<ElementChangeObject['change'] & FieldChangeObject['change']>;
   target: { declaration?: Fields; sections?: SectionDetail[] } | Fields | null;
   hierarchy?: { basis: 'expected'; parent: string | null; children: { identity: string; membership: Membership }[] } | null;
 }
@@ -187,8 +189,12 @@ function renderObject(object: RelationshipChangeObject): string[] {
   return [`## ${operationMark(object.operation)} relationship ${relationshipLabel(object)}`];
 }
 
-export async function expectedCommand(change: string, identities: string[], options: { all?: boolean; json?: boolean }) {
+export async function expectedCommand(change: string, identities: string[], options: { all?: boolean; export?: string; json?: boolean }) {
   const fail = () => setExitCode(1);
+  if (options.export !== undefined && (identities.length || options.all)) {
+    reportDiagnostic({ code: 'ARGUMENT_INVALID', message: '`--export` cannot be combined with explicit identities or `--all`.' });
+    return fail();
+  }
   if (options.all && identities.length) {
     reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'Explicit identities cannot be combined with `--all`.',
       suggestion: 'Pass identities to read selected objects, or `--all` to read every changed object.' });
@@ -208,6 +214,20 @@ export async function expectedCommand(change: string, identities: string[], opti
   for (const issue of compiled.compiled.diagnostics) reportIssue(issue);
   const target = compiled.compiled.valid ? compiled.compiled.target : null;
   if (!target) return fail();
+
+  if (options.export !== undefined) {
+    const directory = path.resolve(root, options.export);
+    try {
+      exportSemanticModel(root, directory, target);
+    } catch (error) {
+      reportDiagnostic({ code: 'MODEL_EXPORT_FAILED', path: directory,
+        message: `Cannot export the Expected Semantic Model to ${cliLiteral(directory)}: ${exportFailureReason(error, directory)}.` });
+      return fail();
+    }
+    if (options.json) resultData({ change, directory });
+    else console.log(`Expected Semantic Model — ${change}\ndirectory: ${directory}`);
+    return;
+  }
 
   const diff = compiled.compiled.diff;
   const index = changeObjects(diff);

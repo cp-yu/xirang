@@ -184,7 +184,7 @@ describe('top-level show command', () => {
     const data = JSON.parse(json.stdout).data;
     expect(data).toEqual({
       change: 'demo', title: 'Demo', valid: true, proposal,
-      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
+      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0, parentChanges: 1 },
       objects: JSON.parse(expected.stdout).data.objects,
     });
     const [overview, raw] = text.stdout.split('--- proposal.md ---\n');
@@ -259,7 +259,7 @@ describe('top-level show command', () => {
     const shown = await runCLI(['show', 'legacy-noise', '--json'], { cwd: testDir });
     expect(shown.exitCode).toBe(0);
     expect(JSON.parse(shown.stdout).data).toMatchObject({
-      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
+      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0, parentChanges: 1 },
       objects: [expect.objectContaining({ entity: 'element', identity: 'session', operation: 'ADDED' })],
     });
   });

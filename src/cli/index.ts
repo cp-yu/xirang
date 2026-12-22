@@ -172,8 +172,9 @@ function createProgram(): Command {
     });
 
   program.command('expected <change> [identities...]')
-    .description('List a Change’s affected objects or read them in the Expected Semantic Model.')
+    .description('List changed objects, read selected objects or export the Expected Semantic Model.')
     .option('--all', 'Read all changed objects in the Expected Semantic Model.')
+    .option('--export <directory>', 'Write a complete snapshot to a new or empty directory outside the project.')
     .option('--json', 'Output as JSON.')
     .action(expectedCommand);
 

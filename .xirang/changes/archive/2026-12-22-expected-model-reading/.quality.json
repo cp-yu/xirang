@@ -1,0 +1,200 @@
+{
+  "baseline": {
+    "baseCommit": "ba42e9dfd59aa50ec38fe326e6ee4f6f507b0bf2",
+    "branchName": "expected-model-reading",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "expected-model-reading",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "expected-model-reading",
+        "changeInstanceId": "d250fba9-3a86-430f-af75-4967b4637f90",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "ba42e9dfd59aa50ec38fe326e6ee4f6f507b0bf2",
+          "branchName": "expected-model-reading",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "acceptance/evidence.md",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "四次独立会话的口径、结论、限制和复现方式"
+            },
+            {
+              "path": "acceptance/results.json",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "四个新会话的原答、调用参数、返回量与成本"
+            },
+            {
+              "path": "acceptance/prepare-g7",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "从 G7 归档和 Git 恢复并转换范围核对样本"
+            },
+            {
+              "path": "acceptance/prepare.sh",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "生成项目外历史样本及配套工作台"
+            },
+            {
+              "path": "acceptance/check.mjs",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "导出后重新解析并逐项核对目标语义、命中集合、层级和范围"
+            },
+            {
+              "path": "acceptance/roundtrip.txt",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "在送审提交复跑得到的历史样本确定性结果"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "完整检索 Expected Semantic Model",
+            "completeness": "G1 的常规完整快照出口、互斥参数、路径结果和失败清理已实现，G4 的相关文档也已交付。四个历史样本重放通过；退役与职责导出分别完整保留 79、326 个命中位置，往返重新解析后的全部模型语义与编译目标一致。但完整交付和仅写项目外的承诺仍存在两项已复现缺陷，不能判定此目标全部完成。",
+            "correctness": "R1（高）：检查与写入之间父目录被替换后可写入项目并报告成功。src/core/model/export.ts:13–29 只在开始取得实际路径并检查包含关系，43–56 行随后仍以绝对路径字符串创建目录与文件；wx 不保护上级路径。项目外独立副本中，在首次 mkdir 前将已检查的外部父目录真实 rename，再以指向副本项目 untouched/ 的 symlink 替代，未改 CLI 源代码。实际返回 success:true，文件却写入项目 untouched/snapshot/{elements,metamodel}/。要求本应拒绝该实际位置且不修改项目。R2（中）：合法长 identity 无法导出。src/core/model/types.ts:10 未限制 identity 长度，短名 Delta 文件可声明 253 字符 identity，check 与索引均成功；src/core/model/serializer.ts:60–77 和新增 export.ts:35,51–56 将其直接作为 .md 文件名，在 NAME_MAX=255 的 Linux 文件系统得到 ENAMETOOLONG、退出 1，无法交付完整目标。清理仍正确，没有伪造成功或丢失既有数据。",
+            "coherence": "两项缺陷分别违反 proposal.md 的“不写入项目”和完整模型导出目标，以及 Expected 对象 expected-command 的 Scope and Non-goals、Business Logic、Edge Cases and Exception Handling。相应目标语义见 .xirang/changes/expected-model-reading/elements/expected-command.md:13–15,39–43,47–51。Record 未授权身份长度约束或并发目录替换例外。其余实现符合 design：复用序列化、只导出语义、排除旧文/移除对象、项目外新建或空目录、Windows 盘符规则及逐项回滚；未发现另增正文搜索、改变 Show/Expected 分工或修改用户数据的范围扩张。",
+            "risk": "R1 需要其他进程在检查后有权替换某个父路径；稳定目录下的普通导出和静态 symlink 拒绝仍通过，不能把复现夸大为普通调用必然写错。触发后明确突破项目只读边界。R2 需要较长的合法标识，当前样本通常不会触发，但有效模型可完全无法导出；Element Kind/Relationship Kind 使用相同命名机制，后两类未单独实测。原生 Windows/macOS 文件系统未验证，本轮只有 Linux 与 path.win32 的路径计算证据。",
+            "evidence": "独立副本构建成功；25 个相关及保留行为测试文件共 510 项通过；check expected-model-reading 的 delta/target/tasks/records 均 ok。历史验收输出与送审 acceptance/roundtrip.txt 逐字相同。证据位于 .xirang/exchange/expected-model-reading/1/evidence/，其中 replaced-parent-review.log、replace-directory.cjs 记录 R1，long-id-review.log、long-id-fixture/ 记录 R2；manual-notes.md 给出复现前提与命令。现有 test/commands/expected.test.ts:363–392 只测试静态路径，394–425 测试文件碰撞/失败回滚，不含父目录替换；338–360 的短标识及点前缀样本不含文件名长度边界，因此这两个回归均能通过现有验证。",
+            "recommendation": "修改后复审：解决实际写入位置的稳定性与合法语义对象的文件名表示问题，并补充两项确定性回归。单次追加 realpath 不能证明消除全部 TOCTOU。若平台约束使承诺只能在目录稳定或身份受限条件下成立，应先提出单独的约束/设计修订，不能默默收窄现行承诺。",
+            "notes": "docs/cli.md:209–238、docs/xirang-integration.md:23–28 对当前预期用法的描述准确；G4 无独立文档缺陷。src/core/model/sync-writer.ts:5,96–113 的 visibleFilename 迁移保持原行为，相关模型测试通过。"
+          },
+          {
+            "target": "一次看清变化范围和层级",
+            "completeness": "G2 已实现：默认 Expected 和 Show 共用索引，新增、删除、改挂及根 Element 的父节点变化与零计数均可见，不必取正文或完整父子列表。G4 的计数和 JSON 示例说明已同步。没有未完成或跳过的相关实施项。",
+            "correctness": "src/core/change-diff-renderer.ts:103–114 只在 parent 字段有变化时构造 before/after；149–159 统计并总是展示 parentChanges；167–180 输出对应父节点行。src/commands/show.ts:98–109 与 src/commands/expected.ts:232–241 使用同一对象与计数。独立比较四个历史样本的 Show/Expected JSON，counts/objects 全部相同；两个大样本独立对照两侧模型均为 18 次父节点变化，G7 两例均为 0。新增/移除根、root->null、Section-only、空 Delta、unchanged parent 的导航 membership 均有已读且重跑通过的测试。",
+            "coherence": "符合 proposal 第二个目标、design“索引给出父节点变化”，以及 Expected expected-command / Business Logic 和 show-command / Business Logic。父节点变化位于 change.parent，而非把 hierarchy 冒充变化。原有对象计数、声明/Section 字段与详情范围保留；List 和 editor/writeback 的保留行为测试通过。",
+            "risk": "本次是共享索引的增量字段，已验证直接与间接消费者，没有观察到现有读取行为回归。外部严格封闭 JSON schema 消费者可能需要接纳新增字段，这是已明示的新增输出，不构成本次未经约定的兼容性变化。",
+            "evidence": "test/commands/expected.test.ts:67–101,120–159,162–189,305–335,427–440 覆盖正文边界、计数、不同父节点与根；show/output 测试通过。证据日志为 1/evidence/test-review.log、retained-review.log、consumers-review.log、historical-review.log。acceptance/results.json 的 G7 正常和错换原答分别正确核对 6 对象/14 Section，以及 workspace-update / Business Logic 漏改与 change-archive / Scope and Non-goals 多改；各只调用一次索引，无详情或筛字段脚本，与独立重放的范围相符。",
+            "recommendation": "此目标可以保留并认定通过；在 G1 修正后的提交复核共享命令未受影响即可，不需要扩大索引内容。"
+          },
+          {
+            "target": "在需要时用上这些读法",
+            "completeness": "G3 已交付按问题选择四种读法的共同 reference，并在 Propose 新建、修订两条实际入口加入概念退役、改名、重新定义时核对完整模型的时机。Apply、Reviewer、Optimizer 都可从自己的实际制品入口取得该 reference。已完成 design 第 4 项要求的四次单次会话证据；其结果有边界，并非全部问题必检出。",
+            "correctness": "在项目外副本独立 setup --tools pi、update --force 后，生成的 model/expected.md、propose/closing.md、propose/revision.md 与送审工作台逐字一致。实际生成的 Propose SKILL 可达 closing/revision，Apply SKILL 及 Reviewer/Optimizer 制品可达 model/expected.md。阅读生成面后，未发现用法、触发时机或 Contract 不一致。观察证据中退役检出 7/7 个指定未改动位置，职责为 2/3；漏项 project-config-loading / Scope and Non-goals 在导出中存在，原第 27 次调用取其完整句且未截断，最终答复未逐项落实该 Section，不能归因于 CLI 漏导。",
+            "coherence": "guidance/references/model/expected.md:4–13 与 design 的确认措辞一致；guidance/fragments.md:98–104 的共享内容展开到两条收尾路径。满足 Expected references-home / Business Logic 和 post-propose-validation / 计划一致性复核；没有把完整检索强加给普通 Change 或 Explore/Build。design Acceptance Criteria 第 4 项明示一次漏查先分析而不直接判失败；送审证据已分析漏项位置及未证实报告，并决定保留短指导，因此不应追加未确认的检索词表或强制步骤。",
+            "risk": "完整导出让未修改内容可查，但不能保证 Agent 判断和报告完备。单次职责样本仍漏 1 个指定位置，另有明显过度推断与大量待判定报告；需要人工筛选。两个大样本分别产生约 284 KB、404 KB 工具返回，且有截断。现有证据不支持普遍检出率、稳定耗时下降或提示词单独效果。工作台完整模型读取实际可用也依赖 G1 的边界缺陷先解决。",
+            "evidence": "独立生成面及入口核对见 1/manual-notes.md 和 1/evidence/{setup-review,update-review}.log；源及已提交展开面为 guidance/fragments.md:98–104、guidance/references/model/expected.md:4–13、.xirang/references/propose/closing.md:10–19、revision.md:17–24。已独立核读 acceptance/results.json 各会话的调用参数和最终答复，并结合历史目标重放核对评分位置。acceptance/evidence.md:13–24 如实限定了样本结论、漏报、未证实报告与可推断原因；本轮没有重复执行要求单次的 Agent 实验，也没有增加针对普通措辞的持久测试。",
+            "recommendation": "指导交付可以认定通过，保留简洁措辞；对外说明样本的漏报/筛选成本，不宣传完整检出保证。整体交付仍等待 G1 修正。"
+          }
+        ],
+        "overall": {
+          "conclusion": "对提交 b6c73d4a02320574e6aae8e4dc8a1a1aacb24913 的完整独立 Review：建议修改后再验收。三个改进方向和 G1–G4 的主要交付完整、相互一致，510 项选定测试及四样本确定性验收通过；层级索引、工作台路由和文档已满足对应目标。但 G1 存在两项独立、已实测的承诺违约：目录替换可使外部导出成功写入项目，合法长 identity 的完整目标无法导出。送审上下文与 Quality 无此前意见、Required Correction 或跳过目标可比较。用户另行授权的配置提交与 Record 类型修正没有发现确认正文变化或范围越权；没有发现本次未授权删除旧责任或用户数据。",
+          "recommendation": "先处理 R1 写入边界和 R2 文件名表示，按同一 Change 的明确约束补回归后送复审；G2/G3 的通过结论可保留并核对后续差异。若要改变绝对的项目只读或合法 identity 范围，应先修订约定而非直接宣告通过。意见及证据位于 .xirang/exchange/expected-model-reading/1/opinion.json、manual-notes.md、evidence/；所有会修改状态的验证均在项目外准备好的独立副本完成。原生 Windows/macOS、全量测试与更广泛 Agent 检出表现仍是残余验证边界。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 3,
+        "change": "expected-model-reading",
+        "changeInstanceId": "d250fba9-3a86-430f-af75-4967b4637f90",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "ba42e9dfd59aa50ec38fe326e6ee4f6f507b0bf2",
+          "branchName": "expected-model-reading",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "d7e73b96ff26257056260f1ea1c2c68aa70537e5",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "acceptance/evidence.md",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "四次独立会话的口径、结论、限制和复现方式"
+            },
+            {
+              "path": "acceptance/results.json",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "四个新会话的原答、调用参数、返回量与成本"
+            },
+            {
+              "path": "acceptance/prepare-g7",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "从 G7 归档和 Git 恢复并转换范围核对样本"
+            },
+            {
+              "path": "acceptance/prepare.sh",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "生成项目外历史样本及配套工作台"
+            },
+            {
+              "path": "acceptance/check.mjs",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "导出后重新解析并逐项核对目标语义、命中集合、层级和范围"
+            },
+            {
+              "path": "acceptance/roundtrip.txt",
+              "commit": "b6c73d4a02320574e6aae8e4dc8a1a1aacb24913",
+              "description": "在送审提交复跑得到的历史样本确定性结果"
+            },
+            {
+              "path": "corrections/path-check.log",
+              "commit": "d7e73b96ff26257056260f1ea1c2c68aa70537e5",
+              "description": "在项目外的长标识样本中，仅使 fs.realpathSync.native 对同一上级目录的第二次查询返回不同位置，其余 I/O 不变。观察到非零退出、无成功数据，新增目录已移除。只验证检测到变化的处理，不声称并发隔离。"
+            },
+            {
+              "path": "corrections/replay.log",
+              "commit": "d7e73b96ff26257056260f1ea1c2c68aa70537e5",
+              "description": "复审提交对四个历史样本的确定性验收重放，与首轮逐字一致。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "完整检索 Expected Semantic Model",
+            "completeness": "G1 的显式导出、三分区快照、互斥参数、目录保护、失败清理和两种成功结果均已交付；G4 的用法、别名与目录前提见 docs/cli.md:209–238、docs/xirang-integration.md:27–28。R1 按已确认的新边界成立，R2 的原始失败与各类文件名均已复核。验收标准 1、2 通过。另有一处低影响的诊断格式偏差。",
+            "correctness": "src/cli/index.ts:174–179、src/commands/expected.ts:192–230 在选择冲突、非活动 Change 或编译无效时不进入导出；src/core/change-compiler.ts:363–395,425–445,489–497 提供完整目标。src/core/model/serializer.ts:16–40,59–79 与 src/core/model/frontmatter.ts:12–21,147–164 按语义字段写出目标而不是 Delta、旧文或未知元数据。src/core/model/export.ts:8–29,33–71 检查实际路径、空目录、独占创建并记录文件和目录；72–87 逆序按记录核对后清理并报告残留。实测内部链接、非空、上级为文件及编译失败均不成功，写入中断后能清除所建内容，碰撞的外来文件保留。",
+            "coherence": "符合 proposal.md 首项目标、design.md:5–30 及 expected-command / Scope and Non-goals、Business Logic、Edge Cases and Exception Handling、Key Examples 和 deterministic-operations / 对模型和 Change 提供结构化操作。对比 assignment 1（b6c73d4a02320574e6aae8e4dc8a1a1aacb24913）：R1 是已确认的要求变更并补了检测，非彻底消除并发替换；Record .xirang/records/expected-model-reading.md:147–152、tasks.md:33–34 限定稳定路径，export.ts:51–55 重新核对已有上级，原复现现已拒绝并清理。R2 是实际修复：export.ts:56–64 与 paths.ts:15–18 为隐藏、超长、保留或大小写冲突名选可见替代名，不改声明及引用；sync-writer.ts:83–109 的既有命名规则保留。",
+            "risk": "低：design.md:83、cli / 统一结果与诊断通道、docs/cli-conventions.md:27–36 要求消息内路径字面值用反引号。src/commands/expected.ts:222–225 对目标路径调用 cliLiteral，却在其后原样拼接系统 error.message。上级为文件或目标为悬空链接时，文本与 JSON 的 message 又以 lstat '/…/snapshot' 或 realpath '/…' 输出同一路径，第二处不按约定引用。这是 b6c73d4a0 已有、本轮新识别的呈现偏差，不影响拒绝、退出码、原文件或结构化 scope。其余残余风险是不同原生文件系统的行为及目录不稳定时的后果；并发隔离不在要求内。",
+            "evidence": "本轮 Exchange 3/replay.log：复原两个历史目标，重新解析三分区并比较完整规范化模型与逐处命中集合，退役 79、职责 326。3/tests.log 对应 test/commands/expected.test.ts:67–117,338–425,443–469，涵盖详情保留、点前缀、三分区长标识和关系、CON、大小写、拒绝、部分写入和清理受阻。3/probes.log:5–11、3/diagnostic.log:1–2 为独立实际 I/O；3/correction.log 复用原失败输入，原替换场景退出 1 且无残留，253 字符 identity 导出后深比较相等。Windows 路径有 path.win32 计算证据，不等同原生测试。",
+            "recommendation": "认可 G1、R1、R2 和相关 G4 功能。建议小幅整理系统错误的展示，避免重复输出未按约定引用的路径，同时保留原因、位置与清理残留；用上级为文件和悬空链接两个输入复核即可。"
+          },
+          {
+            "target": "一次看清变化范围和层级",
+            "completeness": "G2 与 G4 已完成。expected 和普通 show 的索引都显示新增、移除、改挂、根节点及零变化，声明和 Section 保留各自的范围。docs/cli.md:218–236,265–273 和 docs/xirang-integration.md:27–28 的字段、计数与例子与实际结果相符。",
+            "correctness": "src/core/semantic-diff.ts:145–159,175–200 按两侧值生成变化；src/core/change-diff-renderer.ts:72–84,103–124,149–180 只在 parent 字段变化时取存在的两侧，保留 null 与不存在的区别，按宿主 Element 计数，文本顺序为声明、父节点、Section。src/commands/expected.ts:87–126,232–271 与 src/commands/show.ts:67–113 复用该索引，详情的 before、target、hierarchy、--all 的正文边界及 editor 分支仍独立。",
+            "coherence": "满足 proposal.md 第二目标、design.md:32–51、expected-command / Business Logic、Key Examples 与 show-command / Business Logic。导航 membership 与本次变化分开，src/core/list.ts:125 仍取对象数而非父节点数。与 b6c73d4a0 相比没有更改该机制。",
+            "risk": "新增字段可能要求严格封闭的外部消费者调整，未观察到原有字段、对象数、详情或 show 的 proposal 展示回归。索引回答的是改动范围，不能替代完整内容核对。",
+            "evidence": "3/replay.log 依据两侧模型独立计算变更集合和方向，两个大样本均 18，G7 均 0；正常样本 6 个对象、14 个 Section，错换少 workspace-update / Business Logic、多 change-archive / Scope and Non-goals。3/probes.log:1–4 核对四例 show 与 expected 的文本块、父节点行及 JSON 对象与计数。3/tests.log、3/output-tests.log 对应 test/commands/expected.test.ts:67–101,120–189,305–336,427–441、show.test.ts:175–196,259–265、output.test.ts:1293–1335，包含空 Delta、根增删、改挂成根、只改 Section、导航及移除后的保留行为。",
+            "recommendation": "通过。保留共用索引与按 identity 展开详情的分工。"
+          },
+          {
+            "target": "在需要时用上这些读法",
+            "completeness": "G3 完成。Propose 新建、简单和复杂修订均能取得有条件的完整核对指令，Apply、Reviewer、Optimizer 从各自的生成入口取得同一份四种读法。验收标准 4 的四次单次会话有原答和调用数据，未把实际漏报理解成必然查全。",
+            "correctness": "阅读 .pi/skills/xirang-propose/SKILL.md:79–83,106、.pi/skills/xirang-apply-change/SKILL.md:52、.pi/agents/xirang-reviewer.md:89、.pi/agents/xirang-optimizer.md:24 及 .xirang/references/model/expected.md:4–11、propose/closing.md:10–19、propose/revision.md:13–24。按问题选择索引、identity、--all 或完整快照的区别明确；仅在概念退役、改名、重新定义时要求用完整模型核对仍否成立，不强制普通 Change 导出或固定检索脚本。",
+            "coherence": "与 design.md:53–72、references-home / Business Logic 和 post-propose-validation / 计划一致性复核一致。guidance/fragments.md:98–104 由新建和修订共用；guidance/references/model/expected.md 的清单集中维护。b6c73d4a0 至本轮未改这组指导，快照修正后四例的确定性结果也未变，既有单次观察仍适用。",
+            "risk": "职责样本漏报 project-config-loading / Scope and Non-goals，另有未证实报告；大样本返回约 284 KB 和 404 KB，有截断和人工筛选成本。此次重放确认漏项原句在导出文件第 14 行，职责会话第 27 次读取覆盖该行且未截断，原答只指出同对象其他位置。不能将漏报归因于导出缺失，也不能据单次观察推算普遍检出率、耗时下降或指导的独立效果。",
+            "evidence": "3/workbench.log：外部样本 setup、update 后 7 份入口和参考与 HEAD 逐字相同。独立核读 acceptance/results.json 的四个 run、调用参数、原答和字节数，并与 3/replay.log、acceptance/evidence.md:7–24 对照。G7 两例各只取一次索引，无正文或筛字段脚本，范围判断正确；退役查到 7/7、职责 2/3。现有证据已分析漏报与额外报告，符合第 4 项先分析再决定是否补充指导的门槛。",
+            "recommendation": "通过。保留已确认的简短指导，向使用者区分快照内容完整与 Agent 报告完整。"
+          }
+        ],
+        "overall": {
+          "conclusion": "从 ba42e9dfd59aa50ec38fe326e6ee4f6f507b0bf2 至 d7e73b96ff26257056260f1ea1c2c68aa70537e5 完整独立核查：三个改进目标、G1–G4、R1 和 R2 的功能与规定验收均有支持证据，未发现阻断功能交付的问题。索引能直接判断范围和层级，完整快照使未改文字也可查，实际入口能引导使用；二者没有混淆变化和导航。唯一新发现是导出系统错误重复路径的引用格式偏差。配置 f0c1c06de 单独提交，dbbd9dd60 仅调整 .xirang/records/subagent-worktree-isolation.md:2 的 entity，与确认范围相符；未发现未经授权的数据迁移或职责变化。",
+          "recommendation": "建议接受功能和两项修正，收尾时处理低影响的诊断格式问题。独立核验有 50 项选定测试通过，四样本重放与交付记录一致，check 的四项均 ok。证据与限制在 .xirang/exchange/expected-model-reading/3/manual-notes.md 及同目录日志。非全量测试，未实跑原生 Windows/macOS；不扩大为并发目录隔离或 Agent 必然查全的承诺。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "两轮完整审查已覆盖实现与验收，末次仅修正诊断引用且已复验；未发现值得另行优化的具体问题。"
+  }
+}

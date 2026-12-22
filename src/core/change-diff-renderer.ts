@@ -1,5 +1,5 @@
 import { serializeSection } from './model/serializer.js';
-import { relationshipLabel, type Relationship, type Section } from './model/types.js';
+import { relationshipLabel, type ElementDeclaration, type Relationship, type Section } from './model/types.js';
 import type { ChangeDiff, ChangeDiffEntry, DiffOperation } from './semantic-diff.js';
 
 /**
@@ -19,6 +19,7 @@ export interface ElementChangeObject {
   operation: DiffOperation;
   change: {
     declaration: string[];
+    parent?: { before?: string | null; after?: string | null };
     sections: SectionChange[];
     /** Current values of the listed declaration fields that existed before this Change. */
     before?: Record<string, unknown>;
@@ -44,6 +45,7 @@ export interface ChangeCounts {
   ADDED: number;
   MODIFIED: number;
   REMOVED: number;
+  parentChanges: number;
 }
 
 const ENTITY_ORDER = ['element', 'element-kind', 'relationship-kind', 'relationship'] as const;
@@ -103,6 +105,12 @@ function build(diff: ChangeDiff, withBefore: boolean): ChangeObject[] {
       object.operation = entry.operation;
       const { fields, before } = fieldChanges(entry, withBefore);
       object.change.declaration = DECLARATION_FIELDS.filter(field => fields.includes(field));
+      if (fields.includes('parent')) {
+        object.change.parent = {
+          ...(entry.before !== undefined && { before: (entry.before as ElementDeclaration).parent }),
+          ...(entry.after !== undefined && { after: (entry.after as ElementDeclaration).parent }),
+        };
+      }
       if (before) object.change.before = before;
     } else if (entry.kind === 'section') {
       // A Section whose only difference is its position is shifted by a sibling, not changed.
@@ -139,13 +147,16 @@ export function changeObjectsWithBefore(diff: ChangeDiff): ChangeObject[] {
 }
 
 export function changeCounts(objects: readonly ChangeObject[]): ChangeCounts {
-  const counts: ChangeCounts = { objects: objects.length, ADDED: 0, MODIFIED: 0, REMOVED: 0 };
-  for (const { operation } of objects) counts[operation] += 1;
+  const counts: ChangeCounts = { objects: objects.length, ADDED: 0, MODIFIED: 0, REMOVED: 0, parentChanges: 0 };
+  for (const object of objects) {
+    counts[object.operation] += 1;
+    if (object.entity === 'element' && object.change.parent) counts.parentChanges += 1;
+  }
   return counts;
 }
 
 export function renderCounts(counts: ChangeCounts): string {
-  return `counts: objects=${counts.objects} ADDED=${counts.ADDED} MODIFIED=${counts.MODIFIED} REMOVED=${counts.REMOVED}`;
+  return `counts: objects=${counts.objects} ADDED=${counts.ADDED} MODIFIED=${counts.MODIFIED} REMOVED=${counts.REMOVED} parentChanges=${counts.parentChanges}`;
 }
 
 export function declarationSummary(fields: readonly string[]): string {
@@ -161,6 +172,11 @@ export function renderChangeIndex(objects: readonly ChangeObject[]): string[] {
       lines.push(`${mark} relationship ${relationshipLabel(object)}`);
     } else if (object.entity === 'element') {
       lines.push(`${mark} element ${object.identity}`, `  declaration: ${declarationSummary(object.change.declaration)}`);
+      const { parent } = object.change;
+      if (parent) {
+        const values = [parent.before, parent.after].filter(value => value !== undefined);
+        lines.push(`  ${mark} parent: ${values.map(value => value ?? '(none)').join(' -> ')}`);
+      }
       for (const section of object.change.sections) lines.push(`  ${MARK[section.operation]} ${section.title}`);
     } else {
       lines.push(`${mark} ${object.entity} ${object.identity}`);
