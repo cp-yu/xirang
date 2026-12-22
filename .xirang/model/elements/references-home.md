@@ -47,7 +47,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 `apply/implementation.md` 提供实施、修正、验证与提前局部 Review 的判断依据。`quality/review.md` 承载各类 Review 的委派和委派前自查。`quality/review-findings.md` 承载整轮调查、同因问题处理、复发、修正及复审安排。`quality/optimization.md` 承载优化委派、结果处置和后续判断。Apply 依据当前检出和工作证据判断恢复位置。Optimizer 的角色描述说明委派输入和接续要求；`quality/cli.md` 提供对应命令、输入格式及只读模式。`apply/output.md` 承载实施完成判断、完成指导、报告与交接。各入口按决策需要获取指导，委派步骤不重复各类审查的进入条件。
 
-`model/expected.md` 统一承载目标语义读取协议：以 `xirang expected <change>` 列出改动对象，按 identity 读取当前问题需要的目标内容，仅需完整改动目标时用 `--all`。协议由使用方触发，与通用模型导航分开交付。
+`model/expected.md` 统一承载目标语义读取协议，按当前问题选择范围最小的读取方式：以 `xirang expected <change>` 列出改动对象及其层级变化，按 identity 读取所选对象的目标内容，需要全部改动对象时用 `--all`，需要检索包括未改动内容在内的完整模型时用 `--export`。协议由使用方触发，与通用模型导航分开交付。
 
 `implementation/coding.md` 是 Apply、Reviewer 与 Optimizer 共享的 [实施与证据判断指导](element:agent-prompt-guidance) 的唯一交付来源，承载 Verification and Validation（含可信证据与测试质量）和 Code design（含可测试性）。按实施或评价成果及其证据的需要读取。代码设计优先删除、标准库、平台原生能力、已安装依赖和直接表达，保持职责与控制流清晰、改动易局部化、各部分内聚、依赖显式且最小，不强行拆开相互依赖的部分，只为当前实现的具体收益增加结构。
 
