@@ -144,6 +144,45 @@
           "subject": "R1–R4：返回探索与决策依据、旧记录输出及存储边界、清空契约与分级归属"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "semantic-model-as-basis",
+        "changeInstanceId": "363d456c-6fa6-459a-9509-03b06485ae82",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a553dab3bccad0f73a1a3657a1c931ffcff4ef5c",
+          "branchName": "semantic-model-as-basis",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "58c5713736147e75334c6192c840f3394d613a06",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/verification/opt/arch-snap",
+              "commit": "58c5713736147e75334c6192c840f3394d613a06",
+              "description": "最终仓库构建对 15 种 CLI 调用的输出、诊断、退出码签名，同目录含全量验证；与委派 3 的 arch-snap-before 逐字节相同。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "优化后的分支总览与检索结果等价性",
+          "basis": "总览与检索的结果由多种输出和阶段共享。请对比 7e845e991 至当前提交的优化，独立检查可见先序、范围与隐藏计数、诊断，以及检索字段等级、片段与限量有无回归，判断此前评价是否仍适用。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "对比 7e845e991 与 58c571373，未发现 OPT 引入的结果或诊断回归。发现一项两版共有的片段定位缺陷，需与等价性分开判断。\n\n总览（tasks.md G1；arch-outline「Business Logic」「Edge Cases and Exception Handling」）：src/commands/arch/outline.ts:87–126 只在下一层可见时排序并逆序压栈，仍遍历整个所选分支。截止节点的隐藏子树在下一可见节点前连续出栈，因此改变内部顺序不改变归属或数量。129–179 行保留相对深度、分支总数及全局计数与展开；181–257 行和 index.ts:21–25,64–83 共用同一结果。成功查找按稳定 identity 相等判断，与 element-lookup.ts:31–36 的集合成员判断一致；未命中仍先经该文件 37–58 行报告未知项或派生名，不会误报空模型。reader.ts:7–45 仍区分损坏和合法空模型。\n\n检索（tasks.md G2；arch-search「Business Logic」）：src/commands/arch/search.ts:41–70,73–129 只让 identity 全等取得最高等级；其余按 identity、Definition、Section 标题区分，等级相同必为同字段，移除字段比较不改变片段次序。复用首次命中位置及原查询长度，仍合并宿主、按最强命中和 identity 排序后限量。index.ts:40–50 和 search.ts:138–156 共用字段证据，未再暴露临时等级或 Element title。\n\n证据：核对 verification/opt/commit、build、test 和委派 3 的 check-arch.mjs，独立重放 15 组真实 CLI，退出码及标准输出、错误输出组合摘要与 arch-snap、arch-snap-before 均一致。另从两个提交内存转译命令源码，使用当前模型及 20 组乱序树的内存 IR，比较 488 组总览、805 组检索（含格式化结果及所测错误），均相同；另核对显示数加隐藏数等于分支总数、限量为完整排序前缀。内存 IR 用于隔离投影，不代替来源验证。登记测试中 test/commands/arch-outline.test.ts:39–46,81–142,144–171,198–328、test/commands/arch-search.test.ts:57–137,182–232、test/integration/arch-command.test.ts:67–74,297–316 所在三文件分别 16、13、16 项通过，补足乱序、深分叉、空与异常、字段全等、限量边界等情形。未独立跨平台运行。\n\n旧缺陷（arch-search「Key Examples」之「Section 标题命中」要求证据包含命中文本）：在内存中将一个 Section 标题替换为 'İ'.repeat(100)+'NeedleXyz'+'z'.repeat(200)，保留真实解析和校验，执行仓库 CLI 搜索 NeedleXyz。两版都命中正确宿主，totalChars=309、truncated=true，但 excerpt 仅含 160 个 z；把 İ 换成 I 即正常。src/commands/arch/search.ts:88–101 在转小写后取得位置 200，65–70 行用它切原文，而实际位置是 100。长字段中大小写转换扩长会使证据偏移，不影响此例候选和等级。7e845e991 的同文件 63–69 行已如此，Change 基线 a553dab3b:65–71 也有同一计算。test/commands/arch-search.test.ts:9,119–129 的长文未发生长度变换，普通快照比对也不能排除共有错误。\n\n历史：意见 1（42fe26429）的总览、排序与限量判断仍成立，但不能外推为所有片段均正确；上述边界为早先遗漏。该意见指出的返回探索、旧记录、同步契约和分级归属缺口已由意见 2（ddf5b52fe）复核 R1–R4；git diff --name-only ddf5b52fe HEAD 仅列两命令、两测试及 Quality 记录，本次未改变这些修正或先前实验的适用边界。",
+          "recommendation": "保留两项优化，接受本次等价性复审。将长字段小写扩长导致的片段错位作为既有缺陷单独处置；修正时验证原文位置及片段含命中词，保留普通大小写对照、原长、字段等级和限量前缀。无需回退 OPT。",
+          "subject": "优化后的分支总览与检索结果等价性"
+        }
+      }
     }
   ],
   "opt": {

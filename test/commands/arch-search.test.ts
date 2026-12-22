@@ -128,6 +128,38 @@ describe('architecture search', () => {
     expect(formatArchitectureSearchText(result)).toContain(String(LONG_DEFINITION.length));
   });
 
+  it.each([
+    ['I', 'NeedleXyz', 'NEEDLEXYZ'],
+    ['İ', 'NeedleXyz', 'NEEDLEXYZ'],
+    ['İΣ😀', 'Straße', 'straße'],
+    ['İ', 'İ'.repeat(90) + 'Xyz', 'i\u0307'.repeat(90) + 'xyz'],
+    ['I', 'i\u0307'.repeat(77) + 'Xyz', 'İ'.repeat(77) + 'xyz'],
+  ])('locates the original hit after case conversion (case %#)', async (prefix, original, query) => {
+    const text = prefix.repeat(100) + original + 'z'.repeat(200);
+    await writeProjectModel(root, minimalModel({ elements: [
+      { identity: 'a.section', sections: `## Contract\n\n### Section: ${text}\n\nKeep this behavior.` },
+      { identity: 'z.definition', definition: text },
+    ] }));
+    const result = await searchArchitecture(root, query);
+    expect(result.matches.map(m => m.identity)).toEqual(['z.definition', 'a.section']);
+    expect((await searchArchitecture(root, query, { limit: 1 })).matches).toEqual(result.matches.slice(0, 1));
+    for (const { hits: [hit] } of result.matches) {
+      expect(hit).toMatchObject({ match: 'substring', truncated: true, totalChars: text.length });
+      expect(hit.excerpt).toContain(original);
+      expect(text).toContain(hit.excerpt);
+    }
+  });
+
+  it('keeps both ends of excerpts on code point boundaries', async () => {
+    const definition = '😀'.repeat(90) + 'Needle' + '😀'.repeat(90);
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'emoji', definition }] }));
+    const result = await searchArchitecture(root, 'needle');
+    const { excerpt } = result.matches.find(match => match.identity === 'emoji')!.hits[0];
+    expect(excerpt).toContain('Needle');
+    expect(definition).toContain(excerpt);
+    expect(excerpt).toBe(Buffer.from(excerpt).toString());
+  });
+
   it('ignores title metadata and only reports the strongest identity hit', async () => {
     expect((await searchArchitecture(root, 'Impact Sweeper')).matches).toEqual([]);
     const result = await searchArchitecture(root, 'CAP.LONG');

@@ -62,12 +62,31 @@ interface RankedCandidate {
   rank: number;
 }
 
-function excerptOf(text: string, matchIndex: number, queryLength: number): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
+/** Map a lowercase match back to the original UTF-16 span, including partial hits inside an expansion. */
+function originalSpan(text: string, index: number, length: number): [number, number] {
+  let offset = 0;
+  let folded = 0;
+  let start = 0;
+  for (const char of text) {
+    if (folded <= index) start = offset;
+    offset += char.length;
+    folded += char.toLowerCase().length;
+    if (folded >= index + length) break;
+  }
+  return [start, offset];
+}
+
+function excerptOf(text: string, folded: string, index: number, length: number): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
   const totalChars = text.length;
   if (totalChars <= MAX_EXCERPT_CHARS) return { excerpt: text, truncated: false, totalChars };
-  const start = Math.max(0, matchIndex - Math.floor((MAX_EXCERPT_CHARS - queryLength) / 2));
-  const end = Math.min(totalChars, start + MAX_EXCERPT_CHARS);
-  return { excerpt: text.slice(Math.max(0, end - MAX_EXCERPT_CHARS), end), truncated: true, totalChars };
+  const [from, to] = totalChars === folded.length ? [index, index + length] : originalSpan(text, index, length);
+  const center = Math.ceil((from + to) / 2);
+  let start = Math.min(totalChars - MAX_EXCERPT_CHARS, Math.max(0, center - MAX_EXCERPT_CHARS / 2));
+  let end = start + MAX_EXCERPT_CHARS;
+  // A code point spanning either cut must not become an unpaired surrogate.
+  if (start > 0 && text.codePointAt(start - 1)! > 0xffff) start++;
+  if (text.codePointAt(end - 1)! > 0xffff) end--;
+  return { excerpt: text.slice(start, end), truncated: true, totalChars };
 }
 
 export async function searchArchitecture(
@@ -91,7 +110,7 @@ export async function searchArchitecture(
     const index = candidate.indexOf(needle);
     if (index < 0) return;
     const match = field === 'identity' && candidate === needle ? 'exact' : 'substring';
-    hits.push({ field, match, ...excerptOf(text, index, searchQuery.length) });
+    hits.push({ field, match, ...excerptOf(text, candidate, index, needle.length) });
   }
 
   for (const { declaration, sections } of model.elements) {
