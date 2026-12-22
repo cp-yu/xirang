@@ -106,6 +106,44 @@
           "recommendation": "先解决旧 Record 输出边界并核验历史数据保持；将同步契约和分级归属交 Propose 对齐，返回探索按提示词修改授权处理。修正后从相应真实入口复核，不要求不相关的重跑，也不要把无读取指引的漏读或实验补丁的共同故障误报为当前版本已证实的全面回归。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "semantic-model-as-basis",
+        "changeInstanceId": "363d456c-6fa6-459a-9509-03b06485ae82",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a553dab3bccad0f73a1a3657a1c931ffcff4ef5c",
+          "branchName": "semantic-model-as-basis",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ddf5b52fe1318d9f6cf1e7abe8b0c87210e4e9af",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/verification/corrections/verified-fix",
+              "commit": "ddf5b52fe1318d9f6cf1e7abe8b0c87210e4e9af",
+              "description": "入口、契约与历史摘要核对，同目录含红绿测试、构建、全套与 Neovim 验证。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1–R4：返回探索与决策依据、旧记录输出及存储边界、清空契约与分级归属",
+          "basis": "首次审查揭示入口与历史对象边界的漏检，修正还涉及历史字段摘要复用和多处目标承诺。请对照原发现复核两个入口的复用条件、存储和普通输出区分、有效漂移与撤回、修订的模型分工及保留的例子，并判断其余结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "建议接受四项修正。对照 `quality status --history` 中意见 1（42fe2642912d348e45cafda8d9b1b744ee5c1e8b）与 ddf5b52fe1318d9f6cf1e7abe8b0c87210e4e9af，初审的四项缺口均已补齐，未发现此次修正引入新的阻断问题。以下 Delta 路径相对 `.xirang/changes/semantic-model-as-basis/elements/`。\n\nR1（tasks.md:180–181）：新确认消除了原先「进入 Explore」是否无条件重跑的歧义。绑定 Record `.xirang/records/semantic-model-in-explore.md:572–580` 的 explore-return-model-basis 与 design.md「主要提示词修改」要求只补缺失的依据。目标 `explore`「以 Semantic Model 为设计依据」（explore.md:11–19）、`explore-role`「按需读取并恢复当前语义」（explore-role.md:11–15）与 `explore-brainstorming`「Explore 设计循环与总结关口的指导分配」（explore-brainstorming.md:29–35）相符。实际 `.pi/skills/xirang-propose/SKILL.md:71–74` 与 `.pi/skills/xirang-apply-change/SKILL.md:26–29` 都直接转到 `.xirang/references/explore/return.md:4–23`：已有适用证据就复用；没有完整当前总览才单独读全；建议、质疑、提问前查证，停止条件明确，不附加独立清单或总结。common 的复用不免除现行状态检查（`.pi/skills/xirang-common/SKILL.md:47–51`）。`guidance/fragments.md:71–72` 单处维护，两个模板 `guidance/skills/explore.md:36`、`guidance/references/explore/return.md:16–18` 共用；生成的独立入口 `.pi/skills/xirang-explore/SKILL.md:26–36` 与初审提交逐字相同。符合目标 `project.root`「上下文内容设计原则」与 `guidance`「按需取得」。这是对实际指导的核验，不是返回场景的行为成功率测量。\n\nR2（tasks.md:182–183）：`decision-record-operations`「Business Logic」「Key Examples」（decision-record-operations.md:55,85）明确「完整」指当前有效确认，不是所有历史存储键。`src/core/record/document.ts:57–67,99–121` 区分历史读取与新输入；`src/commands/record.ts:243–248,260–281`、`src/core/record/structure.ts:166–195,213–229` 在普通展示和差异两端剔除 Element 的历史 title，未改修复原件入口。`src/core/record/workspace.ts:320–341` 仍用未裁剪的存储对象写回；`src/core/record/baseline.ts:117–174,230–249,266–289` 按实体和字段比较，未变完整对象与范围外摘要均可复用，有效内容变化则刷新。初审称摘要已保留的证据不充分：旧断言验证了漂移判断，未验证重新捕获后摘要仍在；此次 red2 及新增断言补出了这处早先遗漏，不是新回归。核对 `test/commands/record-json.test.ts:635–659` 文本与 JSON、`test/core/record/workspace.test.ts:83–121` 更新留存、`test/core/record/baseline.test.ts:213–248` 真实变化与不完整基准；登记的 green2 三项及 fix-tests 199 项通过。另以绑定记录在内存中复核：两提交从 structure 起的原文相同，94 个对象或占位、120 份摘要重捕获后整体相等；给第二项加历史键，展示与撤回前内容只去掉该键，源对象不变。仅历史字段差异为 none，改范围外 agent-exchange 的 definition 为 unrelated，再改范围内 agent 为 relevant；重捕获后两处均更新，漂移归零（Exchange 2/in-memory）。\n\nR3（tasks.md:184–185）：目标 `change-sync`「Target compiler 清空 Contract 时保留 Element Declaration」（change-sync.md:11–32）改为引用 `element-declaration`，不再列旧字段。与其「以 Definition 承担名称」及 `semantic-model`「用户元数据」一致。`src/core/model/serializer.ts:12–30` 对零 Section 只序列化声明，`src/core/model/sync-writer.ts:83–100`、`frontmatter.ts:12–36,59–60` 按同一实体和 identity 带回原存储元数据。`test/integration/sync-workflow.test.ts:66–80` 同时核验四字段目标、空正文和磁盘旧值；`test/core/change-compiler.test.ts:187–202` 保留必需契约缺失时的拒绝。登记 sync-test 两文件 44 项通过。\n\nR4（tasks.md:186–187）：按 design.md「归属按约束对象划分」及 `agent`「决策分级」（agent.md:11–17）核对原文与目标。`explore`「一次一问并比较方案」「随确认维护决策依据」（explore.md:65–84）、`explore-role`「形成有依据的设计判断」「维护中间设计并委派实验」（explore-role.md:17–35）、`design-exploration`「确认适用设计」（design-exploration.md:11–21）、`explore-brainstorming`「一次一问的提问纪律」（explore-brainstorming.md:47–77）均引用 Agent。保留了阶段的设计缺口、逐项比较、等待回答、推荐非确认及多选、初始偏好、合批推导等例子。对所选目标检索「下一次回复中|默认值自行|用户回复.*异议」并逐段区分旧文与目标，四处没有另立默认值判据与处理流程；一次一问是阶段应用，Record 对 accepted 的标注条件是记录协议。生成的 `.pi/skills/xirang-common/SKILL.md:89–100` 仍规定改意图须裁决、推导下次附依据合批说明且回复无异议才按推导记录、允许推翻、事实先调查等边界，未变更授权。\n\n其余结论仍适用：`git diff --name-only 42fe26429 HEAD` 的 21 个文件未触及总览、搜索、配置或实验所用独立入口的生成结果。复跑严格 Change 检查，delta、target、tasks、records 均通过；当前模型检查无错误或警告。登记主套件两组共 2755 项通过、4 项跳过，Neovim 1 项通过。此前独立入口案例的证据可沿用，但不能推广到所有返回场景，也不能把此前无读取指引时的漏读视为已经实测消除。",
+          "recommendation": "可关闭 R1–R4，保留初审对实验外推范围的限制。无需为提示词措辞添加持久测试；本次复审未发现需继续修正的事项。",
+          "subject": "R1–R4：返回探索与决策依据、旧记录输出及存储边界、清空契约与分级归属"
+        }
+      }
     }
   ],
   "opt": null
