@@ -489,6 +489,22 @@ describe('Record and current Semantic Model workflows', () => {
     expect(conflict.diagnostics).toMatchObject([{ code: 'RECORD_STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
   });
 
+  it('keeps the Record baseline portable across collation locales without masking a semantic edit', async () => {
+    const root = await workspace();
+    await writeProjectModel(root, minimalModel({ elementKinds: [{ identity: 'aardvark' }] }));
+    const payload = await input(root, 'build.json', { schemaVersion: 5, context: 'build', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the root.' },
+    ] });
+    const record = (locale: string, op: string, ...args: string[]) => JSON.parse(execFileSync(process.execPath,
+      [cli, 'record', op, 'scope.md', ...args, '--json'], {
+        cwd: root, encoding: 'utf8', env: { ...process.env, LC_ALL: locale, LANG: locale },
+      }));
+    expect(record('en_US.UTF-8', 'create', '--from', payload).success).toBe(true);
+    expect(record('da_DK.UTF-8', 'status').data.modelChanged).toBe(false);
+    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', parent: null, kind: 'project', definition: 'Changed.' }));
+    expect(record('da_DK.UTF-8', 'check').data.checks.modelChanged).toBe(true);
+  });
+
   it('captures the project checkout, not the invoking checkout, and compares uncommitted semantics independently of HEAD', async () => {
     const repo = await workspace();
     const root = path.join(repo, 'second checkout');

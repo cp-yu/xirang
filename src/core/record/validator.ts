@@ -1,3 +1,4 @@
+import { compareCodePoints } from '../../utils/stable-order.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -21,6 +22,6 @@ export async function readRecordSemanticContext(projectRoot: string): Promise<Re
   }
   return {
     model: isEmptySemanticModel(baseline.parsed.model) ? null : baseline.parsed.model,
-    semanticModelFingerprint: semanticModelFingerprint(baseline.parsed.model),
+    semanticModelFingerprint: semanticModelFingerprint(baseline.parsed.model, compareCodePoints),
   };
 }

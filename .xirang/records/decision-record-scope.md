@@ -1,8 +1,8 @@
 ---
 entity: decision-record
 change: decision-record-scope
-semanticModelFingerprint: 04b731709003fd7b2f2506904032e68106d66f97e885519261286e943d90c75a
-baseCommit: dc9ee75629c0a343d4563410223711423aae2387
+semanticModelFingerprint: e2fa8656b3c5b25687a38e17078216dd4e0a1d5debc2754d157738c8a079363c
+baseCommit: c041e866da082df892f0658af0248e638ea7b27d
 ---
 schemaVersion: 5
 context: change

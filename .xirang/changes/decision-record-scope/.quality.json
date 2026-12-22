@@ -6,6 +6,79 @@
   },
   "schemaVersion": 8,
   "changeId": "decision-record-scope",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "decision-record-scope",
+        "changeInstanceId": "f3e2ea40-d433-447b-8ec1-11828b5757a4",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "dc9ee75629c0a343d4563410223711423aae2387",
+          "branchName": "decision-record-scope",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c041e866da082df892f0658af0248e638ea7b27d",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/decision-record-scope/g1-f1d485170/summary.md",
+              "commit": "f1d485170410bf6c09106b7815bfdb4ad264f892",
+              "description": "首轮新旧指导对照：输入、评价准则、工具轨迹与首次交接。"
+            },
+            {
+              "path": ".xirang/exchange/decision-record-scope/g1-f1d485170/variant-c/summary.md",
+              "commit": "c041e866da082df892f0658af0248e638ea7b27d",
+              "description": "最终写入规则与初版单变量对照；同目录有观察记录与脚本。"
+            },
+            {
+              "path": ".xirang/exchange/decision-record-scope/verification-c041e866d/verify.log",
+              "commit": "c041e866da082df892f0658af0248e638ea7b27d",
+              "description": "九份活动记录原件比对。目录内有未跟踪的绑定原件、刷新前候选、迁移与本机测试日志。Windows 路径用 path.win32 与含空格独立检出测试，未声称运行原生 Windows。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "让讨论和记录聚焦设计决策",
+            "completeness": "G1 的指导和确认边界已落地。生成的 .pi/skills/xirang-explore/SKILL.md:34–44、52–69 保留用模型判断设计、按需分解和分段确认，具体模型修改限于用户要求或决策需要；.xirang/references/records/write.md:4–20、54–68 明确区分职责与 Definition，保留原文、例外、时序、正反例、用户指定材料与推导来源，不设字数上限。尚缺 design.md:51 所述同一具体设计两种确认范围的交接对照。",
+            "correctness": "核对 Exchange 的场景输入、首次答复及真实 Record：初版 f1d485170 的 b11、b12 都将未定稿的两项职责写成已确认 Definition；最终 C 的 c11、c12 只记录职责、同馆例外、先后和两个验收原例，结构为空，未多问。c21、c22 的结构只含获确认的身份和 Definition，提示词首句及其适用位置可恢复，保留 20 分钟、撤回优先、查询例外、两条原例和用户未反对的推导。未发现这些样本以精简为由删掉决定。",
+            "coherence": "与 explore「分段确认复杂变更设计」「澄清 Element Definition 影响」、design-exploration「确认适用设计」、decision-record-mechanism「条目写入标准」「Key Examples」一致。生成的 .pi/skills/xirang-common/SKILL.md:91–94 仍区分 Agent 推导与用户确认，.xirang/references/explore/summary.md:6–13 和 records/use.md:31–37 保留交接核对；没有将 Propose 的成文工作设为 Explore 的前置条件。",
+            "risk": "证据缺口，不是已观察到的最终行为错误。design.md:51 写的是“对同一设计分别只确认行为、明确确认一段模型或提示词修改”。若把同一设计解释为同一类台账权责模式，两个领域已经覆盖；若指同一项目、同一方案只改变确认范围，则现有证据未做到。后者能排除领域和原有措辞的影响：例如维修站场景即使没拿到定稿也仍自填 Definition，当前试次不会暴露。成本、重试方向不一致，不能据此宣称稳定提效。",
+            "evidence": "g1-f1d485170/rubric.md「问题与比较」、inputs/scene-{1,2}/SCENE.md、observed/{a11…b22} 与 variant-c/observed/{c11,c12,c21,c22} 的 metrics.json、record-1.show.stdout、C 的 record-1.raw.md 与 final.md。12 次均为同模型 high、每臂每场景两次。cmp 确认 variant-c/write.c.md 与提交的生成指导相同；git diff f1d485170 HEAD --stat 只有写入指导、生成件和任务勾选。独立重跑 variant-c/verify.py --check 四次均往返一致，各保留两例；两个明确修改样本支撑文字 154/1078、171/1031，未照抄旁线。两个场景各自有前后臂，但图书馆无具体定稿臂、维修站无仅行为臂。",
+            "recommendation": "保留最终写入规则。按较严格的验收读法，在一个现有场景补相反确认范围的重复试次，对照首次交接与持久记录即可；不需要持久化措辞测试。文件名反复试错属既有可发现性问题，可交 Optimization。"
+          },
+          {
+            "target": "让记录大小取决于决策内容",
+            "completeness": "G2 的数据格式、模板、受控迁移和本项目九份活动记录均已落地。src/core/record/document.ts:149–189、228–277、321–332 只写第 5 版正文、指纹、可用提交及绑定，拒绝旧版和额外字段；旧快照仅供原件核验。生成的 Build 入口仍指定第 4 版，且跨版本测量脚本误把新格式送给旧 CLI。",
+            "correctness": "迁移保真成立。src/core/record/workspace.ts:254–292 在写锁内检查摘要、结构、候选保真和替换前原件字节；document.ts:243–277 将原件与候选的绑定、决定、结构、原指纹和提交标识深比较。structure.ts:67–80、149–178、196–227 和 src/commands/record.ts:198–204 保留原有退役字段但不在查询或撤回前值中投影 Element 的 title。test/commands/record-json.test.ts:155–183、261–275、613–690 能区分真正的版本拒绝、原件不变、非法候选、模型扩大与结构撤回。",
+            "coherence": "发现 1：proposal.md「让记录大小取决于决策内容」「Impact」、design.md:15、31 与 decision-record「以条目与结构两部分表达确认内容」要求 Build 和 Change 采用同一新格式。guidance/skills/build.md:30 和实际入口 .pi/skills/xirang-build/SKILL.md:30 仍写 “Build uses its own instance of the shared schemaVersion 4 Decision Record”，与其要求读取的 .xirang/references/records/write.md:22–25、54 直接冲突。按入口指定版本提交正常非空 Build 输入，实际 normalizeRecordPayload 报 RECORD_VERSION_UNSUPPORTED（src/core/record/document.ts:149–153）；按共享指导提交 v5 则可用。现有 Build 测试直接构造 v5，不会发现入口仍教旧格式。",
+            "risk": "发现 2：scripts/measure-cli-context.mjs:11–25、27–35、73–83、95–99 的 fixture(legacy) 不分两臂写入 v5。该脚本明确保留历史 CLI 对照，.xirang/changes/archive/2026-11-10-reduce-cli-context-output/evidence/README.md:3 指定基线 6f77c5b1a；该提交 src/commands/record.ts:122–126、284–289 将 --slug 输入交给 src/core/record/document.ts:126–130，非 v4 必然拒绝。若执行到这一步，脚本会抛错而非交付两臂比较。现行臂用 v5 正确；未构建旧版重跑整套脚本。proposal.md 的不兼容授权针对新 CLI，并不要求改变旧可执行文件的输入。应只对当前臂切换版本，不在产品中增加兼容读取。",
+            "evidence": "用 git show dc9ee756:.xirang/records/<文件> 取八份原件，另取 verification-c041e866d/decision-record-scope.md.raw、before-refresh.md，与 HEAD 九份逐一独立解码比较。原件均报 RECORD_VERSION_UNSUPPORTED；只去退役数据并改版本后，提交前后正文、刷新前文件头均深相等，73 条，2,327,170 → 59,467 字节；仅 .xirang/records/decision-record-scope.md:1–8 绑定且另行刷新。git diff dc9ee756 HEAD -- .xirang/history .xirang/changes/archive 为空。src/core/archive.ts:129–154、269–300 按原件转移；src/core/candidate/validator.ts:306–322、promotion.ts:312–319 和 record/workspace.ts:393–402 按来源和字节核对。test/integration/record-workflow.test.ts:278–340、579–674，test/commands/candidate-{validate.test.ts:223–247,promote.test.ts:190–200} 覆盖审阅摘要、精确快照、变更后保留和归档；所交 review-tests.log 有对应通过结果。",
+            "recommendation": "修正 Build 源指导并依既有清单刷新生成件，手工核对从入口到新建的全链；测量脚本区分历史与现行输入版本，并验证各臂都能完成 Record 步骤。无需重写已保真的活动记录或历史。"
+          },
+          {
+            "target": "让模型变化提醒持续到复核完成",
+            "completeness": "G3 的主路径已落地。src/commands/record.ts:47–66、149–173、205–222 分离 modelChanged 与结构阻塞；src/core/record/workspace.ts:295–349、352–390 将普通更新和显式刷新分开，刷新从项目根获取提交，失败不沿用旧值。docs/cli.md:579–605、.xirang/references/records/use.md:13–18、31–37 对齐复核与显式刷新。尚有跨语言环境误报和升级说明冲突。",
+            "correctness": "发现 3：design.md:31–35、41 及 decision-record「标识已复核的模型状态」、deterministic-operations「规范化无权威顺序集合」要求相同有效语义保持相同基准。src/core/record/validator.ts:22–25 新接入的 src/core/semantic-diff.ts:84–93、115–132 使用未固定区域的 localeCompare 排序。用 Node v22.23.1 同一份内存模型（project 根 Kind，额外 Kind aardvark，均 contract: optional；root 为 project、parent: null、definition: A test root.）经 parseSemanticModelFiles 和 currentBaselineDiagnostics，两环境均零诊断；LANG=en_US.UTF-8 时顺序 aardvark,project，指纹 f840468c…；da_DK.UTF-8 时 project,aardvark，指纹 335064b8…；切回恢复。src/commands/record.ts:65–67、168–172、205–210 仅比较两个指纹，故同文件换环境会被误报为模型变化。不是决定丢失或结构阻塞，但不同协作者可轮流重复复核。当前项目在这两环境未触发；现有集合重排测试仅在单一环境执行。",
+            "coherence": "发现 4（也影响 G2）：proposal.md 两项 BREAKING 和 Impact、design.md:31–35、decision-record-operations「Business Logic」要求调用方改用 v5、modelChanged。待发布的 .changeset/model-terminology-alignment.md:5 仍称“正文版本仍为 4”，.changeset/cli-command-option-names.md:29 仍指引改用 record status --reached，实际执行该选项得到 ARGUMENT_INVALID。git diff dc9ee756 HEAD --name-only -- .changeset 为空；.changeset/README.md:61–67 明列破坏性变更应说明。若按现有 Changesets 材料生成发布说明，会引导用户迁向被拒绝的接口；这不是要求改写历史 CHANGELOG，也未假设本仓库一定触发受条件限制的发布任务。",
+            "risk": "除区域排序误报外，普通追加、改名和绑定不清提醒，检查模型损坏时不伪报未变。有效字段冲突仍由 src/core/validation/change-records.ts:18–35、src/core/candidate/validator.ts:306–322 拦截。共用写锁、同目录临时文件和单次替换见 src/core/record/workspace.ts:123–140、182–191、327–349；不承担外部编辑器并发或替 Agent 证明复核。Windows 证据限于 path.win32 路径语义及本机含空格的独立检出，并非原生 Windows 或 macOS 全流程。",
+            "evidence": "test/integration/record-workflow.test.ts:452–577 覆盖退役字段、有效修改、独立检出、仅提交代码、未提交修改、无 HEAD、损坏模型、只追加、绑定及两类刷新；test/commands/record-json.test.ts:155–210、test/core/record/workspace.test.ts:203–234、validator.test.ts:24–56、paths.test.ts:15–24 分别核实文本/JSON、缺失或非法补丁、竞争保留、空目录、Section 顺序及 Windows 路径。verification-c041e866d/review-tests.log 两批 1478、1271 通过，各跳过 2；tty.log 显示仅刷新在伪终端成功。独立执行本地 CLI 的 check decision-record-scope --json、record check decision-record-scope.md --structure --json 均通过。git grep -nE 'changed\\.related|--reached|checks\\.drift' HEAD -- guidance .pi/skills .xirang/references src docs/cli.md scripts 无旧调用。",
+            "recommendation": "为 Record 使用与环境无关的语义规范顺序，验证同一有效模型跨区域不误报、真实修改仍报警；按 design.md:33 隔离 Candidate 与归档历史校验。同步待发布升级说明，明确活动记录受控迁移、旧选项移除和复核后的刷新入口。"
+          }
+        ],
+        "overall": {
+          "conclusion": "不建议按 c041e866da082df892f0658af0248e638ea7b27d 直接判定完成。九份记录的决定和绑定已保真，实测减小约 97.44%；最终 Explore 样本不再替用户定稿，普通追加也不吞掉变化提醒。但 Build 入口、历史测量臂和待发布升级说明尚未正确区分版本，且相同模型可因语言环境不同触发无谓复核。另有同一具体设计的交接对照证据缺口。quality status --history 无既往正式意见；f1d485170 是中间实验版本，不是先前的正式 Review。",
+          "recommendation": "先处理上述四个机制并针对性复核，再补齐同一设计的确认范围对照。保留已核实的迁移结果、结构门禁和 Agent 复核权责；不需要恢复旧 CLI 兼容逻辑，也不应为解决 Record 排序问题变更历史校验。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

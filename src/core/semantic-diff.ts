@@ -81,12 +81,15 @@ export interface CreateSemanticDiffOptions {
   declaredOperations?: Array<{ entity: string; identity: string; operation: DiffOperation }>;
 }
 
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+// Preserve the original ordering for existing Candidate and Change fingerprints.
+const localeOrder = (left: string, right: string) => left.localeCompare(right);
+
+export function canonicalJson(value: unknown, compare = localeOrder): string {
+  if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item, compare)).join(',')}]`;
   if (value && typeof value === 'object') {
     return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, nested]) => `${JSON.stringify(key)}:${canonicalJson(nested)}`)
+      .sort(([left], [right]) => compare(left, right))
+      .map(([key, nested]) => `${JSON.stringify(key)}:${canonicalJson(nested, compare)}`)
       .join(',')}}`;
   }
   return JSON.stringify(value);
@@ -112,24 +115,24 @@ export function equalSemanticEntity(kind: DiffKind, left: unknown, right: unknow
   return equal(normalizeEntity(kind, left), normalizeEntity(kind, right));
 }
 
-function sortByIdentity<T extends { identity: string }>(items: readonly T[]): T[] {
-  return [...items].sort((left, right) => left.identity.localeCompare(right.identity));
+function sortByIdentity<T extends { identity: string }>(items: readonly T[], compare: typeof localeOrder): T[] {
+  return [...items].sort((left, right) => compare(left.identity, right.identity));
 }
 
 /** Canonicalizes set-semantic collections while preserving Contract entry order. */
-export function normalizeSemanticModel(model: SemanticModel): SemanticModel {
+export function normalizeSemanticModel(model: SemanticModel, compare = localeOrder): SemanticModel {
   return {
     elements: [...model.elements].sort((left, right) =>
-      left.declaration.identity.localeCompare(right.declaration.identity)),
-    elementKinds: sortByIdentity(model.elementKinds).map(kind => normalizeEntity('element-kind', kind)),
-    relationshipKinds: sortByIdentity(model.relationshipKinds).map(kind => normalizeEntity('relationship-kind', kind)),
+      compare(left.declaration.identity, right.declaration.identity)),
+    elementKinds: sortByIdentity(model.elementKinds, compare).map(kind => normalizeEntity('element-kind', kind)),
+    relationshipKinds: sortByIdentity(model.relationshipKinds, compare).map(kind => normalizeEntity('relationship-kind', kind)),
     relationships: [...model.relationships].sort((left, right) =>
-      relationshipLabel(left).localeCompare(relationshipLabel(right))),
+      compare(relationshipLabel(left), relationshipLabel(right))),
   };
 }
 
-export function semanticModelFingerprint(model: SemanticModel): string {
-  return createHash('sha256').update(canonicalJson(normalizeSemanticModel(model))).digest('hex');
+export function semanticModelFingerprint(model: SemanticModel, compare = localeOrder): string {
+  return createHash('sha256').update(canonicalJson(normalizeSemanticModel(model, compare), compare)).digest('hex');
 }
 
 function equal(left: unknown, right: unknown): boolean {
