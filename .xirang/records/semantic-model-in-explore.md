@@ -1,7 +1,7 @@
 ---
 entity: decision-record
 change: semantic-model-as-basis
-semanticModelFingerprint: 1732372d248c983ef7d6dd36dde6af5cb44e1e7cc6f0c078a7dc15c499bae101
+semanticModelFingerprint: 67c0ceb76449758528ecb8cfe48476c812e3c8c782f8b8009e53f1516a4725fb
 ---
 schemaVersion: 4
 context: change
@@ -569,6 +569,15 @@ entries:
     content: |
       用户选择「B」：删除 Element 的 title 后，`xirang arch search` 支持 identity 的精确与部分匹配，优先级依次为 identity 精确匹配、identity 部分匹配、Definition、Section 标题。identity 承担概念名称，按名称片段查找时不应依赖 Definition 恰好出现该词。部分匹配会改变候选及限量结果的排序。
       Propose 中用于比较的目标模型模拟：搜索 `arch-` 可找到 6 个 Element；搜索 `check` 时，`arch-check`、`check-command` 排在仅 Definition 命中的 `candidate-commands` 之前。数量与具体名称来自当时模型，不是所有项目的固定结果。
+  - identity: explore-return-model-basis
+    nature: normative
+    decision: accepted
+    content: |
+      从 Propose 或 Apply 返回 Explore 同样要在提出方案、质疑规则或询问用户之前查阅相关承诺。只补读当前问题相关且尚未取得的依据，复用仍完整有效的读取结果，不重读整份 Explore skill，不重走独立探索的清单与总结。用户确认：“当 return 回来的时候，只读取这一个相关内容，不会造成重复读取，就没有问题”。
+      guidance/references/explore/return.md 中将 “Use `.xirang/references/model/context.md` for model questions.” 改为：
+      Follow `.xirang/references/model/context.md`. If you have not already read the current model overview in full, run `xirang arch outline` as its own step and read the whole output directly, without filtering or truncating it.
+      随后使用与独立 Explore 入口共用的片段（源码只维护一处）：
+      The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
 structure:
   elements:
     - identity: agent-prompt-guidance

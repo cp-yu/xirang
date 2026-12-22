@@ -163,7 +163,15 @@ function fieldsOf(type: StructureKey): string[] {
   return ['removed', ...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field))];
 }
 
+/** Keep historical titles on disk, never in the current confirmations or their diff. */
+export function confirmedStructure(structure: RecordStructure): RecordStructure {
+  const elements = structure.elements.map(({ title: _title, ...fields }: RecordStructure['elements'][number] & { title?: unknown }) => fields);
+  return { ...structure, elements };
+}
+
 export function diffStructure(before: RecordStructure, after: RecordStructure): StructureDiff {
+  before = confirmedStructure(before);
+  after = confirmedStructure(after);
   const result: StructureDiff = { added: [], modified: [], withdrawn: [] };
   for (const type of STRUCTURE_KEYS) {
     const previous = new Map((before[type] as unknown as Item[]).map(item => [structureKey(type, item), item]));

@@ -39,6 +39,7 @@
   - Contract: `decision-record-operations` / Section "Business Logic"
   - Contract: `decision-record-operations` / Section "Key Examples"
   - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
+  - Contract: `change-sync` / Section "Target compiler 清空 Contract 时保留 Element Declaration"
   - Verify: 含 title 的模型、Candidate、差量与已有记录都能读取且原文不变，各命令输出不再含 Element 的 title，清除 title 不构成记录漂移，核对 identity 精确与部分匹配、多字段命中和限量排序，保持 Change title 与 Section 标题不变。新解析可用后清理息壤自身的 title 行，确认差异只含这些行且 `xirang arch check` 通过。
 
 - [x] G3: Explore 以模型为依据，读取与写作指导按确认的措辞更新
@@ -61,7 +62,7 @@
   - Contract: `semantic-model` / Section "Key Examples"
   - Contract: `semantic-model` / Section "完整表达项目语义"
   - Contract: `authoring-conventions` / Section "整体与局部"
-  - Verify: 对照设计中逐处确认的措辞和意图检查生成后的 Agent 工作台，确认 Explore、其他阶段、Reviewer 与 Optimizer 都能从自己的入口取得读取方法，没有残留旧的默认入口或 title 字段，`AGENTS.md` 对 Semantic Model 的说明与目标 Definition 一致。
+  - Verify: 对照设计中逐处确认的措辞和意图检查生成后的 Agent 工作台，确认独立与返回 Explore 都传达决策前查证要求，返回时只补读缺少的依据；其他阶段、Reviewer 与 Optimizer 都能从自己的入口取得读取方法，没有残留旧的默认入口或 title 字段，`AGENTS.md` 对 Semantic Model 的说明与目标 Definition 一致。
 
 - [x] G4: 工作指导、行为规则与交付各归其位，改名后引用一致
   - Proposal: 理清工作指导、行为规则与交付的归属
@@ -150,6 +151,12 @@
   - Contract: `subagents` / Section "Key Examples"
   - Contract: `task-decomposition` / Section "实施目标与验证方向"
   - Contract: `tool-invocation-references` / Section "Scope and Non-goals"
+  - Contract: `explore` / Section "一次一问并比较方案"
+  - Contract: `explore` / Section "随确认维护决策依据"
+  - Contract: `explore-role` / Section "形成有依据的设计判断"
+  - Contract: `explore-role` / Section "维护中间设计并委派实验"
+  - Contract: `explore-brainstorming` / Section "一次一问的提问纪律"
+  - Contract: `design-exploration` / Section "确认适用设计"
   - Verify: 逐条对照改动前后的模型，确认移动的承诺及其条件、例外和示例没有丢失或分两处维护。比较改动前后生成的 Agent 工作台，除已确认的提示词修改及 title、总览选项和改名的同步外没有行为变化。逐一核对 7 组改名的引用、层级与关系，现行源码、测试与文档不再依赖旧 identity，归档历史保持原样。
 
 - [x] G5: 写作原则由模型承载并能被执行者找到，配置只保留过程要求
@@ -167,3 +174,14 @@
   - Contract: `guidance` / Section "指导效果的评估"
   - Contract: `project-config-management` / Section "Scope and Non-goals"
   - Verify: G1 至 G4 完成后，按设计中的 Agent 行为验收标准核对 9 次运行的原始轨迹、实际产出及使用成本，验证案例 A 的建议确有依据。按结果处理补测、配置移除与读取指引，证据不足时不提前移除。删除跨平台与 CLI 文本要求前，逐条核对模型已覆盖。
+
+## Required Corrections
+
+- [x] R1: 返回 Explore 时复用有效依据，只补读当前问题所缺内容，并共享决策前查证规则
+  - Verify: 从 Propose 与 Apply 的生成入口检查返回指导；独立入口的实际措辞不变，返回时不要求重复读取或重走完整流程。
+- [x] R2: 旧记录的普通查询与撤回差异不投影 Element 的历史 title，仍保留未变的历史基准与有效字段
+  - Verify: 检查文本、JSON、保留与撤回、更新前后的历史对象和字段摘要及真实漂移。
+- [x] R3: 清空 Contract 时保留的声明以 Element Declaration 为准
+  - Verify: 核对完整目标模型及清空 Contract 的现有同步验证，区分声明与用户元数据。
+- [x] R4: Explore 相关 Element 统一引用 Agent 的决策分级，保留阶段特有要求与示例
+  - Verify: 对照原文、目标及实际 common，核对判定、问法、例外及示例仍完整且分级只规定一次。

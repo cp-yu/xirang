@@ -23,7 +23,7 @@
 
 - `element-declaration` 只声明 identity、kind、parent 与 definition。Definition 开头写明概念的名称和它是什么。息壤自身有 3 个 Definition 开头没有写明名称（`hierarchical-elements`、`metamodel`、`project.root`），一并补齐。
 - Semantic Model、Candidate 与 Semantic Delta 中残留的 `title` 按 `semantic-model` 的「用户元数据」处理：不读取、不报错、原文保留，与退役字段 `contractFormat` 相同。`summary` 当年报错是因为它承载概念正文，漏读会使 Definition 缺失，`title` 没有这个后果。
-- 已有 Decision Record 的历史基准含 `title` 时保留原文，比较时忽略该字段，因此清除 `title` 不构成 drift。
+- 已有 Decision Record 的历史基准含 `title` 时保留原文，比较时忽略该字段，因此清除 `title` 不构成 drift。`record show` 和 `record update --diff` 的正常输出只呈现有效的 Element 确认字段，包括撤回前的内容；原件修复不受影响。
 - `arch-query`、`arch-search`、`arch-plan-remove`、`expected-command` 等不再输出 Element 的 `title`。Change 的 title 与 Section 标题是另外的概念，不变。
 
 `arch-search` 目前只精确匹配 identity，名称片段可命中 `title`，也可能命中 Definition。删除后，identity 同时支持精确与部分匹配，优先级依次为 identity 精确匹配、identity 部分匹配、Definition、Section 标题。这样 `xirang arch search arch-` 可以找到整组命令；代价是部分 identity 命中可能把原本靠前的正文定义排到 `--limit` 之外。
@@ -87,6 +87,14 @@
 > The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
 
 意图：总览单列一步；说明模型的作用和查阅时机，不再限于新的或不熟悉的概念；使用中发现的问题随之改善，但不无限扩大范围。
+
+**`guidance/references/explore/return.md`**
+
+从 Propose 或 Apply 返回 Explore 时，只补读当前问题尚缺的依据，复用完整有效的总览、指导与相关承诺，不重读整个 Explore skill。将 “Use `.xirang/references/model/context.md` for model questions.” 替换为：
+
+> Follow `.xirang/references/model/context.md`. If you have not already read the current model overview in full, run `xirang arch outline` as its own step and read the whole output directly, without filtering or truncating it.
+
+随后复用上面从 “The Semantic Model states” 开始的整段判断规则。两处由同一个共享片段生成，确保两个入口使用相同依据而不要求重复阅读。
 
 **`guidance/references/model/context.md`**
 

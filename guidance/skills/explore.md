@@ -33,7 +33,7 @@ Then run `xirang arch outline` as its own step and read the whole output directl
 
 {{decomposition-entry}}
 
-The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+{{explore-model-basis}}
 
 Use `arch impact <identities...> --depth 2` to discover adjacency, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 

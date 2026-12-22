@@ -6,6 +6,107 @@
   },
   "schemaVersion": 8,
   "changeId": "semantic-model-as-basis",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "semantic-model-as-basis",
+        "changeInstanceId": "363d456c-6fa6-459a-9509-03b06485ae82",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a553dab3bccad0f73a1a3657a1c931ffcff4ef5c",
+          "branchName": "semantic-model-as-basis",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "42fe2642912d348e45cafda8d9b1b744ee5c1e8b",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/experiments/g5-first/INDEX.md",
+              "commit": "c5794a623a5653f74e744882d209c0b913f2f7a8",
+              "description": "G5 9 次新版和 6 次基线证据，原始轨迹、判据、补丁、复现材料在同目录。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/experiments/g5-first/metrics.csv",
+              "commit": "c5794a623a5653f74e744882d209c0b913f2f7a8",
+              "description": "逐次证据到达、编辑与使用成本。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/verification/migration.md",
+              "commit": "c5794a623a5653f74e744882d209c0b913f2f7a8",
+              "description": "G1–4 迁移核对，匹配索引、工作台和 CLI 结果在同目录。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/verification/g5.md",
+              "commit": "42fe2642912d348e45cafda8d9b1b744ee5c1e8b",
+              "description": "配置迁移核对、实验适用边界和复核方法。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-as-basis/verification/review/test",
+              "commit": "42fe2642912d348e45cafda8d9b1b744ee5c1e8b",
+              "description": "受审提交全量测试，同目录包含各检查及单独的 Neovim 测试。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "让模型成为 Explore 的依据",
+            "completeness": "独立 Explore 已按 design.md「主要提示词修改」传达先读总览、查证时机、停止条件、改变承诺须说明及发现问题按是否已在修改范围内分流的规则。共享指导也从六阶段及 Reviewer、Optimizer 可达。另一条实际进入 Explore 的路线没有得到同样的决策依据要求。",
+            "correctness": "发现 1（返回探索）：`.pi/skills/xirang-apply-change/SKILL.md:26-29` 与 `.pi/skills/xirang-propose/SKILL.md:71-74` 明确让执行者转入 Explore 时读 `.xirang/references/explore/return.md`，而不是完整 Explore skill。该文件 6-17 行只要求按需扩大调查、对模型问题使用 context，未要求在提出方案、质疑规则或提问前查阅该主题的已有承诺。`.xirang/references/model/context.md:7-13` 提供读取方法而不规定这一时机，单独完整读取总览和决策前查证只在 `.pi/skills/xirang-explore/SKILL.md:26-36`。例如直接从 Apply 发现旧数据处置问题而转入探索，执行者可以按现有返回指导在未查兼容边界时就给出建议。已证实的是指导缺口，未实测返回场景中模型一定漏读。",
+            "coherence": "proposal.md「让模型成为 Explore 的依据」及 `explore`「以 Semantic Model 为设计依据」（`.xirang/changes/semantic-model-as-basis/elements/explore.md:11-19`）写的是「进入 Explore 时」而非「独立进入」。`explore-brainstorming`「Explore 设计循环与总结关口的指导分配」（同目录 explore-brainstorming.md:29-35）对返回路径免去清单、全套制品重读与总结，但仍要求履行适用判断与证据要求。若把单独跑总览理解为只限独立入口，则不必强迫已有完整依据者重跑；即使按此读法，尚无相应依据时的先查证再判断仍应从返回入口可达。",
+            "risk": "独立入口的改善不能外推给从实施或提案新发现的问题，尤其是与当前改动分支无直接父子关系的承诺。不能以现有共享方法代替触发条件，也不应让返回路径无条件重走整套 Explore。",
+            "evidence": "对实际工作台执行 `git grep -n 'arch outline\\|before proposing\\|Before proposing\\|confirmed intent.*designs' HEAD -- .xirang/references/explore .pi/skills/xirang-apply-change .pi/skills/xirang-propose .xirang/references/model/context.md`，只命中 Propose 的导航/恢复及 context 的方法；逐读两条调用链确认缺口。`experiments/g5-first/runs/new-A-{1,2,3}.jsonl` 分别在工具 #3 完整收到 8/131 的总览、#6 收到 `framework-identity`「CLI 向后兼容边界」（.xirang/model/elements/framework-identity.md:115-119），先于 T9/T8/T8 建议。三次均说明无义务而非禁止，建议不回退、保留旧委派、诊断并必要时重派；A1/A3 的工具截断在目标 Contract 之后。这三次从独立 skill 开始，且未用分支 outline，证明此题的实际结果而非所有导航步骤或返回入口。",
+            "recommendation": "保留独立入口；按 design.md 的提示词确认约束处理返回入口，让未取得依据的返回探索也先查证，说明可复用已有依据的边界。一次性核查生成后的实际返回路径；不要为措辞加持久测试。"
+          },
+          {
+            "target": "让模型总览简短可读",
+            "completeness": "G1 已实现默认前三层、相对起点、深度覆写、全部层级、全局关系及元模型、按需显示 kind、隐藏后代计数和旧选项退役。README.md:69-73、docs/commands.md:26-39、docs/xirang-integration.md:8-19 已区分默认与完整层级。",
+            "correctness": "src/commands/arch/index.ts:64-83 与 outline.ts:87-179 按稳定先序投影；超过上限的连续子树计入最后一个可见祖先，深度从分支起点归零，selection 与 counts 分别计算；181-257 行共用文本和 Markdown 主体，JSON 直接使用该结果。`arch-outline`「Business Logic」「Edge Cases and Exception Handling」的主要条件及组合成立。",
+            "coherence": "与设计「模型总览只呈现上层，按需展开」一致。完整模型与分支总数、配置深度与实际显示深度、未选展开与空模型有明确区别。src/core/config-fields.ts:22、src/core/completions/positional-types.ts:50-53 同步说明及参数类型。",
+            "risk": "依赖默认完整层级和旧字段的调用方必须调整，这是明确授权的不兼容变化。非常宽的层级仍可能超出单次工具输出上限；本次没有承诺截断 Definition。未在其他操作系统独立运行。",
+            "evidence": "实跑 current 默认 8/128、collaboration-structure (+65)；在 HEAD 导出模型副本上 `arch check` 通过，`outline collaboration-structure --depth 1 --json` 为 7/69，隐藏计数 1+3+5+39+14；`--all --relationships --metamodel --json` 为 131/131、67 条关系和 4/8 类 Kind。核查 Exchange verification/verify.py、verify.out 的 o200k_base 计量：树正文 current 675、目标 683，连首行 740/748，量级吻合。test/commands/arch-outline.test.ts:54-125,127-224,226-332 覆盖浅分支、配置更新及回退、深分叉、三格式、空/坏来源、冲突与旧选项等；受审套件该文件 16 项通过。",
+            "recommendation": "接受该目标；保留现有显式展开与失败诊断。"
+          },
+          {
+            "target": "让 identity 与 Definition 足以说明 Element",
+            "completeness": "模型解析、查询、搜索、移除计划、Expected 及差异的主路径已去掉 Element title。七组更名及三处 Definition 开头补全成立。还有旧 Record 对外投影和一处未更新的同步契约。",
+            "correctness": "发现 2（旧记录对外投影）：design.md:153 和 tasks.md G2 Verify 要求「各命令输出不含 Element 的 `title`」。在仓外 HEAD 副本中给合法记录的 structure.elements 第 2 项加 `title: Historical title`，`record check --structure --json` 成功、drift 为 none，但 `record show` 文本及 JSON 均显示该值；用该项 identity 执行 `record update --diff --json` 撤回确认，`diff.structure.withdrawn[0].before.title` 也返回该值。src/core/record/document.ts:65-67,99-121 正确留存历史键，src/commands/record.ts:243-248,259-266 直接投影存储 payload 与差异，src/core/record/structure.ts:166-187 把撤回前的整个存储对象交给调用方。缺少存储与普通输出的分界，非漂移比较失效。",
+            "coherence": "`decision-record-operations`「Business Logic」（.xirang/changes/semantic-model-as-basis/elements/decision-record-operations.md:43,55）要求 show 返回「完整当前设计条目、structure」并保留退役键。若完整指所有历史存储键，实际输出符合此读法却与设计验收冲突；若指全部当前有效确认字段，则应在存储保留、正常投影省略。结合 proposal.md:32,52 和 G2，建议后者，不改变原件读取与保护。发现 3（目标模型残留）：`xirang expected semantic-model-as-basis change-sync` 仍在「Target compiler 清空 Contract 时保留 Element Declaration」把 title 列为声明字段（.xirang/model/elements/change-sync.md:11-15），与 `element-declaration`「以 Definition 承担名称」（Delta elements/element-declaration.md:12-14）冲突。保留未知元数据是正确的，但不应再以 Declaration 的一部分规定 title。",
+            "risk": "旧确认项在正常回执中仍像有效结构字段，调用方若按回执构造新输入会被拒；旧同步契约也可能让后续实施者重新引入该字段。未发现清理扩大到用户项目，或比较忽略有效 Definition。",
+            "evidence": "src/core/model/parser.ts:160-193、frontmatter.ts:12-58 将 title 留在原单元元数据而排除出语义；src/commands/arch/search.ts:41-49,103-140 保留多字段命中、按最强命中排序后限量；在目标副本查 check 前三为 arch-check、check-command、candidate-commands。src/commands/arch/query.ts:56-68,95-105、plan-remove.ts:153-161,185-194、src/core/change-diff-renderer.ts:70-80 与 src/commands/expected.ts:7-12,45-57 已同步。src/core/record/baseline.ts:117-169,230-278 与 test/core/record/baseline.test.ts:214-241、workspace.test.ts:83-122 证明旧完整对象与范围外摘要比较、更新保留；这些检查可在普通 CLI 仍泄出退役键时通过。test/core/model/delta.test.ts:122-145 保留只允许 identity 的 REMOVED 边界。`git diff a553dab HEAD -- .xirang/model` 只有 128 条 -title；逐看导出后 131 项开头，`rg` 在导出模型查七旧名与 ^title: 为零，查正文 title 发现上述 change-sync。`git grep` 对 src、test、guidance、.pi、README.md、docs、.xirang/references 排除 docs/archive 与 test/fixtures/legacy-reference-bodies 后查七旧名为零，后者是保留旧版本原文的清理样本。",
+            "recommendation": "分开处理：在正常 Record 结果边界排除历史 Element title，覆盖 show、撤回差异及原值留存，保留 Change title、Section 标题、受控原件与真实漂移；由 Propose 对齐 change-sync 的字段表述。如确需例外输出历史键，先明确修订验收范围。"
+          },
+          {
+            "target": "让长期设计意图由模型表达",
+            "completeness": "G3/G5 所需原则、长期性判断和配置收缩均已落实。按归档前的 Expected Semantic Model 而非 current 核对：.xirang/changes/semantic-model-as-basis/elements/semantic-model.md:24-34、project.root.md:12-24、guidance.md:69-87 明确分出长期要求、特定指导与单次方案。AGENTS.md:5-9、.xirang/references/model/authoring.md:4-8,36-47 已同步。",
+            "correctness": "对照 verification/context.before 与当前有效 context，充分依据、专业术语和简洁、单一维护、执行策略自主、按目标表达均有去处；用户要求重述的例外、英文、大小写、术语表与必要例子由 guidance 承载。framework-identity「跨平台路径处理」（Delta elements/framework-identity.md:11-23）含三平台、API、预期路径及大小写；cli「统一结果与诊断通道」（.xirang/model/elements/cli.md:119）覆盖语言和规范。漏读后 `.xirang/config.yaml:10` 保留一句读取指引，符合 design.md:178-181 的处置分支。",
+            "coherence": "新版 E 2/3、P 0/3 在拟稿或首次编辑前取得两处依据，补跑旧版 E、P 各 3/3 由配置取得。未把读到与使用分数混同。新 E/P 的实际措辞均在原处整合、前置问题与证据缺口，保留其他信息及新变化筛选，未见取得完整依据后仍违反迁移原则的实例。迁移规则不是无指引条件下的全通过。",
+            "risk": "最终一句指引的实际遵守率未测；样本只覆盖单模型、同一总结段。两版 P 的 6 份实验改文都改变了 src/core/hooks/registry.ts:46,59-60 所依赖的段首，真实挂钩插入均失败；这是两版共有的实验交付风险，并非受审提交改坏生成器，实验也未要求编辑后验证。不能从写法合规推断这些实验补丁可交付。",
+            "evidence": "独立核查 experiments/g5-first 的 plan.md、tasks.json、run.mjs、build-arm、proof/new-check.txt、原始 JSONL、补丁和 metrics.csv；SHA256SUMS、check-invariants.py 与 verification/inspect.py 复核通过，实际 skill、AGENTS.md、模型读取指导等七份哈希匹配 HEAD。c5794a623 至受审提交只改任务勾选及配置，实验按要求移除配置正文且未预置指引。先 9 次新版、再 6 次对应基线；E2 只在 #5 获 guidance，P 三次 #6 已改写而此前均无两处全文。E 新旧中位累计 token 72605/29985，P 60873/52195，A 110964；工具、耗时与无二次编辑均有逐次记录。",
+            "recommendation": "接受按兜底分支完成迁移，不宣称最终指引的行为效果已验证。将锚点脆弱性另交 Optimization 评估，不在本次扩展任务。"
+          },
+          {
+            "target": "理清工作指导、行为规则与交付的归属",
+            "completeness": "G4 主体已分开：guidance 及四个直接子项、三条 constrains、七组改名和既有关系迁移均在目标中。交付层已主要收回到清单、组装、权限投影和校验。但决策分级尚未实现单一维护。",
+            "correctness": "发现 4（跨阶段规则仍多处规定）：design.md:66,71,160、tasks.md G4 Verify 与 `agent`「决策分级」（Delta elements/agent.md:11-17）明确「各阶段引用该分级，不另行维护判定标准或问法」。`xirang expected semantic-model-as-basis explore-brainstorming explore-role explore` 的未改 Section 仍各自规定规则。尤其 `.xirang/model/elements/explore-brainstorming.md:28-36` 不仅说使用共享分级，还再次规定三类处理、推导后下一回复、合批、不停等、不留到总结、默许、记录性质和推翻权；explore-role.md:27-31 与 explore.md:35-44 也重述判据和问法。这里是可独立编辑的规范正文，不是仅留阶段特有例子。当前 common 与这些要求大体一致，未发现实际授权被放宽。",
+            "coherence": "其余主要迁移按条件与例外核对：旧 skill-generation 的三类决策、用户进入与自行加载、范围收窄/撤回、同一 Change 往返、Build 摘要和 Archive 知情授权、等待不等于失败、用户约定提醒与实时实验分别见 Delta elements/agent.md:11-29,44-58,60-163、quality-orchestration.md:11-32。六阶段渐进读取、缺口、复用和恢复例归 guidance.md:12-67,89-153；分解与例外归 authoring-conventions.md:12-18,46-52；故障触发、预期红灯、偶发成功及退役途中故障归 failure-diagnosis-guidance.md:12-32，旧数据、公共接口及未改调用入口例归 guidance.md:79-83,159-173。角色权限与职责外反馈例归 agents.md:27-29、subagents.md:11-15。实施、无目标审查与只恢复评价例归 quality-collaboration-guidance.md:22-24,40-57,139-145。交付层 shared-references.md:18-59,62-117 保留 38/18 份、31 个旧平铺文件、归属证明和不动用户文件，agent-workbench-projection.md:15-35 保留登记、格式与 20000/12500 长度约束。",
+            "risk": "未收归的分级规则这次未造成不同答案，但今后仅改 agent 即会留下静默分叉；检索只命中阶段正文时可能沿用旧判据。按阶段解释应用场景及保留示例没问题，重复整套默认值使用协议则与本次目标直接相悖。",
+            "evidence": "核对 verification/mapping.tsv 对应原句与 `xirang expected` 完整内容及导出副本；按旧新 identity 替换比对，change-progress-overview、propose-review、arch-check、quality-cli 正文不变，check-command 调整旧字段例，另两项结合职责迁移。`rg '决策分级|下一次回复中|默认值自行'` 在导出模型同时命中 agent 与上述 Explore 三处。`git diff a553dab HEAD -- .pi .xirang/references` 与 verification/workbench.diff 字节一致；逐读生成物，common 与三个角色未改，Archive 新增条件入口与旧 skill-generation:54 及新 model-reading-guidance:23 的全阶段要求一致，未要求普通归档先读模型。没有用提示词措辞测试替代判断。",
+            "recommendation": "请 Propose 将 Explore 相关 Section 的通用判定和问法改为引用 agent，保留主动发现设计缺口、一次一问在该阶段的应用及正反例；不需要重写已确认的 common 提示词。"
+          }
+        ],
+        "overall": {
+          "conclusion": "尚不建议判定整个 Change 完成。独立 Explore 在指定案例中确实先取得并正确使用现有兼容承诺，简短总览、名称搜索和原则迁移形成了有效组合。受审提交 42fe2642912d348e45cafda8d9b1b744ee5c1e8b 的登记结果显示构建、lint、主套件 2752 项通过/4 项跳过、Neovim 1 项通过；我另跑了严格 Change 检查及 current、导出目标模型检查，均通过。这些检查没有排除旧 Record 普通输出仍带 title、同步契约残留、分级重复维护及返回 Explore 时缺少触发规则。全部 G1-G5 已勾选，无 Required Corrections 或跳过目标；quality status --history 无先前意见。",
+          "recommendation": "先解决旧 Record 输出边界并核验历史数据保持；将同步契约和分级归属交 Propose 对齐，返回探索按提示词修改授权处理。修正后从相应真实入口复核，不要求不相关的重跑，也不要把无读取指引的漏读或实验补丁的共同故障误报为当前版本已证实的全面回归。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

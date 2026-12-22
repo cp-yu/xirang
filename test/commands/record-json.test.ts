@@ -632,6 +632,32 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('RECORD_SOURCE_CHANGED');
   });
 
+  it.each([false, true])('keeps historical Element titles in storage only (json=%s)', async json => {
+    await writeProjectModel(root, minimalModel());
+    const name = 'legacy.md';
+    const file = path.join(root, '.xirang', 'records', name);
+    const run = async (...args: string[]) => {
+      const result = await runCLI(['record', ...args, ...(json ? ['--json'] : [])], { cwd: root });
+      expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+      return json ? JSON.parse(result.stdout).data : parseYaml(result.stdout);
+    };
+    const confirmed = { identity: 'root', kind: 'project' };
+    await run('create', name, '--from', await input('create.json', {
+      schemaVersion: 4, context: 'change', structure: { elements: [confirmed] },
+      entries: [{ identity: 'keep', nature: 'normative', decision: 'accepted', content: 'Keep this decision.' }],
+    }));
+    const legacy = (await fs.readFile(file, 'utf8')).replace('kind: project', 'kind: project\n      title: Historical');
+    await fs.writeFile(file, legacy);
+    expect((await run('show', name)).structure.elements).toEqual([confirmed]);
+    expect(await fs.readFile(file, 'utf8')).toEqual(legacy);
+    const patch = await input('update.json', { structure: { upsert: { elements: [{ identity: 'root', parent: null }] } } });
+    await run('update', name, '--from', patch, '--diff');
+    expect(await fs.readFile(file, 'utf8')).toContain('title: Historical');
+    const withdraw = await input('withdraw.json', { structure: { withdraw: { elements: ['root'] } } });
+    const result = await run('update', name, '--from', withdraw, '--diff');
+    expect(result.diff.structure.withdrawn).toEqual([{ ref: { element: 'root' }, before: { ...confirmed, parent: null } }]);
+  });
+
   it('repairs complete bound Markdown without refreshing drift or accepting changes to the design', async () => {
     await writeProjectModel(root, minimalModel());
     await fs.mkdir(path.join(root, '.xirang/changes/example'), { recursive: true });

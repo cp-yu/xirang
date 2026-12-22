@@ -28,6 +28,7 @@ const sharedFragments = {
   'decomposition-entry': fragment('decomposition-entry'),
   'common-foundation': fragment('common-foundation'),
   'model-context-entry': fragment('model-context-entry'),
+  'explore-model-basis': fragment('explore-model-basis'),
   'semantic-authoring-entry': fragment('semantic-authoring-entry'),
   'failure-analysis': fragment('failure-analysis'),
   'business-specification-standard-root': fragment('business-specification-standard-root'),

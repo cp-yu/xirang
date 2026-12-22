@@ -10,7 +10,7 @@ import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatte
 import { recordFormatError } from '../core/record/diagnostics.js';
 import { classifyBaselineDrift, type BaselineDriftResult, type RecordObjectChange } from '../core/record/baseline.js';
 import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../core/record/document.js';
-import { compareStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
+import { compareStructure, confirmedStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord, type RecordSemanticContext } from '../core/record/workspace.js';
 import type { DecisionRecordDocument, DecisionRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
@@ -243,8 +243,9 @@ export function registerRecordCommand(program: Command): void {
   record.command('show <filename>').description('Read a Decision Record or its selected entries.').option('--entry <identity>', 'Select complete entries (repeatable).', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const r = await showRecord(process.cwd(), filename);
-      if (!options.entry?.length) return { filename, ...r.document.payload };
-      return selectedEntries(filename, r.document.payload, options.entry);
+      const { payload } = r.document;
+      if (options.entry?.length) return selectedEntries(filename, payload, options.entry);
+      return { filename, ...payload, structure: confirmedStructure(payload.structure) };
     }));
   record.command('status <filename>').description('Show changes in the Semantic Model since the Decision Record was saved.').option('--reached', 'List the changed objects outside the related scope.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {

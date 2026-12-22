@@ -166,7 +166,11 @@ export function captureRelevantBaseline(
   }
   // Outside scope, keep evidence of changes rather than saving the objects themselves.
   const reached: NonNullable<RelevantSemanticModelBaseline['reached']> = {};
-  for (const key of [...index.keys()].filter(key => !scope.has(key)).sort(compareUtf8Bytes)) reached[key] = fieldDigests(key, index.get(key));
+  for (const key of [...index.keys()].filter(key => !scope.has(key)).sort(compareUtf8Bytes)) {
+    const digests = fieldDigests(key, index.get(key));
+    const old = previous?.reached?.[key];
+    reached[key] = old && !changedFields(withoutRetiredField(key, old), digests).length ? old : digests;
+  }
   return { modelState: 'present', objects: snapshot, reached };
 }
 

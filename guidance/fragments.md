@@ -68,6 +68,9 @@ Hook guidance applies only to its point; each point's location names its own que
 ## model-context-entry
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
+## explore-model-basis
+The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+
 ## semantic-authoring-entry
 Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
 

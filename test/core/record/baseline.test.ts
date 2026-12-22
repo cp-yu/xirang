@@ -221,6 +221,7 @@ describe('关联上下文基准', () => {
     expect(classifyBaselineDrift('old', 'new', saved, initial, payload)).toEqual({
       status: 'none', related: [], reached: { complete: true, changes: [] },
     });
+    expect(captureRelevantBaseline(initial, payload, saved).reached).toEqual(saved.reached);
     const { reached: _, ...incomplete } = saved;
     expect(classifyBaselineDrift('old', 'new', incomplete, initial, payload)).toEqual({
       status: 'unrelated', related: [], reached: { complete: false, changes: [] },
