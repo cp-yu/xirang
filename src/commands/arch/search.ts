@@ -50,39 +50,24 @@ const MATCHING: ArchitectureSearchResult['matching'] = {
 
 const MAX_EXCERPT_CHARS = 160;
 
-interface RankedHit extends ArchitectureSearchHit {
-  rank: number;
+const SUBSTRING_RANK = { identity: 1, definition: 2, section: 3 };
+
+function hitPriority(hit: ArchitectureSearchHit): number {
+  return hit.match === 'exact' ? 0 : SUBSTRING_RANK[hit.field];
 }
 
 interface RankedCandidate {
   declaration: ElementDeclaration;
-  hits: RankedHit[];
+  hits: ArchitectureSearchHit[];
   rank: number;
 }
 
-function excerptOf(text: string, query: string): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
+function excerptOf(text: string, matchIndex: number, queryLength: number): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
   const totalChars = text.length;
   if (totalChars <= MAX_EXCERPT_CHARS) return { excerpt: text, truncated: false, totalChars };
-  const matchIndex = text.toLowerCase().indexOf(query.toLowerCase());
-  const start = Math.max(0, matchIndex - Math.floor((MAX_EXCERPT_CHARS - query.length) / 2));
+  const start = Math.max(0, matchIndex - Math.floor((MAX_EXCERPT_CHARS - queryLength) / 2));
   const end = Math.min(totalChars, start + MAX_EXCERPT_CHARS);
   return { excerpt: text.slice(Math.max(0, end - MAX_EXCERPT_CHARS), end), truncated: true, totalChars };
-}
-
-/** Records one literal hit; returns whether the field text matched. */
-function addHit(
-  target: RankedHit[],
-  query: string,
-  field: SearchField,
-  text: string,
-  rank: number,
-  match: SearchMatchKind,
-): boolean {
-  const candidate = text.toLowerCase();
-  const search = query.toLowerCase();
-  if (match === 'exact' ? candidate !== search : !candidate.includes(search)) return false;
-  target.push({ field, match, ...excerptOf(text, query), rank });
-  return true;
 }
 
 export async function searchArchitecture(
@@ -100,22 +85,24 @@ export async function searchArchitecture(
   reportEmptyModel(model);
   const candidates: RankedCandidate[] = [];
 
-  for (const element of model.elements) {
-    const declaration = element.declaration;
-    const hits: RankedHit[] = [];
-    if (!addHit(hits, searchQuery, 'identity', declaration.identity, 0, 'exact')) {
-      addHit(hits, searchQuery, 'identity', declaration.identity, 1, 'substring');
-    }
-    addHit(hits, searchQuery, 'definition', declaration.definition, 2, 'substring');
-    for (const section of element.sections) {
-      addHit(hits, searchQuery, 'section', section.name, 3, 'substring');
-    }
+  const needle = searchQuery.toLowerCase();
+  function addHit(hits: ArchitectureSearchHit[], field: SearchField, text: string): void {
+    const candidate = text.toLowerCase();
+    const index = candidate.indexOf(needle);
+    if (index < 0) return;
+    const match = field === 'identity' && candidate === needle ? 'exact' : 'substring';
+    hits.push({ field, match, ...excerptOf(text, index, searchQuery.length) });
+  }
+
+  for (const { declaration, sections } of model.elements) {
+    const hits: ArchitectureSearchHit[] = [];
+    addHit(hits, 'identity', declaration.identity);
+    addHit(hits, 'definition', declaration.definition);
+    for (const section of sections) addHit(hits, 'section', section.name);
 
     if (hits.length === 0) continue;
-    hits.sort((left, right) => left.rank - right.rank
-      || compareCodePoints(left.field, right.field)
-      || compareCodePoints(left.excerpt, right.excerpt));
-    candidates.push({ declaration, hits, rank: hits[0].rank });
+    hits.sort((left, right) => hitPriority(left) - hitPriority(right) || compareCodePoints(left.excerpt, right.excerpt));
+    candidates.push({ declaration, hits, rank: hitPriority(hits[0]) });
   }
 
   candidates.sort((left, right) => left.rank - right.rank
@@ -136,7 +123,7 @@ export async function searchArchitecture(
       identity: declaration.identity,
       kind: declaration.kind,
       parent: declaration.parent,
-      hits: hits.map(({ rank: _rank, ...hit }) => hit),
+      hits,
     })),
   };
 }

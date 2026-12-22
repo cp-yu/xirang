@@ -94,6 +94,10 @@ describe('architecture search', () => {
     ]);
     expect(exactUnlimited.matches.map(match => match.rank)).toEqual([1, 2, 3, 4]);
     expect(exact.matches[0].hits[0]).toMatchObject({ field: 'identity', match: 'exact', excerpt: 'cap.exact' });
+    // Whole-field matches outside identity still use the substring rule.
+    expect(exactUnlimited.matches.at(-1)?.hits).toMatchObject([
+      { field: 'section', match: 'substring', excerpt: 'cap.exact' },
+    ]);
 
     const stable = await searchArchitecture(root, 'Match', { limit: 1 });
     const stableUnlimited = await searchArchitecture(root, 'Match');
