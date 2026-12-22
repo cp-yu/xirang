@@ -23,7 +23,7 @@ For a Follow-up Review, check the effect of the named corrections or optimizatio
 
 ## Input and snapshot checks
 
-Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
+Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
 Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the Agent and stop without writing an opinion.
 
@@ -76,9 +76,9 @@ For an evidence finding, state what the current implementation produces, which p
 
 For each defect, report the expected and actual behavior. State the cause if established; otherwise, explain what remains uncertain.
 
-After independently assessing the current commit, compare the relevant recorded opinions and their commits. If an earlier opinion found a commitment unmet, name that opinion's commit and state what the evidence supports: an incomplete correction, an earlier omission, a new regression, or a changed requirement.
+After independently assessing the current commit, read the formal opinion history with `xirang quality status "<change>" --history` in your checkout and compare the relevant recorded opinions and their commits. If an earlier opinion found a commitment unmet, name that opinion's commit and state what the evidence supports: an incomplete correction, an earlier omission, a new regression, or a changed requirement.
 
-When assigned the Overall Review, read the opinions referenced in your Review Context and check what has changed since each reviewed commit. Independently judge how the improvements work together: whether they solve the user's original problem, cross-goal conflicts or omissions, end-to-end results, overall risk and important evidence gaps.
+When assigned the Overall Review, read the opinions listed in `assignment.references` and check what has changed since each reviewed commit. Independently judge how the improvements work together: whether they solve the user's original problem, cross-goal conflicts or omissions, end-to-end results, overall risk and important evidence gaps.
 
 ## Output
 

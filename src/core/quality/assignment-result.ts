@@ -12,7 +12,7 @@ export function assignmentResult(operation: AssignmentOperation, entry: Awaited<
     operation,
     assignmentId: context.assignmentId,
     role: context.role,
-    assignment: context.assignment,
+    assignment: entry.assignment,
     commit: context.commit,
     paths: { context: contextPath, delivery: deliveryPath },
     checks: {
@@ -21,6 +21,6 @@ export function assignmentResult(operation: AssignmentOperation, entry: Awaited<
       baseline: { status: 'matches', ...context.baseline },
       identity: { status: 'matches', changeInstanceId: context.changeInstanceId },
     },
-    related,
+    ...(context.role === 'opt' && { related }),
   };
 }

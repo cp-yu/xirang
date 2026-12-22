@@ -27,7 +27,7 @@ Exit `0`: success. Exit `1`: operation or association failure. Exit `2`: `INPUT_
 ## Review assignments
 
 Example: `xirang quality assign demo review --project-root /absolute/original/project/root` with one JSON object on standard input.
-For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give evidence paths relative to this Change’s Agent Exchange or absolute paths within it, and use full commit IDs.
+For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give absolute evidence paths or paths relative to the original project root (`--project-root`). Files must be inside this Change’s Agent Exchange. Use full commit IDs.
 Input examples (one per invocation):
 {"reviewKind":"full","scope":"change"}
 {"reviewKind":"full","scope":"group","goals":["Reliable imports"]}

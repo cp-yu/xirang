@@ -7,7 +7,7 @@ import { assertChangeDirectory } from '../change-plan.js';
 import { ensureExchange, exchangeDirectory, exchangeOwnerId, exchangeRoot, originalProjectRoot, repositoryDirectory } from '../exchange.js';
 import { readChangeInstanceId } from '../change-instance.js';
 import { changeRoot } from '../model/paths.js';
-import { checkoutIdentity, dirtyPaths, pathIsWithin, requireAncestor, resolveBaselineCommit, resolveCommit } from './baseline.js';
+import { checkoutIdentity, dirtyPaths, gitBytes, pathIsWithin, requireAncestor, resolveBaselineCommit, resolveCommit } from './baseline.js';
 import { contextSchema, type Baseline, type OptContext, type ReviewContext } from './command-schema.js';
 import { deliveries, fail, QUALITY_FILE, QualityEngineError, readQualityRecord, type QualityRecord } from './engine.js';
 import { readJson } from './input.js';
@@ -106,6 +106,18 @@ export async function checkImplementation(root: string, baseline: Baseline) {
 type PendingReview = Omit<ReviewContext, 'assignmentId'>;
 type PendingAssignment = PendingReview | Omit<OptContext, 'assignmentId'>;
 
+async function isEvidenceFile(directory: string, file: string) {
+  if (!pathIsWithin(directory, file)) return false;
+  try {
+    return (await fs.lstat(file)).isFile() && pathIsWithin(directory, await fs.realpath(file));
+  } catch (cause) {
+    // Invalid paths are registration errors. Preserve permission and I/O failures.
+    const { code } = cause as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ELOOP' || code === 'ENAMETOOLONG' || code === 'EINVAL') return false;
+    throw cause;
+  }
+}
+
 async function checkReview(context: PendingReview, record: QualityRecord) {
   await checkCommittedTasks(context);
   const { assignment, projectRoot, checkoutRoot, change } = context;
@@ -120,20 +132,27 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
     && !related.some(({ context: c }) => c.role === 'review' && c.assignment.reviewKind === 'full' && c.assignment.scope === 'group')) {
     fail('REVIEW_REFERENCE_REQUIRED', 'An Overall Review requires a group Review reference.');
   }
-  if (assignment.evidence?.length) {
-    const root = await viaExchange(() => exchangeRoot(projectRoot));
-    const directory = root && await viaExchange(() => exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot, changeInstanceId: context.changeInstanceId }));
-    if (!directory) fail('EXCHANGE_MISSING', `There is no Agent Exchange for the evidence of Change ${cliLiteral(change)}.`);
-    for (const item of assignment.evidence) {
-      const file = path.resolve(directory, item.path);
-      const stat = await statIfPresent(file);
-      if (!pathIsWithin(directory, file) || !stat?.isFile() || !pathIsWithin(directory, await fs.realpath(file))) {
-        fail('EVIDENCE_INVALID', `Evidence path ${cliLiteral(item.path)} is not a file inside ${cliLiteral(directory)}.`);
-      }
-      if (await resolveCommit(checkoutRoot, item.commit) !== item.commit) fail('EVIDENCE_INVALID', `Invalid evidence commit ${cliLiteral(item.commit)}.`);
+  if (!assignment.evidence?.length) return assignment;
+  const root = await viaExchange(() => exchangeRoot(projectRoot));
+  const directory = root && await viaExchange(() => exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot, changeInstanceId: context.changeInstanceId }));
+  if (!directory) fail('EXCHANGE_MISSING', `There is no Agent Exchange for the evidence of Change ${cliLiteral(change)}.`);
+
+  const evidence = [];
+  for (const item of assignment.evidence) {
+    const file = path.resolve(projectRoot, item.path);
+    if (item.path.includes('\0') || !await isEvidenceFile(directory, file)) {
+      fail('EVIDENCE_INVALID', `Evidence path ${cliLiteral(item.path)} is not a file inside ${cliLiteral(directory)}.`);
     }
+    evidence.push({ ...item, path: file });
   }
-  return related;
+  // Missing objects are reported per ID, separately from a failed Git invocation.
+  const commits = [...new Set(evidence.map(item => item.commit))];
+  const objects = await gitBytes(checkoutRoot, ['cat-file', '--batch-check=%(objectname) %(objecttype)'], commits.join('\n') + '\n');
+  const lines = objects.toString('ascii').split('\n');
+  for (const [index, commit] of commits.entries()) {
+    if (lines[index] !== `${commit} commit`) fail('EVIDENCE_INVALID', `Invalid evidence commit ${cliLiteral(commit)}.`);
+  }
+  return { ...assignment, evidence };
 }
 
 /** Read at the actual checkout named by the assignment, not the caller's cwd. */
@@ -173,9 +192,9 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
     throw new QualityEngineError('CHECKOUT_DIRTY', `Checkout has uncommitted paths: ${outside.map(cliLiteral).join(', ')}.`,
       outside.map(name => ({ code: 'CHECKOUT_DIRTY', path: name, message: 'Uncommitted path.' })));
   }
-  const related = context.role === 'review' ? await checkReview(context, record)
-    : record.opt?.disposition === 'delivered' ? record.opt.opinions : [];
-  return { head, dirty, related };
+  if (context.role === 'review') return { head, dirty, assignment: await checkReview(context, record) };
+  const related = record.opt?.disposition === 'delivered' ? record.opt.opinions : [];
+  return { head, dirty, assignment: context.assignment, related };
 }
 
 type Request = Pick<ReviewContext, 'role' | 'assignment'> | Pick<OptContext, 'role' | 'assignment'>;
@@ -224,6 +243,6 @@ export async function openAssignment(projectRoot: string, change: string, id: nu
   if (resume && (await statIfPresent(entry.deliveryPath) || deliveries(record).some(d => d.context.assignmentId === id))) {
     fail('ASSIGNMENT_ALREADY_DELIVERED', `Assignment ${cliLiteral(String(id))} has already been delivered or imported.`);
   }
-  const { head, dirty, related } = await verify(context, record, resume ? 'resume' : 'start');
-  return { ...entry, related, head, dirty };
+  const verified = await verify(context, record, resume ? 'resume' : 'start');
+  return { ...entry, ...verified };
 }
