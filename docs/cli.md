@@ -212,11 +212,30 @@ xirang list --json
 xirang expected add-dark-mode
 xirang expected add-dark-mode ui --json
 xirang expected add-dark-mode --all
+xirang expected add-dark-mode --export ../dark-mode-snapshot --json
 ```
 
-The index lists `objects` by `entity`, stable `identity` and `operation`. Relationships use `source`, `kind`, `target`. An Element's `change.declaration` lists changed fields; `change.sections` lists changed Section titles and operations. Without identities or `--all`, the index also reports `counts` (`objects`, `ADDED`, `MODIFIED`, `REMOVED`) without loading bodies into the output. An empty index has zero counts. A compilation error returns diagnostics instead of a partial index.
+With only a Change name, `expected` lists changed `objects` without bodies. Each object has an `entity`, `identity` and `operation`; Relationships use `source`, `kind`, `target` instead of `identity`. For Elements, `change.declaration` lists changed fields and `change.sections` lists changed Section titles and operations.
 
-Select identities for complete target content, including unchanged Sections. `--all` expands all changed objects but lists unchanged Sections by title with `included: false`. `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
+`counts` reports `objects`, `ADDED`, `MODIFIED`, `REMOVED` and `parentChanges`. The last counts added, removed and reparented Elements, not additional objects. Zero means the hierarchy is unchanged. Only these Elements have a `change.parent` entry:
+
+| Index line | `change.parent` |
+|---|---|
+| `+ parent: ui` | `{"after":"ui"}` |
+| `- parent: theme` | `{"before":"theme"}` |
+| `~ parent: theme -> ui` | `{"before":"theme","after":"ui"}` |
+
+A root Element's parent is `(none)` in text and `null` in JSON. An empty index has zero counts. A compilation error returns diagnostics instead of a partial result.
+
+Choose one of three alternatives to the index:
+
+- Pass identities for complete target content, including unchanged Sections.
+- `--all` expands all changed objects but lists unchanged Sections by title with `included: false`.
+- `--export <directory>` writes a snapshot of the complete Expected Semantic Model in the same three partitions as `.xirang/model/`. It includes unchanged content, not removed objects or previous versions. Export again to a new directory after revising the Semantic Delta.
+
+In details, `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
+
+The export directory must be outside the project after resolving links. Relative paths start at the working directory. Missing directories are created; an existing destination must be empty. Compilation and directory checks precede writes. On a write failure, the command removes only what it created and reports paths it could not clean up. An interrupted export can be incomplete. Only use a successful result: text reports the Change and absolute `directory`, and JSON returns them as `data.change` and `data.directory`.
 
 ---
 
@@ -249,7 +268,7 @@ For the ordinary `show` command, JSON `data` contains:
 | `change` | Change identity |
 | `title` | Title derived from `proposal.md` |
 | `valid` | Whether the Semantic Delta compiles to a valid Expected Semantic Model |
-| `counts` | Object-level `objects`, `ADDED`, `MODIFIED`, and `REMOVED` counts |
+| `counts` | Same `objects`, `ADDED`, `MODIFIED`, `REMOVED` and `parentChanges` counts as `expected` |
 | `objects` | The same index as `expected` |
 | `proposal` | Original proposal text, or `null` if absent |
 
@@ -318,7 +337,7 @@ xirang check --all --json
 xirang check --all --strict --concurrency 12
 ```
 
-With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Use `xirang expected <change>` for the changed objects and object-level counts. Both commands are read-only. Passing `check` does not establish readiness for Apply or prove the implementation works.
+With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Use `xirang expected <change>` for the changed objects and object-level counts. Neither command writes to the project. Passing `check` does not establish readiness for Apply or prove the implementation works.
 
 ---
 

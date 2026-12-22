@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
+import { visibleFilename } from './paths.js';
 import { preserveUserMetadata } from './frontmatter.js';
 import { isMarkdownUnit, readModelTree, type ParsedModel } from './parser.js';
 import {
@@ -37,10 +38,6 @@ async function pathsAlias(root: string, left: string, right: string): Promise<bo
   } finally {
     await fs.rmdir(probe);
   }
-}
-
-function visibleFilename(identity: string): string {
-  return identity.startsWith('.') ? `%${identity}` : identity;
 }
 
 function containerKind(relativePath: string): string {

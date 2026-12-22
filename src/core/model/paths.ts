@@ -12,6 +12,11 @@ export function isIgnoredDeltaFile(name: string): boolean {
   return DELTA_METADATA.has(name) || DELTA_WRITEBACK_TEMP.test(name);
 }
 
+/** Dotfiles are ignored by the model loader; `%` cannot occur in an identity. */
+export function visibleFilename(name: string): string {
+  return name.startsWith('.') ? `%${name}` : name;
+}
+
 /** The single persistence root of the Semantic Model. */
 export function modelRoot(projectRoot: string): string {
   return path.join(projectRoot, XIRANG_DIR_NAME, MODEL_DIR_NAME);

@@ -1328,7 +1328,7 @@ it.each([
     return;
   }
   expect(planned).toMatchObject({ exitCode: 0, stderr: '' });
-  expect(JSON.parse(planned.stdout).data.counts).toEqual({ objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 });
+  expect(JSON.parse(planned.stdout).data.counts).toEqual({ objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0, parentChanges: 0 });
   expect(await deliver()).toMatchObject({ exitCode: 0, stderr: '' });
   const delivered = await fs.readFile(path.join(model, rootFile), 'utf8');
   expect(delivered.slice(delivered.indexOf('## Contract'))).toBe(`## Contract\n\n${kept}\n\n${added}\n`);
