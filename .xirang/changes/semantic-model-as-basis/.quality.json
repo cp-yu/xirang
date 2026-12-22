@@ -146,5 +146,56 @@
       }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "context": {
+          "assignmentId": 3,
+          "change": "semantic-model-as-basis",
+          "changeInstanceId": "363d456c-6fa6-459a-9509-03b06485ae82",
+          "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "baseline": {
+            "baseCommit": "a553dab3bccad0f73a1a3657a1c931ffcff4ef5c",
+            "branchName": "semantic-model-as-basis",
+            "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+          },
+          "commit": "7e845e9917425fca8df652305b35c3d7e194828f",
+          "role": "opt",
+          "assignment": {
+            "readOnly": false,
+            "constraints": "全 Change，限有证据、行为保持且收益明确的实现和测试改进。使用仓库 node bin/xirang.js；不运行 CI、不动 stash、项目配置、工作台、提示词、模型、Change 或 Record。配置指向的新原则归档前从 Expected Semantic Model 读取。不展开独立于本次改动的 hook 锚点机制改造。"
+          }
+        },
+        "opinion": {
+          "changes": [
+            {
+              "commit": "2966972be593702c30a529fc35b858375444e5ce",
+              "improvement": "总览仅在子层级可见时对兄弟节点排序；已找到指定起点时，不再另外建立全模型 identity 集合。用与 identity 顺序不同的来源文件名验证分支与完整展开。",
+              "benefit": "按仓库当前 128 个 Element 的层级统计，默认总览需要排序的子节点组从 47 组降到 3 组，深度为 0 时无需排序。未找到起点时仍使用共享的未知 identity 诊断。",
+              "files": [
+                "src/commands/arch/outline.ts",
+                "test/commands/arch-outline.test.ts"
+              ],
+              "impact": "仍遍历所选分支的全部后代以准确计数。可见节点的先序、兄弟顺序、隐藏后代数、全局选择及错误结果保持不变。"
+            },
+            {
+              "commit": "621e949b07910c64570f50b677d1cdfe63f6c7e3",
+              "improvement": "检索只转换一次查询词大小写，每个字段只定位一次命中并复用位置生成片段。由命中类型和字段决定排序，不再为每条命中附加临时排序字段又复制去除。补充 Section 标题与查询词完全相同时仍按子串命中的断言。",
+              "benefit": "在仓库当前模型上用同一无命中查询计数，查询词转小写的调用从 1064 次减少到 1 次。一次匹配即可区分 identity 的精确与部分命中，避免重复扫描长字段。",
+              "files": [
+                "src/commands/arch/search.ts",
+                "test/commands/arch-search.test.ts"
+              ],
+              "impact": "保持查询词原文及原长度、字段证据、同级排序、片段截取和排序后限量的行为。不改变匹配范围。"
+            }
+          ],
+          "verification": "在项目根运行 pnpm test:group architecture，修改前、第一项修改后、两项修改后均为 8 个文件、109 项通过。各自增强用例后、改动对应实现前，pnpm test test/commands/arch-outline.test.ts 为 16 项通过，pnpm test test/commands/arch-search.test.ts 为 13 项通过。最终 pnpm test test/commands/output.test.ts 为 189 项通过。node .xirang/exchange/semantic-model-as-basis/3/check-arch.mjs 通过 node bin/xirang.js 执行 8 组总览与 7 组检索，包含三种格式、完整和部分展开、未知起点、非法深度、大小写、限量及无命中；修改前后退出码及 stdout、stderr 组合摘要均相同（arch-snap-before 与 arch-snap-after，cmp 通过）。node .xirang/exchange/semantic-model-as-basis/3/count.mjs 统计无命中查询词的转小写次数。git diff --check 7e845e991..HEAD 通过，工作区及暂存区干净。",
+          "recommendation": "保留两项提交。收益是减少确定可省的操作，不据此推断 CLI 端到端耗时。模型校验与计数仍需读取完整模型。未发现值得扩大到记录兼容、生成或配置路径的额外优化；未运行 CI。"
+        },
+        "resultCommit": "621e949b07910c64570f50b677d1cdfe63f6c7e3"
+      }
+    ]
+  }
 }
