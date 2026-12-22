@@ -3,7 +3,7 @@ import { canonicalJson } from '../semantic-diff.js';
 import type { Relationship, SemanticModel } from '../model/types.js';
 import { atRecordField } from './diagnostics.js';
 import {
-  exactKeys, fail, identity, normalizeRecordEntry, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
+  exactKeys, fail, identity, isEmptyRecordStructure, normalizeRecordEntry, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
   STRUCTURE_FIELDS, STRUCTURE_KEY_FIELDS, STRUCTURE_KEYS, structureKey,
 } from './document.js';
 import type {
@@ -195,6 +195,7 @@ function comparable(field: string, value: unknown): string {
 
 /** Compares confirmed structure fields with a model; stored compatibility fields are not confirmations. */
 export function compareStructure(structure: RecordStructure, model: SemanticModel | null): DerivedStructureObject[] {
+  if (isEmptyRecordStructure(structure)) return [];
   const objects = model ? modelObjects(model) : null;
   const result: DerivedStructureObject[] = [];
   for (const type of STRUCTURE_KEYS) {
@@ -238,6 +239,7 @@ function available(type: StructureKey, structure: RecordStructure, objects = new
 
 /** Deterministic reference checks against the current model plus non-removed record objects. */
 export function validateRecordStructure(structure: RecordStructure, model: SemanticModel | null): RecordStructureDiagnostic[] {
+  if (isEmptyRecordStructure(structure)) return [];
   const diagnostics: RecordStructureDiagnostic[] = [];
   const objects = model ? modelObjects(model) : null;
   const elements = available('elements', structure, objects?.elements);

@@ -134,6 +134,10 @@ export function normalizeRecordStructure(value: unknown, source: PayloadSource =
   return result as unknown as RecordStructure;
 }
 
+export function isEmptyRecordStructure(structure: RecordStructure): boolean {
+  return STRUCTURE_KEYS.every(type => !structure[type].length);
+}
+
 export function normalizeRecordEntry(raw: unknown): RecordEntry {
   const entry = record(raw, 'entry');
   exactKeys(entry, ['identity', 'nature', 'decision', 'content'], 'entry');
@@ -156,7 +160,7 @@ export function normalizeRecordPayload(value: unknown, source: PayloadSource = '
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
   atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
   const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure, source));
-  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
+  if (!entries.length && isEmptyRecordStructure(structure)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, entries, structure };
 }
 

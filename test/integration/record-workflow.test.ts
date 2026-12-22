@@ -575,7 +575,10 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await changed()).toBe(true);
     const refresh = spawnSync(process.execPath, [cli, 'record', 'update', filename, '--refresh-baseline', '--diff', '--json'], { cwd: root, input: '', encoding: 'utf8', timeout: 10000 });
     expect(refresh.status, refresh.stderr || refresh.stdout).toBe(0);
-    expect(JSON.parse(refresh.stdout).data.diff).toEqual({ entries: { added: [], modified: [], removed: [] }, structure: { added: [], modified: [], withdrawn: [] } });
+    expect(JSON.parse(refresh.stdout).data).toEqual({
+      diff: { entries: { added: [], modified: [], removed: [] }, structure: { added: [], modified: [], withdrawn: [] } },
+      derived: [],
+    });
     expect(await changed()).toBe(false);
     expect(await run(root, ['record', 'list', '--json'])).toEqual({ records: [{ filename, context: 'change', binding: { state: 'bound', change: 'root-change' }, entries: { accepted: 2, excluded: 0, pending: 0 } }] });
     const status = () => run(root, ['status', 'root-change', '--no-quality', '--json']);
