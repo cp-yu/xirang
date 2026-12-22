@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "a553dab3bccad0f73a1a3657a1c931ffcff4ef5c",
+    "branchName": "semantic-model-as-basis",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "semantic-model-as-basis",
+  "reviews": [],
+  "opt": null
+}
