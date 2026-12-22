@@ -58,7 +58,6 @@ export async function queryArchitecture(
       identity: declaration.identity,
       kind: declaration.kind,
       parent: declaration.parent,
-      title: declaration.title,
       definition: declaration.definition,
       contract: {
         required: kinds.get(declaration.kind)?.contract === 'required',
@@ -98,7 +97,6 @@ export function formatArchitectureQueryText(result: ArchQueryResult): string {
       `# element ${element.identity}`,
       `kind: ${element.kind}`,
       `parent: ${element.parent ?? '(none)'}`,
-      `title: ${element.title}`,
       ...(element.definition.includes('\n')
         ? ['definition:', ...indented(element.definition, '  ')]
         : [`definition: ${element.definition}`]),

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: business-specification-standard
 kind: element
 parent: authoring-conventions
-title: Business Specification Standard
 definition: 业务行为建模指导帮助作者在具体业务情境下表达规则如何相互作用，使读者能判断何种行为与结果符合用户意图。它细化通用模型写作方法，不是另一种契约格式。
 ---
 

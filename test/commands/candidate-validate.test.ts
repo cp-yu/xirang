@@ -279,14 +279,14 @@ describe('Candidate validation', () => {
 
   it('reports confirmed structure differences against the Candidate model', async () => {
     const record = await createRecord(root, 'structure.md', {
-      schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'project.root', title: 'Confirmed title' }] },
+      schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'project.root', definition: 'Confirmed Definition.' }] },
     }, await readRecordSemanticContext(root));
     await fs.mkdir(path.join(candidate, 'records'));
     await fs.writeFile(path.join(candidate, 'records', 'structure.md'), record.bytes);
     const before = await readTree(root);
     const result = await validateCandidate(root);
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.root.title') }));
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.root.definition') }));
     expect(await readTree(root)).toEqual(before);
   });
 

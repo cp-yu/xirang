@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSemanticModel } from '../../../src/core/model/parser.js';
+import { parseSemanticModel, readModelTree } from '../../../src/core/model/parser.js';
 import { createModelRoot } from './fixtures.js';
 
 const ROOT_KIND = [
@@ -92,6 +92,16 @@ describe('parseSemanticModel', () => {
     expect(parsed.model.relationships).toEqual([]);
   });
 
+  it('loads legacy title as user metadata without interpreting it or modifying the file', async () => {
+    const file = 'elements/cap.reader.md';
+    const source = CAPABILITY.replace('title: Reader', 'title: {name: Legacy Reader} # retained');
+    const root = await createModelRoot({ [file]: source });
+    const parsed = await parseSemanticModel(root);
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.model.elements[0].declaration).not.toHaveProperty('title');
+    expect((await readModelTree(root)).get(file)).toEqual(Buffer.from(source));
+  });
+
   it('reads examples as plain Section body and preserves Section order', async () => {
     const root = await createModelRoot({ 'elements/cap.reader.md': CAPABILITY });
     const [element] = (await parseSemanticModel(root)).model.elements;
@@ -100,7 +110,6 @@ describe('parseSemanticModel', () => {
       identity: 'cap.reader',
       kind: 'capability',
       parent: 'domain.architecture',
-      title: 'Reader',
       definition: 'Reads source modules and defines the reader boundary.',
     });
     expect(element.sections.map(item => item.name)).toEqual(['Parses units', 'Builds an index']);

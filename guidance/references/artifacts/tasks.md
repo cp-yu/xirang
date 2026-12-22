@@ -72,7 +72,7 @@ If skipping work would leave an improvement goal or a binding requirement unmet,
 - [ ] G1: Show bulk check progress only in interactive runs
   - Proposal: Interactive check progress
   - Design: Terminal detection
-  - Contract: `validation-commands` / Section "选择与输出"
+  - Contract: `check-command` / Section "选择与输出"
   - Verify: Check progress visibility in both modes and confirm check results and exit codes stay unchanged.
 
 ## Required Corrections

@@ -4,7 +4,7 @@ import { relationshipIdentity, type ModelElement, type SemanticModel } from '../
 
 function element(identity: string, kind: string, parent: string | null, sections: string[] = []): ModelElement {
   return {
-    declaration: { identity, kind, parent, title: identity, definition: `Definition of ${identity}.` },
+    declaration: { identity, kind, parent, definition: `Definition of ${identity}.` },
     sections: sections.map(name => ({ name, body: `${name} body` })),
   };
 }
@@ -26,7 +26,7 @@ describe('parseSemanticDeltaFiles', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
         '---', 'operation: ADDED', 'entity: element-declaration', 'identity: a',
-        'kind: capability', 'parent: root', 'title: A', 'definition: A.', '---',
+        'kind: capability', 'parent: root', 'title: [Old, name]', 'definition: A.', '---',
         '## ADDED Sections', '', '### Section: One', '', 'SHALL hold.',
       ].join('\n'),
     }));
@@ -39,6 +39,7 @@ describe('parseSemanticDeltaFiles', () => {
       ] },
     ]);
     expect(parsed.delta.entries.map(entry => entry.identity)).toEqual(['a', 'a#One']);
+    expect(parsed.delta.entries[0].target).toEqual({ identity: 'a', kind: 'capability', parent: 'root', definition: 'A.' });
     expect(parsed.diagnostics).toEqual([]);
   });
 
@@ -85,7 +86,7 @@ describe('parseSemanticDeltaFiles', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', title: 'Renamed', definition: 'Full new definition.' },
+        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Full new definition.' },
       },
       {
         operation: 'ADDED',
@@ -118,9 +119,20 @@ describe('parseSemanticDeltaFiles', () => {
     expect(delta.entries.map(entry => entry.entity)).toEqual(['section']);
   });
 
+  it('does not treat a legacy title as a changed navigation Declaration', () => {
+    const [root] = base().elements;
+    const files = new Map([['elements/root.md', [
+      '---', 'entity: element-declaration', 'identity: root', 'kind: project', 'parent: null',
+      'definition: Definition of root.', 'title: null', '---', '',
+    ].join('\n')]]);
+    const { delta, diagnostics } = parseSemanticDeltaFiles(files, new Map([['root', root.declaration]]));
+    expect(delta.entries).toEqual([]);
+    expect(diagnostics).toEqual([]);
+  });
+
   it.each(['\n', '\r\n', '\r'])('locates REMOVED fields and forbidden bodies across %j line endings', eol => {
     for (const [entity, field] of [
-      ['element-declaration', 'owner'], ['element-kind', 'contractFormat'],
+      ['element-declaration', 'owner'], ['element-declaration', 'title'], ['element-kind', 'contractFormat'],
       ['element-declaration', 'kind'], ['element-kind', 'contract'], ['relationship-kind', 'targetKinds'],
     ]) {
       const header = ['---', 'operation: REMOVED', 'entity: ' + entity, 'identity: example'];
@@ -223,7 +235,7 @@ describe('applySemanticDelta', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'project', parent: 'root', title: 'cap.a', definition: 'Changed capability boundary.' },
+        target: { identity: 'cap.a', kind: 'project', parent: 'root', definition: 'Changed capability boundary.' },
       }],
     });
     expect(result.diagnostics).toEqual([]);
@@ -231,7 +243,6 @@ describe('applySemanticDelta', () => {
       identity: 'cap.a',
       kind: 'project',
       parent: 'root',
-      title: 'cap.a',
       definition: 'Changed capability boundary.',
     });
     expect(result.expected.elements[1].sections.map(item => item.name)).toEqual(['Existing']);
@@ -310,7 +321,7 @@ describe('applySemanticDelta', () => {
           operation: 'MODIFIED',
           entity: 'element-declaration',
           identity: 'cap.a',
-          target: { identity: 'cap.a', kind: 'capability', parent: 'root', title: 'cap.a', definition: 'Changed boundary.' },
+          target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Changed boundary.' },
         },
         { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B' } },
       ],

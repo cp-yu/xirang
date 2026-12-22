@@ -835,7 +835,7 @@ it.each(['header', 'body'])('rejects validation and delivery when the current Se
   const model = path.join(root, '.xirang/model');
   const file = 'metamodel/not-the-identity.md';
   const unit = elementUnit({ identity: 'existing', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL retain the rule.' });
-  await fs.writeFile(path.join(model, file), damaged === 'body' ? Buffer.concat([Buffer.from(unit), Buffer.from([0x80])]) : unit.replace('title: "existing"', 'title: ['));
+  await fs.writeFile(path.join(model, file), damaged === 'body' ? Buffer.concat([Buffer.from(unit), Buffer.from([0x80])]) : unit.replace(/^definition:.*$/m, 'definition: ['));
   const source = await writeChangeDelta(root, 'partial', {
     'proposal.md': '# Partial\n', 'elements/claim.md': elementUnit({ identity: 'existing' }).replace('---', '---\noperation: ADDED'),
     'elements/independent.md': elementUnit({ identity: 'root', kind: 'project', parent: null, sections: '## ADDED Sections\n\n### Section: Safe\n\nRoot SHALL retain the rule.' }),
@@ -893,7 +893,6 @@ async function renderSections(delta: string, expected: string, current?: string)
 it.each([
   ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'ELEMENT_KIND_ROOT_INVALID'],
   ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'ELEMENT_PARENT_INVALID'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\nparent: null\ndefinition: Updated definition.\n', 'title: 100', 'ELEMENT_TITLE_INVALID'],
 ])('rejects malformed %s frontmatter (%s, %s, %s)', (file, entity, fields, malformed, code) => {
   const operation = 'MODIFIED';
   expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}${malformed}\n---\n`, code,
@@ -1144,7 +1143,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
   }));
   await writeChangeDelta(root, 'bad-entity-removals', {
     'proposal.md': '# Bad removals\n',
-    'elements/item.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: item\ntitle: Forbidden\n---\n',
+    'elements/item.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: item\nkind: Forbidden\n---\n',
     'metamodel/capability.md': '---\nentity: element-kind\noperation: REMOVED\nidentity: capability\ncontract: optional\nowner: PRIVATE\n---\n\nPRIVATE\n',
     'elements/independent.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'independent' }).slice(4),
   });
@@ -1152,7 +1151,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
   expect(result.exitCode).toBe(1);
   const issues = JSON.parse(result.stdout).diagnostics;
   expect(issues).toMatchObject([
-    { scope: { file: 'elements/item.md', line: 5 }, repair: { field: ['title'] } },
+    { scope: { file: 'elements/item.md', line: 5 }, repair: { field: ['kind'] } },
     { scope: { file: 'metamodel/capability.md', line: 5 }, repair: { field: ['contract'] } },
     { scope: { file: 'metamodel/capability.md', line: 6 }, repair: { field: ['owner'] } },
     { scope: { file: 'metamodel/capability.md', line: 9 } },
@@ -1173,14 +1172,14 @@ it('previews a Section edit on a current Semantic Model host when its Declaratio
   const file = 'elements/redefine.md';
   await writeChangeDelta(root, 'partial-declaration', {
     'proposal.md': '# Invalid Declaration and valid Section\n',
-    [file]: '---\noperation: MODIFIED\n' + elementUnit(declaration).slice(4).replace('title: "item"', 'title: 100'),
+    [file]: '---\noperation: MODIFIED\n' + elementUnit(declaration).slice(4).replace(/^definition:.*$/m, 'definition: 100'),
     'elements/rule.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: Rule\n\nItem SHALL update the rule.' }),
   });
 
   const result = await compileChange(root, 'partial-declaration');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: file, identity: 'item', code: 'ELEMENT_TITLE_INVALID' }),
+    expect.objectContaining({ source: 'delta', path: file, identity: 'item', code: 'ELEMENT_DEFINITION_MISSING' }),
   ]);
   expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'item#Rule', operation: 'MODIFIED' },
@@ -1643,7 +1642,7 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
 });
 it.each([
   [['arch', 'outline', '--json'], 'PROJECT_DIRECTORY_MISSING'],
-  [['arch', 'outline', '--json', '--definition-depth', 'bad'], 'ARGUMENT_INVALID'],
+  [['arch', 'outline', '--json', '--depth', 'bad'], 'ARGUMENT_INVALID'],
   [['new', 'change', 'BAD NAME', '--json'], 'CHANGE_NAME_INVALID'],
   [['new', 'change', '--json'], 'ARGUMENT_INVALID'],
 ] satisfies [string[], string][])('reports %j as %s without result data', async (args, code) => {

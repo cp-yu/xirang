@@ -3,7 +3,6 @@ entity: element-declaration
 identity: decision-record
 kind: element
 parent: decision-record-mechanism
-title: Decision Record
 definition: Decision Record 是由 [Decision Record 机制](element:decision-record-mechanism) 维护的独立决策依据。它以条目、已确认结构及相关模型基准表达当前意图、决定、依据与范围，支持脱离会话形成和核对 Change 或 Candidate。它不替代实施计划或 Semantic Delta。
 ---
 

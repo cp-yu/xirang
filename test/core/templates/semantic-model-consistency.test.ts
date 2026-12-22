@@ -14,6 +14,8 @@ import { getSnackSkillTemplate } from '../../../src/core/templates/workflows/sna
 function activeGuidance(): string[] {
   const templates = [
     getExploreSkillTemplate(),
+    getArchiveChangeSkillTemplate(),
+    getBuildSkillTemplate(),
     getXirangProposeSkillTemplate(),
     getApplyChangeSkillTemplate(),
     getSnackSkillTemplate(),

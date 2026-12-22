@@ -7,27 +7,10 @@ context: |
   Package manager: pnpm
   CLI framework: Commander.js
 
-  Cross-platform requirements:
-  - This tool runs on macOS, Linux, AND Windows
-  - Always use path.join() or path.resolve() for file paths - never hardcode slashes
-  - Never assume forward-slash path separators
-  - Tests must use path.join() for expected path values, not hardcoded strings
-  - Consider case sensitivity differences in file systems
+  编写或修改息壤生成的提示词前，先读 `project.root` 的「上下文内容设计原则」和 `guidance` 的完整 Contract。
 
-  编写或修改 Xirang 生成的提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求。只写执行者无法自行推知的内容，如适用时机、项目特有的命令和约束；一个准确的词已能表达的含义，不再另加说明。只规定为满足约束所必需的步骤和顺序，具体执行策略由 Agent 或 Subagent 在运行时结合专业知识和现场信息自主决定。
-
-  按照执行者作出判断时所需要的知识组织指导，使其在需要时获得与当前工作相关的充分依据。根据阶段、角色和工作情境交付指导，确保 Agent 与 Subagent 都能从自己的入口获得履行职责所需要的知识。
-
-  遵循单一事实来源原则（Single Source of Truth），同一知识只在一处维护。新增内容时，连同相关的现有内容一并整理，使整体保持连贯。根据使用场景，在提示词中直接提供所需内容，或明确何时、从何处读取。
-
-  编写或修改 Xirang 生成提示词中面向用户呈现的内容（提问、报告、总结、审阅说明）时，要求替用户节省注意力：只呈现用户做当前判断所需、且用户尚未得知或已经变化的信息；已告知且未变化的内容不再重复，除非用户要求。
-
-  编写或修改 Xirang 生成提示词时，不写为纠正旧规则或本次问题而加的反向强调；不了解修改背景的读者按原文应能得出同样的判断和投入。
-
-  编写息壤项目自身内容时：模型正文用中文，`guidance/` 提示词用英文，CLI 帮助、消息与诊断用英文；用词以 `docs/glossary.md` 为准。
-  提示词不用大写强调词（MUST、SHALL、Do NOT 等），写普通大小写或祈使句。
+  编写息壤项目自身内容时，模型正文用中文，用词以 `docs/glossary.md` 为准。
   模型中文正文：中英之间加空格；英文专名用单数原形，专名本身为复数的除外；句中只保留专名、标识符与结构 token，其余英文普通词译成中文；提到 CLI 命令时写完整形式并加反引号，如 `xirang arch query`。
-  修改 CLI 输出文本、JSON 字段、枚举值或错误码时，遵循 `docs/cli-conventions.md`。
 
   随 Change 逐步修订所涉及的 Element，按需改善措辞和内容组织，包括调整 Section 划分、规则归属和示例编排，保留仍适用的语义承诺。
    Change 涉及相应Element，如果涉及到描述了具体的实现，先与用户讨论相关描述应当保留、改写还是移除，再按确认结果更新。
@@ -46,7 +29,7 @@ architecture:
 hooks:
   explore.before:
     - >-
-      变更涉及 Agent 或 Subagent 提示词时，在 Explore 整体框架、内容确定后逐处与用户讨论主要修改，每次只确认一处。 拟写提示词时，规则本身能说清就不举例；只有省略例子会让规则容易被误解时，才保留必要的例子。 指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现； 改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。 将确认的主体措辞和行为意图记入 Decision Record，由 Propose 带入 design.md，供 Apply 复用。 Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
+      变更涉及 Agent 或 Subagent 提示词时，在 Explore 整体框架、内容确定后逐处与用户讨论主要修改，每次只确认一处。 指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现； 改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。 将确认的主体措辞和行为意图记入 Decision Record，由 Propose 带入 design.md，供 Apply 复用。 Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
   propose.before:
     - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
   apply.before:

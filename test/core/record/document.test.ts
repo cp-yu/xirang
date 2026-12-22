@@ -11,7 +11,7 @@ const payload: DecisionRecordPayload = {
   ],
   structure: {
     elements: [
-      { identity: 'library', kind: 'module', parent: null, title: '图书馆', definition: '借阅服务。' },
+      { identity: 'library', kind: 'module', parent: null, definition: '借阅服务。' },
       { identity: 'fines', parent: 'library' },
       { identity: 'legacy', removed: true },
     ],
@@ -62,12 +62,17 @@ describe('Decision Record 文档', () => {
     }
   });
 
-  it('limits stored Kind compatibility to the retired field, not new input or arbitrary keys', () => {
-    const source = renderDecisionRecord(document).replace('contract: required', 'contract: required\n      contractFormat: business-specification');
+  it.each([
+    ['contract: required', 'contractFormat', 'business-specification'],
+    ['definition: 借阅服务。', 'title', '""'],
+  ])('limits compatibility for stored %s to %s, not new input or arbitrary keys', (anchor, field, value) => {
+    const current = renderDecisionRecord(document);
+    expect(current).not.toContain(`${field}:`);
+    const source = current.replace(anchor, `${anchor}\n      ${field}: ${value}`);
     const legacy = parseDecisionRecord(source);
     expect(parseDecisionRecord(renderDecisionRecord(legacy))).toEqual(legacy);
-    expect(() => normalizeRecordPayload(legacy.payload)).toThrow(/contractFormat/);
-    expect(() => parseDecisionRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: `format`/);
+    expect(() => normalizeRecordPayload(legacy.payload)).toThrow(`unknown fields: \`${field}\``);
+    expect(() => parseDecisionRecord(source.replace(`${field}:`, 'format:'))).toThrow(/unknown fields: `format`/);
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {

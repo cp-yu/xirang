@@ -3,7 +3,6 @@ entity: element-declaration
 identity: snack-workflow
 kind: element
 parent: snack
-title: Snack Workflow
 definition: Snack Workflow 是实现先行的调和协议，规定如何选择 Change、核实实现证据、判断语义影响、调和制品、自检并交接用户选择。
 ---
 
@@ -137,6 +136,10 @@ A → B → C，B 和 C 已包含实现，另有用户确认纳入的未提交�
 #### 调和已有的跳过目标
 
 已有意图先行 Change 的某 Section 只被已跳过的 G1 引用。Snack 核对实现证据与用户决定，保留 G1 的处置，不为消除警告改写任务。若另有职责内的差量格式错误，修复并复检，说明实际预览和剩余问题；目标仍未确定时不宣称完成。
+
+#### Snack 证据和条件调和
+
+仅有 staged 变更时也能定位影响；制品与实现、模型一致时不重写，缺失语义时形成 Delta；保留任务处置，工作已完成且没有目标时声明 `## Goals: none`。
 
 ### Section: 实现证据与影响分析
 

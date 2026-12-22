@@ -7,7 +7,7 @@ export interface ArchitectureSearchOptions {
   limit?: number;
 }
 
-type SearchField = 'identity' | 'title' | 'definition' | 'section';
+type SearchField = 'identity' | 'definition' | 'section';
 type SearchMatchKind = 'exact' | 'substring';
 
 export interface ArchitectureSearchHit {
@@ -23,7 +23,6 @@ export interface ArchitectureSearchMatch {
   rank: number;
   identity: string;
   kind: string;
-  title: string;
   parent: string | null;
   hits: ArchitectureSearchHit[];
 }
@@ -43,8 +42,7 @@ const MATCHING: ArchitectureSearchResult['matching'] = {
   mode: 'literal',
   caseSensitive: false,
   fields: [
-    { field: 'identity', match: ['exact'] },
-    { field: 'title', match: ['exact', 'substring'] },
+    { field: 'identity', match: ['exact', 'substring'] },
     { field: 'definition', match: ['substring'] },
     { field: 'section', match: ['substring'] },
   ],
@@ -52,39 +50,43 @@ const MATCHING: ArchitectureSearchResult['matching'] = {
 
 const MAX_EXCERPT_CHARS = 160;
 
-interface RankedHit extends ArchitectureSearchHit {
-  rank: number;
+const SUBSTRING_RANK = { identity: 1, definition: 2, section: 3 };
+
+function hitPriority(hit: ArchitectureSearchHit): number {
+  return hit.match === 'exact' ? 0 : SUBSTRING_RANK[hit.field];
 }
 
 interface RankedCandidate {
   declaration: ElementDeclaration;
-  hits: RankedHit[];
+  hits: ArchitectureSearchHit[];
   rank: number;
 }
 
-function excerptOf(text: string, query: string): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
-  const totalChars = text.length;
-  if (totalChars <= MAX_EXCERPT_CHARS) return { excerpt: text, truncated: false, totalChars };
-  const matchIndex = text.toLowerCase().indexOf(query.toLowerCase());
-  const start = Math.max(0, matchIndex - Math.floor((MAX_EXCERPT_CHARS - query.length) / 2));
-  const end = Math.min(totalChars, start + MAX_EXCERPT_CHARS);
-  return { excerpt: text.slice(Math.max(0, end - MAX_EXCERPT_CHARS), end), truncated: true, totalChars };
+/** Map a lowercase match back to the original UTF-16 span, including partial hits inside an expansion. */
+function originalSpan(text: string, index: number, length: number): [number, number] {
+  let offset = 0;
+  let folded = 0;
+  let start = 0;
+  for (const char of text) {
+    if (folded <= index) start = offset;
+    offset += char.length;
+    folded += char.toLowerCase().length;
+    if (folded >= index + length) break;
+  }
+  return [start, offset];
 }
 
-/** Records one literal hit; returns whether the field text matched. */
-function addHit(
-  target: RankedHit[],
-  query: string,
-  field: SearchField,
-  text: string,
-  rank: number,
-  match: SearchMatchKind,
-): boolean {
-  const candidate = text.toLowerCase();
-  const search = query.toLowerCase();
-  if (match === 'exact' ? candidate !== search : !candidate.includes(search)) return false;
-  target.push({ field, match, ...excerptOf(text, query), rank });
-  return true;
+function excerptOf(text: string, folded: string, index: number, length: number): Pick<ArchitectureSearchHit, 'excerpt' | 'truncated' | 'totalChars'> {
+  const totalChars = text.length;
+  if (totalChars <= MAX_EXCERPT_CHARS) return { excerpt: text, truncated: false, totalChars };
+  const [from, to] = totalChars === folded.length ? [index, index + length] : originalSpan(text, index, length);
+  const center = Math.ceil((from + to) / 2);
+  let start = Math.min(totalChars - MAX_EXCERPT_CHARS, Math.max(0, center - MAX_EXCERPT_CHARS / 2));
+  let end = start + MAX_EXCERPT_CHARS;
+  // A code point spanning either cut must not become an unpaired surrogate.
+  if (start > 0 && text.codePointAt(start - 1)! > 0xffff) start++;
+  if (text.codePointAt(end - 1)! > 0xffff) end--;
+  return { excerpt: text.slice(start, end), truncated: true, totalChars };
 }
 
 export async function searchArchitecture(
@@ -102,23 +104,24 @@ export async function searchArchitecture(
   reportEmptyModel(model);
   const candidates: RankedCandidate[] = [];
 
-  for (const element of model.elements) {
-    const declaration = element.declaration;
-    const hits: RankedHit[] = [];
-    addHit(hits, searchQuery, 'identity', declaration.identity, 0, 'exact');
-    if (!addHit(hits, searchQuery, 'title', declaration.title, 1, 'exact')) {
-      addHit(hits, searchQuery, 'title', declaration.title, 2, 'substring');
-    }
-    addHit(hits, searchQuery, 'definition', declaration.definition, 3, 'substring');
-    for (const section of element.sections) {
-      addHit(hits, searchQuery, 'section', section.name, 4, 'substring');
-    }
+  const needle = searchQuery.toLowerCase();
+  function addHit(hits: ArchitectureSearchHit[], field: SearchField, text: string): void {
+    const candidate = text.toLowerCase();
+    const index = candidate.indexOf(needle);
+    if (index < 0) return;
+    const match = field === 'identity' && candidate === needle ? 'exact' : 'substring';
+    hits.push({ field, match, ...excerptOf(text, candidate, index, needle.length) });
+  }
+
+  for (const { declaration, sections } of model.elements) {
+    const hits: ArchitectureSearchHit[] = [];
+    addHit(hits, 'identity', declaration.identity);
+    addHit(hits, 'definition', declaration.definition);
+    for (const section of sections) addHit(hits, 'section', section.name);
 
     if (hits.length === 0) continue;
-    hits.sort((left, right) => left.rank - right.rank
-      || compareCodePoints(left.field, right.field)
-      || compareCodePoints(left.excerpt, right.excerpt));
-    candidates.push({ declaration, hits, rank: hits[0].rank });
+    hits.sort((left, right) => hitPriority(left) - hitPriority(right) || compareCodePoints(left.excerpt, right.excerpt));
+    candidates.push({ declaration, hits, rank: hitPriority(hits[0]) });
   }
 
   candidates.sort((left, right) => left.rank - right.rank
@@ -138,16 +141,15 @@ export async function searchArchitecture(
       rank: index + 1,
       identity: declaration.identity,
       kind: declaration.kind,
-      title: declaration.title,
       parent: declaration.parent,
-      hits: hits.map(({ rank: _rank, ...hit }) => hit),
+      hits,
     })),
   };
 }
 
 function matchingRule(matching: ArchitectureSearchResult['matching']): string {
   const fields = matching.fields
-    .map(({ field, match }) => (match.length === 1 && match[0] === 'exact' ? `${field} (exact)` : field))
+    .map(({ field, match }) => `${field} (${match.join(', ')})`)
     .join(', ');
   return `${matching.mode}, case-${matching.caseSensitive ? 'sensitive' : 'insensitive'}; fields: ${fields}`;
 }
@@ -162,7 +164,7 @@ export function formatArchitectureSearchText(result: ArchitectureSearchResult): 
     lines.push('No matches. This is a literal search: try other words or browse with xirang arch outline.');
   }
   for (const match of result.matches) {
-    lines.push(`${match.rank}. ${match.identity} [${match.kind}] "${match.title}" parent=${match.parent ?? '(none)'}`);
+    lines.push(`${match.rank}. ${match.identity} [${match.kind}] parent=${match.parent ?? '(none)'}`);
     for (const hit of match.hits) {
       const cut = hit.truncated ? `, excerpt of ${hit.totalChars} chars` : '';
       const excerpt = hit.excerpt.replaceAll('\n', '\n       ');

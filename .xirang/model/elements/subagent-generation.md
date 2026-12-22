@@ -3,7 +3,6 @@ entity: element-declaration
 identity: subagent-generation
 kind: capability
 parent: agent-workbench-projection
-title: Subagent Generation
 definition: Subagent Generation 是为 Reviewer、Optimizer 与 Experimenter 生成工具原生制品的能力。它负责显式登记、按工具渲染、按角色配置权限、安装更新和保留用户模型设置。它不提供用户阶段入口，也不执行角色接受的任务。
 ---
 
@@ -11,19 +10,19 @@ definition: Subagent Generation 是为 Reviewer、Optimizer 与 Experimenter 生
 
 ### Section: Scope and Non-goals
 
-Subagent 制品交付 SHALL 为 Reviewer、Optimizer、Experimenter 生成工具原生角色文件，维护角色内容、权限表达、安装路径及用户模型设置。Subagent 不注册为用户工作流，制品生成不执行其委派任务。
+Subagent 制品交付 SHALL 为 Reviewer、Optimizer、Experimenter 生成工具原生角色文件，按[工作指导](element:guidance)组装角色内容，维护权限表达、安装路径及用户模型设置。Subagent 不注册为用户工作流，制品生成不执行其委派任务。
 
 ### Section: Business Logic
 
-共享清单显式登记 `xirang-reviewer`、`xirang-optimizer`、`xirang-experimenter`，不按目录、通配符或正则表达式推断成员。模板包含 `name`、`description`、`prompt`，可带 `tools`、`disallowedTools`、`model`、`mode`、`metadata`、`referenceFiles` 等语义字段，工具适配负责生成专属文件头。Experimenter 内容承担实验设计、执行、证据及范围边界。Reviewer 与 Optimizer 制品在生成时内联 common 公共基础，作为各自上下文的公共依据，不包含加载 xirang-common 的指令，也不包含仅 Agent 使用的阶段路由与用户权限规则；Experimenter 不内联公共基础，其角色内容直接包含所需规则。
+共享清单显式登记 `xirang-reviewer`、`xirang-optimizer`、`xirang-experimenter`，不按目录、通配符或正则表达式推断成员。模板包含 `name`、`description`、`prompt`，可带 `tools`、`disallowedTools`、`model`、`mode`、`metadata`、`referenceFiles` 等语义字段，工具适配负责生成专属文件头。Reviewer 与 Optimizer 制品在生成时内联 common 公共基础，作为各自上下文的公共依据，不包含加载 xirang-common 的指令，也不包含仅 Agent 使用的阶段路由与用户权限规则；Experimenter 不内联公共基础，其角色内容直接包含所需规则。
 
 按 [工具安装位置与格式](element:tool-paths) 为 Claude Code、Pi 和 OpenCode 生成 Markdown，为 Codex 生成 TOML，正确转义 TOML 字符串。安装目录和文件名显式登记。Windows、macOS 和 Linux 上均在项目内对应工具的 `agents/` 子目录定位角色文件。
 
 `xirang setup` 和 `xirang update` 通过共享生成流程交付角色及阶段 Skill。模板的 `model` 仅在明确指定且不为 `inherit` 时输出；更新文件时，若用户的模型设置不为 `inherit`，按对应格式解析并将原值注入新生成内容，以重新解析后值相等为准，保留控制字符与美元符号的个数，其余受管内容按模板刷新。受管清理按显式名单及文件归属和受管文件头证据处理，同名不足以证明所有权。
 
-Reviewer 生成面不设专属工具白名单、Edit/Write 否决或只读沙箱：Claude/Pi 省略限定 tools，OpenCode 允许 edit，Codex 使用与可写 Agent 相同工作区沙箱；实际操作仍受角色约束，Reviewer 只写本次 Exchange 内的意见和自己的工作资料，不修改项目、Change、Quality 或 Git 历史。Optimizer 在改进委派内可改实现、测试并提交保留改进；只读委派仅写本次 Exchange 中的交付与工作资料。Experimenter 在实验范围内可写。Agent 按当前工具能力选择 Reviewer 的调用方式，可以后台调用；通用指导及 Pi 专属制品均不提示或规定 Pi Reviewer 的后台模式。Pi Optimizer 使用前台调用指导。
+Reviewer 生成面不设专属工具白名单、Edit/Write 否决或只读沙箱：Claude/Pi 省略限定 tools，OpenCode 允许 edit，Codex 使用与可写 Agent 相同工作区沙箱；工具可写不扩大角色权限，各角色能做什么由 [Subagents](element:subagents) 及相应角色规定。
 
-三个角色共用 [Agent 工作台](element:agent-workbench-projection) 中的委派职责片段，明确 Agent 发起委派、当前角色作为 Subagent 接受任务：依据整体目标调查，行动限于委派指定的角色与范围，职责外有价值的发现交回 Agent 并继续不受影响的工作。各自取得本角色 hook，保留本角色交付协议。Reviewer 和 Optimizer 的角色描述列明新委派所需的原始项目根、Change 名及委派编号。Reviewer 描述还指明按需提供补充背景；Optimizer 的新委派只传这三项，接续中断的原委派时另明示恢复。两者各自在执行前通过 CLI 取得对应上下文，将原件写入本次 Exchange，返回位置和简短摘要。生成器分别投影与导入格式相符的 Review 或 OPT 交付 schema；工具专用调用方式不改变字段含义和权限。
+三个角色共用 [Agent 工作台](element:agent-workbench-projection) 中的委派职责片段，各自取得本角色 hook，保留本角色交付协议；角色指导与描述传达的内容由[工作指导](element:guidance)规定。生成器分别投影与导入格式相符的 Review 或 OPT 交付 schema；工具专用调用方式不改变字段含义和权限。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -60,14 +59,6 @@ Reviewer 可用环境工具但指导保持只读；用户创建同名且无受�
 #### 四工具独立委派与接续
 
 在四种工具的新委派入口，Reviewer 与 Optimizer 分别只需原始项目根、demo 和委派编号。Reviewer 可另获与本次审查相关的背景，仍从 Review Context 取得审查对象并独立核实。Optimizer 从 Opt Context 取得授权。Agent 请另一位 Optimizer 接续未交付的 OPT 7，说明进展与下一步，接手者沿用 7 核实现场；相同现场不改变普通首次启动的条件。各角色交付形状与相应导入入口一致。
-
-#### 职责外发现仍有交接
-
-三个角色均可为履职追查共享依赖。Reviewer 可提示不影响正确性的结构问题，Optimizer 可报告原实现的缺陷，Experimenter 可说明更优方案的实验证据；三者均交给 Agent 决定后续，不据此改变获授权的任务。
-
-#### 工具允许写入不等于角色获准
-
-Subagent 能调用编辑和 Git 工具。Reviewer 可交付本次意见，不能修改任务；只读 Optimizer 交付检查结果而不改实现，接受改进委派时自行验证并按项目指导分项提交。
 
 #### 模型值的八种编码
 

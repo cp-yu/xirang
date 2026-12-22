@@ -6,7 +6,7 @@ import { diffArrays } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
 import {
-  CHANGE_LEGEND, changeCounts, changeObjects, changeObjectsWithBefore, declarationSummary, operationMark, renderChangeIndex, renderCounts, sectionContent,
+  CHANGE_LEGEND, DECLARATION_FIELDS, changeCounts, changeObjects, changeObjectsWithBefore, declarationSummary, operationMark, renderChangeIndex, renderCounts, sectionContent,
   type ChangeObject, type ElementChangeObject, type FieldChangeObject, type RelationshipChangeObject,
 } from '../core/change-diff-renderer.js';
 import type { ChangeDiagnostic } from '../core/semantic-diff.js';
@@ -42,7 +42,6 @@ class SelectionError extends Error {
   }
 }
 
-const DECLARATION_FIELDS = ['kind', 'parent', 'title', 'definition'] as const;
 
 function catalog(model: SemanticModel) {
   const entries = new Map<string, Fields>();

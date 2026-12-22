@@ -65,13 +65,12 @@ describe('architecture query', () => {
       identity: 'cap.long',
       kind: 'capability',
       parent: 'project.root',
-      title: 'Long Definition',
       definition: DEFINITION,
       contract: { required: false, present: true, sectionCount: 1, included: false },
     });
     expect(result.notIncluded).toEqual(['hierarchy', 'relationships', 'references']);
     for (const line of DEFINITION.split('\n').filter(Boolean)) expect(text).toContain(line);
-    expect(Object.keys(element).sort()).toEqual(['contract', 'definition', 'entity', 'identity', 'kind', 'parent', 'title']);
+    expect(Object.keys(element).sort()).toEqual(['contract', 'definition', 'entity', 'identity', 'kind', 'parent']);
   });
 
   it('deduplicates and stably sorts a batch without expanding Contracts', async () => {

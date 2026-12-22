@@ -28,8 +28,14 @@ const RELATIONSHIP = 'relationship:';
 function indexModel(model: SemanticModel | null): Index {
   const index: Index = new Map();
   if (!model) return index;
-  for (const item of model.elements) index.set(`element:${item.declaration.identity}`, normalized(item));
-  for (const item of model.elementKinds) index.set(`element-kind:${item.identity}`, normalized(item));
+  for (const item of model.elements) {
+    const key = `element:${item.declaration.identity}`;
+    index.set(key, normalized(effective(key, item)));
+  }
+  for (const item of model.elementKinds) {
+    const key = `element-kind:${item.identity}`;
+    index.set(key, normalized(effective(key, item)));
+  }
   for (const item of model.relationshipKinds) index.set(`relationship-kind:${item.identity}`, normalized(item));
   for (const item of model.relationships) index.set(`${RELATIONSHIP}${relationshipIdentity(item)}`, normalized(item));
   return index;
@@ -108,11 +114,21 @@ function relevantScope(index: Index, { structure, relatedIdentities }: DecisionR
   return { direct, related: new Set([...direct, ...context]) };
 }
 
-/** Retired compatibility fields are not part of an object's effective content. */
+function withoutRetiredField<T>(key: string, fields: Record<string, T>): Record<string, T> {
+  const field = key.startsWith('element:') ? 'title' : key.startsWith('element-kind:') ? 'contractFormat' : undefined;
+  if (field === undefined || !Object.hasOwn(fields, field)) return fields;
+  const { [field]: _retired, ...effective } = fields;
+  return effective;
+}
+
+/** Ignore retired fields only at their historical storage locations. */
 function effective(key: string, value: unknown): unknown {
-  if (!key.startsWith('element-kind:') || !value || typeof value !== 'object') return value;
-  const { contractFormat: _retired, ...fields } = value as Fields;
-  return fields;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const fields = fieldsOf(value);
+  if (!key.startsWith('element:')) return withoutRetiredField(key, fields);
+  const declaration = fieldsOf(fields.declaration);
+  const next = withoutRetiredField(key, declaration);
+  return next === declaration ? value : { ...fields, declaration: next };
 }
 
 function same(key: string, left: unknown, right: unknown): boolean {
@@ -144,14 +160,17 @@ export function captureRelevantBaseline(
   for (const key of [...scope].sort(compareUtf8Bytes)) {
     const current = key.startsWith(PLACEHOLDER) ? null : index.get(key);
     snapshot[key] = current;
-    // Keep the historical Kind only when every effective field still matches, including during an explicit rebase.
+    // Keep the historical object as stored when only retired fields differ.
     const old = previous?.objects[key];
-    if (!key.startsWith('element-kind:') || !old || typeof old !== 'object' || !('contractFormat' in old)) continue;
-    if (same(key, old, current)) snapshot[key] = old;
+    if (effective(key, old) !== old && same(key, old, current)) snapshot[key] = old;
   }
   // Outside scope, keep evidence of changes rather than saving the objects themselves.
   const reached: NonNullable<RelevantSemanticModelBaseline['reached']> = {};
-  for (const key of [...index.keys()].filter(key => !scope.has(key)).sort(compareUtf8Bytes)) reached[key] = fieldDigests(key, index.get(key));
+  for (const key of [...index.keys()].filter(key => !scope.has(key)).sort(compareUtf8Bytes)) {
+    const digests = fieldDigests(key, index.get(key));
+    const old = previous?.reached?.[key];
+    reached[key] = old && !changedFields(withoutRetiredField(key, old), digests).length ? old : digests;
+  }
   return { modelState: 'present', objects: snapshot, reached };
 }
 
@@ -217,7 +236,7 @@ export function classifyBaselineDrift(
       // An object may have been outside scope when saved, e.g. an Element's new parent.
       const kept = saved.reached?.[key];
       if (kept !== undefined) {
-        const fields = changedFields(kept, fieldDigests(key, after));
+        const fields = changedFields(withoutRetiredField(key, kept), fieldDigests(key, after));
         if (fields.length) related.push([key, { ...describe(key, 'modified'), fields }]);
       } else if (saved.reached || saved.modelState === 'absent' ||
         (explicitScope.has(key) && (key.startsWith(RELATIONSHIP) || legacyCapturedIdentity(key, saved, savedObjects)))) {
@@ -235,10 +254,12 @@ export function classifyBaselineDrift(
     changes.unshift({ entity: 'semantic-model', how: currentState === 'present' ? 'added' : 'removed' });
   }
 
+  const reached = reachedChanges(saved, savedObjects, current, scope);
+  // A file-tree fingerprint can change without changing any semantic object.
   return {
-    status: changes.length ? 'relevant' : 'unrelated',
+    status: changes.length ? 'relevant' : reached.changes.length || !reached.complete ? 'unrelated' : 'none',
     related: changes,
-    reached: reachedChanges(saved, savedObjects, current, scope),
+    reached,
   };
 }
 
@@ -255,7 +276,7 @@ function reachedChanges(
   for (const [key, old] of Object.entries(saved.reached ?? {})) {
     if (scope.has(key) || savedObjects.has(key) || !isObjectKey(key)) continue;
     if (!current.has(key)) changes.push([key, describe(key, 'removed')]);
-    else if (changedFields(old, fieldDigests(key, current.get(key))).length) changes.push([key, describe(key, 'modified')]);
+    else if (changedFields(withoutRetiredField(key, old), fieldDigests(key, current.get(key))).length) changes.push([key, describe(key, 'modified')]);
   }
   if (complete) {
     for (const key of current.keys()) {

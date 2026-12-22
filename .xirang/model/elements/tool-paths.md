@@ -3,7 +3,6 @@ entity: element-declaration
 identity: tool-paths
 kind: element
 parent: agent-tool-integration
-title: Tool Paths
 definition: Tool Paths 定义各工具在项目内安装 Skill 和原生 Subagent 制品的位置、适用格式及跨平台定位规则。
 ---
 

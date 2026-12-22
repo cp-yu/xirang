@@ -3,7 +3,6 @@ entity: element-declaration
 identity: optimization
 kind: element
 parent: quality
-title: Optimization
 definition: Optimization 是 Quality 中可选的实现改进活动。在保持目标语义和项目行为的前提下，独立发现有实际收益的机会，按委派只读评估或实施、验证并交付改进。是否继续投入及是否复审由 Agent 判断，纠正已有行为偏差属于实施工作。
 ---
 

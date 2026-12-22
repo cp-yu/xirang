@@ -63,6 +63,22 @@ describe('Semantic Model sync workflow', () => {
     expect(after.get('elements/cap.added.md')?.toString('utf8')).toContain('### Section: Added behavior');
   });
 
+  it('keeps the Declaration and stored metadata when the last optional Section is removed', async () => {
+    const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
+    const original = await fs.readFile(file, 'utf8');
+    const header = original.split('## Contract')[0].replace(/^title:.*\n/m, '');
+    await writeChangeDelta(root, 'clear', {
+      'elements/clear.md': header + '## REMOVED Sections\n\n### Section: Existing behavior\n',
+    });
+    const result = await compileChange(root, 'clear');
+    const host = result.target?.elements.find(element => element.declaration.identity === 'cap.existing');
+    expect(host?.declaration).toEqual({ identity: 'cap.existing', kind: 'capability', parent: 'root', definition: 'Existing summary' });
+    expect(host?.sections).toEqual([]);
+    await applyPreparedChangeSync(root, await prepareChangeSync(root, 'clear'));
+    const stored = splitFrontmatter(await fs.readFile(file, 'utf8'));
+    expect(stored).toMatchObject({ ok: true, data: { ...host!.declaration, title: 'Existing' }, body: '' });
+  });
+
   it('keeps current Semantic Model metadata by entity and identity, never importing the Delta’s keys', async () => {
     const model = modelRoot(root);
     const host = path.join(model, 'elements', 'cap.existing.md');
@@ -81,7 +97,7 @@ describe('Semantic Model sync workflow', () => {
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'add'));
     const read = async (file: string) => splitFrontmatter(await fs.readFile(file, 'utf8'));
     const updated = await read(host);
-    expect(updated).toMatchObject({ data: { title: 'Renamed', definition: 'Updated', owner: 'team-a',
+    expect(updated).toMatchObject({ data: { title: 'Existing', definition: 'Updated', owner: 'team-a',
       tags: ['inventory', 'transaction'], original: 'Existing', icon: Buffer.from([1, 2]) } });
     expect(updated).not.toHaveProperty('data.extra');
     expect(await read(kind)).toMatchObject({ data: { contract: 'required', contractFormat: 'business-specification', owner: { teams: ['a', 'b'], primary: false } } });

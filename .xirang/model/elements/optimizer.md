@@ -3,7 +3,6 @@ entity: element-declaration
 identity: optimizer
 kind: element
 parent: subagents
-title: Optimizer
 definition: Optimizer 是在与 Agent 隔离的上下文中独立评估和执行行为保持改进的 Subagent。它对授权范围内的取证、选择、修改、验证、提交和交付负责，只读委派限于检查和建议。它不承担独立 Review、目标裁决、质量历史写入或 Change 归档。
 ---
 

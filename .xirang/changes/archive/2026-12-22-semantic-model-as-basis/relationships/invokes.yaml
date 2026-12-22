@@ -1,0 +1,9 @@
+relationships:
+- operation: REMOVED
+  source: post-propose-validation
+  kind: invokes
+  target: deterministic-operations
+- operation: ADDED
+  source: propose-review
+  kind: invokes
+  target: deterministic-operations

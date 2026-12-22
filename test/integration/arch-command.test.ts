@@ -144,7 +144,6 @@ describe('arch commands', () => {
       identity: 'payment.authorize',
       kind: 'operation',
       parent: 'payments',
-      title: 'Authorize',
       definition: 'Authorize payment',
       contract: { required: false, present: true, sectionCount: 1, included: false },
     });
@@ -295,24 +294,25 @@ describe('arch commands', () => {
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
-  it('runs arch outline in all formats and rejects invalid definition depths', async () => {
-    const text = await runCLI(['arch', 'outline'], { cwd: root });
-    const markdown = await runCLI(['arch', 'outline', '--format', 'markdown'], { cwd: root });
-    const json = await runCLI(['arch', 'outline', '--json'], { cwd: root });
+  it('runs arch outline in all formats over the same visible hierarchy', async () => {
+    const text = await runCLI(['arch', 'outline', '--depth', '1'], { cwd: root });
+    const markdown = await runCLI(['arch', 'outline', '--depth', '1', '--format', 'markdown'], { cwd: root });
+    const json = await runCLI(['arch', 'outline', '--depth', '1', '--json'], { cwd: root });
 
-    expect(text.exitCode).toBe(0);
-    expect(text.stdout).toContain('- project.root [semanticProject] "Project"');
-    expect(markdown.exitCode).toBe(0);
-    expect(markdown.stdout).toContain('- project.root [semanticProject] "Project"');
-    expect(json.exitCode).toBe(0);
-    expect(JSON.parse(json.stdout).data.selection).toEqual({ definitions: { selected: false }, relationships: false, metamodel: false });
-    expect(JSON.parse(json.stdout).data.elements.every((element: object) => !('definition' in element))).toBe(true);
-
-    for (const depth of ['-1', '1.5', 'invalid']) {
-      const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth, '--json'], { cwd: root });
-      expect(invalid.exitCode).toBe(1);
-      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID', scope: { ref: '--definition-depth' } }]);
+    for (const presentation of [text, markdown]) {
+      expect(presentation).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(presentation.stdout.split('\n').slice(1).join('\n').trimEnd()).toBe(
+        '- project.root\n  Project intent\n  - payments (+2)\n    Payment refinement',
+      );
     }
+    expect(json).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(JSON.parse(json.stdout).data).toMatchObject({
+      selection: { root: 'project.root', depth: 1, shown: 2, total: 4, relationships: false, metamodel: false },
+      elements: [
+        { identity: 'project.root', definition: 'Project intent', hiddenDescendants: 0 },
+        { identity: 'payments', definition: 'Payment refinement', hiddenDescendants: 2 },
+      ],
+    });
   });
 
   it('rejects the retired arch snapshot command and creates no files', async () => {

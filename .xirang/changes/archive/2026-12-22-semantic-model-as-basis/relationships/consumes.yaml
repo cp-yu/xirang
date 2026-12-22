@@ -1,0 +1,17 @@
+relationships:
+- operation: REMOVED
+  source: quality-cli-gate
+  kind: consumes
+  target: agent-exchange
+- operation: ADDED
+  source: quality-cli
+  kind: consumes
+  target: agent-exchange
+- operation: REMOVED
+  source: validation-commands
+  kind: consumes
+  target: decision-record
+- operation: ADDED
+  source: check-command
+  kind: consumes
+  target: decision-record

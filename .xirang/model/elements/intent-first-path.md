@@ -3,7 +3,6 @@ entity: element-declaration
 identity: intent-first-path
 kind: element
 parent: change-formation
-title: Intent-first Path
 definition: Intent-first Path 从尚未实施的用户意图出发，由 Propose 根据充分的设计形成或修订完整 Change。需要系统澄清时由 Explore 解决设计问题。各阶段可在同一 Change 的授权范围内往返，开工要求完整 Change 和明确的实施授权。
 ---
 

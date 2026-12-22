@@ -3,7 +3,6 @@ entity: element-declaration
 identity: example
 kind: element
 parent: section
-title: Example
 definition: Example 是 Element Contract 中用具体情境说明规则的示例：当 Section 的规则本身不足以把承诺讲清楚时，用具体的条件、输入、动作与可观察结果来证明或补足它。示例与规则共同确定承诺，具有规范效力；它是可选的增补内容，集中写在 Key Examples 这一普通 Section 中，不是独立的结构单元，也不是测试用例或验收标准。
 ---
 

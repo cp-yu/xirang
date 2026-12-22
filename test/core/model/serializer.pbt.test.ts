@@ -59,7 +59,6 @@ const element: fc.Arbitrary<ModelElement> = fc.record({
     identity,
     kind: identity,
     parent: fc.option(identity, { nil: null }),
-    title: scalarText,
     definition: definitionText,
   }),
   sections: fc.array(section, { maxLength: 3 }),
@@ -152,7 +151,7 @@ describe('serializer round-trip properties', () => {
     expect(roundTrip({
       ...empty,
       elements: [{
-        declaration: { identity: 'a', kind: 'k', parent: null, title: '', definition: 'Element A.' },
+        declaration: { identity: 'a', kind: 'k', parent: null, definition: 'Element A.' },
         sections: [],
       }],
       elementKinds: [{ identity: 'k', contract: 'optional', body: '' }],
@@ -176,7 +175,7 @@ describe('serializer round-trip properties', () => {
     const multiline = 'first line\n\n  indented "quoted" \\ line\n- dash';
     const model: SemanticModel = {
       elements: [{
-        declaration: { identity: 'a', kind: 'k', parent: null, title: 'a: b', definition: 'one\ntwo' },
+        declaration: { identity: 'a', kind: 'k', parent: null, definition: 'one\ntwo' },
         sections: [{
           name: 'Handles escapes',
           body: `${multiline}\n\n#### Quoted\n\n${multiline}`,

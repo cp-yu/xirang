@@ -66,7 +66,7 @@ describe('compileChange', () => {
     ['kind: "bad kind"', 'ELEMENT_KIND_FIELD_INVALID'],
     ['parent: invalid/parent', 'ELEMENT_PARENT_INVALID'],
     ['summary: legacy', 'ELEMENT_SUMMARY_RETIRED'],
-    ['title: 100', 'ELEMENT_TITLE_INVALID'],
+    ['definition: 100', 'ELEMENT_DEFINITION_MISSING'],
   ])('isolates invalid Declaration %s independently of Section storage', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
     const declaration = elementUnit(host).replace(/^---/, '---\noperation: MODIFIED')
@@ -95,7 +95,7 @@ describe('compileChange', () => {
     ['definition: ""', 'ELEMENT_DEFINITION_MISSING'], ['kind: [invalid]', 'ELEMENT_KIND_FIELD_INVALID'],
   ])('does not let a Section-only header error (%s) veto another source’s Declaration operation', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
-    const renamed = elementUnit({ ...host, title: 'Renamed', definition: 'Old summary' }).replace(/^---/, '---\noperation: MODIFIED');
+    const renamed = elementUnit({ ...host, definition: 'Renamed concept.' }).replace(/^---/, '---\noperation: MODIFIED');
     const sections = elementUnit({ ...host, sections: '## MODIFIED Sections\n\n### Section: Old behavior\n\nThe system MUST keep the update.' })
       .replace(new RegExp(`^${field.split(':')[0]}:.*$`, 'm'), field);
     for (const claim of [false, true]) {

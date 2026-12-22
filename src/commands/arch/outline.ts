@@ -1,4 +1,5 @@
 import type {
+  ElementDeclaration,
   ElementKind,
   Relationship,
   RelationshipKind,
@@ -8,22 +9,26 @@ import {
   PROJECT_CONFIG_FUNCTIONAL_DEFAULTS,
   readProjectConfig,
 } from '../../core/project-config.js';
+import { cliLiteral } from '../../utils/cli-text.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
+import { requireElementIdentities } from './element-lookup.js';
 import { invalidArgument } from './failure.js';
 import { readValidArchitecture, reportEmptyModel } from './reader.js';
 
 export interface OutlineElement {
   identity: string;
-  kind: string;
-  title: string;
   parent: string | null;
   depth: number;
-  /** Present only when Definitions are selected; text exists only for loaded ones. */
-  definition?: { state: 'loaded'; text: string } | { state: 'not-loaded' };
+  definition: string;
+  hiddenDescendants: number;
+  kind?: string;
 }
 
 export interface OutlineSelection {
-  definitions: { selected: false } | { selected: true; depth: number; loaded: number };
+  root: string | null;
+  depth: number;
+  shown: number;
+  total: number;
   relationships: boolean;
   metamodel: boolean;
 }
@@ -46,18 +51,11 @@ export interface ArchitectureOutlineResult {
 }
 
 export interface OutlineOptions {
-  definitions?: boolean;
-  /** `'all'` loads every Definition regardless of depth. */
-  definitionDepth?: number | 'all';
+  identity?: string;
+  depth?: number;
+  all?: boolean;
   relationships?: boolean;
   metamodel?: boolean;
-}
-
-function validateDefinitionDepth(value: number | 'all'): number | 'all' {
-  if (value !== 'all' && (!Number.isInteger(value) || value < 0)) {
-    throw invalidArgument('--definition-depth', 'Option `--definition-depth` requires a non-negative integer.');
-  }
-  return value;
 }
 
 function copyElementKind(kind: ElementKind): ElementKind {
@@ -86,65 +84,69 @@ function sortArchitectureRelationships(relations: readonly Relationship[]): Rela
     || compareCodePoints(left.target, right.target));
 }
 
-/** Declarations in hierarchy pre-order with their depth; the Project Root has depth 0. */
-function preorder(model: SemanticModel): Array<{ declaration: SemanticModel['elements'][number]['declaration']; depth: number }> {
-  const byIdentity = new Map(model.elements.map(element => [element.declaration.identity, element.declaration]));
-  const childrenOf = new Map<string, string[]>();
-  const roots: string[] = [];
-  for (const { declaration } of model.elements) {
-    if (declaration.parent === null || !byIdentity.has(declaration.parent)) {
-      roots.push(declaration.identity);
-      continue;
-    }
-    const siblings = childrenOf.get(declaration.parent);
-    if (siblings) siblings.push(declaration.identity);
-    else childrenOf.set(declaration.parent, [declaration.identity]);
-  }
-  roots.sort(compareCodePoints);
-  for (const siblings of childrenOf.values()) siblings.sort(compareCodePoints);
+function projectBranch(
+  model: SemanticModel,
+  root: ElementDeclaration | undefined,
+  maxDepth: number,
+  includeKind: boolean,
+): { elements: OutlineElement[]; depth: number; total: number } {
+  const elements: OutlineElement[] = [];
+  if (root === undefined) return { elements, depth: 0, total: 0 };
 
-  const ordered: Array<{ declaration: SemanticModel['elements'][number]['declaration']; depth: number }> = [];
-  const stack = roots.map(identity => ({ identity, depth: 0 })).reverse();
+  const childrenOf = new Map<string, ElementDeclaration[]>();
+  for (const { declaration } of model.elements) {
+    if (declaration.parent === null) continue;
+    const siblings = childrenOf.get(declaration.parent);
+    if (siblings) siblings.push(declaration);
+    else childrenOf.set(declaration.parent, [declaration]);
+  }
+
+  let depth = 0;
+  let total = 0;
+  const stack = [{ declaration: root, depth: 0 }];
   while (stack.length > 0) {
-    const { identity, depth } = stack.pop()!;
-    ordered.push({ declaration: byIdentity.get(identity)!, depth });
-    const children = childrenOf.get(identity) ?? [];
+    const { declaration, depth: nodeDepth } = stack.pop()!;
+    const { identity, parent, definition, kind } = declaration;
+    total += 1;
+    if (nodeDepth > maxDepth) {
+      // In preorder, a hidden subtree immediately follows its last visible ancestor.
+      elements.at(-1)!.hiddenDescendants += 1;
+    } else {
+      elements.push({ identity, parent, depth: nodeDepth, definition, hiddenDescendants: 0, ...(includeKind ? { kind } : {}) });
+      depth = Math.max(depth, nodeDepth);
+    }
+    const children = childrenOf.get(identity);
+    if (!children) continue;
+    // Hidden descendants contribute only to the count, not the displayed order.
+    if (nodeDepth < maxDepth) children.sort((left, right) => compareCodePoints(left.identity, right.identity));
     for (let index = children.length - 1; index >= 0; index -= 1) {
-      stack.push({ identity: children[index], depth: depth + 1 });
+      stack.push({ declaration: children[index], depth: nodeDepth + 1 });
     }
   }
-  return ordered;
+  return { elements, depth, total };
 }
 
 export async function outlineArchitecture(
   projectRoot: string,
   options: OutlineOptions = {},
 ): Promise<ArchitectureOutlineResult> {
-  const definitionsSelected = options.definitions === true || options.definitionDepth !== undefined;
-  const selectedDepth = definitionsSelected
-    ? validateDefinitionDepth(options.definitionDepth
-      ?? readProjectConfig(projectRoot)?.architecture?.outline.definitionDepth
-      ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth)
-    : undefined;
+  if (options.depth !== undefined) {
+    if (options.all) throw invalidArgument('--depth', 'Specify either `--depth` or `--all`, not both.');
+    if (!Number.isInteger(options.depth) || options.depth < 0) {
+      throw invalidArgument('--depth', 'Option `--depth` requires a non-negative integer.');
+    }
+  }
   const model = await readValidArchitecture(projectRoot);
+  const root = model.elements.find(({ declaration }) => options.identity === undefined
+    ? declaration.parent === null
+    : declaration.identity === options.identity)?.declaration;
+  if (options.identity !== undefined && root === undefined) requireElementIdentities([model], [options.identity]);
+  const configuredDepth = readProjectConfig(projectRoot)?.architecture?.outline.definitionDepth
+    ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth;
   reportEmptyModel(model);
 
-  const ordered = preorder(model);
-  const loadDepth = selectedDepth === 'all'
-    ? ordered.reduce((max, element) => Math.max(max, element.depth), 0)
-    : selectedDepth;
-  const elements = ordered.map(({ declaration, depth }): OutlineElement => ({
-    identity: declaration.identity,
-    kind: declaration.kind,
-    title: declaration.title,
-    parent: declaration.parent,
-    depth,
-    ...(loadDepth === undefined ? {} : {
-      definition: depth <= loadDepth
-        ? { state: 'loaded' as const, text: declaration.definition }
-        : { state: 'not-loaded' as const },
-    }),
-  }));
+  const maxDepth = options.all ? Infinity : options.depth ?? configuredDepth;
+  const { elements, depth, total } = projectBranch(model, root, maxDepth, options.metamodel === true);
   const relationships = options.relationships ? sortArchitectureRelationships(model.relationships) : undefined;
   const metamodel = options.metamodel ? {
     elementKinds: model.elementKinds
@@ -157,11 +159,10 @@ export async function outlineArchitecture(
 
   return {
     selection: {
-      definitions: loadDepth === undefined ? { selected: false } : {
-        selected: true,
-        depth: loadDepth,
-        loaded: elements.filter(element => element.definition?.state === 'loaded').length,
-      },
+      root: root?.identity ?? null,
+      depth,
+      shown: elements.length,
+      total,
       relationships: relationships !== undefined,
       metamodel: metamodel !== undefined,
     },
@@ -169,7 +170,7 @@ export async function outlineArchitecture(
     ...(relationships === undefined ? {} : { relationships }),
     ...(metamodel === undefined ? {} : { metamodel }),
     counts: {
-      elements: elements.length,
+      elements: model.elements.length,
       relationships: model.relationships.length,
       elementKinds: model.elementKinds.length,
       relationshipKinds: model.relationshipKinds.length,
@@ -179,26 +180,27 @@ export async function outlineArchitecture(
 
 function selectionLine(result: ArchitectureOutlineResult): string {
   const { selection, counts } = result;
-  const definitions = selection.definitions.selected
-    ? `depth 0-${selection.definitions.depth}, ${selection.definitions.loaded} of ${counts.elements} loaded`
-    : 'not selected';
-  return `outline: ${counts.elements} elements; definitions: ${definitions}; relationships: ${selection.relationships ? `${counts.relationships} listed` : 'not selected'}; metamodel: ${selection.metamodel ? `${counts.elementKinds} element kinds, ${counts.relationshipKinds} relationship kinds` : 'not selected'}`;
+  const root = selection.root === null ? '(none)' : cliLiteral(selection.root);
+  const parent = result.elements[0]?.parent;
+  return [
+    `Outline: ${root} (parent: ${parent == null ? '(none)' : cliLiteral(parent)})`,
+    `depth 0-${selection.depth}, ${selection.shown}/${selection.total} shown`,
+    `Relationships: ${selection.relationships ? 'included' : 'not selected'}`,
+    `Metamodel: ${selection.metamodel ? 'included' : 'not selected'}`,
+    `model counts: Elements=${counts.elements}, Relationships=${counts.relationships}, Element Kinds=${counts.elementKinds}, Relationship Kinds=${counts.relationshipKinds}`,
+    '(+N) = hidden descendants',
+  ].join('; ');
 }
 
 function renderTree(result: ArchitectureOutlineResult): string[] {
   const lines: string[] = [];
-  const loadedDepth = result.selection.definitions.selected ? result.selection.definitions.depth : undefined;
   for (const element of result.elements) {
     const indentation = '  '.repeat(element.depth);
-    lines.push(`${indentation}- ${element.identity} [${element.kind}] "${element.title}"`);
-    if (element.definition === undefined) continue;
-    const blockIndentation = `${indentation}  `;
-    if (element.definition.state === 'not-loaded') {
-      lines.push(`${blockIndentation}(definition not loaded: depth ${element.depth} > ${loadedDepth})`);
-      continue;
-    }
-    for (const line of element.definition.text.split('\n')) {
-      lines.push(line === '' ? '' : `${blockIndentation}${line}`);
+    const hidden = element.hiddenDescendants > 0 ? ` (+${element.hiddenDescendants})` : '';
+    const kind = element.kind === undefined ? '' : ` [${element.kind}]`;
+    lines.push(`${indentation}- ${element.identity}${hidden}${kind}`);
+    for (const line of element.definition.split('\n')) {
+      lines.push(line === '' ? '' : `${indentation}  ${line}`);
     }
   }
   return lines;

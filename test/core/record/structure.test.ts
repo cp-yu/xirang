@@ -18,7 +18,7 @@ const payload = (value: Partial<DecisionRecordPayload> = {}): DecisionRecordPayl
 });
 
 const element = (identity: string, kind: string, parent: string | null, definition = `${identity} 定义`) => ({
-  declaration: { identity, kind, parent, title: identity, definition }, sections: [],
+  declaration: { identity, kind, parent, definition }, sections: [],
 });
 const model: SemanticModel = {
   elementKinds: [
@@ -68,11 +68,11 @@ describe('按部分更新记录', () => {
   });
 
   it('结构对象按字段合并，clear 移除字段而 parent: null 表示 Project Root', () => {
-    const before = payload({ structure: structure({ elements: [{ identity: 'd', kind: 'capability', parent: 'x', title: 'D' }] }) });
+    const before = payload({ structure: structure({ elements: [{ identity: 'd', kind: 'capability', parent: 'x' }] }) });
     const merged = applyRecordPatch(before, { structure: { upsert: { elements: [{ identity: 'd', definition: 'D 定义' }] } } });
-    expect(merged.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: 'x', title: 'D', definition: 'D 定义' }]);
-    const cleared = applyRecordPatch(merged, { structure: { upsert: { elements: [{ identity: 'd', parent: null, clear: ['title'] }] } } });
-    expect(cleared.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: null, definition: 'D 定义' }]);
+    expect(merged.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: 'x', definition: 'D 定义' }]);
+    const cleared = applyRecordPatch(merged, { structure: { upsert: { elements: [{ identity: 'd', parent: null, clear: ['definition'] }] } } });
+    expect(cleared.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: null }]);
   });
 
   it('撤回使对象回到未确认，区别于 removed: true 的目标删除', () => {
@@ -94,6 +94,8 @@ describe('按部分更新记录', () => {
     [{ entries: { upsert: [entry('a')], remove: ['a'] } }, 'RECORD_PATCH_CONFLICT'],
     [{ structure: { upsert: { elements: [{ identity: 'a', parent: null, clear: ['parent'] }] } } }, 'RECORD_PATCH_CONFLICT'],
     [{ structure: { upsert: { elements: [{ identity: 'a', clear: ['sections'] }] } } }, 'RECORD_PATCH_INVALID'],
+    [{ structure: { upsert: { elements: [{ identity: 'a', title: 'Legacy' }] } } }, 'RECORD_PATCH_INVALID'],
+    [{ structure: { upsert: { elements: [{ identity: 'a', clear: ['title'] }] } } }, 'RECORD_PATCH_INVALID'],
     [{ structure: { upsert: { elementKinds: [{ identity: 'x', contractFormat: 'business-specification' }] } } }, 'RECORD_PATCH_INVALID'],
     [{ structure: { upsert: { elementKinds: [{ identity: 'x', clear: ['contractFormat'] }] } } }, 'RECORD_PATCH_INVALID'],
     [{ context: 'build' }, 'RECORD_PATCH_INVALID'],
@@ -105,7 +107,7 @@ describe('按部分更新记录', () => {
 
 describe('返回确认内容的相对变化', () => {
   it('分开报告修改已确认字段、补充新字段与移除字段', () => {
-    const before = structure({ elements: [{ identity: 'd', parent: 'x', title: 'D' }, { identity: 'gone', parent: 'x' }] });
+    const before = structure({ elements: [{ identity: 'd', kind: 'capability', parent: 'x' }, { identity: 'gone', parent: 'x' }] });
     const after = structure({
       elements: [{ identity: 'd', parent: 'y', definition: '新定义' }, { identity: 'n', parent: 'x' }],
       relationships: [{ source: 'x', kind: 'depends-on', target: 'd' }],
@@ -119,7 +121,7 @@ describe('返回确认内容的相对变化', () => {
         ref: { element: 'd' },
         changedFields: [{ field: 'parent', before: 'x', after: 'y' }],
         addedFields: [{ field: 'definition', after: '新定义' }],
-        clearedFields: [{ field: 'title', before: 'D' }],
+        clearedFields: [{ field: 'kind', before: 'capability' }],
       }],
       withdrawn: [{ ref: { element: 'gone' }, before: { identity: 'gone', parent: 'x' } }],
     });

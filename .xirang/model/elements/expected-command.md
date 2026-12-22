@@ -3,7 +3,6 @@ entity: element-declaration
 identity: expected-command
 kind: capability
 parent: deterministic-operations
-title: Expected Command
 definition: Expected Command 定义 `xirang expected` 对活动 Change 的 Expected Semantic Model 的只读投影：默认只输出改动索引，按显式 identity 或显式 `--all` 输出期望状态内容，并以相对当前模型的 diff 呈现改动部分；显式 `--export` 把完整模型的快照写入项目外的目录。它不写入项目文件、不修改模型或 Change，也不替代 `check` 的校验。
 ---
 
@@ -29,7 +28,7 @@ JSON 的 `data` 为 `{change, counts, objects}`。每个对象含 `entity`、`id
 
 **详情。** 给出一个或多个 identity 时，命令 SHALL 只输出这些对象，按参数顺序呈现；`--all` SHALL 依次输出索引中的全部对象。参数可以是 Element、Element Kind 或 Relationship Kind 的 identity；Relationship 不作为参数，其完整内容已在索引中，`--all` 中仍以三元组与操作呈现。所选对象未被 Delta 改动时 `operation` 为 `UNCHANGED`，输出其期望状态的完整内容。详情 SHALL 保留索引中的全部字段且含义不变，另加三部分：
 
-- `target`：期望状态。Element 为 Declaration（kind、parent、title、definition）与按期望顺序的全部 Section；Element Kind 为其期望声明。每段正文只出现一次。按 identity 读取时每个 Section 给出全文；`--all` 时未改动 Section 写作 `{title, operation: "UNCHANGED", included: false}`，不输出正文。
+- `target`：期望状态。Element 为 Declaration（kind、parent、definition）与按期望顺序的全部 Section；Element Kind 为其期望声明。每段正文只出现一次。按 identity 读取时每个 Section 给出全文；`--all` 时未改动 Section 写作 `{title, operation: "UNCHANGED", included: false}`，不输出正文。
 - `change` 中的 `before`：只为 MODIFIED 与 REMOVED 的 Section、字段给出当前原文；ADDED 与未改动部分不带 `before`。
 - `hierarchy`：`{basis: "expected", parent, children: [{identity, membership}]}`，表示 Expected Semantic Model 中的位置，不表示变化。`membership` 取 `added`（期望中新归入该父节点）、`removed`（当前在该父节点下、期望中已不在）或 `unchanged`，与子元素自身的对象级 `operation` 无关。
 
@@ -85,7 +84,7 @@ Delta 记法、operation、identity 冲突、目标校验错误或 current Seman
 
 #### 仅末尾空白改变的字段
 
-- Change 只在某 Element 多行 definition 的末行、或某 Element title 末尾增加两个空格
+- Change 只在某 Element 多行 definition 的末行、或某 Element 单行 definition 的末尾增加两个空格
 - 文本输出对该字段给出 `-` 当前行与 `+` 期望行，期望行保留两个末尾空格；JSON 中 `change` 的 `before` 与 `target` 中的期望值同样不同
 
 #### 只改 Section 的 Element

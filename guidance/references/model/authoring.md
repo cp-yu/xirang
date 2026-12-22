@@ -3,7 +3,9 @@
 ---
 # Authoring the Semantic Model
 
-Write the Semantic Model as a coherent description of the project as a whole. When authoring a Semantic Delta, the Change determines what needs to evolve; the role of each Element in the resulting model determines how its content is organized, the level of detail it requires, and the emphasis it deserves.
+Write the Semantic Model as a coherent description of the project as a whole. It also guides designs not yet made, so include design principles and other enduring intent, even when they are not directly visible in the product. Ask: when a different design question arises later, would the user still want the Agent to judge it by this intent? If so, express it in the model.
+
+When authoring a Semantic Delta, the Change determines what needs to evolve; the role of each Element in the resulting model determines how its content is organized, the level of detail it requires, and the emphasis it deserves.
 
 Work top down within the affected scope. At each level of abstraction, establish what the whole is responsible for and how its parts contribute. Use the hierarchy to express refinement and Relationships to express collaboration and constraints. Reconsider the structure itself where it no longer reflects this division of responsibility.
 
@@ -33,13 +35,17 @@ Preserve all commitments that still apply, including their conditions, numbers, 
 
 Review each affected Element's Declaration and Contract together, in the context of the resulting Semantic Model, as a reader with no knowledge of the Change. What would that reader understand to be the Element's primary responsibilities, its contribution to the whole, and the relative importance of its commitments? Make sure that understanding matches the intended model.
 
-## Element Definition
+## Element Identity and Definition
+
+Choose an identity that names the concept itself, so that the name alone tells a reader what the Element is. When the concept has changed and its identity no longer fits, rename it as part of the same revision.
+
+Open the Definition with the concept's name, in the project's prose language, and what it is.
 
 Express the essential characteristics of the concept an Element represents, why it stands as a concept in its own right, and where its boundaries lie at its level of abstraction. Distinguish it from its parent, children, and siblings where needed.
 
 Include a detail only when it is essential to understanding the concept itself or distinguishing it from other concepts.
 
-Define the concept independently of its current implementation and Change history. A reader should be able to understand what a reference to this Element means elsewhere in the model from its Definition alone.
+Define the concept independently of its current implementation and Change history. A reader should be able to understand what a reference to this Element means elsewhere in the model from its Definition alone, and to judge whether the branch below it is relevant to their question.
 
 The Definition establishes what the concept means. The Element Contract specifies what must hold for it.
 

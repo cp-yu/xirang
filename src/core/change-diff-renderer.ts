@@ -67,7 +67,7 @@ export function sectionContent(section: Section): string {
   return serializeSection(section).split('\n').slice(1).join('\n').replace(/^\n/, '');
 }
 
-const DECLARATION_FIELDS = ['kind', 'parent', 'title', 'definition'];
+export const DECLARATION_FIELDS = ['kind', 'parent', 'definition'] as const;
 
 function fieldChanges(entry: ChangeDiffEntry, withBefore: boolean) {
   const properties = (entry.children ?? []).filter(child => child.kind === 'property');

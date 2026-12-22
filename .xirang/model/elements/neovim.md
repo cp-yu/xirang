@@ -3,7 +3,6 @@ entity: element-declaration
 identity: neovim
 kind: capability
 parent: interaction-surfaces
-title: Neovim
 definition: Neovim 是面向 Xirang 用户的编辑器内文本交互界面，独立建模以承载在 Neovim 中审阅活动 Change 的交互职责。它包含 Change Delta 文件的模型前后对比、Change Plan 阅读及返回源文件编辑的导航；不负责 Semantic Delta 编译或模型持久化，也不构成规范性语义来源。它与提供确定性操作的 CLI 相区别。
 ---
 
@@ -57,7 +56,7 @@ Neovim SHALL 将 Delta 源文件对应的模型内容呈现为左右两栏：左
 
 #### 混合支持与不支持编辑
 
-- 用户同时修改 `definition` 或 Contract Sections，以及 `identity`、`title`、`kind`、`parent` 或其它不支持内容
+- 用户同时修改 `definition` 或 Contract Sections，以及 `identity`、`kind`、`parent` 或其它不支持内容
 - CLI 保存支持的修改，忽略其它修改
 - Neovim 在 status bar 提示被忽略的修改，成功刷新后显示 CLI 接受的目标内容
 

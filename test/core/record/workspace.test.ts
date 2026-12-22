@@ -14,7 +14,11 @@ import {
   showRecord,
   updateRecord,
 } from '../../../src/core/record/workspace.js';
+import { classifyBaselineDrift } from '../../../src/core/record/baseline.js';
+import { renderDecisionRecord } from '../../../src/core/record/document.js';
+import { readRecordSemanticContext } from '../../../src/core/record/validator.js';
 import type { DecisionRecordPayload } from '../../../src/core/record/types.js';
+import { minimalModel, writeProjectModel } from '../../helpers/model-fixture.js';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -74,6 +78,46 @@ describe('record workspace', () => {
 
     await discardRecord(root, 'renamed.md');
     await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
+  });
+
+  it('keeps legacy Record titles through update without implying drift after a model title is removed', async () => {
+    const root = await workspace();
+    await writeProjectModel(root, minimalModel());
+    const modelFile = path.join(root, '.xirang', 'model', 'elements', 'root.md');
+    const oldSource = await fs.readFile(modelFile, 'utf8');
+    const initial = await readRecordSemanticContext(root);
+    const input = payload();
+    const definition = initial.model!.elements[0].declaration.definition;
+    input.structure.elements = [{ identity: 'root', definition }];
+    const created = await createRecord(root, identity, input, initial);
+    expect(created.bytes.toString('utf8')).not.toContain('title:');
+
+    const declaration = { ...initial.model!.elements[0].declaration, title: 'Historical root' };
+    const oldObject = { declaration, sections: [] };
+    const legacy = renderDecisionRecord({
+      ...created.document,
+      baseline: { ...created.document.baseline, objects: { ...created.document.baseline.objects, 'element:root': oldObject } },
+    }).replace('- identity: root\n', '- identity: root\n      title: Original confirmation\n');
+    await fs.writeFile(created.absolutePath, legacy);
+    await fs.writeFile(modelFile, oldSource.replace(/^title:.*\n/m, ''));
+    const current = await readRecordSemanticContext(root);
+    expect(current.semanticModelFingerprint).not.toBe(initial.semanticModelFingerprint);
+    const existing = await showRecord(root, identity);
+    expect(existing.bytes.toString('utf8')).toBe(legacy);
+    expect(classifyBaselineDrift(existing.document.metadata.semanticModelFingerprint, current.semanticModelFingerprint,
+      existing.document.baseline, current.model, existing.document.payload).status).toBe('none');
+
+    const updated = await updateRecord(root, identity, {
+      structure: { upsert: { elements: [{ identity: 'root', parent: null }] } },
+    }, current);
+    expect(updated.record.document.payload.structure.elements).toEqual([
+      { identity: 'root', title: 'Original confirmation', definition, parent: null },
+    ]);
+    expect(updated.record.document.baseline.objects['element:root']).toEqual(oldObject);
+    expect(updated.derived).toEqual([{ ref: { element: 'root' }, status: 'unchanged' }]);
+    expect(updated.diff.structure.modified).toEqual([{
+      ref: { element: 'root' }, addedFields: [{ field: 'parent', after: null }], changedFields: [], clearedFields: [],
+    }]);
   });
 
   it('discovers only the records directory and still diagnoses malformed Records there', async () => {

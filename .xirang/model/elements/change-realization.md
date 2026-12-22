@@ -3,7 +3,6 @@ entity: element-declaration
 identity: change-realization
 kind: element
 parent: realization-process
-title: Change Realization
 definition: Change Realization 是形成、落实并结束单次 Change 的过程。Change Formation 形成 Change，Change Implementation 落实改进，Archive 按用户授权交付或放弃。交付将目标语义应用于当前 Semantic Model；放弃只归档，不写入未交付的意图。
 ---
 

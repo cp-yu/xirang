@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySemanticDelta } from '../../../src/core/model/delta.js';
+import { applySemanticDelta, parseSemanticDeltaFiles } from '../../../src/core/model/delta.js';
 import { parseSemanticModel, parseSemanticModelFiles, readModelTree } from '../../../src/core/model/parser.js';
 import { writeMinimal } from '../../../src/core/model/sync-writer.js';
 import { emptySemanticModel, relationshipIdentity } from '../../../src/core/model/types.js';
@@ -56,7 +56,7 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', title: 'A renamed', definition: 'A changed, complete definition.\n\nIts second paragraph remains intact.' },
+        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'A changed, complete definition.\n\nIts second paragraph remains intact.' },
       }],
     });
 
@@ -69,6 +69,20 @@ describe('writeMinimal', () => {
     for (const [file, bytes] of before) {
       if (file !== 'elements/cap.a.md') expect(after.get(file)!.equals(bytes)).toBe(true);
     }
+  });
+
+  it('does not change the model or its original bytes for a title-only MODIFIED Entry', async () => {
+    const { root } = await prepare();
+    const previous = await parseSemanticModel(root);
+    const path = 'elements/cap.a.md';
+    const edited = FILES[path].replace('entity:', 'operation: MODIFIED\nentity:').replace('title: A', 'title: Replacement');
+    const { delta, diagnostics } = parseSemanticDeltaFiles(new Map([[path, edited]]));
+    expect(diagnostics).toEqual([]);
+    const applied = applySemanticDelta(previous.model, delta);
+    expect(applied.diagnostics).toEqual([]);
+    expect(applied.expected).toEqual(previous.model);
+    const before = await readModelTree(root);
+    expect(changedPaths(before, await writeMinimal(root, previous, applied.expected, before))).toEqual([]);
   });
 
   it('keeps a hand-formatted untouched unit byte-for-byte', async () => {
@@ -111,7 +125,7 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', title: 'Renamed', definition: 'Capability A definition.' },
+        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Capability A definition.' },
       }],
     });
     const after = await writeMinimal(root, previous, applied.expected);
@@ -127,7 +141,7 @@ describe('writeMinimal', () => {
         operation: 'ADDED',
         entity: 'element-declaration',
         identity: 'cap.c',
-        target: { identity: 'cap.c', kind: 'capability', parent: 'root', title: 'C', definition: 'Capability C definition.' },
+        target: { identity: 'cap.c', kind: 'capability', parent: 'root', definition: 'Capability C definition.' },
       }],
     });
     const after = await writeMinimal(root, previous, applied.expected);
@@ -165,7 +179,7 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'project.root',
-        target: { identity: 'project.root', kind: 'project', parent: null, title: 'Root renamed', definition: 'Root project definition.' },
+        target: { identity: 'project.root', kind: 'project', parent: null, definition: 'Updated root project definition.' },
       }],
     });
     const before = await readModelTree(root);
@@ -192,7 +206,7 @@ describe('writeMinimal', () => {
         operation: 'ADDED',
         entity: 'element-declaration',
         identity: 'x',
-        target: { identity: 'x', kind: 'project', parent: 'project.root', title: 'X', definition: 'Element X definition.' },
+        target: { identity: 'x', kind: 'project', parent: 'project.root', definition: 'Element X definition.' },
       }],
     });
     const before = await readModelTree(root);
@@ -216,7 +230,7 @@ describe('difference output', () => {
   it('includes complete Definition changes in property diff and fingerprint', () => {
     const before = emptySemanticModel();
     before.elements.push({
-      declaration: { identity: 'a', kind: 'k', parent: null, title: 'A', definition: 'Original definition.' },
+      declaration: { identity: 'a', kind: 'k', parent: null, definition: 'Original definition.' },
       sections: [],
     });
     const after = structuredClone(before);
@@ -239,7 +253,7 @@ describe('difference output', () => {
     const target = {
       ...empty,
       elements: [{
-        declaration: { identity: 'a', kind: 'k', parent: null, title: 'A', definition: 'Element A definition.' },
+        declaration: { identity: 'a', kind: 'k', parent: null, definition: 'Element A definition.' },
         sections: [],
       }],
     };

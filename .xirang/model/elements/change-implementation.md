@@ -3,7 +3,6 @@ entity: element-declaration
 identity: change-implementation
 kind: element
 parent: change-realization
-title: Change Implementation
 definition: Change Implementation 是依据完整 Change 落实项目、验证结果并处理发现的阶段。Apply 与 Quality 提供实际实现、独立意见和验证依据，Agent 据此判断完成并交接。将目标语义写入 current Semantic Model 和归档 Change 属于 Archive。
 ---
 

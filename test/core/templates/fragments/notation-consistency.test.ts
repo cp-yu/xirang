@@ -6,7 +6,7 @@ import { getBuildSkillTemplate } from '../../../../src/core/templates/workflows/
 import { PARTITIONS } from '../../../../src/core/model/types.js';
 
 const ENTITY_FIELDS = {
-  'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
+  'element-declaration': ['identity', 'kind', 'parent', 'definition'],
   'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
   'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
 };
@@ -33,7 +33,8 @@ describe('Semantic Model notation consistency', () => {
     for (const surface of surfaces) {
       for (const [entity, fields] of Object.entries(ENTITY_FIELDS)) {
         const row = surface.split('\n').find(line => line.includes(entity));
-        expect(row?.match(/\w+/g), entity).toEqual(expect.arrayContaining(fields));
+        const declared = row?.split(entity)[1].match(/\w+/g)?.filter(word => word !== 'optional');
+        expect(declared, entity).toEqual(fields);
       }
       expect(surface).toContain('[A-Za-z0-9._-]+');
       for (const retired of RETIRED_NOTATION) {

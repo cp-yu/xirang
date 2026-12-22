@@ -6,13 +6,17 @@ The persisted Xirang Semantic Model is the only semantic authority. Programmatic
 
 ```bash
 xirang arch outline --json
+xirang arch outline <identity> --depth 1 --json
+xirang arch outline --all --relationships --metamodel --json
 xirang arch search <query> --json
 xirang arch impact <identity> --depth 2 --json
 xirang arch query <selected-identities...> --contract --json
 xirang arch check --json
 ```
 
-Outline returns the complete Element hierarchy. Request depth-bounded Definitions, Relationships and Metamodel Kinds with `--definition-depth <n>`, `--relationships` and `--metamodel`. Impact returns identity-only refinement and Relationship context; add `--paths` for canonical paths. Batch query returns complete Declarations for only the explicit stable identities and optionally their owned Contracts; it does not expand children or Relationships. File paths do not define identity.
+Outline returns the top three levels by default. Read `data.selection` for the branch root, actual depth, `shown` and `total`, and `data.counts` for global counts. Each Element includes `identity`, `parent`, relative `depth`, the full `definition` string and `hiddenDescendants`. Expand an Element by passing its identity. `--all` removes the depth limit. Only `--metamodel` includes Element `kind`. Relationships and Metamodel are opt-in and always cover the whole model.
+
+Search matches identities, Definitions and Section titles, not Contract bodies. Element names come from identity and Definition, not a `title` field. Impact returns identity-only refinement and Relationship context; add `--paths` for canonical paths. Batch query returns complete Declarations for only the explicit stable identities and optionally their owned Contracts; it does not expand children or Relationships. File paths do not define identity.
 
 ## Read Element Contracts
 

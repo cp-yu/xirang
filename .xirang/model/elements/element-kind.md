@@ -3,7 +3,6 @@ entity: element-declaration
 identity: element-kind
 kind: element
 parent: metamodel
-title: Element Kind
 definition: Element Kind 是 Metamodel 中声明用于表达 Hierarchical Elements 的语义记法类别。每个 Element Kind 具有稳定 identity，可为所有实例定义共享语义；Kind 的变化影响不限于自身，目标 Metamodel 必须与 Element Declarations 和 Relationships 联合理解。
 ---
 

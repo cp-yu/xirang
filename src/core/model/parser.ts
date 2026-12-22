@@ -160,15 +160,11 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   if (entity === 'element-declaration') {
     const definition = text(data.definition);
     const parent = text(data.parent);
-    const title = text(data.title);
     if (!isIdentity(data.kind)) {
       diagnostics.push(atSource(error('ELEMENT_KIND_FIELD_INVALID', file, `Invalid Element \`kind\` field; expected an Element Kind identity.`, identity), 'kind'));
     }
     if (data.parent !== undefined && data.parent !== null && !isIdentity(parent)) {
       diagnostics.push(atSource(error('ELEMENT_PARENT_INVALID', file, `Element ${identityLabel(identity)} field \`parent\` must be an identity or \`null\`.`, identity), 'parent'));
-    }
-    if (data.title !== undefined && title === undefined) {
-      diagnostics.push(atSource(error('ELEMENT_TITLE_INVALID', file, `Element ${identityLabel(identity)} field \`title\` must be a string.`, identity), 'title'));
     }
     if (Object.hasOwn(data, 'summary')) {
       diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, 'Element Declaration field `summary` is retired.', identity),
@@ -193,7 +189,6 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
           identity,
           kind: text(data.kind) ?? '',
           parent: parent ?? null,
-          title: title ?? '',
           definition: definition ?? '',
         },
         sections: contract.sections,

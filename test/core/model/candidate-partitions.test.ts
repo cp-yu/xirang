@@ -20,7 +20,7 @@ const CANDIDATE_FILES: Record<string, string> = {
   'metamodel/capability.md': '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n',
   'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\n---\n',
   'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
-  'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: A\ndefinition: A capability\n---\n',
+  'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: [Historical, title] # retained\ndefinition: A capability\n---\n',
   'relationships/invokes.yaml': 'relationships: []\n',
 };
 
@@ -65,12 +65,16 @@ async function listPartitionFiles(root: string): Promise<string[]> {
 }
 
 describe('three-partition Candidate', () => {
-  it('validates a Candidate that uses the model partitions', async () => {
-    const result = await validateCandidate(await createProject());
+  it('validates a Candidate with legacy title metadata without including it in the comparison', async () => {
+    const current = { ...CANDIDATE_FILES, 'elements/cap.a.md': CANDIDATE_FILES['elements/cap.a.md'].replace(/^title:.*\n/m, '') };
+    const root = await createProject(CANDIDATE_FILES, current);
+    const result = await validateCandidate(root);
     expect(result.diagnostics).toEqual([]);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toBeTruthy();
     expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
+    expect(result.diff?.entries).toEqual([]);
+    expect(await fs.readFile(path.join(root, '.xirang', 'candidate', 'elements', 'cap.a.md'), 'utf8')).toBe(CANDIDATE_FILES['elements/cap.a.md']);
   });
 
   it('reports semantic model errors found in the Candidate partitions', async () => {
@@ -86,6 +90,7 @@ describe('three-partition Candidate', () => {
     const validation = await validateCandidate(root);
     await promoteCandidate(root, validation.reviewDigest!, { now: () => new Date('2030-01-02T03:04:05.000Z') });
 
+    expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'cap.a.md'), 'utf8')).toBe(CANDIDATE_FILES['elements/cap.a.md']);
     expect(await listPartitionFiles(root)).toEqual([
       'elements/cap.a.md',
       'elements/root.md',

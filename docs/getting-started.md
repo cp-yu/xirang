@@ -80,8 +80,7 @@ entity: element-declaration
 identity: auth
 kind: capability
 parent: root
-title: Authentication
-definition: Authenticates users and manages their sessions.
+definition: Authentication verifies user identities and manages their sessions.
 ---
 
 ## ADDED Sections
@@ -164,8 +163,7 @@ entity: element-declaration
 identity: ui
 kind: capability
 parent: root
-title: User Interface
-definition: Presents settings and application controls.
+definition: The user interface presents settings and application controls.
 ---
 
 ## ADDED Sections

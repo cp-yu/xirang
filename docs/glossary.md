@@ -16,7 +16,7 @@
 
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
-| Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目用户意图的结构化语义表达 | `.xirang/model/` |
+| Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目用户意图的完整结构化规范表达 | `.xirang/model/` |
 | current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`；字段 `semanticModelFingerprint` |
 | Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang expected`、`model/expected.md` |
 | Candidate Semantic Model | 候选语义模型 | Candidate | 候选模型源、单用的“候选”；正文中小写的 candidate | Semantic Model Build 中由 Agent 编写、经校验后可提升为 Semantic Model 的完整模型 | `xirang candidate` |
@@ -68,7 +68,7 @@
 | Follow-up Review | 复审 | — | Reassessment | 修正或优化后针对其实际影响的独立审查 | `reviewKind: follow-up`；对象 `followUp` |
 | Review after Corrections | 修正后复审 | — | Reassessment after Corrections | 针对修正的 Follow-up Review | 配置键 `correctionReview` |
 | Review after Optimization | 优化后复审 | — | Reassessment after Opt | 针对优化的 Follow-up Review | 配置键 `optimizationReview` |
-| Propose Review | Propose 审查 | — | Post-propose Validation、Readiness | Propose 后对完整 Change 计划与目标模型的审查 | 元素 identity `post-propose-validation` |
+| Propose Review | Propose 审查 | — | Post-propose Validation、Readiness | Propose 后对完整 Change 计划与目标模型的审查 | 元素 identity `propose-review` |
 | conclusion | 审查结论 | — | assessment（指审查结论时） | Review 意见中与 recommendation 并列的结论 | JSON `conclusion` |
 | check | 校验 | — | validate、validation（指 CLI 确定性校验时） | CLI 依确定性规则进行的校验；通过只表示满足本次执行覆盖的规则，不等于完成 Verification 或 Validation | `xirang check`、`arch check`、`candidate check`、`record check` |
 | Acceptance Criteria | 验收标准 | — | Testing Strategy、`## Verification`（design.md） | 说明每项改进及 Change 整体成功的条件、可观察结果与所需证据 | `design.md` `## Acceptance Criteria` |

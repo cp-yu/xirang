@@ -3,7 +3,6 @@ entity: element-declaration
 identity: agent-tool-integration
 kind: element
 parent: project-tooling-configuration
-title: Agent 工具集成选择与维护
 definition: Agent 工具集成选择与维护是 CLI 为所选工具安装、刷新与同步生成制品提供元数据的能力。它维护各工具的 Skill 与 Subagent 制品的安装位置、文件格式及阶段调用语法，使生成与更新行为在支持的平台上保持一致。
 ---
 

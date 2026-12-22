@@ -15,6 +15,8 @@ Before doing stage work, load the xirang-common skill from this tool's discovere
 
 Follow the output of `xirang hooks --read archive.before`.
 
+Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
+
 **Input**: Change name (optional). Follow the selection rules for the requested mode below.
 
 **Steps**

@@ -103,8 +103,8 @@ describe('quality gate shared fragments', () => {
 describe('Xirang shared context fragment', () => {
   it('renders the public model navigation commands', () => {
     for (const command of [
-      'xirang arch outline --format markdown',
-      'arch search <query> --limit <n>',
+      'xirang arch outline <identity>',
+      'xirang arch search',
     ]) {
       expect(modelContext).toContain(command);
     }

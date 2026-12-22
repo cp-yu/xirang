@@ -3,7 +3,6 @@ entity: element-declaration
 identity: artifact-graph
 kind: element
 parent: deterministic-operations
-title: Artifact Graph
 definition: Artifact Graph 定义 Change 制品推进使用的制品依赖图模型：内置 Change 制品定义的加载与校验、构建顺序计算、完成状态检测、ready/blocked 查询与完成检查。它只描述制品、产出位置与依赖，不承载 Agent 写作指导或 Apply 门槛。
 ---
 

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: cli
 kind: element
 parent: interaction-surfaces
-title: CLI
 definition: CLI 是息壤的配置与确定性操作界面。它建立和维护息壤工作区、项目配置与所选 Agent 工具集成，提供模型与 Change 查询、状态管理、程序化校验、验证证据持久化及原子状态转换，并投影供 Agent 按需读取的工作指导、模板与 references。它负责可复现的操作和明确的结果与诊断，不替代用户授权或 Agent 的语义判断。
 ---
 
@@ -69,7 +68,7 @@ CLI 将 Neovim 提交的完整 Expected Semantic Model 文件文本转换为对�
 
 写回前，CLI 根据候选 Delta 完整编译并校验 Change。只有校验通过后，才可原子替换对应的 Delta 源文件。输入、解析、语义校验或写入失败时，原 Delta 文件保持不变，并返回结构化诊断。写回不执行并发版本冲突检查；多个成功写入以最后一次写入的受支持目标内容为准。
 
-- 只修改 `definition` 时，写入完整的 `MODIFIED` 声明，`identity`、`title`、`kind`、`parent` 等字段仍以原目标为准。
+- 只修改 `definition` 时，写入完整的 `MODIFIED` 声明，`identity`、`kind`、`parent` 等字段仍以原目标为准。
 - 同名 Section 的正文或示例改变（包括部分删除）时写入 `MODIFIED`。新增或删除整个 Section 时，分别写入 `ADDED` 或 `REMOVED`。改名表示为移除旧标题并新增完整的新 Section。
 - 同时修改支持和不支持的内容时，只应用前者并逐项报告后者。不涉及受支持的语义变化时，不改写文件，仍报告忽略项，返回 `changed: false`。
 - 候选无法形成完整有效的目标模型或替换中断时，原文件逐字节不变，不留下可解析为活动差量的部分内容。

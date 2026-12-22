@@ -3,7 +3,6 @@ entity: element-declaration
 identity: mechanism-expression-authoring
 kind: element
 parent: section
-title: Mechanism Expression Authoring
 definition: Mechanism Expression Authoring 定义 Section 中表达业务机制的载体规范：载体不受封闭枚举限制，伪代码、决策表、公式表与事件三元组是常见形态的提示而非强制；伪代码块标注 `pseudocode` 语言、标识符引用稳定 identity，且验证器不强制校验载体语法。
 ---
 

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: decision-record-mechanism
 kind: element
 parent: collaboration-structure
-title: Decision Record 机制
 definition: Decision Record 机制是在模型构建和项目演进中共同维护意图、决定、理由与适用范围的协作机制。它通过独立的 [Decision Record](element:decision-record) 传递确认依据。作出设计选择、划分模型层级及编写最终制品属于使用这些依据的活动。
 ---
 

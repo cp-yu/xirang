@@ -3,7 +3,6 @@ entity: element-declaration
 identity: optimization-execution
 kind: element
 parent: quality
-title: Optimization Execution
 definition: Optimization Execution 是 Quality 中衔接优化委派、交接、恢复、问题处置与最终验证的执行协议。它区分 Agent 的编排、Optimizer 的执行和 Git 承载的实际进展；交付内容由 Optimizer Findings 规定，确定性核验由 CLI 承担。
 ---
 

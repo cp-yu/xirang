@@ -1,0 +1,13 @@
+relationships:
+- operation: ADDED
+  source: guidance
+  kind: constrains
+  target: skill-generation
+- operation: ADDED
+  source: guidance
+  kind: constrains
+  target: subagent-generation
+- operation: ADDED
+  source: guidance
+  kind: constrains
+  target: shared-references

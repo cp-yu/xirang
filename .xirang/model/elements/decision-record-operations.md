@@ -3,7 +3,6 @@ entity: element-declaration
 identity: decision-record-operations
 kind: capability
 parent: deterministic-operations
-title: Decision Record Operations
 definition: Decision Record Operations 是管理决策记录的确定性 CLI 能力。它按文件名管理记录，支持完整与选择读取、局部更新、受控修复、结构与上下文校验及 Change 绑定；意图裁决、语义判断、正式归档与模型提升各有其责任方。
 ---
 
@@ -57,7 +56,7 @@ record show <filename> --entry <identity> SHALL 支持重复 --entry，返回文
 
 JSON 模式下，需要完整记录、补丁或修复输入时，SHALL 接受命令支持的文件或管道负载；没有可读负载且只连接交互终端时直接报告缺失，不等候人工填写，不创建或改写记录。
 
-对既有 Decision Record 的 `structure.elementKinds`，CLI SHALL 兼容读取并保留原 `contractFormat` 键值，新记录不写入。历史基准保留原始内容。比较上下文及确认结构时只忽略该退役字段，仍核对其他有效字段；其他未知结构字段仍按记录协议拒绝。
+对既有 Decision Record 的 `structure.elementKinds`，CLI SHALL 兼容读取并保留原 `contractFormat` 键值，新记录不写入。历史基准保留原始内容。对 `structure.elements` 与历史基准中 Element 的 `title` 按同样方式处理。普通查询和更新差异仅呈现 Element 当前有效的确认字段，撤回前的内容也不投影 `title`；原件读取仍按格式修复协议处理。比较上下文及确认结构时只忽略这些退役字段，仍核对其他有效字段；其他未知结构字段仍按记录协议拒绝。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -90,6 +89,8 @@ Windows、macOS、Linux 上同名大小写不符、受管祖先或文件为链�
 #### 保真与有效字段
 
 既有 Kind 结构含 `contractFormat`，读取、更新别的条目、绑定和校验成功，原值保留。仅此字段退役不报漂移；若 `contract` 也变化，仍报告真实漂移。Expected 与 Build Candidate 无此字段均不因此失败，其他确认字段冲突仍阻止通过。
+
+记录的历史基准与 `structure` 中的 Element 含 `title`，当前模型文件已删去该行：记录可继续读取和更新，原值保留，不报漂移。`xirang record show` 及 `xirang record update --diff` 返回的撤回前内容均不含该字段；若 `definition` 也变化，仍报告真实漂移。
 
 #### 相关范围与漂移
 

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: arch-query
 kind: capability
 parent: deterministic-operations
-title: Arch Query
 definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：它接受一个或多个稳定 Element identities，确定性返回这些显式请求对象的完整 Element Declarations，并仅在调用方指定 `--contract` 时附加同一批对象的完整 Element Contracts；它不发现影响范围、不展开 children/refinement 或 semantic relationship adjacency，也不接受派生 FQN。
 ---
 
@@ -17,11 +16,11 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 
 `xirang arch query <element-ids...>` SHALL 接受一个或多个稳定 Element identities，去重并按稳定 identity 确定性排序后读取 current Semantic Model。
 
-`arch query` SHALL 只为命令行显式请求的稳定 identities 返回完整语义。每个结果 SHALL 包含 `entity: "element"` 与完整 Element Declaration 的 `identity`、`kind`、`title`、`definition` 与 `parent`，以及 `contract` 对象：`required`（Element Kind 是否要求 Contract）、`present`（该 Element 是否实际携带 Contract）、`sectionCount` 与 `included`（本次是否输出 Contract 正文）。`parent` 是规范 Declaration 字段，MUST NOT 作为导航扩展被移除。
+`arch query` SHALL 只为命令行显式请求的稳定 identities 返回完整语义。每个结果 SHALL 包含 `entity: "element"` 与完整 Element Declaration 的 `identity`、`kind`、`definition` 与 `parent`，以及 `contract` 对象：`required`（Element Kind 是否要求 Contract）、`present`（该 Element 是否实际携带 Contract）、`sectionCount` 与 `included`（本次是否输出 Contract 正文）。`parent` 是规范 Declaration 字段，MUST NOT 作为导航扩展被移除。
 
 两种输出 SHALL 只投影框架语义，不把 `contractFormat` 等用户元数据作为契约属性。`--contract` 时 `included` 为 true，并以 `contract.sections` 从各请求对象自身单元返回实际存在的全部 Sections，每项为 `{title, body}`，`body` 为 Section 完整正文（包括示例）；未指定时 `included` 为 false，不返回正文。两种呈现取自同一结果，JSON 使用以稳定 identity 为键的 `data.elements`，并以 `data.notIncluded` 列出本命令不返回的 `hierarchy`、`relationships` 与 `references`；不展开 children、refinement、relatedElements、relations 或未请求对象。
 
-文本每个对象以 `# element <identity>` 开头，逐行给出 kind、parent、title 与 definition，多行 definition 缩进成块；`contract:` 一行写明是否要求、是否存在、Section 数与是否已输出（未输出时提示加 `--contract`）；`not included:` 一行指出层级、关系与引用须由 `xirang arch impact` 取得。`--contract` 时以 `### Section:` 呈现正文，与 Contract 源文件写法一致。
+文本每个对象以 `# element <identity>` 开头，逐行给出 kind、parent 与 definition，多行 definition 缩进成块；`contract:` 一行写明是否要求、是否存在、Section 数与是否已输出（未输出时提示加 `--contract`）；`not included:` 一行指出层级、关系与引用须由 `xirang arch impact` 取得。`--contract` 时以 `### Section:` 呈现正文，与 Contract 源文件写法一致。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -34,7 +33,7 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 #### 通过稳定 identity 查询
 
 - 用户传入一个存在的稳定 identity
-- SHALL 输出该 Element 的 identity、kind、title、完整 definition、parent 与 `contract` 的 required、present、sectionCount、included
+- SHALL 输出该 Element 的 identity、kind、完整 definition、parent 与 `contract` 的 required、present、sectionCount、included
 - canonical output identity SHALL 与输入对应的稳定 identity 一致
 
 #### 批量查询稳定排序
