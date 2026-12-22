@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "03ed2f572ef329f46d1846c096f6dd07e7f59b46",
+    "branchName": "role-guidance-reachability",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "role-guidance-reachability",
+  "reviews": [],
+  "opt": null
+}

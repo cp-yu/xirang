@@ -68,4 +68,4 @@ When preparing to present the Design Summary, read `.xirang/references/explore/s
 
 ### Existing Change capture
 
-Read the active Change's Plan and Delta completely. Explore may maintain its Decision Record but does not edit the Change. Identify which parts of the existing Change need revision in the Design Summary.
+Read the Change Plan and Semantic Delta of the active Change completely. Explore may maintain its Decision Record but does not edit the Change. Identify which parts of the existing Change need revision in the Design Summary.

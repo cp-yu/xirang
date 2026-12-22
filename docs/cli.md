@@ -369,7 +369,11 @@ xirang quality changed-files add-dark-mode --json
 printf '%s' '{"reviewKind":"full","scope":"change"}' | xirang quality assign add-dark-mode review --project-root "$PWD" --json
 ```
 
-`quality changed-files` reports `baseCommit`, `head` and `files` with repository-relative paths, status (`M`, `A`, `D`, `?`), origin and category. `quality assign` and `quality open` return `operation` (`created`, `opened` or `resumed`), `assignmentId`, assignment details, `commit`, `paths`, `checks` and `related`. `assign` reads one JSON object from stdin. Both commands require `--project-root` with the absolute path of the original checkout. `open` and `import` determine the role from the stored assignment.
+`quality changed-files` reports `baseCommit`, `head` and `files` with repository-relative paths, status (`M`, `A`, `D`, `?`), origin and category. `quality assign` and `quality open` return `operation` (`created`, `opened` or `resumed`), `assignmentId`, assignment details, `commit`, `paths` and `checks`. `assign` reads one JSON object from stdin. Both commands require `--project-root` with the absolute path of the original checkout. `open` and `import` determine the role from the stored assignment.
+
+Register Review evidence inside this Change’s Agent Exchange using absolute paths or paths relative to `--project-root` (for example, `.xirang/exchange/add-dark-mode/apply/test.log`). `context.json` retains the submitted paths. Both `assign` and `open` return absolute paths in `assignment.evidence[].path`, even when the Review runs in another worktree.
+
+For Review, look up `assignment.references` by assignment number in `quality status <change> --history` in the review checkout. Only Optimization results from `assign` and `open` include `related`, which contains prior Optimization deliveries only.
 
 Use the returned assignment number (here `1`). The Reviewer Subagent reads the assignment and writes `opinion.json` at the delivery path. The Agent imports it from the implementation checkout before changing the reviewed state.
 

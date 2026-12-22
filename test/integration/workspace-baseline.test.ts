@@ -302,11 +302,24 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   expect(await changedPaths()).toEqual(expect.arrayContaining(['carried.ts', 'later.ts', 'outside file']));
   await expect(assign(full)).rejects.toThrow(/outside file/);
   await expect(assign({ ...early, goals: ['G2'] }, detached)).rejects.toThrow(/G2/);
-  const result = await assign(early, detached);
-  expect(result.location).toBe(path.join(exchange, '1'));
-  expect(await query(openArgs(1), root)).toMatchObject({ commit: partial, checks: {
+  const log = path.join(exchange, 'apply', 'result.log');
+  await fs.mkdir(path.dirname(log));
+  await fs.writeFile(log, 'evidence from the original checkout');
+  const evidence = [path.relative(root, log), log].map(file => ({ path: file, commit: partial, description: 'Review log' }));
+  const result = await assignViaPipe({ ...early, evidence }, detached);
+  const resolved = evidence.map(item => ({ ...item, path: log }));
+  expect(result.assignment).toEqual({ ...early, evidence: resolved });
+  expect(result.paths.context).toBe(path.join(exchange, '1', 'context.json'));
+  const opened = await query(openArgs(1), detached);
+  expect(opened).toMatchObject({ commit: partial, assignment: { ...early, evidence: resolved }, checks: {
     checkout: { root: detached }, baseline: { checkoutRoot: impl },
   } });
+  expect(await fs.readFile(opened.assignment.evidence[0].path, 'utf8')).toBe('evidence from the original checkout');
+  expect(JSON.parse(await fs.readFile(result.paths.context, 'utf8')).assignment.evidence).toEqual(evidence);
+  const text = await runCLI(openArgs(1), { cwd: root });
+  expect(text.exitCode, text.stderr).toBe(0);
+  expect(text.stdout).toContain(log);
+  expect(text.stdout).not.toContain('related:');
   await opinion(1, { targets: earlyTargets });
   await fs.unlink(path.join(impl, 'outside file'));
   const before = await fs.readFile(path.join(impl, quality));
@@ -325,7 +338,9 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   await query(importArgs(1));
   await git(['worktree', 'remove', detached]);
   await query(importArgs(1));
-  expect((await status()).review.latest).toMatchObject({ commit: partial, kind: 'early-partial' });
+  const imported = await status();
+  expect(imported.review.latest).toMatchObject({ commit: partial, kind: 'early-partial' });
+  expect(imported.history.reviews[0].context.assignment.evidence).toEqual(evidence);
   expect((await assign({ ...full, gaps: ['Account unavailable'] })).context.commit).toBe(head);
 }, 30000);
 
@@ -442,12 +457,20 @@ it('imports groups out of order and preserves their associations on cross-commit
   await fs.writeFile(path.join(impl, 'fix.ts'), 'fixed');
   const fixed = await commit('correct');
   const overallReview: ReviewAssignment = { reviewKind: 'full', scope: 'overall', references: [1, 2] };
-  await assign(overallReview);
+  await expect(assign({ ...overallReview, references: [1, 99] })).rejects.toMatchObject({ code: 'REVIEW_REFERENCE_UNKNOWN' });
+  const created = await assignViaPipe(overallReview);
+  expect(created).not.toHaveProperty('related');
   for (const invalid of [{ assessment: 'Legacy', recommendation: 'Keep' }, { ...overall, assessment: 'Legacy' }]) {
     await opinion(3, { overall: invalid });
     expect((await run(importArgs(3))).exitCode).not.toBe(0);
   }
-  expect((await query(openArgs(3))).related).toMatchObject([{ context: { commit: first } }, { context: { commit: first } }]);
+  const opened = await query(openArgs(3));
+  expect(opened).not.toHaveProperty('related');
+  expect(opened.assignment).toEqual(overallReview);
+  expect((await status()).history.reviews).toMatchObject([
+    { context: { assignmentId: 2, commit: first }, opinion: { targets: secondTargets } },
+    { context: { assignmentId: 1, commit: first }, opinion: { targets } },
+  ]);
   await opinion(3, { overall });
   await query(importArgs(3));
   await git(['commit', '-qam', 'advance']);
@@ -553,23 +576,66 @@ it('uses committed tasks, current Semantic Model and Delta Section identities in
   await expect(assign(full)).rejects.toThrow(/tasks.md/);
   await fs.writeFile(taskFile, noGoals);
   const commitId = await commit('explicitly no implementation goals');
-  const evidence = { path: 'actual.log', commit: commitId, description: 'Test output' };
+  expect((await assign(full)).context.commit).toBe(commitId);
+  await git(['commit', '--allow-empty', '-qm', 'later']);
+  await opinion(1, { targets, overall });
+  expect((await run(importArgs(1))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
+}, 30000);
+
+it('validates project-relative evidence on creation, open and first import without changing the registration', async () => {
+  const commitId = await start(noGoals);
+  const log = path.join(exchange, 'actual.log');
+  const evidence = { path: gitPath(path.relative(root, log)), commit: commitId, description: 'Test output' };
   await expect(assign({ ...full, evidence: [evidence] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID' });
   await fs.mkdir(exchange, { recursive: true });
-  await fs.writeFile(path.join(exchange, 'actual.log'), 'real output');
-  await expect(assign({ ...full, evidence: [{ ...evidence, commit: '0'.repeat(40) }] })).rejects.toMatchObject({ code: 'GIT_QUERY_FAILED' });
-  await fs.writeFile(path.join(exchange, '..', 'outside.log'), 'real file outside this Change');
-  await expect(assign({ ...full, evidence: [{ ...evidence, path: '../outside.log' }] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID', message: expect.stringContaining('`../outside.log`') });
+  await fs.writeFile(log, 'real output');
+  const blob = await git(['rev-parse', `HEAD:${gitPath(tasks)}`]);
+  for (const invalid of ['0'.repeat(40), blob]) {
+    await expect(assign({ ...full, evidence: [evidence, { ...evidence, commit: invalid }] }))
+      .rejects.toMatchObject({ code: 'EVIDENCE_INVALID', message: expect.stringContaining(invalid) });
+  }
+  const outside = path.join(exchange, '..', 'outside.log');
+  await fs.writeFile(outside, 'real file outside this Change');
+  const traversal = [path.dirname(evidence.path), '..', 'outside.log'].join(path.sep);
+  for (const file of ['actual.log', traversal]) {
+    await expect(assign({ ...full, evidence: [{ ...evidence, path: file }] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID', message: expect.stringContaining(file) });
+  }
   expect((await fs.readdir(exchange)).sort()).toEqual(['.owner', 'actual.log']);
   const assigned = await assign({ ...full, evidence: [evidence], gaps: ['Hardware check'] });
   expect(assigned.context.assignment).toMatchObject({ evidence: [evidence], gaps: ['Hardware check'] });
   await opinion(1, { targets, overall });
+  await fs.unlink(log);
+  expect(await failure(openArgs(1))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+  expect(await failure(importArgs(1))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+  expect((await status()).history.reviews).toEqual([]);
+  await fs.writeFile(log, 'real output');
   await query(importArgs(1));
-  await assign(full);
-  await git(['commit', '--allow-empty', '-qm', 'later']);
-  await opinion(2, { targets, overall });
-  expect((await run(importArgs(2))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
-}, 30000);
+  await fs.unlink(log);
+  await query(importArgs(1));
+  expect((await status()).history.reviews[0].context.assignment.evidence).toEqual([evidence]);
+});
+
+it('rejects evidence that escapes through a linked directory and never retries old Exchange-relative paths', async () => {
+  const commit = await start();
+  const file = path.join(exchange, 'result.log');
+  await fs.writeFile(file, 'inside');
+  const outside = path.join(temp, 'outside');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'result.log'), 'outside');
+  const link = path.join(exchange, 'linked');
+  await fs.symlink(outside, link, 'junction');
+  const item = { path: path.join(link, 'result.log'), commit, description: 'Run output' };
+  await expect(assign({ ...full, evidence: [item] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID' });
+
+  const { context, contextPath, assignmentId } = await assign({ ...full, evidence: [{ ...item, path: file }] });
+  const legacy = JSON.stringify({ ...context, assignment: { ...full, evidence: [{ ...item, path: 'result.log' }] } });
+  await fs.writeFile(contextPath, legacy);
+  await opinion(assignmentId, { targets, overall });
+  expect(await failure(openArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+  expect(await failure(importArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+  expect(await fs.readFile(contextPath, 'utf8')).toBe(legacy);
+  expect((await status()).history.reviews).toEqual([]);
+});
 
 it('keeps Review history out of the Optimizer related-delivery context', async () => {
   await start();
@@ -579,7 +645,9 @@ it('keeps Review history out of the Optimizer related-delivery context', async (
   expect(await query(['quality', 'changed-files', 'demo'])).toMatchObject({ files: expect.arrayContaining([
     expect.objectContaining({ path: gitPath(quality), category: 'change' })]) });
 
-  const firstOpt = await assign({ readOnly: false });
+  await expect(assign({ ...full, scope: 'overall', references: [review.assignmentId] })).rejects.toMatchObject({ code: 'REVIEW_REFERENCE_REQUIRED' });
+  const firstOpt = await assignViaPipe({ readOnly: false });
+  expect(firstOpt.related).toEqual([]);
   expect((await query(openArgs(firstOpt.assignmentId))).related).toEqual([]);
   await opinion(firstOpt.assignmentId, { changes: [], verification: 'Inspected the current behavior', recommendation: 'Stop' });
   expect(await runCLI(importArgs(firstOpt.assignmentId), { cwd: impl })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });

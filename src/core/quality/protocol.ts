@@ -71,7 +71,7 @@ export function assignmentInputHelp(role: Role) {
   return [
     `Example: ${cliLiteral(command)} with one JSON object on standard input.`,
     role === 'review'
-      ? 'For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give evidence paths relative to this Change’s Agent Exchange or absolute paths within it, and use full commit IDs.'
+      ? 'For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give absolute evidence paths or paths relative to the original project root (`--project-root`). Files must be inside this Change’s Agent Exchange. Use full commit IDs.'
       : 'Optimization starts at implementation `HEAD`. Set `readOnly` to `true` for inspection or `false` to allow changes.',
     'Input examples (one per invocation):', ...examples[role].map(value => JSON.stringify(assignments[role].parse(value))),
     schema(assignments[role]),
