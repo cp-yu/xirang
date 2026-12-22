@@ -78,7 +78,136 @@
           "recommendation": "先处理上述四个机制并针对性复核，再补齐同一设计的确认范围对照。保留已核实的迁移结果、结构门禁和 Agent 复核权责；不需要恢复旧 CLI 兼容逻辑，也不应为解决 Record 排序问题变更历史校验。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "decision-record-scope",
+        "changeInstanceId": "f3e2ea40-d433-447b-8ec1-11828b5757a4",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "dc9ee75629c0a343d4563410223711423aae2387",
+          "branchName": "decision-record-scope",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "d4f662c915d71f8bbc1589c1ee7ead5f9909e25b",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/decision-record-scope/g1-f1d485170/paired-d/summary.md",
+              "commit": "c041e866da082df892f0658af0248e638ea7b27d",
+              "description": "同一维修站方案配对核验，复用 c21/c22，新增 d21/d22。使用先前同一 C 工作指导及 CLI。"
+            },
+            {
+              "path": ".xirang/exchange/decision-record-scope/corrections/measure.json",
+              "commit": "d4f662c915d71f8bbc1589c1ee7ead5f9909e25b",
+              "description": "基线 6f77c5b1a 与现行脚本完整运行的实际输出，同目录有 Build 创建校验、跨区域和提交后回归结果。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "复核完整 Review #1 中的版本入口、跨区域指纹和确认范围证据",
+          "basis": "对照 c041e866d 与当前提交，复核 R1–R4：Build 与跨版本测量、待发布升级说明、跨区域排序对 Record 的作用及对 Candidate 和历史校验的隔离、同一设计不同确认范围的实证。检查本轮是否引入回归及既有结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "通过。核对正式历史中 #1（c041e866da082df892f0658af0248e638ea7b27d）及其至 d4f662c915d71f8bbc1589c1ee7ead5f9909e25b 的差异，原四项偏差均已修正，同一设计的证据缺口已补齐；未发现本轮引入的阻塞性回归。目标语义未变。\n\nR1（原发现 1、2）：guidance/skills/build.md:30 与生成的 .pi/skills/xirang-build/SKILL.md:28–34 已改为独立的 context: build 实例，指向 .xirang/references/records/write.md:22–25、54–61 的共享第 5 版，不再另指定旧版本。符合 decision-record「以条目与结构两部分表达确认内容」。corrections/build-protocol.log 记录 v5 Build 创建、读回和检查成功。scripts/measure-cli-context.mjs:11–26、74–86、96–102 在各自环境分别供给 v4、v5，旧版另有其要求的 views 目录。核对历史解析器与 6f77c5b1a 相符后，关闭遥测独立重跑两臂，均完成创建、整读和选读、更新及后续 Candidate 校验；2/measure-repeat.json 与 corrections/measure.json 的 Record 调用数（6/4）和累计字节（27342/16153）相符。该结果证明脚本可用，不是对单项指导节省成本的归因。\n\nR2（原发现 3）：src/core/record/validator.ts:15–26 显式传入 src/utils/stable-order.ts:1–3 的无区域比较；src/core/semantic-diff.ts:84–136 将其传遍对象键、各类实体和关系，集合约束仍按无区域顺序规范化，Section 数组不重排。重做 #1 的 aardvark/project 原例，在 en-US 和 da-DK 下旧实现分别得到 f840468c…、335064b8…，新 Record 均为 f840468c…；本项目 131 个 Element 在两环境下也得到相同的 e2fa8656…。反转集合不改结果，修改 Definition 均使指纹变化。test/integration/record-workflow.test.ts:492–506 的 CLI 测试同时观察跨区域未变与编辑后有变；corrections/full.log 中该文件 18 项通过。符合 decision-record「标识已复核的模型状态」与 deterministic-operations「规范化无权威顺序集合」。\n\n历史边界：按 design.md:33 及 candidate-commands「Business Logic」区分 Record 语义、比较用指纹、原始字节校验。两环境、两组模型分别与 c041e866d 的实际源码对照，默认 canonicalJson、normalizeSemanticModel 和 semanticModelFingerprint 均保持此前结果。src/core/candidate/validator.ts:387–420 与 src/core/change-sync.ts:61–65、92–101 仍用默认比较，未改为 Record 算法。Candidate 审阅摘要仍由 src/core/candidate/digest.ts:18–35 绑定路径与字节；promotion.ts:264–297、312–318 仍校验原模型备份并按来源字节清理；src/core/model/transaction.ts:388–407、src/core/change-sync.ts:108–132 保留独立的历史与归档快照算法。git diff dc9ee756 HEAD --name-only -- .xirang/history .xirang/changes/archive 无历史改动。相对 #1，九份活动记录仅 .xirang/records/decision-record-scope.md:3–5 的指纹与提交线索更新，绑定和正文不变，当前 status 与 check 均报告未变化。#1 的迁移保真、结构门禁、普通更新保留提醒结论仍成立。\n\nR3（原发现 4）：.changeset/model-terminology-alignment.md:5–7 与 .changeset/cli-command-option-names.md:29–30 现明确 v5、受控迁移不等于复核、退役选项与字段、变化不单独阻塞及显式刷新，与 proposal.md 两处 BREAKING、decision-record-operations「Business Logic」、src/commands/record.ts:164–172、205–236 及 docs/cli.md:579–605 一致。\n\nR4（原证据缺口）：核对 paired-d/scene.diff、pre-run-verification.json、实际 Record 和首次交接，重跑 variant-c/verify.py --check、paired-d/collect.py --check 并验证 D 归档清单。相同维修站方案、模型及设置下，d21/d22 仅确认行为，两次均未代写目标字段或提示词，也未要求逐项审阅；c21/c22 明确认可修改，两次都能恢复 Definition 及指定提示词原句的替换。四份记录都保留 20 分钟、撤回优先、只查询例外、两例原文与推导来源。试次采用 #1 的工作指导与 CLI；本轮未改动 Explore 及共享写入指导，指纹排序变化不影响这些试次的内容选择，故证据仍适用。满足 design.md:51、decision-record-mechanism「条目写入标准」本次确认范围核验。",
+          "recommendation": "建议接受 R1–R4 并结束本轮修正复核。保留此前证据边界：实验只覆盖单一模型下的有限重复，不证明普遍节省成本；原生 Windows、macOS 全流程未在本轮重跑。修正前试用版 v5 的旧排序指纹可能首次提示复核，按既有协议核实后显式刷新，不应批量改写历史或以兼容比较静默清除提醒。",
+          "subject": "复核完整 Review #1 中的版本入口、跨区域指纹和确认范围证据"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "decision-record-scope",
+        "changeInstanceId": "f3e2ea40-d433-447b-8ec1-11828b5757a4",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "dc9ee75629c0a343d4563410223711423aae2387",
+          "branchName": "decision-record-scope",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c384554ff3fd596fc071adc9674d7eb81c3959db",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/decision-record-scope/corrections/opt-full.log",
+              "commit": "c384554ff3fd596fc071adc9674d7eb81c3959db",
+              "description": "优化提交上的全量测试。"
+            },
+            {
+              "path": ".xirang/exchange/decision-record-scope/corrections/bench-repeat.log",
+              "commit": "c384554ff3fd596fc071adc9674d7eb81c3959db",
+              "description": "复跑 3/structure-bench.mjs 的局部观察，不能证明 CLI 总耗时。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "空确认结构优化后的行为保持",
+          "basis": "对照 d4f662c91 和 c384554ff，独立验证空结构快速返回对多入口校验、非空结构、损坏模型、显式刷新及既有历史核验结论的影响。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "通过。对照上次复核 d4f662c915d71f8bbc1589c1ee7ead5f9909e25b 与本次 c384554ff3fd596fc071adc9674d7eb81c3959db，git diff d4f662c91 HEAD --name-only 仅列出 src/core/record/document.ts、src/core/record/structure.ts 和 test/integration/record-workflow.test.ts；--check 无异常。未发现优化跳过应有校验、改写历史或改变既有业务结果。\n\n空结构与非空结构：符合 design.md:31–41、47、52–54，以及 decision-record-operations「Business Logic」、deterministic-operations「返回记录校验与上下文变化」「核对记录的已确认结构」。src/core/record/document.ts:54、123–139、153–164、232–244 先规范化并校验四组成员，再判断是否全部为空；空结构且无条目仍拒绝，有待定条目则可成立。src/core/record/structure.ts:123–143、181–228、241–286 只在四组全空时免建模型索引并返回空结果；任一组有成员仍走原有引用、移除及目标差异检查。独立对照两版的规范化、结构校验、派生差异及目标检查：有无模型、有效/无效/显式移除、四组的 16 种组合、Build/Change、有无条目共 384 组结果一致，另四组畸形输入均拒绝。空结构三项调用对模型集合的访问由 12 次降为 0 次；复跑 3/structure-bench.mjs 在 100、1000、10000 对象规模均通过，四组各自单独无效仍能检出。该结果仅说明免除了局部工作。\n\n多入口与数据保护：src/commands/record.ts:149–173、188–194、205–221，src/core/record/validator.ts:10–26，src/core/record/workspace.ts:277–292、306–348 仍独立读取和判定模型、比较指纹并限制刷新；src/core/validation/change-records.ts:18–36、src/core/candidate/validator.ts:306–322、387–418 的绑定、来源、摘要和目标检查未被短路。独立在隔离工作区运行真实 CLI：全空创建被拒；仅有条目时模型变化后普通追加保留提醒且 derived 为空；损坏模型时检查为 not-run、刷新报 MODEL_INVALID，非法 Kind 补丁合并刷新也被拒，两次均保持原文件字节；单独显式刷新保留两条内容、清除提醒。再加入不一致的 Definition 得到 modified，撤回最后一项确认得到一项 withdrawn 且派生差异回空。现有 test/integration/record-workflow.test.ts:546–595 也覆盖失败不写回、普通追加及绑定不隐式刷新、显式刷新结果；test/core/record/target.test.ts:35–83 和 test/commands/candidate-validate.test.ts:223–247、282–310 覆盖目标冲突与摘要。当前项目 check decision-record-scope 通过；两份 Record 的结构检查均有效且派生为空，modelChanged 分别为 false 和 true。\n\n历史与前次意见：符合 candidate-commands「Business Logic」。隔离验证中，修改活动 Record 不改变已复制来源的候选摘要；将冲突内容复制到候选后报 CANDIDATE_RECORD_STRUCTURE_INVALID 且不给 reviewDigest，恢复原快照则摘要复原。src/core/candidate/digest.ts:18–35、src/core/candidate/promotion.ts:264–297、312–318、src/core/model/transaction.ts:388–407、src/core/change-sync.ts:92–101、108–132 的历史字节核验、晋升与归档路径均未改动。核对 quality status --history：c041e866da082df892f0658af0248e638ea7b27d 的 Build 指导、测量旧分支、指纹排序及发布说明与成对 Explore 证据问题已在 d4f662c91 的 R1–R4 复核解决，本次差异没有重新引入，先前结论仍成立。核阅对应提交的 corrections/opt-full.log，两组分别 1478、1272 通过，各跳过 2 项，含 Record、候选校验与晋升、归档；本次独立复验聚焦上述差分及 CLI 场景，未另跑全量或原生跨平台矩阵。",
+          "recommendation": "保留优化，无需新增必改项。性能结论限于空确认结构免建索引，不据此宣称整个 CLI 的耗时改善。后续若为确认结构增加新类别，应同时扩展判空逻辑和单类非空覆盖，避免误跳过校验。",
+          "subject": "空确认结构优化后的行为保持"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "context": {
+          "assignmentId": 3,
+          "change": "decision-record-scope",
+          "changeInstanceId": "f3e2ea40-d433-447b-8ec1-11828b5757a4",
+          "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "baseline": {
+            "baseCommit": "dc9ee75629c0a343d4563410223711423aae2387",
+            "branchName": "decision-record-scope",
+            "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+          },
+          "commit": "d4f662c915d71f8bbc1589c1ee7ead5f9909e25b",
+          "role": "opt",
+          "assignment": {
+            "readOnly": false,
+            "constraints": "本项目自举：所有 xirang 命令使用 node bin/xirang.js，PATH 安装版只支持旧格式。保持已验证的行为、接口与历史校验，不修改已确认的提示词、生成指导、受管记录或 Change 制品；涉及它们的优化仅报告机会。只保留收益有证据、可在本轮验证的最小实现或测试改进，避免无关重构。"
+          }
+        },
+        "opinion": {
+          "changes": [
+            {
+              "commit": "c384554ff3fd596fc071adc9674d7eb81c3959db",
+              "improvement": "统一记录的空结构判定。对只含决策条目的记录，引用校验和结构推导直接返回空数组，不再分别复制并索引整个模型。扩展现有 CLI 工作流测试以核实刷新时 derived: [] 仍显式返回。",
+              "benefit": "没有确认结构时，这两个步骤从随模型对象数线性增长改为只检查四类结构的长度。在 10,000 个 Element、9,999 条 Relationship 的合成模型上，两步骤合计中位耗时从 8.44 ms 降至不足 0.001 ms。此为局部测量，不是 CLI 总耗时。",
+              "files": [
+                "src/core/record/document.ts",
+                "src/core/record/structure.ts",
+                "test/integration/record-workflow.test.ts"
+              ],
+              "impact": "仅当四类结构均为空时跳过索引。模型加载与有效性校验、指纹计算、非空结构比对、归档及 Candidate 历史校验保持原有路径，不改命令接口、受管记录或指导。"
+            }
+          ],
+          "verification": "优化前 pnpm test test/core/record/structure.test.ts test/core/record/document.test.ts 通过 50 项。优化后 pnpm test test/core/record/ test/commands/record test/integration/record-workflow.test.ts test/commands/candidate-validate.test.ts test/core/candidate-history.test.ts test/core/archive.test.ts 通过 14 个文件 366 项（82 + 284），含 TypeScript 编译。pnpm lint 和 git diff --cached --check 均通过。优化前后运行 node .xirang/exchange/decision-record-scope/3/structure-bench.mjs，分别对 100、1000、10000 个 Element 的模型验证空结构的校验、推导与目标比对结果，并逐一验证仅含四类结构之一时仍报告冲突；断言均通过。五轮测量的局部中位数保存在同目录 before、after。",
+          "recommendation": "保留该提交，无需再扩大优化范围。性能证据只针对结构处理，不推断整条命令耗时；本轮未另行验证 Windows 和 macOS。"
+        },
+        "resultCommit": "c384554ff3fd596fc071adc9674d7eb81c3959db"
+      }
+    ]
+  }
 }
