@@ -120,8 +120,8 @@ describe('real completion installer output', () => {
     expect(JSON.parse(refused.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'CONFIRMATION_REQUIRED' }] });
     await expect(fs.readFile(JSON.parse(installed.stdout).data.installedPath, 'utf8')).resolves.toBe(script);
     expect(script).toMatch(/\bcompletion\b/);
-    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed)\b/i);
-    for (const word of ['skip-opt', 'changed-files', 'editor', 'files', 'current', 'clean', 'inventory', 'comparison', 'structure', 'reached']) {
+    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed|reached)\b/i);
+    for (const word of ['skip-opt', 'changed-files', 'editor', 'files', 'current', 'clean', 'inventory', 'comparison', 'structure', 'refresh-baseline']) {
       expect(script).toContain(word);
     }
   });

@@ -33,7 +33,7 @@ describe('Record command registration', () => {
     expect(record?.commands.find(command => command.name() === 'create')?.options.map(option => option.long))
       .toEqual(['--from', '--json']);
     expect(record?.commands.find(command => command.name() === 'update')?.options.map(option => option.long))
-      .toEqual(['--from', '--diff', '--json']);
+      .toEqual(['--refresh-baseline', '--from', '--diff', '--json']);
     expect(record?.commands.find(command => command.name() === 'bind')?.options.map(option => option.long))
       .toEqual(['--change', '--json']);
   });

@@ -81,7 +81,7 @@ describe('Candidate validation', () => {
 
   async function provenance() {
     const record = await createRecord(root, 'source.md', {
-      schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
+      schemaVersion: 5, context: 'build',
       entries: [{ identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
     }, await readRecordSemanticContext(root));
     const directory = path.join(candidate, 'records');
@@ -155,7 +155,7 @@ describe('Candidate validation', () => {
     }
   });
 
-  it.each(['alias', 'field', 'syntax', 'encoding', 'delimiter', 'baseline'])('preserves only verified Record positions through Candidate validation and promotion (%s)', async fault => {
+  it.each(['alias', 'field', 'syntax', 'encoding', 'delimiter', 'missing delimiter'])('preserves only verified Record positions through Candidate validation and promotion (%s)', async fault => {
     const { record, sourcePath } = await provenance();
     await fs.writeFile(sourcePath, record.bytes);
     const digest = (await validateCandidate(root)).reviewDigest!;
@@ -169,9 +169,11 @@ describe('Candidate validation', () => {
     } else if (fault === 'delimiter') {
       lines[3] = '---oops';
       line = 4;
-    } else if (fault === 'baseline') {
-      lines.splice(lines.findIndex(row => row.startsWith('<!-- XIRANG:')));
-      line = undefined;
+    } else if (fault === 'missing delimiter') {
+      const closing = lines.indexOf('---', 1);
+      expect(closing).toBeGreaterThan(0);
+      lines.splice(closing, 1);
+      line = closing + 1;
     } else if (fault === 'syntax') lines[index] = '\tdecision: accepted';
     else lines[index] = '    decision: invalid';
     const bytes = Buffer.from(lines.join('\r\n'));
@@ -279,7 +281,7 @@ describe('Candidate validation', () => {
 
   it('reports confirmed structure differences against the Candidate model', async () => {
     const record = await createRecord(root, 'structure.md', {
-      schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'project.root', definition: 'Confirmed Definition.' }] },
+      schemaVersion: 5, context: 'build', structure: { elements: [{ identity: 'project.root', definition: 'Confirmed Definition.' }] },
     }, await readRecordSemanticContext(root));
     await fs.mkdir(path.join(candidate, 'records'));
     await fs.writeFile(path.join(candidate, 'records', 'structure.md'), record.bytes);
@@ -296,7 +298,7 @@ describe('Candidate validation', () => {
     ['wrong formation context', 'context'],
   ])('rejects %s on the CLI without a usable digest', async (_reason, mutation) => {
     const { record, sourcePath } = await provenance();
-    await fs.writeFile(sourcePath, mutation === 'version' ? record.bytes.toString('utf8').replace('schemaVersion: 4', 'schemaVersion: 3')
+    await fs.writeFile(sourcePath, mutation === 'version' ? record.bytes.toString('utf8').replace('schemaVersion: 5', 'schemaVersion: 3')
       : mutation === 'context' ? record.bytes.toString('utf8').replace('context: build', 'context: change')
       : mutation);
     const before = await readTree(root);

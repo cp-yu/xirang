@@ -21,6 +21,27 @@ describe('Record 上下文读取', () => {
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yml']);
   });
 
+  it('ignores empty folders and set order but preserves Section order', async () => {
+    const root = await workspace();
+    await fs.mkdir(path.join(root, '.xirang'));
+    await fs.writeFile(path.join(root, '.xirang/config.yaml'), '{}\n');
+    const fingerprint = async () => (await readRecordSemanticContext(root)).semanticModelFingerprint;
+    const empty = await fingerprint();
+    await fs.mkdir(path.join(root, '.xirang/model/elements'), { recursive: true });
+    expect(await fingerprint()).toBe(empty);
+    const write = (parents: string[], sections: string[]) => writeProjectModel(root, minimalModel({
+      elementKinds: [{ identity: 'component', parents }],
+      elements: [{ identity: 'item', sections: '## Contract\n\n' + sections.map(name => `### Section: ${name}\n\n${name} content.`).join('\n\n') }],
+    }));
+    await write(['project', 'domain'], ['One', 'Two']);
+    const initial = await fingerprint();
+    expect(initial).not.toBe(empty);
+    await write(['domain', 'project'], ['One', 'Two']);
+    expect(await fingerprint()).toBe(initial);
+    await write(['domain', 'project'], ['Two', 'One']);
+    expect(await fingerprint()).not.toBe(initial);
+  });
+
   it('存在但解析损坏或语义无效时不得退化为不存在', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());

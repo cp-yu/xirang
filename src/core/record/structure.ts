@@ -119,32 +119,16 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
   return next as unknown as RecordStructure;
 }
 
-function applyRelated(related: string[], raw: unknown): string[] {
-  const patch = record(raw, 'relatedIdentities');
-  exactKeys(patch, ['add', 'remove'], 'relatedIdentities');
-  const next = [...related];
-  for (const [i, item] of list(patch.add, 'relatedIdentities.add').entries()) {
-    const value = atRecordField(['add', i], () => identity(item, 'relatedIdentities.add'));
-    if (!next.includes(value)) next.push(value);
-  }
-  for (const [i, item] of list(patch.remove, 'relatedIdentities.remove').entries()) {
-    const index = next.indexOf(atRecordField(['remove', i], () => identity(item, 'relatedIdentities.remove')));
-    if (index < 0) fail('RECORD_PATCH_TARGET_UNKNOWN', `Related identity is not recorded: ${String(item)}`);
-    next.splice(index, 1);
-  }
-  return next;
-}
-
 /** Applies a partial update; untouched entries and structure objects stay byte-identical. */
 export function applyRecordPatch(payload: DecisionRecordPayload, raw: unknown): DecisionRecordPayload {
   const patch = record(raw, 'patch');
   try {
-    exactKeys(patch, ['entries', 'structure', 'relatedIdentities'], 'patch');
+    exactKeys(patch, ['entries', 'structure'], 'patch');
   } catch (error) {
     if (error instanceof RecordDocumentError) fail('RECORD_PATCH_INVALID', error.message, ...error.field);
     throw error;
   }
-  if (!Object.keys(patch).length) fail('RECORD_PATCH_EMPTY', 'Patch must contain entries, structure, or relatedIdentities changes');
+  if (!Object.keys(patch).length) fail('RECORD_PATCH_EMPTY', 'Patch must contain entries or structure changes');
   const guard = <T>(key: string, action: () => T): T => {
     try { return atRecordField([key], action); } catch (error) {
       if (error instanceof RecordDocumentError && error.code === 'RECORD_PAYLOAD_INVALID') fail('RECORD_PATCH_INVALID', error.message, ...error.field);
@@ -155,7 +139,6 @@ export function applyRecordPatch(payload: DecisionRecordPayload, raw: unknown): 
     ...payload,
     entries: patch.entries === undefined ? payload.entries : guard('entries', () => applyEntries(payload.entries, patch.entries)),
     structure: patch.structure === undefined ? payload.structure : guard('structure', () => applyStructure(payload.structure, patch.structure)),
-    relatedIdentities: patch.relatedIdentities === undefined ? payload.relatedIdentities : guard('relatedIdentities', () => applyRelated(payload.relatedIdentities, patch.relatedIdentities)),
   }, 'stored');
 }
 

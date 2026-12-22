@@ -214,11 +214,10 @@ describe('Expected Model text writeback', () => {
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, 'demo.md'), renderDecisionRecord({
       metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64), change: 'demo' },
-      payload: { schemaVersion: 4, context: 'change', relatedIdentities: [], entries: [], structure: {
+      payload: { schemaVersion: 5, context: 'change', entries: [], structure: {
         elements: [{ identity: 'item', definition: target.declaration.definition }],
         elementKinds: [], relationshipKinds: [], relationships: [],
       } },
-      baseline: { modelState: 'present', objects: {} },
     }));
     const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);

@@ -21,7 +21,7 @@ async function fixture(legacy) {
   await writeFile(path.join(change, 'elements/root.md'), unit('element-declaration', 'root', 'operation: MODIFIED\nkind: project\nparent: null\ntitle: Root\ndefinition: The complete measured target scope.'));
   await writeFile(path.join(root, '.xirang/config.yaml'), legacy ? 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nrules:\n  proposal: [State the concrete motivation.]\n  specs: [Preserve conditions and observable outcomes.]\n  design: [Explain consequential decisions.]\n  tasks: [Use goal-level verification directions.]\napply:\n  defaultIsolation: branch\n' : 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nextensions: []\n');
   const entries = Array.from({ length: 10 }, (_, i) => ({ identity: `E${i + 1}`, nature: 'normative', decision: 'accepted', content: `Confirmed behavior ${i + 1}: preserve its conditions, exceptions, timing and observable results.\nThe example succeeds with all required inputs and fails when a required input is absent.` }));
-  await writeFile(path.join(root, 'payload.json'), JSON.stringify({ schemaVersion: 4, context: 'change', entries }));
+  await writeFile(path.join(root, 'payload.json'), JSON.stringify({ schemaVersion: 5, context: 'change', entries }));
   await writeFile(path.join(root, 'patch.json'), JSON.stringify({ entries: { upsert: [{ ...entries[1], content: entries[1].content + '\nA newly confirmed exception preserves the original scope.' }] } }));
 }
 async function measure(tree, legacy) {

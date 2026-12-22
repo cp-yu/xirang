@@ -2,9 +2,8 @@
 entity: decision-record
 semanticModelFingerprint: 21c67a5f1c309464b99253eabeeea6da6b658cc14a46f4ccb91c73f250a2eda0
 ---
-schemaVersion: 4
+schemaVersion: 5
 context: change
-relatedIdentities: []
 entries:
   - identity: view-presets-for-rendering
     nature: normative
@@ -21,7 +20,3 @@ structure:
   relationships: []
   elementKinds: []
   relationshipKinds: []
-<!-- XIRANG:SEMANTIC_MODEL_BASELINE
-modelState: present
-objects: {}
--->

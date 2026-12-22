@@ -14,7 +14,7 @@ const structure = (value: Partial<RecordStructure> = {}): RecordStructure => ({
 });
 const entry = (identity: string, nature: 'normative' | 'informative' = 'normative') => ({ identity, nature, decision: 'accepted' as const, content: `${identity} 内容` });
 const payload = (value: Partial<DecisionRecordPayload> = {}): DecisionRecordPayload => ({
-  schemaVersion: 4, context: 'change', relatedIdentities: [], entries: [], structure: structure(), ...value,
+  schemaVersion: 5, context: 'change', entries: [], structure: structure(), ...value,
 });
 
 const element = (identity: string, kind: string, parent: string | null, definition = `${identity} 定义`) => ({

@@ -18,7 +18,7 @@ describe('bound Record structure at Change validation', () => {
   });
   async function bind(filename: string, elements: { identity: string; parent?: string | null; removed?: true }[]) {
     const record = await createRecord(root, filename, {
-      schemaVersion: 4, context: 'change', structure: { elements },
+      schemaVersion: 5, context: 'change', structure: { elements },
     }, await readRecordSemanticContext(root));
     await bindRecord(root, filename, 'checkout');
     return record.absolutePath;

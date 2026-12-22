@@ -17,14 +17,13 @@ Use `normative` for requirements that would bind the project or a specific Chang
 
 Pending entries preserve the question, assumption, or recommendation.
 
-The Record must enable a reader unfamiliar with the conversation to understand the user's intent, what was decided, why, and where each decision applies. Preserve the judgments about value, trade-offs and implementation constraints that informed the decisions. Keep confirmed conditions, numbers, exceptions, timing, and the positive and negative examples used to align. Record user examples verbatim; do not rewrite them into a general rule. For example, keep "When the current profile is A and C, events ABC and ACD qualify; event AB does not (missing C)" instead of only "tags must be covered". Keep only the necessary content and reasons for excluded alternatives, not the full discussion transcript. Material the user asks to record takes precedence over the Agent's importance filter. Keep details in multiline content, without fixed examples, counterexamples, or timing subfields.
+The Record must enable a reader unfamiliar with the conversation to understand the user's intent, what was decided, why, and where each decision applies. Keep the Record concise. Preserve confirmed decisions in full, including the exact wording of confirmed edits. Limit supporting analysis and evidence to what the reader needs to understand the decisions. Preserve the judgments about value, trade-offs and implementation constraints that informed the decisions. Keep confirmed conditions, numbers, exceptions, timing, and the positive and negative examples used to align. Record user examples verbatim; do not rewrite them into a general rule. For example, keep "When the current profile is A and C, events ABC and ACD qualify; event AB does not (missing C)" instead of only "tags must be covered". Keep only the necessary content and reasons for excluded alternatives, not the full discussion transcript. Material the user asks to record takes precedence over the Agent's importance filter. Keep details in multiline content, without fixed examples, counterexamples, or timing subfields.
 
 Confirmed component structure goes into `structure`, not only into entry text. Inclusion confirms the object and the fields supplied. Keep an unconfirmed parent, kind, or other structural proposal in a pending entry as free text until the user confirms it; do not create a second identity scheme or require a complete target model. `structure` states the confirmed target state in Semantic Model shape, keyed by semantic identity: `elements` (`kind`, `parent`, `definition`), `relationships` (`source`, `kind`, `target`), `elementKinds` (`contract`, `root`, `parents`, `children`), and `relationshipKinds` (`sourceKinds`, `targetKinds`). Record only confirmed fields; a partial declaration is valid. `removed: true` states a confirmed deletion; an unmentioned object is unconfirmed, not deleted. `parent: null` means Project Root. The CLI derives added, modified, removed, or unchanged against the current model; do not write Delta operations into the record.
 
 ```yaml
-schemaVersion: 4
+schemaVersion: 5
 context: change
-relatedIdentities: [service]
 entries:
   - identity: retry-window
     nature: normative
@@ -54,14 +53,14 @@ structure:
     - { source: service, kind: depends-on, target: legacy-queue, removed: true }
 ```
 
-Use `context: build` for a separate Build instance, including before Candidate init. `relatedIdentities` adds explicit context hints beyond the identities `structure` already references. Entry identities stay stable through revisions; the filename is the record identity.
+Use `context: build` for a separate Build instance, including before Candidate init. Entry identities stay stable through revisions; the filename is the record identity.
 
 ## Write protocol
 
 Build, Explore, and Propose share this record maintenance protocol. Create or update pending content proactively; other accepted/excluded decisions and substantive revisions to confirmed content require the user's permission as above. For a design gap in Propose, follow `xirang-propose#stage-handoff`. Record maintenance never authorizes Semantic Model, implementation, or unrelated project writes.
 
 1. Create with the complete first content on stdin: `xirang record create <filename>`.
-2. Update with only this write's changes on stdin: `xirang record update <filename>`. The patch holds `entries.upsert` / `entries.remove`, `structure.upsert.<type>` (fields merge; list fields to drop under `clear`), `structure.withdraw.<type>` (object returns to unconfirmed; distinct from `removed: true`), and `relatedIdentities.add` / `remove`. Each upsert supplies the complete entry target, including `identity`, `nature`, `decision`, and `content`; removals use identity. Unmentioned entries and objects stay unchanged. `parent: null` sets Project Root, not a cleared field.
+2. Update with only this write's changes on stdin: `xirang record update <filename>`. The patch holds `entries.upsert` / `entries.remove`, `structure.upsert.<type>` (fields merge; list fields to drop under `clear`), and `structure.withdraw.<type>` (object returns to unconfirmed; distinct from `removed: true`). Each upsert supplies the complete entry target, including `identity`, `nature`, `decision`, and `content`; removals use identity. Unmentioned entries and objects stay unchanged. `parent: null` sets Project Root, not a cleared field.
 3. Use `xirang record` structured operations for Agent writes. Do not directly edit managed Record files. Successful updates are silent by default. Add `--diff` only when differences are needed to verify a complex change.
 4. When differences are requested, compare entry before/after and structure added, changed, cleared or withdrawn fields with intent. An unintended change requires reconciliation. Report only the content changed, separately flagging revisions to confirmed content.
 5. Use `xirang record rename <filename> <new-filename>` or `xirang record discard <filename>` only with explicit user authorization for that action.

@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { currentBaselineDiagnostics, readCurrentBaseline } from '../model/current-model.js';
 import { isEmptySemanticModel } from '../model/types.js';
-import { MODEL_PATH_PREFIX, semanticTreeFingerprint } from '../model/transaction.js';
+import { semanticModelFingerprint } from '../semantic-diff.js';
 import type { RecordSemanticContext } from './workspace.js';
 
 export async function readRecordSemanticContext(projectRoot: string): Promise<RecordSemanticContext> {
@@ -21,6 +21,6 @@ export async function readRecordSemanticContext(projectRoot: string): Promise<Re
   }
   return {
     model: isEmptySemanticModel(baseline.parsed.model) ? null : baseline.parsed.model,
-    semanticModelFingerprint: semanticTreeFingerprint(new Map([...baseline.files].map(([name, bytes]) => [`${MODEL_PATH_PREFIX}/${name}`, bytes]))),
+    semanticModelFingerprint: semanticModelFingerprint(baseline.parsed.model),
   };
 }

@@ -14,7 +14,6 @@ import {
   showRecord,
   updateRecord,
 } from '../../../src/core/record/workspace.js';
-import { classifyBaselineDrift } from '../../../src/core/record/baseline.js';
 import { renderDecisionRecord } from '../../../src/core/record/document.js';
 import { readRecordSemanticContext } from '../../../src/core/record/validator.js';
 import type { DecisionRecordPayload } from '../../../src/core/record/types.js';
@@ -33,7 +32,7 @@ async function workspace(): Promise<string> {
 
 function payload(identity = 'a'): DecisionRecordPayload {
   return {
-    schemaVersion: 4, context: 'build', relatedIdentities: [],
+    schemaVersion: 5, context: 'build',
     entries: [{ identity, nature: 'normative', decision: 'accepted' as const, content: `${identity} 的确认内容` }],
     structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
   };
@@ -92,28 +91,20 @@ describe('record workspace', () => {
     const created = await createRecord(root, identity, input, initial);
     expect(created.bytes.toString('utf8')).not.toContain('title:');
 
-    const declaration = { ...initial.model!.elements[0].declaration, title: 'Historical root' };
-    const oldObject = { declaration, sections: [] };
-    const legacy = renderDecisionRecord({
-      ...created.document,
-      baseline: { ...created.document.baseline, objects: { ...created.document.baseline.objects, 'element:root': oldObject } },
-    }).replace('- identity: root\n', '- identity: root\n      title: Original confirmation\n');
+    const legacy = renderDecisionRecord(created.document).replace('- identity: root\n', '- identity: root\n      title: Original confirmation\n');
     await fs.writeFile(created.absolutePath, legacy);
     await fs.writeFile(modelFile, oldSource.replace(/^title:.*\n/m, ''));
     const current = await readRecordSemanticContext(root);
-    expect(current.semanticModelFingerprint).not.toBe(initial.semanticModelFingerprint);
+    expect(current.semanticModelFingerprint).toBe(initial.semanticModelFingerprint);
     const existing = await showRecord(root, identity);
     expect(existing.bytes.toString('utf8')).toBe(legacy);
-    expect(classifyBaselineDrift(existing.document.metadata.semanticModelFingerprint, current.semanticModelFingerprint,
-      existing.document.baseline, current.model, existing.document.payload).status).toBe('none');
-
     const updated = await updateRecord(root, identity, {
       structure: { upsert: { elements: [{ identity: 'root', parent: null }] } },
     }, current);
     expect(updated.record.document.payload.structure.elements).toEqual([
       { identity: 'root', title: 'Original confirmation', definition, parent: null },
     ]);
-    expect(updated.record.document.baseline.objects['element:root']).toEqual(oldObject);
+    expect(updated.record.document.metadata).toEqual(created.document.metadata);
     expect(updated.derived).toEqual([{ ref: { element: 'root' }, status: 'unchanged' }]);
     expect(updated.diff.structure.modified).toEqual([{
       ref: { element: 'root' }, addedFields: [{ field: 'parent', after: null }], changedFields: [], clearedFields: [],
@@ -209,12 +200,23 @@ describe('record workspace', () => {
     expect(await listBoundRecords(root, 'example')).toHaveLength(1);
   });
 
+  it('never commits just the patch or just the new baseline when another writer holds the lock', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, payload(), context);
+    await withRecordWriteLock(root, async () => {
+      const update = updateRecord(root, identity, { entries: { upsert: payload('second').entries } },
+        { model: null, semanticModelFingerprint: 'a'.repeat(64) }, true);
+      await expect(update).rejects.toMatchObject({ code: 'RECORD_WRITE_BUSY' });
+    });
+    expect(await fs.readFile(created.absolutePath)).toEqual(created.bytes);
+  });
+
   it('requires fresh bytes and the common lock for repairs and preserves a competing write', async () => {
     const root = await workspace();
     const created = await createRecord(root, identity, payload(), context);
     await fs.writeFile(path.join(root, '.xirang/config.yaml'), '{}');
     const original = created.bytes.toString('utf8');
-    const broken = original.trimEnd();
+    const broken = original.replace('\n---\nschemaVersion:', '\nschemaVersion:');
     await fs.writeFile(created.absolutePath, broken);
     await expect(readRecordForRepair(root, 'FIRST.md')).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
     const { digest } = await readRecordForRepair(root, identity);
@@ -240,7 +242,7 @@ describe('record workspace', () => {
       valid.replace('    decision: accepted\n', ''), valid.replace('decision: accepted', 'decision: unknown'),
       valid.replace('entity:', 'change: [\nentity:'), valid.replace('entity:', 'changed: example\nentity:'),
       valid.replace('entity:', 'explorationId: 20260729T120000Z-a1b2c3d4\nslug: library\nentity:'),
-      valid.replace('objects: {}', ''), valid.replace(context.semanticModelFingerprint, 'unknown'),
+      valid.replace('context: build', ''), valid.replace(context.semanticModelFingerprint, 'unknown'),
     ]) {
       await fs.writeFile(created.absolutePath, broken);
       const { digest } = await readRecordForRepair(root, identity);

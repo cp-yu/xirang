@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "dc9ee75629c0a343d4563410223711423aae2387",
+    "branchName": "decision-record-scope",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "decision-record-scope",
+  "reviews": [],
+  "opt": null
+}

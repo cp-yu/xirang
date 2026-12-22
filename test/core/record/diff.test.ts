@@ -4,7 +4,7 @@ import type { DecisionRecordPayload, RecordEntry } from '../../../src/core/recor
 
 const entry = (identity: string, content = identity): RecordEntry => ({ identity, nature: 'normative', decision: 'accepted' as const, content });
 const payload = (entries: RecordEntry[]): DecisionRecordPayload => ({
-  schemaVersion: 4, context: 'change', relatedIdentities: [], entries,
+  schemaVersion: 5, context: 'change', entries,
   structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
 });
 const unchanged = { added: [], modified: [], withdrawn: [] };

@@ -13,8 +13,8 @@ describe('record paths', () => {
   });
 
   it('checks containment and presents POSIX paths with Windows semantics', () => {
-    const root = 'C:\\repo';
-    const target = 'C:\\repo\\.xirang\\records\\a-20260729T120000Z-a1b2c3d4.md';
+    const root = 'C:\\project with spaces';
+    const target = 'C:\\project with spaces\\.xirang\\records\\a-20260729T120000Z-a1b2c3d4.md';
     expect(assertContainedPath(root, target, path.win32)).toBe(target);
     expect(projectRelativePosix(root, target, path.win32)).toBe(
       '.xirang/records/a-20260729T120000Z-a1b2c3d4.md',
