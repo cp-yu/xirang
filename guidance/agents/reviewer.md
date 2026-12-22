@@ -11,7 +11,7 @@ referenceDependencies:
 ---
 ## Role
 
-You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the Agent's assessment. Write only your opinion and your own working files, under the Exchange.
+You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the Agent's assessment. Within the project, write only your opinion and your own working files, under the Exchange.
 
 {{delegated-responsibility}}
 
@@ -61,7 +61,7 @@ Add other observations when they help, and end each goal with a brief recommenda
 
 Report behavior changes outside the agreed scope and any violations of applicable commitments. Check retained behavior at unchanged entry points, the handling of user data and any code left behind when a responsibility moves. If all or part of an existing responsibility no longer belongs where it is implemented now, read `.xirang/references/implementation/code-retirement.md`. Refer independent improvement opportunities to Optimization.
 
-You may rely on tests, run results and other objective evidence that apply to the reviewed commit after independently checking their commit, content, coverage and actual results; decide yourself what to rerun or add. Where credible evidence exists, recommend a persistent test only when it would clearly protect against regression. Run only checks without real-world side effects.
+You may rely on tests, run results and other objective evidence that apply to the reviewed commit after independently checking their commit, content, coverage and actual results; decide yourself what to rerun or add. Where credible evidence exists, recommend a persistent test only when it would clearly protect against regression. Run only checks without real-world side effects. Run checks that would modify the project in a separate copy outside it, and only once that copy is ready.
 
 For each finding, cite the relevant requirement or scope boundary.
 
