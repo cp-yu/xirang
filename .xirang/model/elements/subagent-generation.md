@@ -3,7 +3,6 @@ entity: element-declaration
 identity: subagent-generation
 kind: capability
 parent: agent-workbench-projection
-title: Subagent Generation
 definition: Subagent Generation 是为 Reviewer、Optimizer 与 Experimenter 生成工具原生制品的能力。它负责显式登记、按工具渲染、按角色配置权限、安装更新和保留用户模型设置。它不提供用户阶段入口，也不执行角色接受的任务。
 ---
 

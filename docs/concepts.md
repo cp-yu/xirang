@@ -19,7 +19,7 @@ The three partitions together express the current authorized human intent. Agent
 
 Every Semantic Model contains one Project Root. Each Element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each Element has at most one Contract.
 
-Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `contractFormat` values are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
+Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `title` and `contractFormat` fields are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
 
 To reuse another Element’s meaning in an Element Declaration or Section, link to its stable identity, for example `[login](element:auth.login)`. The referenced Element must exist in the same Semantic Model. `xirang arch impact` identifies direct references by Declaration or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
@@ -57,8 +57,7 @@ entity: element-declaration
 identity: auth.login
 kind: operation
 parent: auth
-title: Login
-definition: Authenticates users and governs the lifetime of their sessions.
+definition: Login authenticates users and governs the lifetime of their sessions.
 ---
 
 ## Contract
@@ -202,8 +201,7 @@ entity: element-declaration
 identity: auth
 kind: capability
 parent: root
-title: Authentication
-definition: Authenticates users and manages their sessions.
+definition: Authentication verifies user identities and manages their sessions.
 ---
 
 ## ADDED Sections

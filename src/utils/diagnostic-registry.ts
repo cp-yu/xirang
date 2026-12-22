@@ -141,7 +141,6 @@ export const diagnosticRegistry = {
   DELTA_INVALID: error,
   ELEMENT_KIND_FIELD_INVALID: error,
   ELEMENT_PARENT_INVALID: error,
-  ELEMENT_TITLE_INVALID: error,
   EXCHANGE_PATH_INVALID: error,
   IDENTITY_INVALID: error,
   INPUT_INVALID: error,

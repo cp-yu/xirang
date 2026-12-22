@@ -67,7 +67,6 @@ describe('renderFrontmatter', () => {
       'identity: cap.source-reader',
       'kind: capability',
       'parent: domain.architecture',
-      'title: Source Reader',
       'definition: Reads source modules',
       '---',
       '',
@@ -104,11 +103,11 @@ describe('renderFrontmatter', () => {
       tab: 'a\tb',
     };
     for (const [, value] of Object.entries(values)) {
-      const rendered = renderFrontmatter('element-declaration', { identity: 'v', title: value });
+      const rendered = renderFrontmatter('element-declaration', { identity: 'v', definition: value });
       const parsed = parseYaml(rendered.slice(4, rendered.length - 4)) as Record<string, unknown>;
-      expect(parsed.title).toBe(value);
+      expect(parsed.definition).toBe(value);
     }
-    expect(renderFrontmatter('element-declaration', { identity: 'v', title: '*' })).toContain('title: "*"\n');
+    expect(renderFrontmatter('element-declaration', { identity: 'v', definition: '*' })).toContain('definition: "*"\n');
   });
 
   it('is a pure function of its input', () => {
@@ -117,7 +116,7 @@ describe('renderFrontmatter', () => {
   });
 
   it('round-trips through splitFrontmatter', () => {
-    const values = { identity: 'id', title: 'A: title', parent: null, kind: 'k' };
+    const values = { identity: 'id', definition: 'A: definition', parent: null, kind: 'k' };
     const result = splitFrontmatter(renderFrontmatter('element-declaration', values));
     expect(result).toEqual({ ok: true, data: { entity: 'element-declaration', ...values }, body: '', bodyStartLine: 8 });
   });

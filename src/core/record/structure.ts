@@ -202,7 +202,7 @@ function comparable(field: string, value: unknown): string {
   return canonicalJson(value ?? null);
 }
 
-/** Compares each recorded object with a model: every recorded field must match; unrecorded fields are not compared. */
+/** Compares confirmed structure fields with a model; stored compatibility fields are not confirmations. */
 export function compareStructure(structure: RecordStructure, model: SemanticModel | null): DerivedStructureObject[] {
   const objects = model ? modelObjects(model) : null;
   const result: DerivedStructureObject[] = [];

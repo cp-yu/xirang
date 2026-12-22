@@ -15,11 +15,11 @@ function model(): SemanticModel {
       { identity: 'uses', sourceKinds: ['capability'], targetKinds: ['capability'], body: '' },
     ],
     elements: [
-      { declaration: { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Root.' }, sections: [] },
-      { declaration: { identity: 'domain', kind: 'domain', parent: 'root', title: 'Domain', definition: 'Domain.' }, sections: [] },
-      { declaration: { identity: 'a', kind: 'capability', parent: 'domain', title: 'A', definition: 'A.' }, sections: [] },
-      { declaration: { identity: 'b', kind: 'capability', parent: 'domain', title: 'B', definition: 'B.' }, sections: [] },
-      { declaration: { identity: 'other', kind: 'unrelated', parent: 'root', title: 'Other', definition: 'Other.' }, sections: [] },
+      { declaration: { identity: 'root', kind: 'project', parent: null, definition: 'Root.' }, sections: [] },
+      { declaration: { identity: 'domain', kind: 'domain', parent: 'root', definition: 'Domain.' }, sections: [] },
+      { declaration: { identity: 'a', kind: 'capability', parent: 'domain', definition: 'A.' }, sections: [] },
+      { declaration: { identity: 'b', kind: 'capability', parent: 'domain', definition: 'B.' }, sections: [] },
+      { declaration: { identity: 'other', kind: 'unrelated', parent: 'root', definition: 'Other.' }, sections: [] },
     ],
     relationships: [{ source: 'a', kind: 'uses', target: 'b' }],
   };
@@ -33,7 +33,7 @@ const payload: DecisionRecordPayload = {
 
 function withElement(base: SemanticModel, identity: string, kind: string, parent: string | null, definition = `${identity}.`): SemanticModel {
   const next = structuredClone(base);
-  next.elements.push({ declaration: { identity, kind, parent, title: identity, definition }, sections: [] });
+  next.elements.push({ declaration: { identity, kind, parent, definition }, sections: [] });
   return next;
 }
 
@@ -210,12 +210,48 @@ describe('关联上下文基准', () => {
     expect(classifyBaselineDrift('old', 'new', legacy, changed, payload).status).toBe('relevant');
   });
 
+  it('ignores retired fields in full objects and reached digests, without hiding real drift', () => {
+    const initial = model();
+    const saved = captureRelevantBaseline(initial, payload);
+    const a = element(initial, 'a');
+    saved.objects['element:a'] = { ...a, declaration: { ...a.declaration, title: 'A legacy' } };
+    saved.objects['element-kind:capability'] = { ...initial.elementKinds[2], contractFormat: 'business-specification' };
+    saved.reached!['element:b'].title = 'f'.repeat(64);
+    saved.reached!['element:root'].title = 'e'.repeat(64);
+    expect(classifyBaselineDrift('old', 'new', saved, initial, payload)).toEqual({
+      status: 'none', related: [], reached: { complete: true, changes: [] },
+    });
+    const { reached: _, ...incomplete } = saved;
+    expect(classifyBaselineDrift('old', 'new', incomplete, initial, payload)).toEqual({
+      status: 'unrelated', related: [], reached: { complete: false, changes: [] },
+    });
+
+    const moved = edit(initial, value => { element(value, 'a').declaration.parent = 'root'; });
+    expect(classifyBaselineDrift('old', 'new', saved, moved, payload).related).toEqual([
+      { entity: 'element-declaration', identity: 'a', how: 'modified', fields: ['parent'] },
+    ]);
+
+    const changed = edit(moved, value => {
+      element(value, 'a').declaration.definition = 'New A.';
+      element(value, 'root').declaration.definition = 'New root.';
+      element(value, 'b').declaration.definition = 'New B.';
+      value.elementKinds[2].contract = 'optional';
+    });
+    expect(classifyBaselineDrift('old', 'new', saved, changed, payload)).toEqual({
+      status: 'relevant', related: [
+        { entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['contract'] },
+        { entity: 'element-declaration', identity: 'a', how: 'modified', fields: ['definition', 'parent'] },
+        { entity: 'element-declaration', identity: 'root', how: 'modified', fields: ['definition'] },
+      ], reached: { complete: true, changes: [{ entity: 'element-declaration', identity: 'b', how: 'modified' }] },
+    });
+  });
+
   it('无序 Kind 约束重排不形成语义变化', () => {
     const initial = model();
     initial.elementKinds[2].parents = ['domain', 'project'];
     const saved = captureRelevantBaseline(initial, payload);
     const reordered = structuredClone(initial);
     reordered.elementKinds[2].parents!.reverse();
-    expect(classifyBaselineDrift('old', 'new', saved, reordered, payload)).toMatchObject({ status: 'unrelated', related: [] });
+    expect(classifyBaselineDrift('old', 'new', saved, reordered, payload)).toMatchObject({ status: 'none', related: [] });
   });
 });

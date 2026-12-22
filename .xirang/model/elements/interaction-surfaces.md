@@ -3,7 +3,6 @@ entity: element-declaration
 identity: interaction-surfaces
 kind: element
 parent: collaboration-structure
-title: Interaction Surfaces
 definition: Interaction Surfaces 是 Realization 中供用户与 Agents 配置、理解和操作息壤的交互界面体系。它建立和维护息壤项目、项目配置与 Agent 工具集成，提供确定性操作，并呈现 Semantic Model 与 Change-derived information。
 ---
 

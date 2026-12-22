@@ -3,7 +3,6 @@ entity: element-declaration
 identity: references-home
 kind: capability
 parent: agent-workbench-projection
-title: 共享 Reference 交付
 definition: 共享 Reference 交付是息壤完整专项指导的项目级交付契约。它按执行者当前的工作分组组织唯一内容来源，承载语义写作与质量协作等独立指导，维护项目根引用、文件唯一性、工具中立、按需加载和用户模板路由；公共基础与阶段流程由 skills 承担，物理同步由 [Agent 工作台投影与同步](element:agent-workbench-projection) 执行。
 ---
 

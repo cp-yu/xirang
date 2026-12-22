@@ -3,7 +3,6 @@ entity: element-declaration
 identity: change-sync
 kind: capability
 parent: archive
-title: Change Sync
 definition: Change Sync 是交付时将三分区 Semantic Delta 应用于 current Semantic Model 的能力。它编译完整目标、验证并只写实际变化的模型单元，在本次调用内与制品归档共同回滚；它不提供独立 CLI 入口，也不管理 Quality 记录。
 ---
 

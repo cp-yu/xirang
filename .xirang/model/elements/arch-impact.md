@@ -3,7 +3,6 @@ entity: element-declaration
 identity: arch-impact
 kind: capability
 parent: deterministic-operations
-title: Arch Impact
 definition: Arch Impact 是在 current Semantic Model 上发现指定 Element 影响范围的只读查询。它分别呈现层级上下文、有界的类型化关系和直接引用位置，供后续按标识读取与判断；不展开正文或实施证据。
 ---
 

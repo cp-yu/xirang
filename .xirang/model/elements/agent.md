@@ -3,7 +3,6 @@ entity: element-declaration
 identity: agent
 kind: element
 parent: agents
-title: Agent
 definition: Agent 是与用户交互、负责推进 Realization 的执行者。Agent 依据用户意图、Semantic Model 和项目证据组织各阶段工作，在授权范围内修改项目和 Change 制品，按需委派 Subagent 并处理结果。需要用户授权的决定由用户作出，CLI 已提供的确定性操作由 CLI 执行。
 ---
 

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: propose-workflow
 kind: element
 parent: propose
-title: Propose Workflow
 definition: Propose Workflow 定义创建与修订 Change 的指导入口、语义准备、影响分析、制品编写与收尾。它依据决策和实际影响选择相应的探索、修订与审阅方式。
 ---
 

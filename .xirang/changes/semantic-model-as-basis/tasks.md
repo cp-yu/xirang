@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 模型总览默认只呈现上层，并可按需展开
+- [x] G1: 模型总览默认只呈现上层，并可按需展开
   - Proposal: 让模型总览简短可读
   - Design: 模型总览只呈现上层，按需展开
   - Contract: `arch-outline` / Section "Scope and Non-goals"
@@ -15,7 +15,7 @@
   - Contract: `agent` / Section "按用户意图修改项目配置"
   - Verify: 在息壤和层级较浅的项目上核对默认、分支、深度、全部层级、空模型与非法参数的结果，确认三种输出范围一致、旧选项已不可用、前三层输出的 token 量与设计中的实测相当，README 与现行文档中的用法可以直接运行。
 
-- [ ] G2: Element 不再使用 title，名称由 identity 与 Definition 承担
+- [x] G2: Element 不再使用 title，名称由 identity 与 Definition 承担
   - Proposal: 让 identity 与 Definition 足以说明 Element
   - Design: identity 与 Definition 承担名称
   - Contract: `element-declaration` / Section "以 Definition 承担名称"
@@ -41,7 +41,7 @@
   - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
   - Verify: 含 title 的模型、Candidate、差量与已有记录都能读取且原文不变，各命令输出不再含 Element 的 title，清除 title 不构成记录漂移，核对 identity 精确与部分匹配、多字段命中和限量排序，保持 Change title 与 Section 标题不变。新解析可用后清理息壤自身的 title 行，确认差异只含这些行且 `xirang arch check` 通过。
 
-- [ ] G3: Explore 以模型为依据，读取与写作指导按确认的措辞更新
+- [x] G3: Explore 以模型为依据，读取与写作指导按确认的措辞更新
   - Proposal: 让模型成为 Explore 的依据
   - Proposal: 让长期设计意图由模型表达
   - Design: Explore 以模型为依据
@@ -63,7 +63,7 @@
   - Contract: `authoring-conventions` / Section "整体与局部"
   - Verify: 对照设计中逐处确认的措辞和意图检查生成后的 Agent 工作台，确认 Explore、其他阶段、Reviewer 与 Optimizer 都能从自己的入口取得读取方法，没有残留旧的默认入口或 title 字段，`AGENTS.md` 对 Semantic Model 的说明与目标 Definition 一致。
 
-- [ ] G4: 工作指导、行为规则与交付各归其位，改名后引用一致
+- [x] G4: 工作指导、行为规则与交付各归其位，改名后引用一致
   - Proposal: 理清工作指导、行为规则与交付的归属
   - Proposal: 让 identity 与 Definition 足以说明 Element
   - Design: 归属按约束对象划分

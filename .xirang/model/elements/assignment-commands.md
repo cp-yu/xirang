@@ -3,7 +3,6 @@ entity: element-declaration
 identity: assignment-commands
 kind: capability
 parent: deterministic-operations
-title: Assignment Commands
 definition: Assignment Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为 Subagent 指明工作位置，并提供改动路径导航。命令位于 `quality` 命令组；基线记录、意见导入与 Quality 状态查询由 [Quality CLI](element:quality-cli-gate) 承担。
 ---
 

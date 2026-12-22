@@ -3,7 +3,6 @@ entity: element-declaration
 identity: experimenter
 kind: element
 parent: subagents
-title: Experimenter
 definition: Experimenter 是由 Agent 委派、通过设计和执行实验回答方案可行性问题的 Subagent。它独立建模以承载实验方法选择、实践求证与证据交付；包含实验设计、执行、结果分析及适用限制，不承担用户设计确认、正式 Change 实现或模型提升。Explore 使用其结果继续判断和确认设计。
 ---
 

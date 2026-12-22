@@ -3,7 +3,6 @@ entity: element-declaration
 identity: design-exploration
 kind: element
 parent: explore
-title: Design Exploration
 definition: Design Exploration 在 Explore 中借助模型与项目证据推进设计判断、方案比较和用户确认。独立探索组织完整设计并交付会话内 Summary，返回探索解决已识别的设计问题及其影响。
 ---
 

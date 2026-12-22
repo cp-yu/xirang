@@ -26,7 +26,6 @@ export interface ElementDeclaration {
   identity: string;
   kind: string;
   parent: string | null;
-  title: string;
   definition: string;
 }
 

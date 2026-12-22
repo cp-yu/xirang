@@ -64,7 +64,7 @@ describe('complete target delta Specs', () => {
     const model = (examples: string): SemanticModel => ({
       ...emptySemanticModel(),
       elements: [{
-        declaration: { identity: 'auth.id', kind: 'capability', parent: 'root', title: 'Auth', definition: 'Auth' },
+        declaration: { identity: 'auth.id', kind: 'capability', parent: 'root', definition: 'Auth' },
         sections: [{ name: 'Login', body: `The system SHALL support login.\n\n${examples}` }],
       }],
     });

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: skill-generation
 kind: capability
 parent: agent-workbench-projection
-title: 公共与阶段 Skill 交付
 definition: 公共与阶段 Skill 交付是息壤工作指导面向 Agent 的投影契约。它独立承载 common 与六个阶段的入口、内容分工、配置和语义读取、按需指导、阶段行为及合法 frontmatter；共享生成与同步由 [Agent 工作台投影与同步](element:agent-workbench-projection) 负责，Subagent 和专项 reference 的完整内容由各自交付能力承担。
 ---
 

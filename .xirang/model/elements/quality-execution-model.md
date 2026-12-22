@@ -3,7 +3,6 @@ entity: element-declaration
 identity: quality-execution-model
 kind: element
 parent: quality
-title: Quality Execution Model
 definition: Quality Execution Model 是各工具承担质量工作的协作方式。它区分 Agent 的统筹判断、Reviewer 的独立评估、Optimizer 在委派范围内实施的改进和 CLI 的确定性操作。具体委派流程、评价方法和交付格式分别由编排与角色协议定义。
 ---
 

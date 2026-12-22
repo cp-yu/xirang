@@ -3,7 +3,6 @@ entity: element-declaration
 identity: tool-invocation-references
 kind: capability
 parent: agent-tool-integration
-title: Tool Invocation References
 definition: Tool Invocation References 规定如何把已登记的阶段引用呈现为各工具实际可用的 Skill 调用或具名提示，保留参数和授权边界。
 ---
 

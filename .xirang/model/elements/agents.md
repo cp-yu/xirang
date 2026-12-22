@@ -3,7 +3,6 @@ entity: element-declaration
 identity: agents
 kind: element
 parent: participants
-title: Agents
 definition: Agents 是参与 Realization 的 Agent 与 Subagents 的统称。Agent 负责与用户交互、推进 Realization 并判断后续行动。Subagent 接受 Agent 的委派，在独立上下文中完成特定任务并返回结果。双方按各自的职责和授权行动。
 ---
 

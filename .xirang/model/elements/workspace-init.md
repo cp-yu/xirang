@@ -3,7 +3,6 @@ entity: element-declaration
 identity: workspace-init
 kind: capability
 parent: workspace-init-update
-title: Workspace Init
 definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。它建立项目配置、活动与归档空间、本地 Exchange、references 和所选工具的 Agent 工作台，支持交互、非交互及跨平台安装。首次建模由后续 Build 或 Change 完成。
 ---
 

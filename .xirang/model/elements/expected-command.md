@@ -3,7 +3,6 @@ entity: element-declaration
 identity: expected-command
 kind: capability
 parent: deterministic-operations
-title: Expected Command
 definition: Expected Command 定义 `xirang expected` 对活动 Change 的 Expected Semantic Model 的只读投影：默认只输出改动索引，按显式 identity 或显式 `--all` 输出期望状态内容，并以相对当前模型的 diff 呈现改动部分；显式 `--export` 把完整模型的快照写入项目外的目录。它不写入项目文件、不修改模型或 Change，也不替代 `check` 的校验。
 ---
 

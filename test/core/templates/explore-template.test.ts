@@ -18,7 +18,7 @@ describe('explore template integration', () => {
     expect(projectReferenceRoutes(explore.instructions)).toContain('.xirang/references/model/context.md');
     expect(explore.instructions).toContain('xirang config project --read decomposition');
     expect(explore.instructions).not.toContain('xirang-decomposition-use.md');
-    expect(model).toContain('xirang arch outline --format markdown');
+    expect(model).toContain('xirang arch outline');
     expect(model).toContain('--contract');
     expect(model).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });

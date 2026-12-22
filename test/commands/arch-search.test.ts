@@ -35,7 +35,9 @@ describe('architecture search', () => {
             '- **THEN** behavior is preserved',
           ].join('\n'),
         },
-        { identity: 'cap.exact', title: 'Exact Candidate', definition: 'Exact identity candidate definition.' },
+        { identity: 'cap.exact', definition: 'Exact identity candidate definition.' },
+        { identity: 'z.cap.exact', definition: 'Partial identity.' },
+        { identity: 'a.section-only', definition: 'Other candidate.', sections: '## Contract\n\n### Section: cap.exact\n\nKeep the result.' },
         { identity: 'cap.definition-only', title: 'Definition Candidate', definition: 'Contains cap.exact in the full Definition.' },
         { identity: 'cap.alpha', title: 'Match Alpha', definition: 'First stable match definition.' },
         { identity: 'cap.zeta', title: 'Match Zeta', definition: 'Second stable match definition.' },
@@ -61,14 +63,13 @@ describe('architecture search', () => {
       rank: 1,
       identity: 'cap.impact',
       kind: 'capability',
-      title: 'Impact Sweeper',
       parent: 'root',
     });
     expect(result.matches[0].hits).toEqual([
-      { field: 'title', match: 'substring', excerpt: 'Impact Sweeper', truncated: false, totalChars: 14 },
+      { field: 'identity', match: 'substring', excerpt: 'cap.impact', truncated: false, totalChars: 10 },
       { field: 'section', match: 'substring', excerpt: 'Impact behavior', truncated: false, totalChars: 15 },
     ]);
-    expect(Object.keys(result.matches[0]).sort()).toEqual(['hits', 'identity', 'kind', 'parent', 'rank', 'title']);
+    expect(Object.keys(result.matches[0]).sort()).toEqual(['hits', 'identity', 'kind', 'parent', 'rank']);
     expect(JSON.stringify(result)).not.toMatch(/sections|The system SHALL|Collects architecture context/);
   });
 
@@ -76,7 +77,7 @@ describe('architecture search', () => {
     const result = await searchArchitecture(root, 'Match', { limit: 1 });
 
     expect(result.matching).toMatchObject({ mode: 'literal', caseSensitive: false });
-    expect(result.matching.fields.map(item => item.field)).toEqual(['identity', 'title', 'definition', 'section']);
+    expect(result.matching.fields.map(item => item.field)).toEqual(['identity', 'definition', 'section']);
     expect(result.result).toEqual({ total: 2, returned: 1, limit: 1, truncated: true });
     expect((await searchArchitecture(root, 'Match')).result).toEqual({ total: 2, returned: 2, limit: null, truncated: false });
     expect((await searchArchitecture(root, 'Match', { limit: 5 })).result).toEqual({ total: 2, returned: 2, limit: 5, truncated: false });
@@ -87,8 +88,11 @@ describe('architecture search', () => {
     const exactUnlimited = await searchArchitecture(root, 'cap.exact');
     expect(exact.matches).toEqual(exactUnlimited.matches.slice(0, 1));
     expect(exact.matches.map(match => match.identity)).toEqual(['cap.exact']);
-    expect(exact.result.total).toBe(2);
-    expect(exactUnlimited.matches.map(match => match.rank)).toEqual([1, 2]);
+    expect(exact.result.total).toBe(4);
+    expect(exactUnlimited.matches.map(match => match.identity)).toEqual([
+      'cap.exact', 'z.cap.exact', 'cap.definition-only', 'a.section-only',
+    ]);
+    expect(exactUnlimited.matches.map(match => match.rank)).toEqual([1, 2, 3, 4]);
     expect(exact.matches[0].hits[0]).toMatchObject({ field: 'identity', match: 'exact', excerpt: 'cap.exact' });
 
     const stable = await searchArchitecture(root, 'Match', { limit: 1 });
@@ -120,10 +124,10 @@ describe('architecture search', () => {
     expect(formatArchitectureSearchText(result)).toContain(String(LONG_DEFINITION.length));
   });
 
-  it('reports a title that matches exactly only once', async () => {
-    const result = await searchArchitecture(root, 'Long Definition');
-
-    expect(result.matches[0].hits.filter(hit => hit.field === 'title')).toEqual([
+  it('ignores title metadata and only reports the strongest identity hit', async () => {
+    expect((await searchArchitecture(root, 'Impact Sweeper')).matches).toEqual([]);
+    const result = await searchArchitecture(root, 'CAP.LONG');
+    expect(result.matches[0].hits).toEqual([
       expect.objectContaining({ match: 'exact', truncated: false }),
     ]);
   });
@@ -131,7 +135,7 @@ describe('architecture search', () => {
   it('keeps complete Declaration text behind explicit arch query', async () => {
     const results = [
       await searchArchitecture(root, 'cap.exact'),
-      await searchArchitecture(root, 'Long Definition'),
+      await searchArchitecture(root, 'cap.long'),
       await searchArchitecture(root, 'Impact behavior'),
     ];
 
@@ -139,7 +143,7 @@ describe('architecture search', () => {
       expect(formatArchitectureSearchText(result)).not.toContain('Exact identity candidate definition.');
     }
     expect(formatArchitectureSearchText(results[1])).not.toContain(LONG_DEFINITION);
-    expect(formatArchitectureSearchText(results[1])).toContain('Long Definition');
+    expect(formatArchitectureSearchText(results[1])).toContain('cap.long');
   });
 
   it('shows the same window and rule in text as in the result', async () => {
@@ -158,13 +162,13 @@ describe('architecture search', () => {
       const results = [];
       for (const locale of ['en_US.UTF-8', 'tr_TR.UTF-8', 'sv_SE.UTF-8']) {
         process.env.LANG = locale;
-        results.push(await searchArchitecture(root, 'impact sweeper'));
+        results.push(await searchArchitecture(root, 'IMPACT'));
       }
 
       expect(results[1]).toEqual(results[0]);
       expect(results[2]).toEqual(results[0]);
       expect(results[0].matches.map(match => match.identity)).toEqual(['cap.impact']);
-      expect(results[0].matches[0].hits[0]).toMatchObject({ field: 'title', match: 'exact', excerpt: 'Impact Sweeper' });
+      expect(results[0].matches[0].hits[0]).toMatchObject({ field: 'identity', match: 'substring', excerpt: 'cap.impact' });
     } finally {
       if (originalLang === undefined) delete process.env.LANG;
       else process.env.LANG = originalLang;

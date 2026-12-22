@@ -48,7 +48,7 @@ describe('arch plan-remove command', () => {
     } else expect(byId.stderr).toBe('');
     expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('UNIT_PARTITION_MISMATCH');
     const idResult = JSON.parse(byId.stdout).data;
-    expect(idResult.subject).toEqual({ identity: 'old.id', title: 'Old' });
+    expect(idResult.subject).toEqual({ identity: 'old.id' });
     expect(idResult.analysis).toEqual({ mode: 'current-only' });
     expect(idResult.handled).toBeNull();
     expect(idResult.parent).toBe('project.root');

@@ -4,7 +4,7 @@ import type { ModelElement, SemanticModel } from '../../../src/core/model/types.
 
 function element(identity: string, kind: string, parent: string | null, sections = 0): ModelElement {
   return {
-    declaration: { identity, kind, parent, title: identity, definition: '' },
+    declaration: { identity, kind, parent, definition: '' },
     sections: Array.from({ length: sections }, (_, index) => ({
       name: `R${index}`,
       body: 'SHALL hold.\n\n#### S\n\n- **WHEN** checked\n- **THEN** it holds',

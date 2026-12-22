@@ -3,7 +3,6 @@ entity: element-declaration
 identity: propose
 kind: element
 parent: intent-first-path
-title: Propose
 definition: Propose 是依据充分设计形成或修订完整 Change 的阶段。它将已确认意图编译为 Change Plan 与 Semantic Delta，处理直接取得及 Apply 转交的裁决，核实目标语义和实施安排，判断能否交给 Apply。它不实施项目、更新当前 Semantic Model 或归档 Change。
 ---
 

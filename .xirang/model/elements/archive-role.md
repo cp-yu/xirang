@@ -3,7 +3,6 @@ entity: element-declaration
 identity: archive-role
 kind: element
 parent: agent
-title: Archive Role
 definition: Archive Role 是 Agent 按用户决定编排交付或放弃时承担的角色。它核实交付前应告知的事实与授权，调用 CLI 归档，按实际回执处理新交付的提交与后续工作。它不重新判定目标语义、执行独立评价或代替 CLI 转换状态。
 ---
 

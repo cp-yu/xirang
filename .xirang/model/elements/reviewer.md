@@ -3,7 +3,6 @@ entity: element-declaration
 identity: reviewer
 kind: element
 parent: subagents
-title: Reviewer
 definition: Reviewer 是独立于实施判断、在委派范围内依据证据评价实现的 Subagent。它评估改进目标、集成效果或指定改动及影响，并对评价的依据与范围负责。它只读项目，交付意见与建议，处置和最终交付判断由 Agent 承担。
 ---
 

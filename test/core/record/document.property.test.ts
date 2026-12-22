@@ -15,7 +15,7 @@ const document: fc.Arbitrary<DecisionRecordDocument> = fc.record({
     entries: fc.uniqueArray(fc.record({ identity, nature: fc.constantFrom('normative' as const, 'informative' as const), decision: fc.constantFrom('pending' as const, 'accepted' as const, 'excluded' as const), content }), { minLength: 1, maxLength: 5, selector: item => item.identity }),
     structure: fc.record({
       elements: fc.uniqueArray(fc.record({
-        identity, kind: identity, parent: fc.option(identity, { nil: null }), title: content, definition: content,
+        identity, kind: identity, parent: fc.option(identity, { nil: null }), definition: content,
       }, { requiredKeys: ['identity'] }), { maxLength: 4, selector: item => item.identity }),
       relationships: fc.uniqueArray(fc.record({ source: identity, kind: identity, target: identity }), { maxLength: 3, selector: item => `${item.source}\0${item.kind}\0${item.target}` }),
       elementKinds: fc.constant([]),

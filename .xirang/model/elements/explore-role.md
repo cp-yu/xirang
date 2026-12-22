@@ -3,7 +3,6 @@ entity: element-declaration
 identity: explore-role
 kind: element
 parent: agent
-title: Explore Role
 definition: Explore Role 是 Agent 借助 Semantic Model、CLI 与项目证据探索设计时承担的角色。它经 CLI 记录用户确认，交付独立探索的 Design Summary 或返回探索的问题结论，不修改 Change 制品或项目实现。
 ---
 

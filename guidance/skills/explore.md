@@ -27,11 +27,15 @@ Start with `xirang list` and `xirang record list`. Read relevant active Change a
 
 {{model-context-entry}}
 
+Then run `xirang arch outline` as its own step and read the whole output directly, without filtering or truncating it.
+
 {{semantic-authoring-entry}}
 
 {{decomposition-entry}}
 
-For new or unfamiliar concepts affecting scope, start with bounded model search. For any candidates returned, inspect their refinement context and select focus identities; if ambiguity remains, ask one clarification question. Use `arch impact <identities...> --depth 2` to discover adjacency, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
+The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+
+Use `arch impact <identities...> --depth 2` to discover adjacency, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 
 Assess Declaration/Definition impact only when concept identity or scope changes, and carry the complete confirmed target Definition into the Summary. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
 

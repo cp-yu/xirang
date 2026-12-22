@@ -3,7 +3,6 @@ entity: element-declaration
 identity: branch-isolation
 kind: element
 parent: git-adapter
-title: Branch Isolation
 definition: Branch Isolation 定义 Git 扩展在 Apply 前执行 branch 与 worktree 两种隔离方法的行为：创建或切换实现分支、把本 Change 的文件转移到干净 worktree，并写入供归档后交付使用的隔离记录。当前分支方式不需要隔离步骤，不属于本 Element。它不包含隔离方式的选择时机与归档后的合并清理（属于 Git 扩展），也不包含 Change 基线的记录（属于核心 Apply）。
 ---
 

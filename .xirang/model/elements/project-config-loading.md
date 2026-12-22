@@ -3,7 +3,6 @@ entity: element-declaration
 identity: project-config-loading
 kind: capability
 parent: project-config-management
-title: 项目配置
 definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时、Agent 与 Subagent 提供一致的项目配置；授权由用户作出，实际规则由适用的执行者与操作落实。
 ---
 

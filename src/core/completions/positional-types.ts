@@ -48,6 +48,7 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
 
   // arch subcommands
   'arch.query': 'element-id',
+  'arch.outline': 'element-id',
   'arch.search': 'text',
   'arch.impact': 'element-id',
   'arch.plan-remove': 'element-id',

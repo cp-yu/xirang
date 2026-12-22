@@ -3,7 +3,6 @@ entity: element-declaration
 identity: apply-role
 kind: element
 parent: agent
-title: Apply Role
 definition: Apply Role 是 Agent 在实施约定方案、验证改进目标并组织独立评价时承担的角色。它对范围内的修改、任务安排、纠偏与完成判断负责，不替代独立 Reviewer，也不执行当前 Semantic Model 同步或归档。
 ---
 

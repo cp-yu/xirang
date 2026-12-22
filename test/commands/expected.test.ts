@@ -272,10 +272,12 @@ it('keeps the unknown-tag warning and the invalid operation together on the JSON
 
 it('separates a successful projection from structured current Semantic Model YAML warnings', async () => {
   await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'),
-    elementUnit({ identity: 'root', kind: 'project', parent: null }).replace('title: "root"', 'title: !important Root'));
+    elementUnit({ identity: 'root', kind: 'project', parent: null }).replace(/^definition:.*$/m, 'definition: !important Root'));
   const result = builtExpected('root');
   expect(result.status, result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout).data.objects[0].target.declaration.title).toBe('Root');
+  expect(JSON.parse(result.stdout).data.objects[0].target.declaration).toEqual({
+    kind: 'project', parent: null, definition: 'Root',
+  });
   expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
     level: 'warning', scope: expect.objectContaining({ kind: 'current', file: path.posix.join('elements', 'root.md') }), message: expect.stringContaining('!important'),
   }));

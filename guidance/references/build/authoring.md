@@ -7,7 +7,7 @@ Every Markdown unit declares its own `entity` in frontmatter. The partition does
 
 | entity | frontmatter fields |
 |---|---|
-| `element-declaration` | `identity`, `kind`, `parent`, `title`, `definition` |
+| `element-declaration` | `identity`, `kind`, `parent`, `definition` |
 | `element-kind` | `identity`, `contract`; optional `root`, `parents`, `children` |
 | `relationship-kind` | `identity`; optional `sourceKinds`, `targetKinds` |
 

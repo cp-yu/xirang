@@ -3,7 +3,6 @@ entity: element-declaration
 identity: snack-workflow
 kind: element
 parent: snack
-title: Snack Workflow
 definition: Snack Workflow 是实现先行的调和协议，规定如何选择 Change、核实实现证据、判断语义影响、调和制品、自检并交接用户选择。
 ---
 

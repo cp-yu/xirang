@@ -7,7 +7,7 @@ export interface ArchitectureSearchOptions {
   limit?: number;
 }
 
-type SearchField = 'identity' | 'title' | 'definition' | 'section';
+type SearchField = 'identity' | 'definition' | 'section';
 type SearchMatchKind = 'exact' | 'substring';
 
 export interface ArchitectureSearchHit {
@@ -23,7 +23,6 @@ export interface ArchitectureSearchMatch {
   rank: number;
   identity: string;
   kind: string;
-  title: string;
   parent: string | null;
   hits: ArchitectureSearchHit[];
 }
@@ -43,8 +42,7 @@ const MATCHING: ArchitectureSearchResult['matching'] = {
   mode: 'literal',
   caseSensitive: false,
   fields: [
-    { field: 'identity', match: ['exact'] },
-    { field: 'title', match: ['exact', 'substring'] },
+    { field: 'identity', match: ['exact', 'substring'] },
     { field: 'definition', match: ['substring'] },
     { field: 'section', match: ['substring'] },
   ],
@@ -105,13 +103,12 @@ export async function searchArchitecture(
   for (const element of model.elements) {
     const declaration = element.declaration;
     const hits: RankedHit[] = [];
-    addHit(hits, searchQuery, 'identity', declaration.identity, 0, 'exact');
-    if (!addHit(hits, searchQuery, 'title', declaration.title, 1, 'exact')) {
-      addHit(hits, searchQuery, 'title', declaration.title, 2, 'substring');
+    if (!addHit(hits, searchQuery, 'identity', declaration.identity, 0, 'exact')) {
+      addHit(hits, searchQuery, 'identity', declaration.identity, 1, 'substring');
     }
-    addHit(hits, searchQuery, 'definition', declaration.definition, 3, 'substring');
+    addHit(hits, searchQuery, 'definition', declaration.definition, 2, 'substring');
     for (const section of element.sections) {
-      addHit(hits, searchQuery, 'section', section.name, 4, 'substring');
+      addHit(hits, searchQuery, 'section', section.name, 3, 'substring');
     }
 
     if (hits.length === 0) continue;
@@ -138,7 +135,6 @@ export async function searchArchitecture(
       rank: index + 1,
       identity: declaration.identity,
       kind: declaration.kind,
-      title: declaration.title,
       parent: declaration.parent,
       hits: hits.map(({ rank: _rank, ...hit }) => hit),
     })),
@@ -147,7 +143,7 @@ export async function searchArchitecture(
 
 function matchingRule(matching: ArchitectureSearchResult['matching']): string {
   const fields = matching.fields
-    .map(({ field, match }) => (match.length === 1 && match[0] === 'exact' ? `${field} (exact)` : field))
+    .map(({ field, match }) => `${field} (${match.join(', ')})`)
     .join(', ');
   return `${matching.mode}, case-${matching.caseSensitive ? 'sensitive' : 'insensitive'}; fields: ${fields}`;
 }
@@ -162,7 +158,7 @@ export function formatArchitectureSearchText(result: ArchitectureSearchResult): 
     lines.push('No matches. This is a literal search: try other words or browse with xirang arch outline.');
   }
   for (const match of result.matches) {
-    lines.push(`${match.rank}. ${match.identity} [${match.kind}] "${match.title}" parent=${match.parent ?? '(none)'}`);
+    lines.push(`${match.rank}. ${match.identity} [${match.kind}] parent=${match.parent ?? '(none)'}`);
     for (const hit of match.hits) {
       const cut = hit.truncated ? `, excerpt of ${hit.totalChars} chars` : '';
       const excerpt = hit.excerpt.replaceAll('\n', '\n       ');

@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applySemanticDelta, parseSemanticDeltaFiles } from '../../../src/core/model/delta.js';
-import { parseSemanticModel, parseSemanticModelFiles, readModelTree } from '../../../src/core/model/parser.js';
+import { parseSemanticModel, readModelTree } from '../../../src/core/model/parser.js';
 import { serializeSemanticModel } from '../../../src/core/model/serializer.js';
 import { writeMinimal } from '../../../src/core/model/sync-writer.js';
 import { validateSemanticModel } from '../../../src/core/model/validator.js';
@@ -63,7 +63,7 @@ const DELTA: Record<string, string> = {
     'kind: capability',
     'parent: root',
     'title: A renamed',
-    'definition: First capability',
+    'definition: First capability revised',
     '---',
     '',
     '## ADDED Sections',
@@ -163,6 +163,8 @@ describe('kernel pipeline end to end', () => {
       .filter(file => !(before.get(file)?.equals(tree.get(file) ?? Buffer.alloc(0)) ?? false));
     expect(rewritten).toEqual(['elements/cap.a.md', 'elements/cap.c.md', 'relationships/invokes.yaml']);
     expect(tree.get('metamodel/capability.md')!.equals(before.get('metamodel/capability.md')!)).toBe(true);
+    expect(tree.get('elements/cap.a.md')!.toString('utf8')).toContain('title: A\n');
+    expect(tree.get('elements/cap.c.md')!.toString('utf8')).not.toContain('title:');
 
     await applyTree(root, tree);
     const reparsed = await parseSemanticModel(root);
@@ -170,7 +172,8 @@ describe('kernel pipeline end to end', () => {
     expect(normalizeForComparison(reparsed.model)).toEqual(normalizeForComparison(applied.expected));
 
     const capA = reparsed.model.elements.find(item => item.declaration.identity === 'cap.a')!;
-    expect(capA.declaration.title).toBe('A renamed');
+    expect(capA.declaration).not.toHaveProperty('title');
+    expect(capA.declaration.definition).toBe('First capability revised');
     expect(capA.sections.map(item => item.name)).toEqual(['First', 'Third']);
 
     // Re-applying nothing rewrites nothing.

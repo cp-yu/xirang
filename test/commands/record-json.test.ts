@@ -638,19 +638,24 @@ describe('Record results and diagnostics', () => {
     const payload = await input('design.yaml', {
       schemaVersion: 4, context: 'change', relatedIdentities: ['root'],
       entries: ['accepted', 'pending', 'excluded'].map(decision => ({ identity: decision, decision, nature: 'normative', content: 'keep' })),
-      structure: { elements: [{ identity: 'root', kind: 'project', title: 'Project' }] },
+      structure: { elements: [{ identity: 'root', kind: 'project' }] },
     });
     const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
     const name = 'design.md';
     const file = path.join(root, '.xirang/records', name);
     expect((await run('create', name, '--from', payload)).exitCode).toBe(0);
+    const created = await fs.readFile(file, 'utf8');
+    expect(created).not.toContain('title:');
+    await fs.writeFile(file, created.replace('kind: project', 'kind: project\n      title: Project'));
     expect((await run('bind', name, '--change', 'example')).exitCode).toBe(0);
     const valid = await fs.readFile(file, 'utf8');
+    const modelFile = path.join(root, '.xirang/model/elements/root.md');
+    await fs.writeFile(modelFile, (await fs.readFile(modelFile, 'utf8')).replace(/^title:.*\n/m, ''));
     const oldModel = await run('status', name);
     expect(JSON.parse(oldModel.stdout).data).toMatchObject({ drift: 'none', blocking: false });
-    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
+    await fs.writeFile(modelFile, elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
     const drift = await run('status', name);
-    expect(JSON.parse(drift.stdout).data).toMatchObject({ drift: 'relevant', blocking: true, changed: { related: [{ entity: 'element-declaration', identity: 'root', how: 'modified', fields: expect.arrayContaining(['definition']) }] } });
+    expect(JSON.parse(drift.stdout).data).toMatchObject({ drift: 'relevant', blocking: true, changed: { related: [{ entity: 'element-declaration', identity: 'root', how: 'modified', fields: ['definition'] }] } });
     const broken = valid.replace('schemaVersion: 4', 'schemaVersion: old').replaceAll('\n', '\r\n');
     await fs.writeFile(file, broken);
     const { source, digest } = JSON.parse((await run('repair', name)).stdout).data;

@@ -21,7 +21,7 @@ export interface RemovalDependencies {
 }
 
 export interface RemovalPlan {
-  subject: { identity: string; title: string };
+  subject: { identity: string };
   analysis: { mode: 'current-only' } | ({ mode: 'against-change'; change: string } & (
     { complete: false; reason: string } | { complete?: never; reason?: never }
   ));
@@ -153,7 +153,7 @@ export async function planRemove(
   };
   return {
     plan: {
-      subject: { identity: subject.identity, title: subject.title },
+      subject: { identity: subject.identity },
       analysis: change ? { mode: 'against-change', change, ...partial } : { mode: 'current-only' },
       unresolved,
       handled: change ? withoutResolved(dependencies(current, subject.identity), unresolved) : null,
@@ -186,7 +186,6 @@ export function renderRemovalPlan(plan: RemovalPlan): string {
     ? `; complete: false; reason: ${analysis.reason}` : '';
   const lines = [
     `plan-remove ${plan.subject.identity}   analysis: ${mode}${partial}`,
-    `title: ${plan.subject.title}`,
     `unresolved: ${plan.unresolved.count}`,
     ...dependencyLines(plan.unresolved, '  '),
   ];

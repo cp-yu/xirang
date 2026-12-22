@@ -3,7 +3,6 @@ entity: element-declaration
 identity: semantic-delta-entry
 kind: element
 parent: semantic-delta
-title: Semantic Delta Entry
 definition: Semantic Delta Entry 是 Semantic Delta 的组成单位。每个 Entry 由 operation、entity type 和 identity 构成。operation 指定操作类型，entity type 和 identity 共同确定作用对象。可操作的对象包括 Element Declaration、Section、Relationship、Element Kind 和 Relationship Kind。
 ---
 

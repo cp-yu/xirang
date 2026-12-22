@@ -23,10 +23,12 @@ Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md
 ### Outline
 
 ```bash
-xirang arch outline [--definitions] [--definition-depth <n>] [--relationships] [--metamodel] [--format text|markdown] [--json]
+xirang arch outline [identity] [--depth <n> | --all] [--relationships] [--metamodel] [--format text|markdown] [--json]
 ```
 
-Projects all Elements in preorder with `parent` and `depth`. `selection` shows which expansions are loaded. To include `definition` text for every Element, along with Relationships and Metamodel Kinds, use `xirang arch outline --definitions --definition-depth <n> --relationships --metamodel` with `n` at least the deepest Element's depth. The definition depth controls which `definition` fields are expanded; it does not hide Elements or load Contracts.
+Start at the Project Root or the given Element. Each entry shows its identity and full Definition. Indentation shows parentage; `(+N)` counts hidden descendants. Pick an identity marked `(+N)` and run `xirang arch outline <identity>` to expand that branch.
+
+The starting Element is at depth 0. The default maximum depth is `architecture.outline.definitionDepth` (2, or three levels). Use `--depth 0` for just the starting Element or `--all` for the whole branch. Neither changes the configuration. `--metamodel` adds Element kinds and the complete Metamodel; `--relationships` includes all Relationships, even those with endpoints outside the branch. For the complete hierarchy and both expansions, run `xirang arch outline --all --relationships --metamodel`. Use `arch query` for Contracts.
 
 ### Search
 
@@ -34,7 +36,7 @@ Projects all Elements in preorder with `parent` and `depth`. `selection` shows w
 xirang arch search <query> [--limit <n>] [--json]
 ```
 
-Check `matching` for search rules and `result` for `total`, `returned`, `limit` and `truncated`. Individual hit excerpts also report truncation and original length. Use `query` for complete content.
+Literal, case-insensitive matches rank by exact identity, partial identity, Definition, then Section title. Ties sort by identity. Each Element appears once with all its hits; the limit applies after sorting. Search does not inspect Contract bodies. Check `matching` for search rules and `result` for `total`, `returned`, `limit` and `truncated`. Individual hit excerpts also report truncation and original length. Use `query` for complete content.
 
 ### Impact
 

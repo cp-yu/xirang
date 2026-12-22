@@ -656,9 +656,9 @@ describe('top-level check command', () => {
     ]);
   });
 
-  it('locates inherited multiple roots at their current Semantic Model units, not at a Delta that only edits a title', async () => {
+  it('locates inherited multiple roots at their current Semantic Model units, not at a Delta that only edits a Definition', async () => {
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/other.md'), elementUnit({ identity: 'second', kind: 'project', parent: null }));
-    await writeChangeDelta(testDir, 'c1', { 'elements/title.md': elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Retitled' })
+    await writeChangeDelta(testDir, 'c1', { 'elements/definition.md': elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A revised Definition.' })
       .replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration') });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);

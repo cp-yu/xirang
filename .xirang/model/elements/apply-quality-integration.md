@@ -3,7 +3,6 @@ entity: element-declaration
 identity: apply-quality-integration
 kind: capability
 parent: apply
-title: Apply Quality Integration
 definition: Apply Quality Integration 是 Agent 将独立审查、发现处置、可选优化与完成判断衔接到实施工作的能力。它使每次处置对应实际受审状态和项目证据，不代替独立评价或用户对目标的裁决。
 ---
 

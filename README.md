@@ -67,7 +67,9 @@ Tool-specific invocation syntax is documented in [Supported Tools](docs/supporte
 xirang list
 xirang show <change>
 xirang check --all --strict
-xirang arch outline --json
+xirang arch outline
+xirang arch outline <element-id> --depth 1
+xirang arch outline --all --json
 xirang arch impact <element-id> --depth 2 --json
 xirang arch query <element-id> --contract --json
 xirang arch check

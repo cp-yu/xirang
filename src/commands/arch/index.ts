@@ -38,7 +38,7 @@ export function registerArchCommand(program: Command): void {
       else console.log(formatArchitectureQueryText(result));
     }));
   arch.command('search <query>')
-    .description('Search Semantic Model Elements and their Contracts.')
+    .description('Search Element identities, Definitions and Section titles.')
     .option('--limit <n>', 'Limit the number of matches returned after sorting.')
     .option('--json', 'Output as JSON.')
     .action(failureHandled(async (query, options) => {
@@ -61,27 +61,25 @@ export function registerArchCommand(program: Command): void {
       if (options.json) resultData(result);
       else console.log(formatArchitectureImpactText(result));
     }));
-  arch.command('outline')
-    .description('Show the Element hierarchy with optional definitions, Relationships and Metamodel.')
-    .option('--definitions', 'Include Element definitions to the depth set in project configuration.')
-    .option('--definition-depth <n>', 'Include Element definitions to this hierarchy depth.')
+  arch.command('outline [identity]')
+    .description('Show a branch of the Semantic Model with complete Definitions.')
+    .option('--depth <n>', 'Set the maximum displayed depth from the starting Element.')
+    .addOption(new Option('--all', 'Show all levels of the selected branch.').conflicts('depth'))
     .option('--relationships', 'Include all Relationships.')
-    .option('--metamodel', 'Include all Element Kinds and Relationship Kinds.')
+    .option('--metamodel', 'Include the Metamodel and the Kind of each displayed Element.')
     .addOption(new Option('--format <format>', 'Select `text` or `markdown`.').choices(['text', 'markdown']).default('text'))
-    .action(failureHandled(async options => {
-      const format = outputFormat(options);
-      if (options.definitionDepth !== undefined && !/^\d+$/.test(options.definitionDepth)) {
-        throw invalidArgument('--definition-depth', `Invalid value ${cliLiteral(options.definitionDepth)} for \`--definition-depth\`; expected a non-negative integer.`);
+    .action(failureHandled(async (identity, options) => {
+      if (options.depth !== undefined && !/^\d+$/.test(options.depth)) {
+        throw invalidArgument('--depth', `Invalid value ${cliLiteral(options.depth)} for \`--depth\`; expected a non-negative integer.`);
       }
       const result = await outlineArchitecture(process.cwd(), {
-        definitions: options.definitions || options.definitionDepth !== undefined,
-        definitionDepth: options.definitionDepth === undefined
-          ? undefined
-          : Number(options.definitionDepth),
+        identity,
+        depth: options.depth === undefined ? undefined : Number(options.depth),
+        all: options.all,
         relationships: options.relationships,
         metamodel: options.metamodel,
       });
-      printOutline(result, format);
+      printOutline(result, outputFormat(options));
     }));
   arch.command('check')
     .description('Check the current Semantic Model.')

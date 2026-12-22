@@ -3,7 +3,6 @@ entity: element-declaration
 identity: reviewer-protocol
 kind: element
 parent: review
-title: Reviewer Protocol
 definition: Reviewer Protocol 是独立审查从取得委派到交付原始评价的工作协议。它统一受审对象定位、行为取证、发现归因、目标评价与集成或复审结果的表达。它不负责安排委派、修改实现或写入正式质量历史。
 ---
 

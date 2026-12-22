@@ -3,7 +3,6 @@ entity: element-declaration
 identity: agent-workbench-projection
 kind: capability
 parent: project-tooling-configuration
-title: Agent 工作台投影与同步
 definition: Agent 工作台投影与同步是息壤按所选 Agent 工具的能力生成和维护工作指导的能力。Agent 工作台包括公共与阶段 skill、Subagent 制品和共享 reference。该能力负责统一登记、工具适配、确定性生成、受管同步与一致性验证；具体角色执行和用户意图判断由相应参与者承担。
 ---
 

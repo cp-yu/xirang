@@ -13,7 +13,6 @@ const element: ModelElement = {
     identity: 'cap.reader',
     kind: 'capability',
     parent: 'domain.architecture',
-    title: 'Reader',
     definition: 'Reads source modules and defines the reader boundary.',
   },
   sections: [
@@ -46,7 +45,6 @@ describe('serializeElementUnit', () => {
       'identity: cap.reader',
       'kind: capability',
       'parent: domain.architecture',
-      'title: Reader',
       'definition: Reads source modules and defines the reader boundary.',
       '---',
       '',
@@ -68,7 +66,7 @@ describe('serializeElementUnit', () => {
   it('emits frontmatter only for an element with no contract', () => {
     expect(serializeElementUnit({ ...element, sections: [] })).toBe(
       '---\nentity: element-declaration\nidentity: cap.reader\nkind: capability\n'
-      + 'parent: domain.architecture\ntitle: Reader\ndefinition: Reads source modules and defines the reader boundary.\n---\n',
+      + 'parent: domain.architecture\ndefinition: Reads source modules and defines the reader boundary.\n---\n',
     );
   });
 });

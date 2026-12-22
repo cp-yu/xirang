@@ -56,10 +56,14 @@ export const STRUCTURE_KEYS: readonly StructureKey[] = ['elements', 'relationshi
 
 /** Declared fields per structure type, in canonical order; identity fields first. */
 export const STRUCTURE_FIELDS: Record<StructureKey, readonly string[]> = {
-  elements: ['identity', 'kind', 'parent', 'title', 'definition'],
+  elements: ['identity', 'kind', 'parent', 'definition'],
   relationships: ['source', 'kind', 'target'],
   elementKinds: ['identity', 'contract', 'root', 'parents', 'children'],
   relationshipKinds: ['identity', 'sourceKinds', 'targetKinds'],
+};
+
+const STORED_COMPATIBILITY_FIELDS: Partial<Record<StructureKey, readonly string[]>> = {
+  elements: ['title'], elementKinds: ['contractFormat'],
 };
 
 export const STRUCTURE_KEY_FIELDS: Record<StructureKey, readonly string[]> = {
@@ -75,7 +79,7 @@ function identityList(value: unknown, label: string): string[] {
 
 function structureField(type: StructureKey, field: string, value: unknown, label: string): unknown {
   switch (field) {
-    case 'title': case 'definition': return text(value, label);
+    case 'definition': return text(value, label);
     case 'parent': return value === null ? null : identity(value, label);
     case 'contract':
       if (value !== 'required' && value !== 'optional') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be \`required\` or \`optional\`.`);
@@ -95,7 +99,7 @@ export function structureKey(type: StructureKey, item: Record<string, unknown>):
 export function normalizeStructureItem(type: StructureKey, raw: unknown, source: PayloadSource | 'patch' = 'input'): Record<string, unknown> {
   const item = record(raw, type);
   // Stored compatibility is not an authored, clearable or comparable structure field.
-  const extraKeys = source === 'stored' && type === 'elementKinds' ? ['contractFormat']
+  const extraKeys = source === 'stored' ? STORED_COMPATIBILITY_FIELDS[type] ?? []
     : source === 'patch' && type !== 'relationships' ? ['clear'] : [];
   exactKeys(item, [...STRUCTURE_FIELDS[type], 'removed', ...extraKeys], type);
   if ('removed' in item && item.removed !== true) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(type + '.removed')} must be \`true\` when present.`, 'removed');

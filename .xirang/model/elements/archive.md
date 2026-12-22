@@ -3,7 +3,6 @@ entity: element-declaration
 identity: archive
 kind: element
 parent: change-realization
-title: Archive
 definition: Archive 是按用户授权结束活动 Change 的阶段。交付将校验通过的 Semantic Delta 应用于当前 Semantic Model 并归档原始制品，放弃只归档。Archive 协调模型写入与制品归档的共同失败处理、独立的本地资料归档和交付后的交接，不代替实施判断或提供历史撤销。
 ---
 

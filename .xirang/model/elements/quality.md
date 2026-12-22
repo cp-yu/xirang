@@ -3,7 +3,6 @@ entity: element-declaration
 identity: quality
 kind: element
 parent: change-implementation
-title: Quality
 definition: Quality 是 Change Implementation 中独立评估实现并按需改进实现的阶段。它协调整体 Review、发现处置、可选 Optimization 与适用复审，向 Agent 提供判断完成所需的独立意见和交付事实。项目修改历史由 Git 承载，交付或放弃由 Archive 负责。
 ---
 

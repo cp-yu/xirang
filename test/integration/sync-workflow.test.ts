@@ -81,7 +81,7 @@ describe('Semantic Model sync workflow', () => {
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'add'));
     const read = async (file: string) => splitFrontmatter(await fs.readFile(file, 'utf8'));
     const updated = await read(host);
-    expect(updated).toMatchObject({ data: { title: 'Renamed', definition: 'Updated', owner: 'team-a',
+    expect(updated).toMatchObject({ data: { title: 'Existing', definition: 'Updated', owner: 'team-a',
       tags: ['inventory', 'transaction'], original: 'Existing', icon: Buffer.from([1, 2]) } });
     expect(updated).not.toHaveProperty('data.extra');
     expect(await read(kind)).toMatchObject({ data: { contract: 'required', contractFormat: 'business-specification', owner: { teams: ['a', 'b'], primary: false } } });

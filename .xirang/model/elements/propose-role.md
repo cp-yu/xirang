@@ -3,7 +3,6 @@ entity: element-declaration
 identity: propose-role
 kind: element
 parent: agent
-title: Propose Role
 definition: Propose Role 是 Agent 形成或修订完整 Change 时承担的角色。它编写 Semantic Delta 与 Change Plan，记录设计裁决、绑定适用 Record，组织相应的语义复核和确定性校验，不修改实现、current Semantic Model 或归档状态。
 ---
 

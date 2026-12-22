@@ -3,7 +3,6 @@ entity: element-declaration
 identity: quality-orchestration
 kind: element
 parent: quality
-title: Quality Orchestration
 definition: Quality Orchestration 是 Agent 安排独立审查、委派优化和质量交接的协作协议。它约束委派、等待、结果归属与后续判断；评价方法属于委派指定的角色，操作核验与历史存储属于 CLI。
 ---
 

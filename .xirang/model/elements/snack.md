@@ -3,7 +3,6 @@ entity: element-declaration
 identity: snack
 kind: element
 parent: implementation-first-path
-title: Snack
 definition: Snack 是从已有实现出发调和完整 Change 的活动。它对照用户意图、当前模型和实现证据识别实际影响、已有成果和缺口，衔接后续开发、规划、独立审查或归档。
 ---
 

@@ -3,7 +3,6 @@ entity: element-declaration
 identity: subagents
 kind: element
 parent: agents
-title: Subagents
 definition: Subagents 是由 Agent 委派、在独立上下文中完成特定任务并向 Agent 返回结果的执行者。Reviewer 独立审查已提交的实现，Optimizer 发现或实施保持行为的改进，Experimenter 通过实验回答问题。Agent 保留整体编排职责；Subagent 不代替用户确认设计，不归档 Change 或提升 Candidate。
 ---
 

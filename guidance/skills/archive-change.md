@@ -14,6 +14,7 @@ references:
 Deliver or abandon a Change in the Xirang change workflow.
 
 {{common-prerequisite}}
+{{model-context-entry}}
 
 **Input**: Change name (optional). Follow the selection rules for the requested mode below.
 

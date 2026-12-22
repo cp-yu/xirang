@@ -182,10 +182,10 @@ describe('Expected Model text writeback', () => {
     const write = (input: string) => spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative],
       { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
     expect(write(text)).toMatchObject({ status: 0, stdout: '', stderr: '' });
-    const ignored = write(text.replace('identity: item', 'identity: ignored').replace('title: item', 'title: ignored'));
+    const ignored = write(text.replace('identity: item', 'identity: ignored').replace('kind: capability', 'kind: ignored'));
     expect(ignored).toMatchObject({ status: 0, stderr: '' });
     expect(ignored.stdout.trim().split('\n')).toEqual([
-      expect.stringMatching(/^Ignored field `identity`: .+/), expect.stringMatching(/^Ignored field `title`: .+/),
+      expect.stringMatching(/^Ignored field `identity`: .+/), expect.stringMatching(/^Ignored field `kind`: .+/),
     ]);
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
@@ -348,9 +348,9 @@ describe('Expected Model text writeback', () => {
     expect((await expected()).declaration.definition).toBe('Last saved text.');
     const before = await fs.readFile(source, 'utf8');
     second.declaration.kind = 'unknown-kind';
-    second.declaration.title = 'Ignored title';
+    second.declaration.parent = 'other';
     expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(second)))
-      .toEqual({ source: sourceId, changed: false, ignored: ignoredFields('kind', 'title') });
+      .toEqual({ source: sourceId, changed: false, ignored: ignoredFields('kind', 'parent') });
     expect(await fs.readFile(source, 'utf8')).toBe(before);
   });
 
@@ -398,13 +398,13 @@ describe('Expected Model text writeback', () => {
   });
 
   it('preserves an unaffected Declaration Entry owned by another source', async () => {
-    const external = elementUnit({ identity: 'item', title: 'Planned title' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
+    const external = elementUnit({ identity: 'item', parent: 'other' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
     target.sections[0].body = 'Item SHALL save locally edited behavior.';
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    expect((await expected()).declaration.title).toBe('Planned title');
+    expect((await expected()).declaration.parent).toBe('other');
     expect((await expected()).sections).toEqual(target.sections);
     expect(await fs.readFile(externalPath, 'utf8')).toBe(external);
     expect(await fs.readFile(source, 'utf8')).not.toMatch(/^operation:/m);
@@ -413,7 +413,7 @@ describe('Expected Model text writeback', () => {
   it('keeps a sibling-owned Declaration editable after reverting the last local Section', async () => {
     const currentPath = path.join(root, '.xirang', 'model', 'elements', 'item.md');
     const current = await fs.readFile(currentPath, 'utf8');
-    const external = elementUnit({ identity: 'item', title: 'Planned title' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
+    const external = elementUnit({ identity: 'item', parent: 'other' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -489,12 +489,13 @@ describe('Expected Model text writeback', () => {
 
   it('keeps unsupported Declaration changes already present in the Expected model', async () => {
     await fs.writeFile(source, original.replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration')
-      .replace('title: "item"', 'title: "Planned title"'));
+      .replace(/^parent:.*$/m, 'parent: other').replace('title: "item"', 'title: "Planned title"'));
     const target = await expected();
-    target.declaration.title = 'Ignored new title';
+    target.declaration.parent = 'root';
     target.declaration.definition = 'Adjusted definition.';
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    expect((await expected()).declaration).toMatchObject({ title: 'Planned title', definition: 'Adjusted definition.' });
+    expect((await expected()).declaration).toMatchObject({ parent: 'other', definition: 'Adjusted definition.' });
+    expect(await fs.readFile(source, 'utf8')).toContain('title: "Planned title"');
   });
 
   it('ignores edits to non-Element entities and retains their existing Delta bytes', async () => {

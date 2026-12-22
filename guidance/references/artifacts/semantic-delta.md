@@ -20,7 +20,7 @@ Use the template as a format reference for each unit. If no Semantic Delta is re
 
 Author units by self-declared entity type:
 - Frontmatter declares `entity`; the partition does not determine entity type.
-- element-declaration: identity, kind, parent, title, definition
+- element-declaration: identity, kind, parent, definition
 - element-kind: identity, contract; optional root, parents, children
 - relationship-kind: identity; optional sourceKinds, targetKinds
 - Every identity uses `[A-Za-z0-9._-]+`, never a path separator, and must not encode parent hierarchy.
@@ -52,7 +52,6 @@ entity: element-declaration
 identity: <identity>
 kind: <element-kind identity>
 parent: null
-title: <title>
 definition: <complete target definition>
 ---
 

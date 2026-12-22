@@ -3,7 +3,6 @@ entity: element-declaration
 identity: review
 kind: element
 parent: quality
-title: Review
 definition: Review 是 Quality 中由 Reviewer 独立于实现过程与 Agent 结论评估实现正确性的活动，独立承载基于证据的结论与修正意见。每条 Review opinion 绑定一个已提交的 Git commit；Review 不修改项目、不管理代码恢复，也不替 Agent 决定优化价值或最终验证范围。
 ---
 

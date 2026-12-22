@@ -678,7 +678,7 @@ git:
       const delta = doc.match(/### The Format[\s\S]+?```markdown\r?\n([\s\S]+?)\r?\n```/)?.[1];
       expect(delta).toBeDefined();
       await writeProjectModel(tempDir, minimalModel({ elements: [{
-        identity: 'auth', title: 'Authentication', definition: 'Authenticates users and manages their sessions.',
+        identity: 'auth', definition: 'Authentication verifies user identities and manages their sessions.',
         sections: '## Contract\n\n### Section: Session Timeout\nThe system SHALL expire sessions after 60 minutes.\n\n'
           + '### Section: Remember Me\nThe system SHALL offer to remember the user.',
       }] }));
@@ -696,7 +696,7 @@ git:
       const [, unit, delta] = tutorial.match(/\*\*`([^`]+)`\*\* - Delta[^\n]*\r?\n\s*```markdown\r?\n([\s\S]+?)\r?\n```/) ?? [];
       expect(unit).toBeDefined();
       await writeProjectModel(tempDir, minimalModel({ elements: [{
-        identity: 'ui', title: 'User Interface', definition: 'Presents settings and application controls.',
+        identity: 'ui', definition: 'The user interface presents settings and application controls.',
       }] }));
       await writeChangeDelta(tempDir, 'add-dark-mode', { [unit]: delta });
 

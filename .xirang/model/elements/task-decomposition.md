@@ -3,7 +3,6 @@ entity: element-declaration
 identity: task-decomposition
 kind: element
 parent: apply
-title: Task Decomposition
 definition: Task Decomposition 是 Apply 按需安排与细化目标和修正的实施纪律。它使每项待做工作有可检查的完成边界，区分实际验证与进度标记；不预定执行主体、调度方式或具体实现方法。
 ---
 

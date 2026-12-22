@@ -3,7 +3,6 @@ entity: element-declaration
 identity: change-archive
 kind: capability
 parent: archive
-title: Change Archive
 definition: Change Archive 是 CLI 结束活动 Change 的统一能力。交付在一次调用内同步模型并归档原始制品，放弃只归档制品。正式归档后独立处理本次本地资料并报告实际结果。实施评价、用户授权判断及后续 Git 操作不属于此能力。
 ---
 

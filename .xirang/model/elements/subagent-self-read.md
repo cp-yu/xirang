@@ -3,7 +3,6 @@ entity: element-declaration
 identity: subagent-self-read
 kind: element
 parent: subagents
-title: Subagent Self-Read
 definition: Subagent Self-Read 是 Reviewer 与 Optimizer 自行取得项目证据的共同约束。它区分检索、验证和委派范围内的修改所需的工具能力与实际行动权限。Subagent 对证据负责，委派及最终风险判断归 Agent。
 ---
 
