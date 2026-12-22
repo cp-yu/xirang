@@ -26,12 +26,12 @@ function destination(root: string, directory: string) {
   }
   if (!fs.statSync(base).isDirectory()) throw new Error(`${cliLiteral(ancestor)} is not a directory`);
   if (!missing.length && fs.readdirSync(base).length) throw new Error('the directory is not empty');
-  return { base, missing };
+  return { ancestor, base, missing };
 }
 
 /** Only undo our own exclusive creations, never a pre-existing directory or a replacement. */
 export function exportSemanticModel(root: string, directory: string, model: SemanticModel): void {
-  const { base, missing } = destination(root, directory);
+  const { ancestor, base, missing } = destination(root, directory);
   const files = serializeSemanticModel(model);
   const names = new Set<string>();
   let nextAlias = 0;
@@ -49,6 +49,9 @@ export function exportSemanticModel(root: string, directory: string, model: Sema
   };
   try {
     const output = missing.reduce((parent, part) => mkdir(path.join(parent, part)), base);
+    // Check the existing prefix again after creating missing directories. This is
+    // a consistency check, not a lock against concurrent directory replacement.
+    if (fs.realpathSync.native(ancestor) !== base) throw new Error('the export path changed');
     for (const partition of PARTITIONS) mkdir(path.join(output, partition));
     for (const [relative, content] of files) {
       // The serializer uses identity-based keys. Keep those names where portable, but

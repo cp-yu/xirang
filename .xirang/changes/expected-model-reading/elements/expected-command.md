@@ -38,7 +38,7 @@ JSON 的 `data` 为 `{change, counts, objects}`。每个对象含 `entity`、`id
 
 **导出。** `--export <directory>` SHALL 把完整的 Expected Semantic Model 写成快照，供调用方用任意工具检索。快照按 `metamodel/`、`elements/`、`relationships/` 三个分区组织，文件格式与 `.xirang/model/` 相同：包含未改动的对象与 Section，不含本次移除的对象和改动前的内容，也不写出没有语义的未知顶层键。快照不随 Semantic Delta 更新。
 
-目录由调用方指定，相对路径按当前目录解析；不存在时连同缺少的上级目录一并创建，已存在时必须为空。它 SHALL 位于当前检出的项目根之外，按解析符号链接后的实际位置判断。Windows、macOS 与 Linux 采用同一规则，Windows 上与项目处于不同盘符即为项目外。命令 SHALL 在编译和目录检查都通过后才开始写入。
+目录由调用方指定，相对路径按当前目录解析；不存在时连同缺少的上级目录一并创建，已存在时必须为空。它 SHALL 位于当前检出的项目根之外，按解析符号链接后的实际位置判断。Windows、macOS 与 Linux 采用同一规则，Windows 上与项目处于不同盘符即为项目外。命令 SHALL 在编译和目录检查都通过后才开始写入。导出以调用方保持目标目录及其上级路径稳定为前提，不保证抵御其他进程并发替换目录。
 
 成功时文本首行写明 `Expected Semantic Model — <change>`，下一行写 `directory: <绝对路径>`；JSON 的 `data` 为 `{change, directory}`，`directory` 同为绝对路径。只有命令成功才表示快照完整。
 
@@ -48,7 +48,7 @@ JSON 以当前原文与期望全文表达改动，不内嵌 diff 文本。文本
 
 Delta 记法、operation、identity 冲突、目标校验错误或 current Semantic Model 损坏时 SHALL 非零退出，按所选模式提供诊断，不输出期望内容或索引。Change 不存在或非活动时同样失败并给出可用 Change。identity、`--all` 与 `--export` 两两互斥。同时存在多种同名实体时在诊断的结构化字段中列出候选，要求 `<entity>:<identity>` 限定。当前与 Expected Semantic Model 均无该对象时指出 identity，并给出存在的相近 identity。这些选择错误均非零退出，不返回其他对象的部分结果。
 
-导出目录位于项目内、非空、不是目录或无法访问时 SHALL 非零退出，指出该目录和原因，不写入任何文件。写入中途失败时非零退出，按本次创建的清单逐一移除文件和目录，不触及其他内容；未能移除的，在诊断中指出路径。进程被强制终止时可能留下不完整内容，不作为成功结果；该目录非空时不能直接再次用于导出。
+导出目录位于项目内、非空、不是目录或无法访问时 SHALL 非零退出，指出该目录和原因，不写入任何文件。发现导出路径已被替换时停止并报错。写入中途失败时非零退出，按本次创建的清单逐一移除文件和目录，不触及其他内容；未能移除的，在诊断中指出路径。进程被强制终止时可能留下不完整内容，不作为成功结果；该目录非空时不能直接再次用于导出。
 
 ### Section: Key Examples
 

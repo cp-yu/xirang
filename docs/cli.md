@@ -235,7 +235,7 @@ Choose one of three alternatives to the index:
 
 In details, `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
 
-The export directory must be outside the project after resolving links. Relative paths start at the working directory. Missing directories are created; an existing destination must be empty. Compilation and directory checks precede writes. On a write failure, the command removes only what it created and reports paths it could not clean up. An interrupted export can be incomplete. Only use a successful result: text reports the Change and absolute `directory`, and JSON returns them as `data.change` and `data.directory`.
+The export directory must be outside the project after resolving links. Keep it and its ancestors stable throughout the export. Relative paths start at the working directory. Missing directories are created; an existing destination must be empty. Compilation and directory checks precede writes. On a write failure, the command removes only what it created and reports paths it could not clean up. An interrupted export can be incomplete. Only use a successful result: text reports the Change and absolute `directory`, and JSON returns them as `data.change` and `data.directory`.
 
 ---
 

@@ -4,13 +4,14 @@
 
 ### 导出完整快照
 
-`xirang expected <change> --export <directory>` 用现有的 `serializeSemanticModel` 生成三个分区的文件，写入调用方指定的目录。每个 Element 一个文件，检索命中的文件名就是 identity，文件内的标题给出 Section。
+`xirang expected <change> --export <directory>` 用现有的 `serializeSemanticModel` 生成三个分区的文件，写入调用方指定的目录。每个 Element 一个文件，文件内的声明给出 identity，标题给出 Section。通常按 identity 命名；遇到隐藏文件名、长度限制、保留名或大小写冲突时使用可见且不冲突的文件名，保留声明和引用原值。
 
 **为什么导出，而不是在 CLI 中检索。** 导出后，字面、正则和语义检索都能使用，CLI 不必另行维护一种只支持字面匹配的检索。试验中，对退役样本的导出目录运行 `rg`，命中 95 行、43 个文件，与直接扫描 Expected Semantic Model 的行数一致；语义检索也能索引项目外的目录。每个样本约 0.85 MB，用时约 1 秒。
 
 **目录规则**
 
 - 必须在项目外。放在项目内会与当前模型混在一起被检索到，也可能误提交。“项目”指运行命令时所在检出的项目根。
+- 导出期间，调用方须保持目标目录及其上级路径稳定。发现目录被替换时停止并报错；不提供对抗其他进程并发替换路径的隔离保证。
 - 必须不存在或为空，不覆盖已有文件。
 - 与 identity、`--all` 互斥。
 
@@ -96,7 +97,7 @@ counts: objects=144 ADDED=24 MODIFIED=96 REMOVED=24 parentChanges=18
    - 职责：`/\bAgent\b/`
 
    按 Element 的 `title`、`definition` 和每个 Section（标题与正文合计）各算一处。导出中没有已移除的对象，也没有改动前的内容。
-2. **导出保护**：目录在项目内（包括经符号链接指向项目内）、目录非空或 Change 编译失败时，命令非零退出，不写入任何文件。写入中途失败时非零退出，并清除本次写出的内容。证据覆盖 Windows 路径规则。
+2. **导出保护**：在目标目录及其上级路径稳定的前提下，目录在项目内（包括经符号链接指向项目内）、目录非空或 Change 编译失败时，命令非零退出，不写入任何文件。写入中途失败时非零退出，并清除本次写出的内容。证据覆盖 Windows 路径规则。
 3. **索引准确**：退役与职责样本的 `parentChanges` 都是 18，前后父节点与两侧模型一致。范围核对的正常样本为 0；错换样本能看出漏改 `workspace-update` 的 Business Logic 和多改 `change-archive` 的 Scope and Non-goals。
 4. **Agent 实际用得上**：每个样本用一个全新会话执行一次，不透露答案。
    - 正常与错换样本：能否只查一次索引就得出正确结论，不取正文，也不用脚本筛字段。

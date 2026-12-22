@@ -1,6 +1,6 @@
 ---
-change: expected-model-reading
 entity: decision-record
+change: expected-model-reading
 semanticModelFingerprint: 88fc2d771d2bd0f116b076e73eeb1b3291aaf349668a868facd54b204f77d822
 ---
 schemaVersion: 4
@@ -144,6 +144,12 @@ entries:
       - `post-propose-validation`：须纳入概念退役、改名或重新定义时核对完整模型。
       - 文档：`docs/cli.md`、`docs/xirang-integration.md`。
       实现集中在 `src/core/change-diff-renderer.ts`、`src/commands/expected.ts`、`src/cli/index.ts`，导出复用 `serializeSemanticModel`。
+  - identity: export-directory-stability
+    nature: normative
+    decision: accepted
+    content: |
+      用户在完整 Review 后选择 A：“这种是非常边际的情况，不在我们处理范围内”。导出以调用方保持目标目录及其上级路径稳定为前提；检查实际位置、拒绝指向项目内的符号链接、不覆盖已有内容等要求仍然适用。发现路径已被替换时停止并报告失败，不承诺抵御导出期间其他进程并发替换目录的情况。
+      “项目外”是为了防止检索混入当前模型和误提交，不是对其他进程的安全隔离。Review 的 R1 涉及在检查后、创建前替换上级目录，不要求为这种并发操作提供绝对保证。
 structure:
   elements: []
   relationships: []
