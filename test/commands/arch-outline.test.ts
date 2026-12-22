@@ -41,7 +41,8 @@ describe('architecture outline', () => {
         { identity: 'payments', kind: 'area', parent: 'project.root', definition: 'Payments definition.' },
         { identity: 'payment-processing', kind: 'capability', parent: 'payments', definition: 'Processing definition.' },
         { identity: 'authorize-payment', kind: 'operation', parent: 'payment-processing', definition: 'Authorization definition.', sections: CONTRACT },
-        { identity: 'audit-payment', kind: 'operation', parent: 'payment-processing', definition: 'Audit definition.' },
+        // Source order deliberately differs from the siblings' identity order.
+        { identity: 'audit-payment', fileName: 'z-audit', kind: 'operation', parent: 'payment-processing', definition: 'Audit definition.' },
       ],
       relationships: [RELATIONSHIP],
     });

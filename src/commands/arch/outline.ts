@@ -100,9 +100,6 @@ function projectBranch(
     if (siblings) siblings.push(declaration);
     else childrenOf.set(declaration.parent, [declaration]);
   }
-  for (const siblings of childrenOf.values()) {
-    siblings.sort((left, right) => compareCodePoints(left.identity, right.identity));
-  }
 
   let depth = 0;
   let total = 0;
@@ -118,7 +115,10 @@ function projectBranch(
       elements.push({ identity, parent, depth: nodeDepth, definition, hiddenDescendants: 0, ...(includeKind ? { kind } : {}) });
       depth = Math.max(depth, nodeDepth);
     }
-    const children = childrenOf.get(identity) ?? [];
+    const children = childrenOf.get(identity);
+    if (!children) continue;
+    // Hidden descendants contribute only to the count, not the displayed order.
+    if (nodeDepth < maxDepth) children.sort((left, right) => compareCodePoints(left.identity, right.identity));
     for (let index = children.length - 1; index >= 0; index -= 1) {
       stack.push({ declaration: children[index], depth: nodeDepth + 1 });
     }
@@ -137,14 +137,14 @@ export async function outlineArchitecture(
     }
   }
   const model = await readValidArchitecture(projectRoot);
-  if (options.identity !== undefined) requireElementIdentities([model], [options.identity]);
+  const root = model.elements.find(({ declaration }) => options.identity === undefined
+    ? declaration.parent === null
+    : declaration.identity === options.identity)?.declaration;
+  if (options.identity !== undefined && root === undefined) requireElementIdentities([model], [options.identity]);
   const configuredDepth = readProjectConfig(projectRoot)?.architecture?.outline.definitionDepth
     ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth;
   reportEmptyModel(model);
 
-  const root = model.elements.find(({ declaration }) => options.identity === undefined
-    ? declaration.parent === null
-    : declaration.identity === options.identity)?.declaration;
   const maxDepth = options.all ? Infinity : options.depth ?? configuredDepth;
   const { elements, depth, total } = projectBranch(model, root, maxDepth, options.metamodel === true);
   const relationships = options.relationships ? sortArchitectureRelationships(model.relationships) : undefined;
