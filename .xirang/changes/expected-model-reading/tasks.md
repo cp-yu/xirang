@@ -27,3 +27,10 @@
   - Proposal: 一次看清变化范围和层级
   - Design: 模型与文档
   - Verify: 对照实际命令输出核对 `docs/cli.md` 与 `docs/xirang-integration.md` 中的选项、字段、计数和示例。
+
+## Required Corrections
+
+- [ ] R1: 防止导出期间上级目录被替换后误写项目或误报成功
+  - Verify: 覆盖目录检查与创建、文件写入之间的替换情形及清理边界，并复核各平台可提供的保证。
+- [ ] R2: 合法 identity 不适合作为文件名时，快照仍能完整表达其语义
+  - Verify: 覆盖长 identity、特殊文件名与文件名冲突，重新读取三个分区并核对声明与关系原值。
