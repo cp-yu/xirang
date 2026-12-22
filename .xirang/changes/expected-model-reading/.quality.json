@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "ba42e9dfd59aa50ec38fe326e6ee4f6f507b0bf2",
+    "branchName": "expected-model-reading",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "expected-model-reading",
+  "reviews": [],
+  "opt": null
+}
