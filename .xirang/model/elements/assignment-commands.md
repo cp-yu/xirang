@@ -25,7 +25,7 @@ Agent 在实际受审或优化检出运行 `xirang quality assign <change> revie
 
 委派声明 `full`、`early-partial` 或 `follow-up`，以及适用的改进目标或实施目标、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 的 `change` 覆盖改进与整体，`group` 的 `goals` 为一个或多个 Proposal 改进目标名称，`overall` 独立评价分组后的整体效果。CLI 只检查各名称为非空文本，由 Reviewer 对照提案定位。`early-partial` 的 `goals` 指定非空的实施目标编号选集，CLI 须核实每项目标在受审提交中存在且为 `[x]`，否则拒绝委派。`follow-up` 指明要复核的修正或优化改动及相应依据。
 
-CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结构、引用、父子状态与跳过理由，核对早审所选实施目标存在。合法待办可以保留。缺文件、仅含修正或任务结构非法时拒绝委派。显式无目标不妨碍按改进名分组或整体评价。跳过项的历史引用仅核对格式，不作为当前目标的依据。已知缺口与证据分开登记。仓库外证据引用包含该 Change 的 Exchange 中的文件路径、取得时的提交和简短说明，CLI 校验文件存在和提交可解析，可信度与适用范围由 Reviewer 判断。被引用评价须可对应到本 Change 的实际委派，按各自受审提交定位，可以早于本次委派所审的提交。
+CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结构、引用、父子状态与跳过理由，核对早审所选实施目标存在。合法待办可以保留。缺文件、仅含修正或任务结构非法时拒绝委派。显式无目标不妨碍按改进名分组或整体评价。跳过项的历史引用仅核对格式，不作为当前目标的依据。已知缺口与证据分开登记。仓库外证据引用包含文件路径、取得时的提交和简短说明。路径为绝对路径或相对于原始项目根 `<root>` 的路径；CLI SHALL 以平台路径规则将其解析为实际文件，不以该 Change 的 Exchange、实施检出、当前目录或委派编号目录为相对基准。解析结果须是该 Change 的 Exchange 内的文件，经真实路径解析后仍在其中，取得时的提交须可解析，否则以 `EVIDENCE_INVALID` 拒绝。可信度与适用范围由 Reviewer 判断。被引用评价须可对应到本 Change 的实际委派，按各自受审提交定位，可以早于本次委派所审的提交。
 
 **OPT 输入**
 
@@ -33,7 +33,7 @@ CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结�
 
 **发布与复核**
 
-CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks, related}`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。Subagent 以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核标识、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但标识必须相同。标识缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求 Subagent 先知道实际检出。受审内容与委派目标取自同一提交。
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks}`，OPT 委派另含 `related`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。Context 保存原始证据登记；结果中的 `assignment` 与 Context 相同，只是每项 `evidence[].path` 为按上述规则解析的绝对路径，同一证据只给出一个路径。Review 委派的结果不含相关意见，Reviewer 从 [Quality CLI](element:quality-cli-gate) 的正式历史读取已有评价。Subagent 以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核标识、角色、基线、提交、适用范围和 Review 的登记证据；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但标识必须相同。标识缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求 Subagent 先知道实际检出。受审内容与委派目标取自同一提交。
 
 **接续 OPT 原委派**
 
@@ -64,6 +64,14 @@ G1、G2 已完成，G3 与 R1 等待外部证据，G4 合法跳过。独立 deta
 #### 任务与外部证据
 
 已关闭的 G1 含未处置子项时，创建委派失败并定位任务。任务合法后，引用不存在的运行日志或不可解析的证据提交仍失败。补齐文件与有效提交后，上下文保留路径、提交、说明与其余缺口。
+
+#### 证据路径以原始项目根为基准
+
+原始根为 `/repo`，Change `demo` 的 Exchange 为 `/repo/.xirang/exchange/demo`，实施检出为关联 worktree `/repo/.worktrees/feat-x`。证据 `/repo/.xirang/exchange/demo/apply/a.log` 登记为该绝对路径或 `.xirang/exchange/demo/apply/a.log` 时均创建成功，Context 保留原登记。Reviewer 在关联 worktree 中打开委派，`assignment.evidence[0].path` 为 `/repo/.xirang/exchange/demo/apply/a.log`，可直接读取。登记为 `apply/a.log` 时解析为 `/repo/apply/a.log`，不在 Exchange 内，创建失败并报 `EVIDENCE_INVALID`。创建成功后文件被移走，打开该委派同样报 `EVIDENCE_INVALID`。Windows 原始根 `C:\repo` 下登记 `.xirang\exchange\demo\apply\a.log` 或 `.xirang/exchange/demo/apply/a.log`，均解析为 `C:\repo\.xirang\exchange\demo\apply\a.log`。
+
+#### Review 结果不含相关意见
+
+分组委派 3 已导入，Agent 创建引用 3 的整体评价委派 4。创建与打开 4 的结果不含 `related`，`assignment.references` 为 `[3]`；Reviewer 用 `xirang quality status demo --history` 读取 3 的意见。引用未导入的编号或整体评价不引用分组评价时仍拒绝创建。同一 Change 的 OPT 委派结果照常返回只含既有 OPT 交付的 `related`。
 
 #### 无实施目标的审查
 
