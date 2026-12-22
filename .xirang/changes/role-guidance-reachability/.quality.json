@@ -6,6 +6,87 @@
   },
   "schemaVersion": 8,
   "changeId": "role-guidance-reachability",
-  "reviews": [],
-  "opt": null
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "role-guidance-reachability",
+        "changeInstanceId": "dc20194c-9ddf-4ba7-bab8-a290e92921f5",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "03ed2f572ef329f46d1846c096f6dd07e7f59b46",
+          "branchName": "role-guidance-reachability",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "3af5ebaec321b9ac784314b5306dec9d623a81fb",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/role-guidance-reachability/apply/tests.log",
+              "commit": "3af5ebaec321b9ac784314b5306dec9d623a81fb",
+              "description": "pnpm test on Linux, Node 22.23.1"
+            },
+            {
+              "path": ".xirang/exchange/role-guidance-reachability/apply/lint.log",
+              "commit": "3af5ebaec321b9ac784314b5306dec9d623a81fb",
+              "description": "pnpm lint"
+            },
+            {
+              "path": ".xirang/exchange/role-guidance-reachability/apply/win32.mjs",
+              "commit": "3af5ebaec321b9ac784314b5306dec9d623a81fb",
+              "description": "One-off Windows path probe on built code with Node path.win32; filesystem and Git simulated"
+            },
+            {
+              "path": ".xirang/exchange/role-guidance-reachability/apply/win32.log",
+              "commit": "3af5ebaec321b9ac784314b5306dec9d623a81fb",
+              "description": "Output from node win32.mjs in Linux, not a native Windows run"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "证据路径以原始项目根为基准",
+            "completeness": "G1 的登记、原始值保存、绝对路径投影、跨检出读取、首次导入复查和旧简写退役均已实现。尚有一类无效路径未按约定诊断。",
+            "correctness": "src/commands/quality.ts:63–70、104–128 取得原始根，src/core/quality/assignments.ts:123–143、183–185、190–220、224–235 以该根解析，核对词法边界、普通文件、真实路径和提交对象；原 candidate 写入上下文，另将解析后的 assignment 交给 src/core/quality/assignment-result.ts:9–25。src/core/quality/import.ts:12–28 在首次导入复查并记录原上下文，相同交付重试不重验历史证据。偏差：在 Exchange 内以普通文件作中间目录（如 apply/tests.log/part.txt）时，预期 EVIDENCE_INVALID，实际 quality open --json 返回 FILESYSTEM_ERROR；非空路径含 NUL 时返回 INTERNAL_ERROR。二者均失败退出，未错误允许委派。",
+            "coherence": "design.md「证据路径的登记与返回」第 5 行及 assignment-commands / Business Logic 要求无效证据报 EVIDENCE_INVALID。src/core/quality/assignments.ts:129–134 仅在检查返回否定值时转换；src/core/archive-paths.ts:20–25 的 lstat 仅吸收 ENOENT，ENOTDIR 和非法路径参数异常直接越过判定，进入 src/commands/quality.ts:30–47、src/cli/index.ts:331–346 的通用诊断。此为原有异常分支未满足本次明确的诊断承诺，不是新基准导致的错误寻址。",
+            "risk": "调用方会把可纠正的登记错误误判为运行环境或程序故障。创建、打开、首次导入共用 verify，均受此路径影响；实测打开与直接验证，未为异常样本实际签发或导入。一般缺文件、越界和旧简写仍按预期拒绝；已导入记录不受影响。未以真实 Windows 文件系统或 Git 验证。",
+            "evidence": "本次两次打开委派均可直接读取原始相对登记对应的 4 个绝对路径。核对绑定本提交的 tests.log：两组共 2743 通过、4 跳过，其中 workspace-baseline 34 项通过。test/integration/workspace-baseline.test.ts:35–58、75–95、289–345 在独立临时仓库使用原始根、实施 worktree 和 detached 检出，实际读取绝对和相对登记对应的同一文件，核对文本、JSON、上下文与导入历史；585–638 覆盖不存在的提交、blob、丢失文件、路径越界、链接、旧上下文和重复导入，但普通缺失返回 ENOENT，不能检出中间组件错误。独立以原上下文内存副本调用 verify，并仅替换子进程读取的 context.json 中的首项路径运行 node bin/xirang.js quality open … --json，保留真实文件系统与 Git：tests.log 正常、missing.log 为 EVIDENCE_INVALID、tests.log/part.txt 和含 NUL 路径分别得到上述两个异常诊断。复跑 win32.mjs，3 个合法和 3 个非法路径结果符合预期；它只验证 path.win32 规则，文件系统及 Git 为替身。",
+            "recommendation": "在证据检查处将明确表示登记路径无效的异常归入现有 EVIDENCE_INVALID，保留真正系统故障的区别；增加普通文件作为中间组件的回归样本，复核三处调用。"
+          },
+          {
+            "target": "Reviewer 从正式历史读取已有意见",
+            "completeness": "G2 已完成：Review 仅保留引用编号，创建和打开都不附带 related；Reviewer 有明确的正式历史查询入口；OPT 仍只取得既有优化交付。",
+            "correctness": "src/core/quality/assignments.ts:109–123、183–185 仍按已导入委派查找编号，并要求整体评价至少引用一项分组评价；src/core/quality/assignment-result.ts:9–25 只给 OPT 附加 related。src/commands/quality.ts:144–148、src/core/quality/state.ts:59–68、103–121 从当前检出读取正式记录，不依赖本地交付文件重建历史；src/core/quality/render.ts:40–49 同样呈现于默认输出。",
+            "coherence": "符合 design.md「Review 历史意见的来源」、assignment-commands / Business Logic、reviewer-protocol / Reviewer 输入合约、审查取证与判断及 optimizer-protocol / Optimizer 输入合约。guidance/agents/reviewer.md:79–81 与 .pi/agents/xirang-reviewer.md:130–132 在独立判断之后指向 history，整体评价按 assignment.references 定位。",
+            "risk": "原先消费 Review.related 的外部调用者需按已授权的破坏性变更迁移。早审历史限于 detached 检出中的记录，符合既定范围；不应把本地已交付状态当作已导入意见。未发现 OPT 混入 Review 内容。",
+            "evidence": "test/integration/workspace-baseline.test.ts:442–489 在倒序导入、跨提交引用及 Exchange 删除后核对编号、提交和意见，并检查未知引用及 Review 结果无 related；640–659 验证缺少分组引用被拒、首轮 OPT 空列表、后续只含 OPT。实际 node bin/xirang.js quality status role-guidance-reachability --history 返回 reviews: none，无更早意见或提交需要比对。本次真实 open 也无 related。git grep -nE '\\brelated\\b|--history' HEAD -- src/core/quality guidance/agents .pi/agents docs/cli.md 的相关命中为引用校验、OPT 投影与读取、正式历史命令和文档，未见 Reviewer 继续依赖 related。",
+            "recommendation": "保留现有实现和跨提交、隔离测试。"
+          },
+          {
+            "target": "精简 Reviewer 与 Explore 的入口措辞",
+            "completeness": "G3 的角色入口、Explore 全称、登记说明和本次变动字段文档已同步。Quality 文档原有一句对 gaps 的说明仍容易和 Review 证据缺口混淆。",
+            "correctness": "guidance/agents/reviewer.md:24–28、.pi/agents/xirang-reviewer.md:21–25 仅要求在指定检出工作，保留对象与快照核对；.pi/agents/xirang-optimizer.md:20–26 保留角色检查和历史隔离。src/core/quality/import.ts:24–42、command-schema.ts:53–74（同目录）按角色选严格交付结构；独立将合规 full/change 意见交给两种 OPT schema，均拒绝。guidance/skills/explore.md:69–71、.pi/skills/xirang-explore/SKILL.md:67–69 写全两个术语，不改变工作权限。",
+            "coherence": "design.md「入口措辞」及 Acceptance Criteria 最后一项要求字段说明符合实际。docs/cli.md:372–376 正确说明路径和历史；387 行原有的 “`gaps` identifies missing evidence” 若指 Review 登记证据缺失则不成立，若宽泛地指本地委派与交付材料不全，则没有说明与 assignment.gaps 的区别。quality-cli-gate / Business Logic、Edge Cases and Exception Handling 及 src/core/quality/state.ts:59–103、117–120 表明此处报告本地委派、交付与关联异常，而不检查登记的证据文件。此项是文档澄清，不建议改动 status 行为。",
+            "risk": "误交给 Reviewer 的 OPT 委派可能导致返工，但 Review 意见无法作为 OPT 结果写入正式记录。若把 status.gaps 为空理解为外部证据齐备，可能跳过必要核实。",
+            "evidence": "只读重渲染 Pi Reviewer、Optimizer、Explore 内容与提交一致，ArtifactSyncEngine.hasToolDrift 为 false；质量 reference 也与 planProject 产生的正文和生成标记一致。src/core/templates/guidance-templates.ts:45–55、src/core/quality/protocol.ts:69–78、88–91 与 .xirang/references/quality/cli.md:27–36 对应，实际 assign --help 说明正确。git grep -nE 'Give evidence paths relative to this Change|check that `role` is `review`|read the opinions referenced in your Review Context|Plan and Delta completely' HEAD -- src guidance .pi/agents .pi/skills .xirang/references docs 无命中。另仅在内存中把本委派首项改为不存在的文件并填入 assignment.gaps，实际 status --history --json 仍为 gaps: []，与 state.ts 的读取范围相符。",
+            "recommendation": "保留生成入口；建议顺手将 docs/cli.md:387 的 gaps 说明限定为本地委派及交付异常，避免与证据登记混淆。"
+          }
+        ],
+        "overall": {
+          "conclusion": "3af5ebaec321b9ac784314b5306dec9d623a81fb 解决了原始跨检出证据被误报缺失的问题：登记方有明确基准，接收方直接读绝对路径，正式意见按编号查找，OPT 不接触 Review 意见。G1–G3 组合没有发现错误写入历史、泄露意见或跨目标冲突；没有待核 Required Correction。仍有 G1 无效路径诊断不符合明确约定，另有一处既有文档歧义。Windows 证据限于路径规则模拟，非原生端到端运行。",
+          "recommendation": "建议先修正 G1 的异常分类并针对性复核，再交付。G3 可仅澄清文档，不扩展命令或角色职责。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "The reviewed handoff is localized, and the diagnostic correction is covered by targeted checks. No further behavior-preserving optimization was identified."
+  }
 }

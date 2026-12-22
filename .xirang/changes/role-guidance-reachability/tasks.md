@@ -17,3 +17,8 @@
   - Proposal: 精简 Reviewer 与 Explore 的入口措辞
   - Design: 入口措辞
   - Verify: 确认 Reviewer 入口不再检查角色而 Optimizer 保留，Explore 入口写全 Change Plan 与 Semantic Delta，重新生成的工作台与 `guidance/` 源一致，`docs/cli.md` 的 Quality 字段说明与实际结果一致。
+
+## Required Corrections
+
+- [x] R1: 将无效证据路径的异常归为 `EVIDENCE_INVALID`，并澄清 `quality status` 的 `gaps` 范围
+  - Verify: 核对创建、打开和首次导入对中间组件为普通文件、路径含 NUL 的拒绝行为，保留真实系统故障的诊断；对照状态查询的实际检查范围核实文档。

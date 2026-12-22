@@ -384,7 +384,7 @@ xirang quality status add-dark-mode --json
 xirang quality status add-dark-mode --history --json
 ```
 
-`quality status` distinguishes a missing baseline from a recorded one. `assignments` tracks created, delivered and imported work. `outstanding` lists IDs awaiting import; `gaps` identifies missing evidence. `--history` adds the formal history.
+`quality status` distinguishes a missing baseline from a recorded one. `assignments` tracks created, delivered and imported work. `outstanding` lists IDs awaiting import. `gaps` reports problems with the local Exchange, assignments and deliveries. It does not check evidence files or list the known evidence gaps registered in `assignment.gaps`. `--history` adds the formal history.
 
 Optimization uses the same numbering. For example, create a read-only assignment and use the returned number (here `2`):
 

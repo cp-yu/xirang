@@ -106,6 +106,18 @@ export async function checkImplementation(root: string, baseline: Baseline) {
 type PendingReview = Omit<ReviewContext, 'assignmentId'>;
 type PendingAssignment = PendingReview | Omit<OptContext, 'assignmentId'>;
 
+async function isEvidenceFile(directory: string, file: string) {
+  if (!pathIsWithin(directory, file)) return false;
+  try {
+    return (await fs.lstat(file)).isFile() && pathIsWithin(directory, await fs.realpath(file));
+  } catch (cause) {
+    // Invalid paths are registration errors. Preserve permission and I/O failures.
+    const { code } = cause as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ELOOP' || code === 'ENAMETOOLONG' || code === 'EINVAL') return false;
+    throw cause;
+  }
+}
+
 async function checkReview(context: PendingReview, record: QualityRecord) {
   await checkCommittedTasks(context);
   const { assignment, projectRoot, checkoutRoot, change } = context;
@@ -128,7 +140,7 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   const evidence = [];
   for (const item of assignment.evidence) {
     const file = path.resolve(projectRoot, item.path);
-    if (!pathIsWithin(directory, file) || !(await statIfPresent(file))?.isFile() || !pathIsWithin(directory, await fs.realpath(file))) {
+    if (item.path.includes('\0') || !await isEvidenceFile(directory, file)) {
       fail('EVIDENCE_INVALID', `Evidence path ${cliLiteral(item.path)} is not a file inside ${cliLiteral(directory)}.`);
     }
     evidence.push({ ...item, path: file });

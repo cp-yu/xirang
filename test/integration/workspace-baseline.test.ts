@@ -597,8 +597,10 @@ it('validates project-relative evidence on creation, open and first import witho
   const outside = path.join(exchange, '..', 'outside.log');
   await fs.writeFile(outside, 'real file outside this Change');
   const traversal = [path.dirname(evidence.path), '..', 'outside.log'].join(path.sep);
-  for (const file of ['actual.log', traversal]) {
-    await expect(assign({ ...full, evidence: [{ ...evidence, path: file }] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID', message: expect.stringContaining(file) });
+  for (const file of ['actual.log', traversal, path.join(log, 'part.txt'), `${log}\0part`]) {
+    await expect(assign({ ...full, evidence: [{ ...evidence, path: file }] })).rejects.toMatchObject({
+      code: 'EVIDENCE_INVALID', message: expect.stringContaining(file.replace('\0', '\\u0000')),
+    });
   }
   expect((await fs.readdir(exchange)).sort()).toEqual(['.owner', 'actual.log']);
   const assigned = await assign({ ...full, evidence: [evidence], gaps: ['Hardware check'] });
@@ -628,12 +630,14 @@ it('rejects evidence that escapes through a linked directory and never retries o
   await expect(assign({ ...full, evidence: [item] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID' });
 
   const { context, contextPath, assignmentId } = await assign({ ...full, evidence: [{ ...item, path: file }] });
-  const legacy = JSON.stringify({ ...context, assignment: { ...full, evidence: [{ ...item, path: 'result.log' }] } });
-  await fs.writeFile(contextPath, legacy);
   await opinion(assignmentId, { targets, overall });
-  expect(await failure(openArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
-  expect(await failure(importArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
-  expect(await fs.readFile(contextPath, 'utf8')).toBe(legacy);
+  for (const invalid of ['result.log', path.join(file, 'part.txt'), `${file}\0part`]) {
+    const saved = JSON.stringify({ ...context, assignment: { ...full, evidence: [{ ...item, path: invalid }] } });
+    await fs.writeFile(contextPath, saved);
+    expect(await failure(openArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+    expect(await failure(importArgs(assignmentId))).toMatchObject([{ code: 'EVIDENCE_INVALID' }]);
+    expect(await fs.readFile(contextPath, 'utf8')).toBe(saved);
+  }
   expect((await status()).history.reviews).toEqual([]);
 });
 
