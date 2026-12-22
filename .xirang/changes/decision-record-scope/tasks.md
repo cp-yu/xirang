@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: Explore 聚焦设计决策，Record 精简依据并完整保留确认的修改
+- [x] G1: Explore 聚焦设计决策，Record 精简依据并完整保留确认的修改
   - Proposal: 让讨论和记录聚焦设计决策
   - Design: 在决策处结束探索
   - Design: 已确认的工作指导
