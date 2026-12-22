@@ -1,6 +1,6 @@
 ---
 entity: element-declaration
-identity: validation-commands
+identity: check-command
 kind: capability
 parent: deterministic-operations
 definition: Check Command 是顶层 check 的确定性校验能力。它支持单个活动 Change 与批量校验，批量全部校验时另包含 current Semantic Model。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，不呈现改动，不修改来源或生成持久审阅制品。
@@ -10,7 +10,7 @@ definition: Check Command 是顶层 check 的确定性校验能力。它支持�
 
 ### Section: Scope and Non-goals
 
-顶层 `check` SHALL 只校验活动 Change，支持单项与批量；`--all` 另包含 current Semantic Model。单独校验 current Semantic Model 由 [Arch Check](element:arch-validate) 承担，改动由 [Expected Command](element:expected-command) 呈现。校验成功或失败均不写 current Semantic Model、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义。
+顶层 `check` SHALL 只校验活动 Change，支持单项与批量；`--all` 另包含 current Semantic Model。单独校验 current Semantic Model 由 [Arch Check](element:arch-check) 承担，改动由 [Expected Command](element:expected-command) 呈现。校验成功或失败均不写 current Semantic Model、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义。
 
 ### Section: Business Logic
 
@@ -149,7 +149,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 current Semantic Model 中有
 
 #### 结构声明与目标不一致
 
-绑定记录确认 payment 的 parent 为 order，完整目标为 account，即使两种结构分别都合法，`xirang check <change>` 和批量校验中该 Change 均失败并指出记录、payment、parent、order 与 account。未确认的 title 不作比较。
+绑定记录确认 payment 的 parent 为 order，完整目标为 account，即使两种结构分别都合法，`xirang check <change>` 和批量校验中该 Change 均失败并指出记录、payment、parent、order 与 account。未确认的 definition 不作比较。
 
 #### 多份来源和删除
 

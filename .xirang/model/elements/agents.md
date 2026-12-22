@@ -31,3 +31,7 @@ Agent 在 Apply 阶段委派 Reviewer 进行独立审查。Reviewer 作为 Subag
 #### 既有缺陷与独立改进并存
 
 Optimizer 发现实施前已存在的排序偏差，另一项独立改进不依赖该偏差。Optimizer 交回偏差及影响，继续获授权的改进。Agent 核实并安排缺陷处理，不让该反馈失去责任人。
+
+#### 职责外发现仍有交接
+
+三个角色均可为履职追查共享依赖。Reviewer 可提示不影响正确性的结构问题，Optimizer 可报告原实现的缺陷，Experimenter 可说明更优方案的实验证据；三者均交给 Agent 决定后续，不据此改变获授权的任务。

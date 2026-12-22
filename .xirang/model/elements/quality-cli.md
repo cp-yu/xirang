@@ -1,6 +1,6 @@
 ---
 entity: element-declaration
-identity: quality-cli-gate
+identity: quality-cli
 kind: capability
 parent: quality
 definition: Quality CLI 是以实施基线、Git 与委派上下文为依据的确定性操作能力。它记录基线，核实交付所对应的项目状态，导入原始意见并查询实际进展。独立判断属于 Subagent，是否推进与如何处置由 Agent 决定。

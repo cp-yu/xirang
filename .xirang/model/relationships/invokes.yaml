@@ -11,13 +11,13 @@ relationships:
   - source: explore
     kind: invokes
     target: deterministic-operations
-  - source: post-propose-validation
-    kind: invokes
-    target: deterministic-operations
   - source: propose
     kind: invokes
     target: decision-record-mechanism
   - source: propose
+    kind: invokes
+    target: deterministic-operations
+  - source: propose-review
     kind: invokes
     target: deterministic-operations
   - source: semantic-model-build

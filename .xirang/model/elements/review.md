@@ -25,7 +25,7 @@ Review SHALL 读取 Semantic Model、Change、当前项目状态与项目证据�
 
 ### Section: 先证据后结论
 
-Review SHALL 在委派范围内按 [Verification 与 Validation 指导](element:agent-prompt-guidance) 独立判断当前提交须交付和保留的内容，核实各项改进与组合行为是否满足适用要求、是否在预期使用场景下解决用户的问题。遵循项目验证要求，依据风险和已有证据决定调查范围与深度。
+Review SHALL 在委派范围内按 [Verification 与 Validation 指导](element:quality-collaboration-guidance) 独立判断当前提交须交付和保留的内容，核实各项改进与组合行为是否满足适用要求、是否在预期使用场景下解决用户的问题。遵循项目验证要求，依据风险和已有证据决定调查范围与深度。
 
 Reviewer 可复用经独立核对、对受审提交仍适用的测试、运行结果及其他客观证据，按需自行复查或补充。实现者的结论、任务勾选和测试通过数量均不能证明行为成立。必要证据缺失时明确缺口并交 Agent 补证。其余缺证情形标为未验证，不据此阻止审查结束。任何已证实的目标偏差都要报告并解决。
 

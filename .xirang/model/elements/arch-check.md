@@ -1,6 +1,6 @@
 ---
 entity: element-declaration
-identity: arch-validate
+identity: arch-check
 kind: capability
 parent: deterministic-operations
 definition: Arch Check 是对 current Semantic Model 进行只读记法与语义校验的命令。它判定完整模型是否有效，不校验 Change，不承担任务进度判断或模型写回。
@@ -10,7 +10,7 @@ definition: Arch Check 是对 current Semantic Model 进行只读记法与语义
 
 ### Section: Scope and Non-goals
 
-`arch check` SHALL 只读检查 current Semantic Model；Change 的完整校验由 [Check Command](element:validation-commands) 承担。它不应用差量，不生成持久输出，不承担任务校验。
+`arch check` SHALL 只读检查 current Semantic Model；Change 的完整校验由 [Check Command](element:check-command) 承担。它不应用差量，不生成持久输出，不承担任务校验。
 
 ### Section: Business Logic
 

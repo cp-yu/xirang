@@ -3,7 +3,7 @@ entity: element-declaration
 identity: assignment-commands
 kind: capability
 parent: deterministic-operations
-definition: Assignment Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为 Subagent 指明工作位置，并提供改动路径导航。命令位于 `quality` 命令组；基线记录、意见导入与 Quality 状态查询由 [Quality CLI](element:quality-cli-gate) 承担。
+definition: Assignment Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为 Subagent 指明工作位置，并提供改动路径导航。命令位于 `quality` 命令组；基线记录、意见导入与 Quality 状态查询由 [Quality CLI](element:quality-cli) 承担。
 ---
 
 ## Contract
@@ -32,7 +32,7 @@ CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结�
 
 **发布与复核**
 
-CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks}`，OPT 委派另含 `related`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。Context 保存原始证据登记；结果中的 `assignment` 与 Context 相同，只是每项 `evidence[].path` 为按上述规则解析的绝对路径，同一证据只给出一个路径。Review 委派的结果不含相关意见，Reviewer 从 [Quality CLI](element:quality-cli-gate) 的正式历史读取已有评价。Subagent 以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核标识、角色、基线、提交、适用范围和 Review 的登记证据；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但标识必须相同。标识缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求 Subagent 先知道实际检出。受审内容与委派目标取自同一提交。
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks}`，OPT 委派另含 `related`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。Context 保存原始证据登记；结果中的 `assignment` 与 Context 相同，只是每项 `evidence[].path` 为按上述规则解析的绝对路径，同一证据只给出一个路径。Review 委派的结果不含相关意见，Reviewer 从 [Quality CLI](element:quality-cli) 的正式历史读取已有评价。Subagent 以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核标识、角色、基线、提交、适用范围和 Review 的登记证据；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但标识必须相同。标识缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求 Subagent 先知道实际检出。受审内容与委派目标取自同一提交。
 
 **接续 OPT 原委派**
 

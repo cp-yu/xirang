@@ -56,7 +56,7 @@ Neovim SHALL 将 Delta 源文件对应的模型内容呈现为左右两栏：左
 
 #### 混合支持与不支持编辑
 
-- 用户同时修改 `definition` 或 Contract Sections，以及 `identity`、`title`、`kind`、`parent` 或其它不支持内容
+- 用户同时修改 `definition` 或 Contract Sections，以及 `identity`、`kind`、`parent` 或其它不支持内容
 - CLI 保存支持的修改，忽略其它修改
 - Neovim 在 status bar 提示被忽略的修改，成功刷新后显示 CLI 接受的目标内容
 

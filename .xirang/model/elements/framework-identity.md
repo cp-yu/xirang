@@ -34,18 +34,6 @@ definition: Framework Identity 定义息壤开发框架的统一产品身份：�
 
 目标项目的息壤 durable workspace SHALL 位于项目根目录 `.xirang/`。Project Setup、Candidate 与 history 均 SHALL 使用该唯一 workspace，且 SHALL NOT 回退或双写其他目录。
 
-- **Setup 新项目**
-
-  - 用户运行 `xirang setup`
-  - 系统 SHALL 创建 `.xirang/` durable core
-  - SHALL NOT 创建 non-hidden legacy workspace
-
-- **跨平台路径处理**
-
-  - CLI 在 Windows、macOS 或 Linux 构建 `.xirang/` 路径
-  - SHALL 使用 `path.join()` 或 `path.resolve()`
-  - SHALL NOT 硬编码路径分隔符
-
 ### Section: 工作区目录结构 SHALL 完整
 
 `.xirang/` SHALL 包含 current Semantic Model、change-local deltas、Agent references 和配置，并 MAY 按操作需要物化一个 active Candidate 与 durable history。
@@ -117,3 +105,17 @@ npm package 的 bin entry SHALL 为 `xirang`。
 息壤 CLI 的版本演进 MAY 直接改变既有用法，SHALL NOT 承诺旧版本用法在新版本中继续可用；不得仅因旧用法存在就要求 CLI 提供兼容层。升级后的适配由用户与 Agent 协作完成，CLI 不承担为旧用法提供兼容支持的义务。此边界不要求每次更新都破坏兼容性，也不撤销跨平台路径正确性和用户文件所有权保护。
 
 - **不兼容入口退役**：新版本不再提供旧入口时，用户与 Agent 处理既有工作区的适配；CLI 不必为该旧入口提供别名或自动迁移工具。
+
+### Section: 跨平台路径处理
+
+息壤 SHALL 在 Windows、macOS 与 Linux 上按平台规则构造和定位文件系统路径，使用 `path.join()` 或 `path.resolve()`，不硬编码分隔符，也不假定分隔符为正斜杠。定位和比较路径时须考虑文件系统大小写敏感性的差异。测试中的预期文件系统路径使用 `path.join()` 构造。明确规定为 POSIX 记法的逻辑引用按其约定呈现。
+
+### Section: Key Examples
+
+#### Setup 新项目
+
+用户运行 `xirang setup`，系统创建 `.xirang/` 工作区，不创建非隐藏的旧工作区。
+
+#### 跨平台定位工作区
+
+在 Windows、macOS 或 Linux 的含空格项目根下，CLI 按平台路径规则定位 `.xirang`，测试以 `path.join()` 构造期望路径。不同分隔符不改变工作区位置；在区分大小写的文件系统上，不能把 `.Xirang` 当成 `.xirang`。

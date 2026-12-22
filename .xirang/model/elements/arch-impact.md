@@ -79,7 +79,7 @@ definition: Arch Impact 是在 current Semantic Model 上发现指定 Element �
 
 - Relationship traversal 发现相关 Element
 - `relationships.related` SHALL 包含其稳定 identity 与跳数
-- SHALL NOT 包含其 title、kind、parent、children、definition、contract policy 或 Contract
+- SHALL NOT 包含其 kind、parent、children、definition、contract policy 或 Contract
 
 #### 等长路径选择稳定
 

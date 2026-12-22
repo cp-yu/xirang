@@ -10,7 +10,7 @@ definition: Change Sync 是交付时将三分区 Semantic Delta 应用于 curren
 
 ### Section: Target compiler 清空 Contract 时保留 Element Declaration
 
-当一个 当前 Semantic Model 中的 Element 的全部 Sections 均通过 change-local `REMOVED Sections` 被显式删除，且 target 中没有剩余、ADDED 或 MODIFIED Section 时，Target Semantic Model compiler SHALL 只清除该 Element 单元正文中的 Contract，保留同一单元中的 Element Declaration（identity、kind、parent、title、definition 不变）。
+当 Semantic Delta 以 `REMOVED Sections` 显式删除一个 Element 的全部 Section，且目标中没有剩余、新增或修改的 Section 时，编译器 SHALL 只清除该单元正文中的 Contract，保留同一单元中的 [Element Declaration](element:element-declaration)。
 
 对于 contract policy 为 `optional` 的 Element Kind，序列化后 Element 单元 SHALL 只含 Declaration（declaration-only 单元）；对于 contract policy 为 `required` 的 Element Kind，Target Semantic Model validation SHALL 因 `ELEMENT_CONTRACT_MISSING` 失败。
 
