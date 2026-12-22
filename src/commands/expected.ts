@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exportSemanticModel } from '../core/model/export.js';
+import { exportFailureReason, exportSemanticModel } from '../core/model/export.js';
 import { reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { diffArrays } from 'diff';
@@ -221,7 +221,7 @@ export async function expectedCommand(change: string, identities: string[], opti
       exportSemanticModel(root, directory, target);
     } catch (error) {
       reportDiagnostic({ code: 'MODEL_EXPORT_FAILED', path: directory,
-        message: `Cannot export the Expected Semantic Model to ${cliLiteral(directory)}: ${(error as Error).message}.` });
+        message: `Cannot export the Expected Semantic Model to ${cliLiteral(directory)}: ${exportFailureReason(error, directory)}.` });
       return fail();
     }
     if (options.json) resultData({ change, directory });

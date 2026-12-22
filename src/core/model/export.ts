@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getSystemErrorMessage } from 'node:util';
 import { cliLiteral } from '../../utils/cli-text.js';
 import { visibleFilename } from './paths.js';
 import { serializeSemanticModel } from './serializer.js';
@@ -8,6 +9,13 @@ import { PARTITIONS, type SemanticModel } from './types.js';
 export function outsideProject(root: string, directory: string, paths: path.PlatformPath = path): boolean {
   const relative = paths.relative(root, directory);
   return paths.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${paths.sep}`);
+}
+
+export function exportFailureReason(error: unknown, directory: string): string {
+  const issue = error as NodeJS.ErrnoException;
+  if (!issue.code || !issue.errno || issue.errno >= 0) return issue.message;
+  const location = issue.path && issue.path !== directory ? ` at ${cliLiteral(issue.path)}` : '';
+  return `${getSystemErrorMessage(issue.errno)}${location} (${cliLiteral(issue.code)})`;
 }
 
 function destination(root: string, directory: string) {
@@ -24,7 +32,7 @@ function destination(root: string, directory: string) {
   if (!outsideProject(fs.realpathSync.native(root), path.join(base, ...missing))) {
     throw new Error('the directory must be outside the project');
   }
-  if (!fs.statSync(base).isDirectory()) throw new Error(`${cliLiteral(ancestor)} is not a directory`);
+  if (!fs.statSync(base).isDirectory()) throw new Error(ancestor === directory ? 'the path is not a directory' : `${cliLiteral(ancestor)} is not a directory`);
   if (!missing.length && fs.readdirSync(base).length) throw new Error('the directory is not empty');
   return { ancestor, base, missing };
 }
@@ -82,7 +90,7 @@ export function exportSemanticModel(root: string, directory: string, model: Sema
         remaining.push(name);
       }
     }
-    if (remaining.length) throw new Error(`${(error as Error).message}; cannot clean up ${remaining.map(cliLiteral).join(', ')}`);
+    if (remaining.length) throw new Error(`${exportFailureReason(error, directory)}; cannot clean up ${remaining.map(cliLiteral).join(', ')}`);
     throw error;
   }
 }

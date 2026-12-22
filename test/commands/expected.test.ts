@@ -367,12 +367,14 @@ it('refuses unsafe destinations and does not start an export on a compilation er
   const file = path.join(outside, 'keep');
   await fs.symlink(root, link, 'junction');
   await fs.writeFile(file, 'original');
-  for (const directory of [path.join(root, 'out'), path.join(link, 'out', 'nested'), outside, file]) {
+  for (const directory of [path.join(root, 'out'), path.join(link, 'out', 'nested'), outside, file, path.join(file, 'snapshot')]) {
     const rejected = await run('--export', directory, '--json');
     expect(rejected.exitCode).toBe(1);
     const response = JSON.parse(rejected.stdout);
     expect(response.data).toBeUndefined();
-    expect(response.diagnostics[0].message).toContain(directory);
+    const message = response.diagnostics[0].message;
+    expect(message).toContain(`\`${directory}\``);
+    expect(message.split(directory)).toHaveLength(2);
   }
   expect(await fs.readFile(file, 'utf8')).toBe('original');
   expect(await fs.readdir(root)).toEqual(['.xirang']);
@@ -414,7 +416,8 @@ it.for([false, true])('rolls back partial writes without removing foreign files 
   expect(result.stderr).toContain('MODEL_EXPORT_FAILED');
   if (collision) {
     expect(files).toBe(1);
-    expect(result.stderr).toContain(path.dirname(other));
+    expect(result.stderr).toContain(`\`${other}\``);
+    expect(result.stderr).toContain(`\`${path.dirname(other)}\``);
     expect(result.stderr).toContain('cannot clean up');
     expect(await fs.readFile(other, 'utf8')).toBe('foreign');
     expect(await fs.readdir(path.dirname(other))).toEqual(['root.md']);
