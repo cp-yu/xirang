@@ -26,7 +26,8 @@
 - `show <change> --review --json` → `show <change> --editor --json`，请同步更新 Neovim 集成。
 - `candidate status --details` → `candidate status --inventory`；`candidate check --details` → `candidate check --comparison`。
 - `candidate init --from current` → `candidate init --current`；`--from clean` → `--clean`；`--from-path <path>` → `--from <path>`。现在 `--from current` 和 `--from clean` 会读取同名目录。
-- `record status --details` → `record status --reached`；`record check --details` → `record check --structure`。
+- `record status <filename>` 不再接受 `--details` 或 `--reached`。改读 `modelChanged` 和可用的 `baseCommit`，不再返回 `drift`、`blocking`、`changed`。
+- `record check --details` → `record check --structure`。用 `checks.modelChanged` 代替 `checks.drift`。模型变化本身不再阻塞检查，普通更新保留提醒。复核后运行 `record update <filename> --refresh-baseline`，可同时提交补丁。
 - `list --changes` → `list`；`config --scope global` → `config`；`config reset --all` → `config reset`，仍需确认，`--yes` 跳过确认。
 - 删除没有实际作用的 `setup --force`，无需替换，也不提供 `setup --yes`；`update --force` 保留。
 - 扩展指导读取失败的错误码 `EXTENSION_KNOWLEDGE_UNREADABLE` → `EXTENSION_GUIDANCE_UNREADABLE`。不再产生单项 Contract 选择相关的 `TARGET_AMBIGUOUS` 和 `CONTRACT_DISCOVERY_FAILED`。

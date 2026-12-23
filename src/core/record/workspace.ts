@@ -1,4 +1,6 @@
 import { cliLiteral } from '../../utils/cli-text.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -6,7 +8,6 @@ import path from 'node:path';
 import { describeError, diagnostic } from '../../utils/output.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { canonicalJson } from '../semantic-diff.js';
-import { captureRelevantBaseline } from './baseline.js';
 import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDecisionRecord, parseRecordRouting, renderDecisionRecord } from './document.js';
 import {
   assertChangeDirectory,
@@ -291,6 +292,17 @@ export async function repairRecord(projectRoot: string, filename: string, digest
   });
 }
 
+async function captureMetadata(root: string, context: RecordSemanticContext, change?: string) {
+  // A Git hook can export the invoking repository even when cwd is another checkout.
+  const env = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_OBJECT_DIRECTORY: undefined };
+  const head = await promisify(execFile)('git', ['rev-parse', '--verify', 'HEAD^{commit}'], { cwd: root, env })
+    .then(({ stdout }) => stdout.trim(), () => undefined);
+  return {
+    entity: DECISION_RECORD_ENTITY, semanticModelFingerprint: context.semanticModelFingerprint,
+    ...(change ? { change } : {}), ...(head ? { baseCommit: head } : {}),
+  };
+}
+
 export async function createRecord(
   projectRoot: string,
   filename: string,
@@ -305,12 +317,7 @@ export async function createRecord(
     const absolutePath = assertContainedPath(recordsRoot, path.join(recordsRoot, filename));
     if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     const document: DecisionRecordDocument = {
-      metadata: {
-        entity: DECISION_RECORD_ENTITY,
-        semanticModelFingerprint: context.semanticModelFingerprint,
-      },
-      payload,
-      baseline: captureRelevantBaseline(context.model, payload),
+      metadata: await captureMetadata(projectRoot, context), payload,
     };
     await atomicWrite(absolutePath, renderDecisionRecord(document));
     return readRecord(path.resolve(projectRoot), recordsRoot, filename);
@@ -322,15 +329,15 @@ export async function updateRecord(
   filename: string,
   patch: unknown,
   context: RecordSemanticContext,
+  refreshBaseline = false,
 ): Promise<RecordUpdateResult> {
   return withRecordWriteLock(projectRoot, async () => {
     const current = await showRecord(projectRoot, filename);
-    const payload = applyRecordPatch(current.document.payload, patch);
+    const payload = refreshBaseline && patch === undefined ? current.document.payload : applyRecordPatch(current.document.payload, patch);
     assertRecordStructure(payload.structure, context.model);
     const document: DecisionRecordDocument = {
-      metadata: { ...current.document.metadata, semanticModelFingerprint: context.semanticModelFingerprint },
+      metadata: refreshBaseline ? await captureMetadata(projectRoot, context, current.document.metadata.change) : current.document.metadata,
       payload,
-      baseline: captureRelevantBaseline(context.model, payload, current.document.baseline),
     };
     await atomicWrite(current.absolutePath, renderDecisionRecord(document));
     return {

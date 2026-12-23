@@ -577,21 +577,30 @@ xirang completion uninstall
 
 ### Record and Candidate results
 
-Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` format; older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
+Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` header and `schemaVersion: 5` YAML body (`context`, `entries`, `structure`); older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
 
 ```bash
 xirang record create design.md --from payload.json --json
 xirang record show design.md --entry A --entry C --json
 xirang record update design.md --from patch.json --json
 xirang record update design.md --from patch.json --diff --json
+xirang record status design.md --json
+xirang record check design.md --structure --json
+xirang record update design.md --refresh-baseline
 xirang record bind design.md --change example --json
 
 xirang status example --json
 ```
 
-Binding sets ownership only: a Change can have several active Records, and each Record can belong to only one Change. `record list --json` shows `binding.state`, `binding.change` when bound, and entry counts by decision. `record show --entry` marks a partial selection and gives the total entry count. Updates and binding are silent on success by default; `record update --diff` returns the current update’s differences. Callers do not supply versions or hashes. Concurrent Xirang Record writers do not overwrite each other; retry `RECORD_WRITE_BUSY` once the other operation has finished. If releasing the lock fails, `RECORD_LOCK_CLEANUP` warns without replacing the operation result; remove the leftover lock only after verifying no writer is active. Concurrent writes from outside the CLI are not supported. Renaming preserves the binding. An explicitly authorized discard removes the active Record and its binding without creating an archive copy.
+Binding sets ownership only: a Change can have several active Records, and each Record can belong to only one Change. `record list --json` shows `binding.state`, `binding.change` when bound, and entry counts by decision. `record show --entry` marks a partial selection and gives the total entry count. Updates and binding are silent on success by default; `record update --diff` returns the current update’s differences. Updates do not require a revision number or digest. Concurrent Xirang Record writers do not overwrite each other; retry `RECORD_WRITE_BUSY` once the other operation has finished. If releasing the lock fails, `RECORD_LOCK_CLEANUP` warns without replacing the operation result; remove the leftover lock only after verifying no writer is active. Concurrent writes from outside the CLI are not supported. Renaming preserves the binding. An explicitly authorized discard removes the active Record and its binding without creating an archive copy.
 
-`status example --json` lists bound Records by exact filename in `data.records`, an empty list when unbound. `--no-quality` leaves this list available. `--no-records` skips the list. `record status` reports `drift`, `blocking` and `changed`. Changes to explicit objects, their direct parents and Kinds, or directly connected Relationships and their Kinds can block validation. `changed.reached` summarizes indirect changes; add `--reached` to inspect them. Use `record check <filename> --structure` to include a structural comparison even when the check fails. Every Archive mode moves active bound Records unchanged.
+`status example --json` lists bound Records by exact filename in `data.records`, an empty list when unbound. `--no-quality` leaves this list available. `--no-records` skips the list. Every Archive mode moves active bound Records unchanged.
+
+`record status` reports `filename`, `modelChanged`, and the optional `baseCommit` from creation or the last explicit refresh. Only the effective working-tree Semantic Model determines `modelChanged`, including uncommitted changes. The commit is a reference, not proof of the working-tree state. `record check` reports `checks.modelChanged` when comparison is possible. A change alone prompts review but does not fail validation. Invalid structure or a damaged model still fails. Use `record check <filename> --structure` to include a structural comparison even when the check fails.
+
+Review any impact on decisions before running `record update <filename> --refresh-baseline`. Ordinary edits, binding, renaming and format repair leave the baseline intact. Refresh alone preserves decisions; combine it with `--from <patch>` or pipe a patch to update both atomically. An invalid patch fails the whole operation. Refresh omits `baseCommit` when no Git commit is available.
+
+For an active v4 Record, read `xirang record repair <filename> --json`. Prepare a complete v5 document without `relatedIdentities` or the trailing snapshot, preserving the original fingerprint, binding, context, entries and structure. Do not invent a commit. Submit it with `xirang record repair <filename> --digest <digest> --from <candidate>`. Review the current model before refreshing a historical fingerprint. Do not rewrite archived Records or reviewed Build snapshots.
 
 `xirang check example --json` compares every confirmed structure field in every bound Decision Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 

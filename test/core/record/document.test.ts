@@ -4,7 +4,7 @@ import type { DecisionRecordDocument, DecisionRecordPayload } from '../../../src
 
 const emptyStructure = { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] };
 const payload: DecisionRecordPayload = {
-  schemaVersion: 4, context: 'build', relatedIdentities: [],
+  schemaVersion: 5, context: 'build',
   entries: [
     { identity: 'loan-limit', nature: 'normative', decision: 'accepted' as const, content: '最多借阅 5 本；闭馆日顺延。\n当前画像为 A、C 时，事件 ABC、ACD 可以入选；事件 AB 不行（缺少 C）。' },
     { identity: 'rationale', nature: 'informative', decision: 'accepted' as const, content: '用户要求保留的方案说明：explorationId 和 slug。' },
@@ -25,19 +25,17 @@ const payload: DecisionRecordPayload = {
 };
 const document: DecisionRecordDocument = {
   metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64) },
-  payload, baseline: { modelState: 'absent', objects: {} },
+  payload,
 };
 
 describe('Decision Record 文档', () => {
-  it.each([true, false])('omits unrelated payload when the baseline block is missing (structure %s)', structure => {
-    const source = renderDecisionRecord(document).split(structure ? '<!-- XIRANG:' : 'structure:')[0];
-    let failure;
-    try { parseDecisionRecord(source, 'design.md'); } catch (error) { failure = error; }
-    expect(failure).toMatchObject({
-      message: 'design.md: Missing Semantic Model baseline block',
-      repair: { templatePath: expect.stringContaining('record.md') },
-    });
-    expect(failure).not.toHaveProperty('repair.fragment');
+  it.each([40, 64])('round-trips a full %i-character commit and no snapshot', size => {
+    const source = { ...document, metadata: { ...document.metadata, baseCommit: '1'.repeat(size) } };
+    const rendered = renderDecisionRecord(source);
+    expect(rendered).not.toMatch(/relatedIdentities|SEMANTIC_MODEL_BASELINE/);
+    expect(parseDecisionRecord(rendered)).toEqual(source);
+    expect(parseRecordRouting(Buffer.from(rendered))).toEqual(source.metadata);
+    expect(() => parseDecisionRecord(rendered + '<!-- XIRANG:SEMANTIC_MODEL_BASELINE\nobjects: {}\n-->\n')).toThrow();
   });
 
   it('以条目与结构两部分往返，保留顺序、多行内容与部分字段声明', () => {
@@ -76,10 +74,10 @@ describe('Decision Record 文档', () => {
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {
-    expect(normalizeRecordPayload({ schemaVersion: 4, context: 'build', entries: payload.entries }))
+    expect(normalizeRecordPayload({ schemaVersion: 5, context: 'build', entries: payload.entries }))
       .toEqual({ ...payload, structure: emptyStructure });
-    expect(normalizeRecordPayload({ schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'a', parent: null }] } }))
-      .toEqual({ schemaVersion: 4, context: 'build', relatedIdentities: [], entries: [], structure: { ...emptyStructure, elements: [{ identity: 'a', parent: null }] } });
+    expect(normalizeRecordPayload({ schemaVersion: 5, context: 'build', structure: { elements: [{ identity: 'a', parent: null }] } }))
+      .toEqual({ schemaVersion: 5, context: 'build', entries: [], structure: { ...emptyStructure, elements: [{ identity: 'a', parent: null }] } });
   });
 
   it.each([
@@ -112,7 +110,7 @@ describe('Decision Record 文档', () => {
       { elementKinds: [], relationshipKinds: [], elements: [], relationships: [] },
       { ...payload, schemaVersion: 1 },
       { ...payload, schemaVersion: 3 },
-      { schemaVersion: 2, context: 'build', relatedIdentities: [], entries: payload.entries },
+      { schemaVersion: 2, context: 'build', entries: payload.entries },
     ]) {
       expect(() => normalizeRecordPayload(value)).toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
     }
@@ -120,12 +118,12 @@ describe('Decision Record 文档', () => {
       .toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
   });
 
-  it('拒绝损坏的指纹、基准和未知元数据', () => {
+  it('拒绝损坏的指纹、提交标识和未知元数据', () => {
     for (const metadata of [
       { ...document.metadata, semanticModelFingerprint: 'invalid' },
+      { ...document.metadata, baseCommit: '1'.repeat(39) },
+      { ...document.metadata, baseCommit: 'z'.repeat(40) },
       { ...document.metadata, unknown: true },
     ]) expect(() => renderDecisionRecord({ ...document, metadata })).toThrow();
-    expect(() => renderDecisionRecord({ ...document, baseline: { modelState: 'missing', objects: {} } } as never)).toThrow();
-    expect(() => renderDecisionRecord({ ...document, baseline: { modelState: 'absent', objects: { root: {} } } })).toThrow();
   });
 });

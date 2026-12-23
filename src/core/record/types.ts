@@ -46,17 +46,15 @@ export interface RecordStructure {
 }
 
 export interface DecisionRecordPayload {
-  schemaVersion: 4;
+  schemaVersion: 5;
   context: 'build' | 'change';
-  relatedIdentities: string[];
   entries: RecordEntry[];
   structure: RecordStructure;
 }
 
 /** Create input; omitted parts normalize to empty. */
-export type DecisionRecordInput = Omit<DecisionRecordPayload, 'relatedIdentities' | 'entries' | 'structure'>
-  & Partial<Pick<DecisionRecordPayload, 'relatedIdentities' | 'entries'>>
-  & { structure?: Partial<RecordStructure> };
+export type DecisionRecordInput = Omit<DecisionRecordPayload, 'entries' | 'structure'>
+  & { entries?: RecordEntry[]; structure?: Partial<RecordStructure> };
 
 export type StructureRef =
   | { element: string }
@@ -80,26 +78,18 @@ export interface RecordPatch {
       relationshipKinds?: string[];
     };
   };
-  relatedIdentities?: { add?: string[]; remove?: string[] };
-}
-
-export interface RelevantSemanticModelBaseline {
-  modelState: 'absent' | 'present';
-  objects: Record<string, unknown>;
-  /** Field digests for model objects outside the related scope. Old baselines omit this evidence. */
-  reached?: Record<string, Record<string, string>>;
 }
 
 export interface DecisionRecordMetadata {
   entity: typeof DECISION_RECORD_ENTITY;
   change?: string;
   semanticModelFingerprint: string;
+  baseCommit?: string;
 }
 
 export interface DecisionRecordDocument {
   metadata: DecisionRecordMetadata;
   payload: DecisionRecordPayload;
-  baseline: RelevantSemanticModelBaseline;
 }
 
 export interface EntriesDiff {

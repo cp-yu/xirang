@@ -6,12 +6,11 @@ import { validateChangeName } from '../../utils/change-utils.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
-import type { DecisionRecordDocument, DecisionRecordMetadata, DecisionRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
+import type { DecisionRecordDocument, DecisionRecordMetadata, DecisionRecordPayload, RecordEntry, RecordPatch, RecordStructure } from './types.js';
 import { DECISION_RECORD_ENTITY } from './types.js';
 
-const RECORD_SCHEMA_VERSION = 4;
-const BASELINE_OPEN = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
-const BASELINE_CLOSE = '-->';
+const RECORD_SCHEMA_VERSION = 5;
+const LEGACY_BASELINE = '\n<!-- XIRANG:SEMANTIC_MODEL_BASELINE\n';
 const IDENTITY = /^[A-Za-z0-9._-]+$/;
 
 export { RecordDocumentError };
@@ -135,6 +134,10 @@ export function normalizeRecordStructure(value: unknown, source: PayloadSource =
   return result as unknown as RecordStructure;
 }
 
+export function isEmptyRecordStructure(structure: RecordStructure): boolean {
+  return STRUCTURE_KEYS.every(type => !structure[type].length);
+}
+
 export function normalizeRecordEntry(raw: unknown): RecordEntry {
   const entry = record(raw, 'entry');
   exactKeys(entry, ['identity', 'nature', 'decision', 'content'], 'entry');
@@ -150,45 +153,29 @@ export function normalizeRecordEntry(raw: unknown): RecordEntry {
 export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DecisionRecordPayload {
   const data = record(value, 'payload');
   if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('RECORD_VERSION_UNSUPPORTED', `Unsupported Decision Record format; only \`schemaVersion\` ${cliLiteral(String(RECORD_SCHEMA_VERSION))} is supported.`, 'schemaVersion');
-  exactKeys(data, ['schemaVersion', 'context', 'relatedIdentities', 'entries', 'structure'], 'payload');
+  exactKeys(data, ['schemaVersion', 'context', 'entries', 'structure'], 'payload');
   if (data.context !== 'build' && data.context !== 'change') fail('RECORD_PAYLOAD_INVALID', 'Field `context` must be `build` or `change`.', 'context');
-  const relatedIdentities = data.relatedIdentities === undefined ? [] : atRecordField(['relatedIdentities'], () => identityList(data.relatedIdentities, 'relatedIdentities'));
   const rawEntries = data.entries === undefined ? [] : data.entries;
   if (!Array.isArray(rawEntries)) fail('RECORD_PAYLOAD_INVALID', 'Field `entries` must be an array.', 'entries');
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
   atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
   const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure, source));
-  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
-  return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };
+  if (!entries.length && isEmptyRecordStructure(structure)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
+  return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, entries, structure };
 }
 
 export function parseRecordMetadata(data: Record<string, unknown>): DecisionRecordMetadata {
   if (data.entity === 'change-structural-definition') fail('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported; explicit user handling is required', 'entity');
-  exactKeys(data, ['entity', 'change', 'semanticModelFingerprint'], 'metadata');
+  exactKeys(data, ['entity', 'change', 'semanticModelFingerprint', 'baseCommit'], 'metadata');
   if (data.entity !== DECISION_RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `Field \`entity\` must be ${cliLiteral(DECISION_RECORD_ENTITY)}.`, 'entity');
   if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('RECORD_METADATA_INVALID', 'Field `semanticModelFingerprint` must be a SHA-256 digest.', 'semanticModelFingerprint');
   if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('RECORD_METADATA_INVALID', 'Field `change` must name an active Change.', 'change');
-  return { entity: DECISION_RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
-}
-
-function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
-  const data = record(value, 'baseline');
-  exactKeys(data, ['modelState', 'objects', 'reached'], 'baseline');
-  if (data.modelState !== 'absent' && data.modelState !== 'present') fail('RECORD_BASELINE_INVALID', 'Field `modelState` must be `absent` or `present`.', 'modelState');
-  const objects = atRecordField(['objects'], () => record(data.objects, 'baseline.objects'));
-  if (data.modelState === 'absent' && Object.keys(objects).length) fail('RECORD_BASELINE_INVALID', 'A baseline with `modelState: absent` cannot contain objects.', 'objects');
-  if (data.reached === undefined) return { modelState: data.modelState, objects };
-  const reached = atRecordField(['reached'], () => record(data.reached, 'baseline.reached'));
-  if (data.modelState === 'absent') fail('RECORD_BASELINE_INVALID', 'A baseline with `modelState: absent` cannot contain `reached` digests.', 'reached');
-  for (const [key, value] of Object.entries(reached)) {
-    const fields = atRecordField(['reached', key], () => record(value, 'baseline.reached object'));
-    for (const [field, hash] of Object.entries(fields)) {
-      if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) {
-        fail('RECORD_BASELINE_INVALID', 'Digests under `baseline.reached` must be hexadecimal SHA-256 strings.', 'reached', key, field);
-      }
-    }
-  }
-  return { modelState: data.modelState, objects, reached: reached as NonNullable<RelevantSemanticModelBaseline['reached']> };
+  if (data.baseCommit !== undefined && (typeof data.baseCommit !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(data.baseCommit))) fail('RECORD_METADATA_INVALID', 'Field `baseCommit` must be a full Git commit ID.', 'baseCommit');
+  return {
+    entity: DECISION_RECORD_ENTITY, semanticModelFingerprint: data.semanticModelFingerprint,
+    ...(data.change !== undefined ? { change: data.change } : {}),
+    ...(data.baseCommit !== undefined ? { baseCommit: data.baseCommit } : {}),
+  };
 }
 
 const REPAIR_USAGE = 'For an active Record, read `xirang record repair <filename>` and submit complete Markdown with '
@@ -202,7 +189,7 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
   if (kind === 'create') return stringifyYaml(payload);
   return renderDecisionRecord({
     metadata: { entity: DECISION_RECORD_ENTITY, semanticModelFingerprint: '0'.repeat(64) },
-    payload, baseline: { modelState: 'absent', objects: {} },
+    payload,
   });
 }
 
@@ -245,38 +232,19 @@ function readHeader(content: string, location: string) {
 export function parseDecisionRecord(source: string | Buffer, location = 'Record'): DecisionRecordDocument {
   const content = typeof source === 'string' ? source : decodeRecord(source, location);
   const { metadata, body, bodyStartLine } = readHeader(content, location);
-  const marker = `\n${BASELINE_OPEN}\n`;
-  const markerIndex = body.indexOf(marker);
-  const close = `\n${BASELINE_CLOSE}\n`;
-  if (markerIndex < 0 || !body.endsWith(close)) {
-    const lines = body.split('\n');
-    const opening = lines.findIndex(line => line.startsWith(BASELINE_OPEN) || line.startsWith('modelState:'));
-    const closing = lines.findIndex((line, index) => index > opening && line.trimEnd() === BASELINE_CLOSE);
-    const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
-    const error = new RecordDocumentError('RECORD_DOCUMENT_MALFORMED', 'Missing Semantic Model baseline block')
-      .at(location, index < 0 ? undefined : bodyStartLine + index);
-    error.repair = artifactRepair('record.md', REPAIR_USAGE);
-    throw error;
-  }
-  const payloadYaml = body.slice(0, markerIndex);
-  const markerLine = bodyStartLine + payloadYaml.split('\n').length;
-  let payload: DecisionRecordPayload;
+  const marker = body.indexOf(LEGACY_BASELINE);
+  const yaml = marker < 0 ? body : body.slice(0, marker);
   try {
-    payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)), 'stored');
+    const payload = normalizeRecordPayload(yamlValue(readYamlDocument(yaml)), 'stored');
+    if (marker >= 0) fail('RECORD_DOCUMENT_MALFORMED', 'Unexpected Semantic Model snapshot after the payload.');
     if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound', 'context');
+    return { metadata, payload };
   } catch (error) {
-    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, payloadYaml);
-  }
-  const baselineYaml = body.slice(markerIndex + marker.length, -close.length);
-  try {
-    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml)));
-    return { metadata, payload, baseline };
-  } catch (error) {
-    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, baselineYaml);
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, yaml);
   }
 }
 
-/** Only framing and the schema discriminator may differ. Never infer missing design or history from a candidate. */
+/** Verify the original independently. A v4 snapshot and its scope are not decisions. */
 export function assertRecordPreserved(source: string, candidate: DecisionRecordDocument): void {
   let part = 'metadata and binding';
   let original: DecisionRecordDocument;
@@ -291,21 +259,24 @@ export function assertRecordPreserved(source: string, candidate: DecisionRecordD
     }
     header.data.entity = DECISION_RECORD_ENTITY;
     const metadata = parseRecordMetadata(header.data);
-    part = 'historical baseline';
-    const marker = new RegExp(`^${BASELINE_OPEN}[ \t]*\n`, 'm').exec(header.body);
-    if (!marker) fail('RECORD_DOCUMENT_MALFORMED', 'Cannot locate original baseline');
-    const baselineYaml = header.body.slice(marker.index + marker[0].length).replace(/\n-->\s*$/, '');
-    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml, '', null)));
     part = 'payload and decisions';
-    const data = record(yamlValue(readYamlDocument(header.body.slice(0, marker.index).replace(/\n$/, ''), '', null)), 'payload');
+    const marker = header.body.indexOf(LEGACY_BASELINE);
+    const yaml = marker < 0 ? header.body : header.body.slice(0, marker);
+    const data = record(yamlValue(readYamlDocument(yaml, '', null)), 'payload');
+    if (marker >= 0) {
+      if (data.schemaVersion !== 4 || !/\n-->\s*$/.test(header.body)) fail('RECORD_DOCUMENT_MALFORMED', 'Unrecognized trailing content');
+      const snapshot = header.body.slice(marker + LEGACY_BASELINE.length).replace(/\n-->\s*$/, '');
+      exactKeys(record(yamlValue(readYamlDocument(snapshot, '', null)), 'snapshot'), ['modelState', 'objects', 'reached'], 'snapshot');
+    }
+    if (data.schemaVersion === 4) delete data.relatedIdentities;
     if (typeof data.schemaVersion === 'object' && data.schemaVersion !== null) fail('RECORD_PAYLOAD_INVALID', 'Unknown schemaVersion structure');
     data.schemaVersion = RECORD_SCHEMA_VERSION;
     const payload = normalizeRecordPayload(data, 'stored');
-    original = { metadata, payload, baseline };
+    original = { metadata, payload };
   } catch (error) {
     fail('RECORD_SOURCE_UNVERIFIABLE', `Cannot verify the original Decision Record ${part} (${cliLiteral((error as Error).message)}).`);
   }
-  for (const key of ['metadata', 'payload', 'baseline'] as const) {
+  for (const key of ['metadata', 'payload'] as const) {
     if (!isDeepStrictEqual(original[key], candidate[key])) fail('RECORD_REPAIR_CONFLICT', `Repair must preserve original ${key}`);
   }
 }
@@ -354,13 +325,12 @@ export function insertRecordBinding(content: string, change: string): string {
 export function renderDecisionRecord(document: DecisionRecordDocument): string {
   const metadata = parseRecordMetadata(document.metadata as unknown as Record<string, unknown>);
   const payload = normalizeRecordPayload(document.payload, 'stored');
-  const baseline = parseBaseline(document.baseline);
   if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound');
   return [
     '---', `entity: ${metadata.entity}`,
     ...(metadata.change ? [`change: ${renderScalar(metadata.change)}`] : []),
-    `semanticModelFingerprint: ${renderScalar(metadata.semanticModelFingerprint)}`, '---',
-    stringifyYaml(payload, { lineWidth: 0 }).trimEnd(), BASELINE_OPEN,
-    stringifyYaml(baseline, { lineWidth: 0 }).trimEnd(), BASELINE_CLOSE, '',
+    `semanticModelFingerprint: ${renderScalar(metadata.semanticModelFingerprint)}`,
+    ...(metadata.baseCommit ? [`baseCommit: ${renderScalar(metadata.baseCommit)}`] : []),
+    '---', stringifyYaml(payload, { lineWidth: 0 }),
   ].join('\n');
 }

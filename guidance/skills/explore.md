@@ -37,7 +37,7 @@ Then run `xirang arch outline` as its own step and read the whole output directl
 
 Use `arch impact <identities...> --depth 2` to discover adjacency, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 
-Assess Declaration/Definition impact only when concept identity or scope changes, and carry the complete confirmed target Definition into the Summary. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
+Discuss specific model edits during Explore when the user requests them or when resolving a design decision requires it. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
 
 ## Decision Record entry points
 

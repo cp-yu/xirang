@@ -33,7 +33,7 @@ async function readCurrentModelTree(root: string): Promise<Map<string, Buffer>> 
 
 async function writeProvenance(root: string, candidate: string) {
   const record = await createRecord(root, 'promotion-source.md', {
-    schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
+    schemaVersion: 5, context: 'build',
     entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
   }, await readRecordSemanticContext(root));
   await fs.mkdir(path.join(candidate, 'records'));

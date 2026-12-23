@@ -71,7 +71,7 @@ describe('ArchiveCommand', () => {
   }
 
   async function confirmedArchiveRecord(filename: string, change?: string) {
-    await createRecord(tempDir, filename, { schemaVersion: 4, context: 'change', entries: [
+    await createRecord(tempDir, filename, { schemaVersion: 5, context: 'change', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Record the intended scope.' },
     ] }, await readRecordSemanticContext(tempDir));
     if (change) await bindRecord(tempDir, filename, change);
