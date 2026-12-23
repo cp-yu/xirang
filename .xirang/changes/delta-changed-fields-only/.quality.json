@@ -73,7 +73,41 @@
           "recommendation": "暂不判整单完成。优先修复两处内容偏差，再补齐迁移诊断与多字段定位；将 cli 的遗留写法作为语义制品纠偏而非实现回退，首建根 parent 的输入要求与历史容错单列处理。复核时按实际保存后的完整有序内容、交付回读和诊断位置判定。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "delta-changed-fields-only",
+        "changeInstanceId": "2b78e412-da72-42e8-bccb-18a1bc309d5b",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "bb3d5cadb49205c126684d359cee54e34fb1a541",
+          "branchName": "delta-changed-fields-only",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "519c9ee030989531cf8ea980228eef76543755c9",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "reviewKind": "follow-up",
+          "subject": "复核完整 Review 1 的 R1–R5 修正及受影响行为",
+          "basis": "核对 Kind 空白正文、分文件 Section 顺序与往返失败保护、summary 迁移和逐字段定位（含大输入与别名）、cli 写回承诺、新增根节点可省略 parent 的确认边界。对照 9c7c53912、519c9ee03 和第一次 Review 的证据，检查是否引入影响目标的回归。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "对照 quality status --history 中 1 号正式意见（50306bf6a2e2ac73fe34628467d956122adf96f7），审查了 9c7c53912 和 519c9ee03，复核目标为 519c9ee030989531cf8ea980228eef76543755c9。R1、R2、R4 已解决；R5 按用户新裁决已澄清。R3 原样例的迁移提示及普通多字段定位已修正，但有一处文本回归和一处别名定位遗漏，均影响报错信息，未观察到无效输入被应用。\n\nR1：src/core/model/parser.ts:52-54,215-236 与 src/core/model/delta.ts:229-236,371-378 现在按规范化后的 Kind 说明决定是否覆盖。重放首次审查的两类 Kind × 普通空格、制表符、全角空格、NBSP，预览均为 UNCHANGED，实质正文仍可替换。带 null 和 [] 的字段修改交付后说明仍在，重复交付无额外改写（test/integration/sync-workflow.test.ts:81-107；2/blank.log、sync.log）。符合 proposal.md「Delta 只写要改的内容」和 semantic-delta-entry「统一操作类型」。\n\nR2、R4：src/core/model/delta.ts:308-329,396-403,442-460 按首个 Section 而非声明确定分文件相对顺序；src/core/expected-model-writeback.ts:98-105,189-234 在替换前比较完整有序目标。1 号仅改 C 文件 Definition 而顺序变成 C、B 的案例现保持 B、C，源文件只新增操作及 definition。撤销定义修改仍保持顺序；仅重排或在已有节之前插入无法表达的节，返回 DELTA_ROUNDTRIP_MISMATCH 且原件不变（2/extra.log、probe.log；test/core/expected-model-writeback.test.ts:94-100,380-400）。cli「写回 Neovim 的目标模型微调」已按 design.md「写回」区分提交完整目标和写出局部差量并保留顺序约束（.xirang/changes/delta-changed-fields-only/elements/cli.md:8-17），原过时要求不再适用。\n\nR3：src/core/model/delta.ts:200-223 逐键诊断并恢复 summary 迁移提示；src/core/model/repair.ts:67-89 按文件复用位置查询。实测原先的 parnt、defintion 与多项定位字段各有位置，CRLF 中文样例 1600 项文本与 JSON 都返回 1600 项、逐项字节位置正确；常规别名未展开正文。test/commands/output.test.ts:1170-1189,1503-1528 覆盖多字段和 1400 个长键的归档拒绝。仍有以下两个可复现缺口，见 2/fields.py、fields.log：\n① 新回归：单元 elements/unit.md 定位 editor，写 operation: MODIFIED 和 summary: legacy。原提交的默认文本给出 editor 但没有迁移指引；本提交现在正确要求改用 definition，却只报“Element Declaration field `summary` is retired.”，标签是 Change 名和文件行号，不再报 editor；JSON 仍有 identity: editor。ADDED 和无 operation 的同类输入也如此。src/core/model/delta.ts:206-208 直接沿用 src/core/model/parser.ts:169-172 的通用消息，src/commands/validate.ts:90-93、src/utils/output.ts:99-120,129-137 以 Change 为文字标签，不自动显示独立 identity。路径不等于对象身份，不满足 design.md「写错会报错」、check-command「Edge Cases and Exception Handling」要求的对象、字段和位置。现有测试核对了文本行号和 JSON 迁移指引，但不能发现文本缺身份。\n② 逐字段定位未完全修正：同一 MODIFIED 声明第 5–7 行依次为 `definition: &n \"PRIVATE note\"`、`*n : a`、`\"*n\": b`。别名键和字面键是两个不同的非法字段，文本和 JSON 均报了两次第 7 行、相同字节偏移，遗漏第 6 行；重用锚名绑定不同值也会发生。src/core/yaml-diagnostic.ts:4-10,51-60,80-90 将用于安全展示的同名键作为唯一位置索引，后一次覆盖前一次。未泄露被引用的正文，但不符合 tasks.md R3 逐项定位以及 cli「按现行格式诊断制品」保留可靠位置的要求。test/core/model/repair.test.ts:151-167 只含单个同名别名来源，无法发现这一边界。\n\nR5：用户选择 A（记录 added-project-root-parent）后，完整性指目标而非根节点输入必须显写 parent。element-declaration「声明层级位置」、semantic-delta-entry「统一操作类型」「Key Examples」及 design.md 验收已一致。src/core/model/parser.ts:160-168,187-193、model/delta.ts:229-236、model/validator.ts:120-169（均在 src/core 下）保持新增根省略等价于 null、MODIFIED 未写保持原值、非根缺父及重复根报错。test/core/archive.test.ts:807-848 验证两种首建均落盘 parent: null，非法新增保留源文件且不写模型；2/probe.log 复核省略时的完整目标。\n\n复跑 9 个相关测试文件 558 项通过（2/rerun.log），两个活动 Change 严格检查均通过，重放两个 Propose 首次 Delta 和元数据并发、回滚、重试结果不变。未运行全套或跨平台测试。",
+          "recommendation": "接受 R1、R2、R4、R5；仅就 R3 补齐两处诊断。保留迁移指引，同时在默认文本标明实际对象 identity；区分别名键与字面键各自的来源坐标，不能用显示名唯一反查，也不要回显别名所引正文。用上述输入核对文本及 JSON 的身份、位置和保密性，并保留大输入的批量定位能力。无须改变根节点方案、重启完整声明写法或恢复元数据保留。",
+          "subject": "复核完整 Review 1 的 R1–R5 修正及受影响行为"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "已在实施与审查修正中合并字段处理、移除旧保留路径并消除逐项重复解析。复审后仅调整诊断提示与定位，回归已覆盖，未发现值得另开优化轮次的事项。"
+  }
 }

@@ -1,5 +1,5 @@
 import { cliLiteral } from '../../utils/cli-text.js';
-import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
+import { diagnosticKey, diagnosticKeySource, type KeySource, yamlValue } from '../yaml-diagnostic.js';
 import { attachModelRepair, undecodableModelRepair } from './repair.js';
 import { ArtifactError, invalidUtf8Line } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
@@ -130,6 +130,11 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
   };
 }
 
+export function atMappingKey(issue: ModelDiagnostic, { field, offset }: KeySource): ModelDiagnostic {
+  if (offset !== undefined) issue[DIAGNOSTIC_SOURCE_OFFSET] = offset;
+  return atSource(issue, field);
+}
+
 export function readEntity(data: Record<string, unknown>): EntityType | undefined {
   const declared = text(data.entity);
   return ENTITY_TYPES.includes(declared as EntityType) ? (declared as EntityType) : undefined;
@@ -167,7 +172,7 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
       diagnostics.push(atSource(error('ELEMENT_PARENT_INVALID', file, `Element ${identityLabel(identity)} field \`parent\` must be an identity or \`null\`.`, identity), 'parent'));
     }
     if (Object.hasOwn(data, 'summary')) {
-      diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, 'Element Declaration field `summary` is retired.', identity),
+      diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, `Element ${identityLabel(identity)} field \`summary\` is retired.`, identity),
         suggestion: 'Use `definition` instead.' }, 'summary'));
     }
     if ((!partial || data.definition !== undefined) && !definition?.trim()) {
@@ -280,9 +285,9 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
   const diagnostics: ModelDiagnostic[] = [];
   for (const key of Object.keys(document)) {
     if (key === 'relationships') continue;
-    const field = diagnosticKey(document, key);
-    diagnostics.push(atSource(error('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED', file,
-      `Relationship container does not support top-level field ${JSON.stringify(field)}`), field));
+    const source = diagnosticKeySource(document, key);
+    diagnostics.push(atMappingKey(error('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED', file,
+      `Relationship container does not support top-level field ${JSON.stringify(source.field)}`), source));
   }
   for (const [index, item] of items.entries()) {
     const line = lines[index];

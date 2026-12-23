@@ -1,12 +1,17 @@
 import type { SourceLocation } from './semantic-diff.js';
 import { isAlias, isMap, isNode, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
 
-// A converted JS key no longer distinguishes an alias from a literal scalar.
-// Keep only the source spelling of alias keys, scoped to the owning mapping.
-const aliasKeys = new WeakMap<object, Map<string, string>>();
+// Aliases and literal keys can share a display name. Capture their positions
+// before converting resolved keys to safe diagnostic labels.
+export interface KeySource { field: string; offset?: number }
+const keySources = new WeakMap<object, Map<string, KeySource>>();
+
+export function diagnosticKeySource(owner: object, key: string): KeySource {
+  return keySources.get(owner)?.get(key) ?? { field: key };
+}
 
 export function diagnosticKey(owner: unknown, key: string): string {
-  return owner && typeof owner === 'object' ? aliasKeys.get(owner)?.get(key) ?? key : key;
+  return owner && typeof owner === 'object' ? diagnosticKeySource(owner, key).field : key;
 }
 
 export function yamlValue(document: Document): unknown {
@@ -32,8 +37,7 @@ export function yamlValue(document: Document): unknown {
     }
     if (!isMap(node)) return;
     const owner = value as Record<string, unknown>;
-    const keys = new Map<string, string>();
-    const seen = new Set<string>();
+    const keys = new Map<string, KeySource>();
     // Direct keys take precedence over YAML 1.1 merges. Earlier merge sources win.
     function mapping(source: unknown) {
       const map = resolve(source);
@@ -49,15 +53,14 @@ export function yamlValue(document: Document): unknown {
           continue;
         }
         const name = String(scalar.value ?? '');
-        if (seen.has(name) || !Object.hasOwn(owner, name)) continue;
-        seen.add(name);
-        if (isAlias(key)) keys.set(name, '*' + key.source);
+        if (keys.has(name) || !Object.hasOwn(owner, name)) continue;
+        keys.set(name, { field: isAlias(key) ? '*' + key.source : name, offset: isNode(key) ? key.range?.[0] : undefined });
         collect(child, owner[name]);
       }
       merges.forEach(mapping);
     }
     mapping(node);
-    if (keys.size) aliasKeys.set(owner, keys);
+    if (keys.size) keySources.set(owner, keys);
   }
   collect(document.contents, result);
   return result;

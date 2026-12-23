@@ -1185,7 +1185,38 @@ it('locates each invalid field and explains how to migrate a legacy summary', as
       repair: expect.objectContaining({ field: [name], location: { line, column: 1, offset: Buffer.byteLength(unit.slice(0, unit.indexOf(field))) } }),
     }));
   }
-  expect(issues).toContainEqual(expect.objectContaining({ code: 'ELEMENT_SUMMARY_RETIRED', suggestion: expect.stringContaining('definition') }));
+  expect(text.split('\n').find(line => line.includes('ELEMENT_SUMMARY_RETIRED'))).toContain('`root`');
+  expect(issues).toContainEqual(expect.objectContaining({ code: 'ELEMENT_SUMMARY_RETIRED', identity: 'root', suggestion: expect.stringContaining('definition') }));
+});
+
+it.each([
+  ['MODIFIED', '*n : a', '"*n": b'],
+  ['ADDED', '"*n": b', '*n : a'],
+  ['MODIFIED', '*n : a', 'kind: &n capability', '*n : b'],
+])('distinguishes identically displayed keys in %s (%s, %s)', async (operation, ...keys) => {
+  await writeProjectModel(root, minimalModel());
+  const file = 'elements/unit.md';
+  const lines = ['---', 'entity: element-declaration', 'identity: editor', `operation: ${operation}`,
+    'definition: &n "PRIVATE 正文"', ...keys, 'summary: legacy', '---', ''];
+  const unit = lines.join('\r\n');
+  await writeChangeDelta(root, 'bad-keys', { 'proposal.md': '# Invalid keys', [file]: unit });
+  const check = (...args: string[]) => runCLI(['check', 'bad-keys', ...args], { cwd: root });
+  const text = (await check()).stderr;
+  const json = (await check('--json')).stdout;
+  expect(text + json).not.toContain('PRIVATE');
+  const issues = JSON.parse(json).diagnostics;
+  expect(issues).toHaveLength(3);
+  for (const key of [...keys.filter(key => key.includes('*n')), 'summary: legacy']) {
+    const field = key.includes('*n') ? '*n' : 'summary';
+    const line = lines.indexOf(key) + 1;
+    const message = text.split('\n').find(row => row.includes(`${file}:${line}:`));
+    expect(message).toContain('`editor`');
+    expect(message).toContain(`\`${field}\``);
+    expect(issues).toContainEqual(expect.objectContaining({ identity: 'editor', scope: expect.objectContaining({ file, line }),
+      repair: expect.objectContaining({ field: [field], location: { line, column: 1, offset: Buffer.byteLength(unit.slice(0, unit.indexOf(key))) } }),
+    }));
+  }
+  expect(text).toMatch(/ELEMENT_SUMMARY_RETIRED[^\n]*\n[^\n]*`definition`/);
 });
 
 it('excludes entity removals with forbidden payload while keeping an independent addition', async () => {

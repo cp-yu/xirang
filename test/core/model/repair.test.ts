@@ -158,11 +158,19 @@ it.each([true, false])('locates alias keys in a relationship mapping (container 
   }
 });
 
+it('keeps distinct alias and literal key locations on relationship containers', () => {
+  const source = 'relationships:\n  - source: &key PRIVATE\n    kind: uses\n    target: child\n    operation: ADDED\n*key : a\n"*key": b\n';
+  const files = new Map([['relationships/r.yaml', source]]);
+  const issues = parseSemanticDeltaFiles(files).diagnostics;
+  expect(JSON.stringify(issues)).not.toContain('PRIVATE');
+  expect(issues).toMatchObject([6, 7].map(line => ({ line, repair: { field: ['*key'] } })));
+});
+
 it('protects alias keys when rejecting extra fields on REMOVED declarations', () => {
-  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\nbad.key: 2\n---\n';
+  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\n"*key": 3\nbad.key: 2\n---\n';
   const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
   expect.soft(JSON.stringify(issues)).not.toContain('PRIVATE');
-  expect(issues).toContainEqual(expect.objectContaining({ line: 6, repair: expect.objectContaining({ field: ['*key'] }) }));
+  expect(issues.filter(issue => issue.repair?.field?.[0] === '*key').map(issue => issue.line)).toEqual([6, 7]);
   expect(JSON.stringify(issues)).toContain('bad.key');
 });
 

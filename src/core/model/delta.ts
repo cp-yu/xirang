@@ -1,11 +1,12 @@
 import { cliLiteral } from '../../utils/cli-text.js';
-import { diagnosticKey } from '../yaml-diagnostic.js';
+import { diagnosticKeySource } from '../yaml-diagnostic.js';
 import { attachModelRepairs } from './repair.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
+  atMappingKey,
   malformedSectionHeader,
   omittedUnitOwner,
   parseRelationshipContainer,
@@ -88,7 +89,7 @@ function checkRemovedContent(file: string, entity: EntityType, identity: string,
     `A \`REMOVED\` Entry for ${cliLiteral(entity)} ${cliLiteral(identity)} contains more than its identity.`, identity, entity),
     suggestion: 'Keep only `operation`, `entity` and `identity` in the frontmatter.' });
   for (const key of Object.keys(split.data)) {
-    if (!REMOVED_FIELDS.has(key)) diagnostics.push(atSource(issue(), diagnosticKey(split.data, key)));
+    if (!REMOVED_FIELDS.has(key)) diagnostics.push(atMappingKey(issue(), diagnosticKeySource(split.data, key)));
   }
   // An Element unit may also hold independent Section operations in its body.
   if (entity === 'element-declaration') return;
@@ -202,23 +203,25 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaE
   const allowed = ['operation', 'entity', ...fields];
   const start = diagnostics.length;
   for (const key of Object.keys(data)) {
-    const field = diagnosticKey(data, key);
+    const source = diagnosticKeySource(data, key);
+    let issue: ModelDiagnostic | undefined;
     if (entity === 'element-declaration' && key === 'summary') {
       const retired = outcome.diagnostics.find(issue => issue.code === 'ELEMENT_SUMMARY_RETIRED')!;
-      diagnostics.push(atSource({ ...retired, entity }, field));
+      issue = { ...retired, entity };
     } else if (!allowed.includes(key)) {
-      diagnostics.push(atSource({
+      issue = {
         ...error('DELTA_FIELD_UNSUPPORTED', file,
-          `Unsupported field ${cliLiteral(field)} in ${cliLiteral(entity)} ${cliLiteral(identity)}.`, identity, entity),
+          `Unsupported field ${cliLiteral(source.field)} in ${cliLiteral(entity)} ${cliLiteral(identity)}.`, identity, entity),
         suggestion: `Remove the field or use an allowed field: ${(locator ? ['entity', 'identity'] : allowed).map(cliLiteral).join(', ')}.`,
-      }, field));
+      };
     } else if (locator && key !== 'identity' && key !== 'entity') {
-      diagnostics.push(atSource({
+      issue = {
         ...error('DELTA_OPERATION_MISSING', file,
-          `Element ${cliLiteral(identity)} has no operation for field ${cliLiteral(field)}.`, identity, entity),
+          `Element ${cliLiteral(identity)} has no operation for field ${cliLiteral(source.field)}.`, identity, entity),
         suggestion: 'Add `operation: MODIFIED` to change this field, or remove it to keep the Declaration unchanged.',
-      }, field));
+      };
     }
+    if (issue) diagnostics.push(atMappingKey(issue, source));
   }
   if (locator || diagnostics.length > start) return;
   if (!operation) {
