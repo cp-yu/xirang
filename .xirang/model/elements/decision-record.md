@@ -10,13 +10,13 @@ definition: Decision Record 是由 [Decision Record 机制](element:decision-rec
 
 ### Section: 以条目与结构两部分表达确认内容
 
-Decision Record 文件头只允许 `entity: decision-record`、语义基准指纹 `semanticModelFingerprint` 和适用时的 Change 绑定 `change`。前两项必填，正文用 `schemaVersion: 4` 标明结构版本。条目的决定状态相互独立，同一记录可以同时包含待定、采纳和排除的条目。
+文件头必填 `entity: decision-record` 和 `semanticModelFingerprint`，可选 `baseCommit` 和适用的 Change 绑定 `change`，不接受其他字段。YAML 正文用 `schemaVersion: 5` 标明版本，包含 `context`（`build` 或 `change`）、`entries` 和 `structure`。条目的决定状态相互独立，同一记录可以同时包含待定、采纳和排除的条目。
 
 记录 SHALL 包含条目与结构两部分。每个条目具有稳定标识 `identity`、nature（normative 或 informative）、decision（pending、accepted 或 excluded）及自由文本 content，可用多行文本保留条件、例外、具体例子和必要依据，不设 examples、counterexamples、timing 等固定细节子字段。nature 表达内容性质，decision 表达决策状态，不等同于用户亲自确认：可推导默认值已附依据呈现、用户回复时未反对的，允许标为 accepted，content 必须标明“Agent 推导、用户未反对”。尚未呈现或用户尚未回复的推导不因此成为 accepted。除这一例外，采纳或排除由用户决定。nature 与 decision 相互独立；有条目不等于已确认，更不等于实现义务。
 
-结构部分按 Semantic Model 的形状，以语义标识 表达 Element Declarations、Relationships、Element Kinds、Relationship Kinds；Relationship 使用 source、kind、target。纳入结构部分即表示用户已确认该对象及出现的字段，只保存已确认结构目标。未确认方案留在 pending 自由文本中，不要求先结构化，不引入第二套 identity，也不要求完整目标模型。Build 与 Change 形成共享格式，使用独立实例。
+结构部分按 Semantic Model 的形状，以语义标识表达 Element Declaration、Relationship、Element Kind、Relationship Kind；Relationship 使用 source、kind、target。纳入结构部分即表示用户已确认该对象及出现的字段，只保存已确认结构目标。未确认方案留在 pending 自由文本中，不要求先结构化，不引入第二套 identity，也不要求完整目标模型。Build 与 Change 形成共享格式，使用独立实例。
 
-- 只确认一个行为条件即可保存 accepted 条目，不要求先补全 hierarchy。
+- 只确认一个行为条件即可保存 accepted 条目，不要求先补全层级。
 - 待确认 Element parent 记入 pending 自由文本；用户确认后才纳入结构部分。
 - informative 实验依据不因实验成功成为 accepted normative 设计。
 
@@ -52,25 +52,6 @@ Record SHALL 以文件名称作为唯一标识符，条目与结构对象保留�
 
 重命名后使用新文件名，未变条目标识不变。获用户允许修订已采纳条目时保存最新内容，不并列保留冲突版本，也不通过降为 pending 绕过确认。
 
-### Section: 保存相关 Semantic Model 基准快照
-
-记录 SHALL 保存相关 Semantic Model 的内容基准，以区分捕获时没有语义内容、已有语义内容及之后的相关变化。相关语义标识包括结构部分的对象及显式关联的 identity，SHALL NOT 以自然语言猜测完整依赖范围；CLI 比较能确定的上下文变化，其结果不是语义覆盖证明。
-
-- **首次 Build 或 Change 无 current Semantic Model**
-
-  - 已初始化工作区内，首个 Change 或 Build 尚无 current Semantic Model
-  - 基准记录为空，允许保存已确认设计；安全空目录的增减不构成语义变化。
-
-- **模型损坏不等于缺失**
-
-  - current Semantic Model 存在但解析或校验失败
-  - 返回错误，不以不存在的基准继续写入。
-
-- **上下文变化可见**
-
-  - 记录捕获后关联的模型上下文发生变化
-  - 报告变化与可用差异，消费者重查相关结论，不宣称自动判断语义冲突。
-
 ### Section: 仅作为形成来源与历史记录
 
 记录 SHALL 为 Build 或 Propose 提供形成、修订与核对依据，不属于 Change Artifacts，也不替代遗漏的计划或规范。Change 的绑定记录可用于核对已确认结构，目标语义仅由 Semantic Model 与 Semantic Delta 决定。归档后的记录只作形成历史。Build 来源快照按原名和原始字节绑定审阅版本并进入 Build history，不进入 current Semantic Model。
@@ -98,3 +79,9 @@ Change-context Record SHALL 至多绑定一个 Change；一个 Change MAY 绑定
 
   - Build 已复制 Record b 为 Candidate 来源快照，用户随后又修订 b
   - 提升成功后 b 与快照字节不同，b 保留为活动记录。
+
+### Section: 标识已复核的模型状态
+
+每份记录用一个 `semanticModelFingerprint` 标识创建或最近一次显式刷新时工作区的 Semantic Model。创建和显式刷新使用有效语义计算指纹，包括尚未提交的修改，不随非语义存储差异、无关代码提交或安全空目录的增减而变化。已初始化且没有语义内容是有效的空状态，与非空模型可区分；模型损坏不是空状态。格式迁移保留原指纹，不将文件内容指纹视作已经复核的语义指纹。
+
+`baseCommit` 是取得基准时项目所在 Git 检出的完整提交标识，仅供追溯，不证明该提交与工作区模型一致。不能取得提交时省略。基准大小与模型对象数量和正文长度无关，不保存模型快照、对象清单、字段摘要或 `relatedIdentities`。`structure` 只表达已确认的目标结构，不用作变化检测范围。

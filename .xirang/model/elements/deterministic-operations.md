@@ -227,22 +227,11 @@ Deterministic Operations SHALL 仅通过顶层 verb-first commands 提供 Change
 
 ### Section: 返回记录校验与上下文变化
 
-Record validation SHALL 分别报告格式、文件标识、结构部分的 Kind / parent / Relationship 端点解析、显式上下文关联与模型变化的确定性诊断，不推断自然语言冲突或完备性。相关上下文变化 SHALL 阻止复用旧检查结论；意图判断由 Agent 完成并由用户裁决。已初始化工作区的首个 Change 和初始 Build 均可基于有效空模型，存在而损坏的模型必须报错。
+CLI 分别校验记录格式、文件标识和结构引用，报告模型自记录基准以来是否变化。变化本身不使校验失败。确认结构与目标的比对独立生效。具体判断和写入由 [Decision Record Operations](element:decision-record-operations) 承担；自然语言冲突和完整性由 Agent 核对，未决意图由用户裁决。
 
-- **合法缺失与损坏分离**
-
-  - 首个 Change 或首次 Build 没有 current Semantic Model，或已有模型损坏
-  - 前者可创建合法记录，后者失败并保持源与目标不变。
-
-- **结构引用无法解析**
-
-  - 结构对象的 kind、parent 或 Relationship 端点无法解析
-  - 返回带对象与字段的稳定诊断，不写入。
-
-- **格式合法不等于意图完整**
-
-  - 记录通过格式与结构校验但仍可能遗漏某个行为例外
-  - CLI 只报告确定性有效性，不输出已完成语义覆盖的结论。
+- 首个 Change 和初始 Build 可使用有效空模型。已有模型损坏时报告错误，源与目标不变。
+- 结构中的 `kind`、`parent` 或 Relationship 端点无法解析时，返回带对象和字段的稳定诊断，不写入。
+- 格式和结构校验通过不证明行为例外均已覆盖。
 
 ### Section: 提供稳定 Record JSON Contract
 

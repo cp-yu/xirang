@@ -113,7 +113,7 @@ Contract 明确要求脱敏识别刻意取与响应头相同值的 Cookie。按�
 
 #### 通过的旧版本检查没有到达版本判定
 
-检查给出缺少基准块的 `schemaVersion: 3` Record，只断言出现错误。实际先报 `RECORD_DOCUMENT_MALFORMED`，即使检查通过，也没有旧版本拒绝的证据。可先试运行以定位测试问题。采信前须补全其余有效内容，修正断言并重跑，观察到 `RECORD_VERSION_UNSUPPORTED` 且原件不变，才证明这项拒绝行为。
+检查给出缺少文件头结束分隔符的 `schemaVersion: 3` Record，只断言出现错误。实际先报 `RECORD_DOCUMENT_MALFORMED`，即使检查通过，也没有旧版本拒绝的证据。可先试运行以定位测试问题。采信前须补全其余有效内容，修正断言并重跑，观察到 `RECORD_VERSION_UNSUPPORTED` 且原件不变，才证明这项拒绝行为。
 
 #### 文件系统责任改变后的长期保护
 
