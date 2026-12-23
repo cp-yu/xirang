@@ -30,7 +30,9 @@ Section 的划分以可独立演进的机制为依据。单项与批量校验 SH
 
 - 重复新增建议用 MODIFIED；修改不存在的 Section 报其名并建议 ADDED；宿主不存在时说明不能修改。删除不存在的 Section 报错。非法 RENAMED Sections 报 `DELTA_OPERATION_UNSUPPORTED`，提示先 REMOVED 旧标题再 ADDED 新标题。
 - 显式 Change 不存在或已归档时报告 unknown active change，不校验其他 Change。引用未知 Element 时指出 Delta 路径和语义错误，不改 current Semantic Model。
-- 三分区没有 Semantic Delta 源单元时，有 `.delta-noop` 才豁免无差量错误；无标记则报告 `No deltas found` 类错误并说明允许的 Section 操作。仅含导航占位的 Element 单元须与 current Semantic Model 声明一致；该单元可通过校验但不产生语义操作，无需 `.delta-noop`。
+- 三分区没有 Semantic Delta 源单元时，有 `.delta-noop` 才豁免无差量错误；无标记则报告 `No deltas found` 类错误并说明允许的 Section 操作。只定位 Element 而没有任何操作的单元可通过校验但不产生语义操作，无需 `.delta-noop`。
+- Delta 单元写出不允许的字段时，报告对象 identity、字段及其位置。没有 `operation` 的 Element 单元写出声明字段时，说明要修改则加上 `operation: MODIFIED`，否则删去该字段；其他情况列出可用字段。
+- Element 单元报错所附的修复示例 SHALL 与其操作相符：新增使用完整内容的示例，其他情况使用修改已有 Element 的示例。
 
 已绑定记录无法安全读取、格式非法或结构不一致时，对应 Change SHALL 校验失败，诊断标明来源。结构冲突给出对象 identity、字段及预期与实际差异。无有效目标时不得以局部编译结果证明一致。不得写回来源或结果。
 
@@ -193,9 +195,13 @@ current Semantic Model 中一个既有 Section 的正文为空，两个活动 Ch
 
 活动 Change 中声明了操作块却没有条目，`check <change>` 报告结构错误，提示省略空操作块。不把明确的 `.delta-noop` 无差量声明当作空操作块。
 
-#### Partial target 失败
+#### 只写必要内容
 
-MODIFIED Element 缺少必填的完整目标字段时，`check <change>` 返回包含 identity、字段与来源位置的错误。
+`cli` 单元只写 `entity`、`identity` 与一个 MODIFIED Section，`check <change>` 通过。另一 Change 以 `operation: MODIFIED` 只写出 `cli` 的 `parent`，新父级存在且其他内容有效，同样通过。ADDED Element 缺少 `definition`，或 MODIFIED 的 `definition` 为空时，返回包含 identity、字段与来源位置的错误。
+
+#### 不允许的字段
+
+ADDED Element 把 `parent` 误写为 `parnt` 时，诊断指出 `parnt` 不是可用字段，不以多个 Project Root 作为唯一原因。只修改 Section 的单元写出 `definition` 时，诊断指出该字段及两种改法，所附示例不使用 ADDED。
 
 #### Raw extend delta 被拒绝
 

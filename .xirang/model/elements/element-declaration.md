@@ -36,12 +36,7 @@ Element Declaration SHALL 声明作者定义的非空 `definition`。Definition 
 
 ### Section: 声明层级位置
 
-Element Declaration SHALL 以引用 Element identity 的 `parent` 声明层级位置；Project Root SHALL 使用 `parent: null`。
-
-- **声明非根 Element**
-
-  - Element 不是 Project Root
-  - parent 引用其直接父 Element identity
+完整的 Element Declaration 以 `parent` 表达层级位置。非根 Element 必须通过 `parent` 引用直接父级的 identity；Project Root 的 `parent` 为 `null`。新增 Project Root 时可省略 `parent`，与显式写 `parent: null` 等价。
 
 ### Section: 保持 Definition 为稳定概念语义
 
@@ -63,7 +58,7 @@ Element Declaration SHALL 只以 `definition` 持久化作者概念表述，SHAL
 
 ### Section: 以 Definition 承担名称
 
-Element Declaration SHALL 只以 identity 与 Definition 说明 Element 的名称，不另设 `title` 字段。Semantic Model、Candidate 与 Semantic Delta 中残留的 `title` 按[用户元数据](element:semantic-model)处理：CLI 不读取、不报错，原文保留。
+Element Declaration SHALL 只以 identity 与 Definition 说明 Element 的名称，不另设 `title` 字段。残留的 `title` 按[用户元数据](element:semantic-model)处理。
 
 ### Section: Key Examples
 

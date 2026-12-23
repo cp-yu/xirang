@@ -55,7 +55,7 @@ Deterministic Operations SHALL 为委派建立本地上下文，核对工作区�
 
 ### Section: 序列化是 IR 的确定性函数
 
-框架语义序列化 SHALL 是当前 IR 的确定性函数，相同 IR 产生相同语义输出。重写既有 Semantic Model 单元时还须独立保留该单元的[用户元数据](element:semantic-model)；语义指纹不替代写入所需的实际文件基准。
+框架语义序列化 SHALL 是当前 IR 的确定性函数，相同 IR 产生相同语义输出。语义指纹不替代写入所需的实际文件基准。
 
 ### Section: 固定 Frontmatter 键顺序
 

@@ -35,10 +35,6 @@ Relationship identity SHALL 为 `(source elementId, relationship kind, target el
   - 同一 `{source, kind, target}` 在一个 Delta 中重复
   - validation SHALL 拒绝该重复并保持旧三元组不变
 
-### Section: 省略的属性不得存在于目标态
-
-ADDED 与 MODIFIED SHALL 给出完整的框架目标属性，省略的可选语义属性在目标中不存在。Element Declaration 与 Element Kind 中的[用户元数据](element:semantic-model) 不参与语义比较，不通过 Delta 增删改；仅改变用户键不构成有效 MODIFIED。REMOVED 仍只声明受作用对象的标识。
-
 ### Section: 作用于 Element Contract 的 Entry 以 Section 为对象
 
 Element Contract Entry SHALL 以 Section 为粒度，而不是整份 Contract。
@@ -52,23 +48,39 @@ Element Contract Entry SHALL 以 Section 为粒度，而不是整份 Contract。
 
 ### Section: 统一操作类型
 
-Semantic Delta Entry SHALL 使用 ADDED、MODIFIED 或 REMOVED；ADDED 与 MODIFIED SHALL 携带对应实体的完整目标内容，REMOVED SHALL 只声明 entity type 与 identity。
+Entry 以 entity type 与 identity 定位对象，operation SHALL 为 ADDED、MODIFIED 或 REMOVED，并决定写出的内容：
+
+- **ADDED** 新增整个对象，目标内容必须完整。新增 Project Root 时，`parent` 的默认值遵循 [Element Declaration](element:element-declaration) 的层级规则。省略的可选字段在目标中不存在。
+- **MODIFIED** 修改已有对象。Section 给出完整目标正文；其他对象只给出要修改的字段，未写出的字段与说明正文保持当前值。值为 `null` 表示删除该字段，必填字段不得删除或为空。Element 的 `parent: null` 表示 Project Root。
+- **REMOVED** 删除整个对象，只声明 entity type 与 identity。
+
+改变 identity SHALL 使用 REMOVED 与 ADDED。Entry 只能包含该实体类型已定义的字段，出现其他字段时 SHALL 拒绝整个 Entry。
 
 ### Section: Key Examples
 
-#### 修改规范性实体
+#### 只修改写出的字段
 
-- 一个现有实体在目标状态中内容变化
-- MODIFIED Entry 直接声明其完整目标态而不叙述变化过程
+当前 `cli` 的 `kind` 为 `capability`，`parent` 为 `tools`。Delta 为：
 
-#### 新增 element
+```yaml
+entity: element-declaration
+identity: cli
+operation: MODIFIED
+definition: CLI 是用户查询模型和操作 Change 的命令行界面。
+```
 
-- delta 在 `ADDED` 中声明 element
-- payload SHALL 包含 stable identity、kind、parent、definition 与完整的框架目标属性
-- identity SHALL 不存在于 current Semantic Model
+目标中只有 `definition` 变化。把 `definition` 误写为 `defintion` 时，Delta 被拒绝；同时正确写出 `parent` 时仍被拒绝，不单独应用 `parent`。
+
+#### 删除字段与空列表
+
+当前 Element Kind `service` 的 `parents` 为 `[system]`。MODIFIED 写 `parents: null` 时删除该字段，父级 Kind 不受限制；写 `parents: []` 时不允许任何父级 Kind；不写 `parents` 时仍为 `[system]`。对 Element 写 `definition: null` 时被拒绝。
+
+#### 新增 Element
+
+`ADDED` 声明的 identity 在当前 Semantic Model 中不存在，目标声明包含稳定的 identity、kind、parent 与 definition。新增 Project Root 时，省略 `parent` 与写 `parent: null` 得到同一目标。新增非根 Element 时省略 `parent`，或新增第二个 Project Root，校验均失败。
 
 #### 修改 parent
 
-- `MODIFIED element` 的 target parent 与 current Semantic Model 不同
-- Target SHALL 保持 stable element identity
-- validation SHALL 重新检查 containment 与 Metamodel constraints
+- MODIFIED 只写出新的 `parent`
+- 目标 SHALL 保持该 Element 的 identity、kind 与 definition
+- 校验 SHALL 重新检查层级与 Metamodel 约束
