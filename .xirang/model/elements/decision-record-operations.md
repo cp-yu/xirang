@@ -106,3 +106,13 @@ r.md 绑定 C 且含 2 条 accepted、1 条 pending，s.md 未绑定。`record l
 Windows、macOS 或 Linux 项目中，`.xirang/records/` 只有合法的 `r.md`，`.xirang/changes/` 下另有 `.explore-old.md` 和 `.explore-draft/`。`xirang record list` 仅列出 `r.md`，不因另外两项产生警告或错误，也不改动它们。
 
 若在 `r.md` 的文件头加入 `explorationId`、`slug` 或两者，`xirang record show r.md` 报告格式错误并指向 `record.md`，原件不变。仅读取绑定信息时该文件头同样无效。
+
+#### 记录名与输入路径
+
+在 Windows、macOS 或 Linux 上，给定可读且内容合法的 `payload.yaml`，运行 `xirang record create design.yaml --from payload.yaml` 时指出目标记录名必须以 `.md` 结尾，不写入记录。改用未占用的 `design.md` 即可用同一输入创建记录。Windows 上 `xirang record rename design.md sub\new.md` 指出新名不能含目录，保留 `design.md`。
+
+### Section: 输入要求与诊断
+
+`xirang record` 各子命令的帮助简明说明调用所需的输入和选项组合。凡接受记录文件名的命令，均说明使用以 `.md` 结尾的文件名并给出合法示例。改名区分现名与新名。创建接收完整的 YAML 输入，更新接收 YAML 补丁，单独刷新基准不要求补丁。说明如何从标准输入或 `--from` 指定的文件取得内容，记录文件名要求不施加给输入文件。修复区分读取原件和凭摘要提交完整 Markdown；绑定说明记录上下文与活动 Change 的要求。
+
+按 [CLI](element:cli) 的诊断约定指出实际出错的参数和违反的条件，必要时说明纠正方法。文件名错误区分扩展名、路径、首字符、字符范围、长度或保留名称等原因，不将输入来源或正文格式问题归为记录名错误。

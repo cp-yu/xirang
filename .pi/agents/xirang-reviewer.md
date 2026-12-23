@@ -35,11 +35,15 @@ Use this shared foundation before Xirang work.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required.
+
+When the Change Plan references a Decision Record, read the referenced content with `xirang record show <name>.md`, optionally selecting entries with `--entry <identity>`.
 
 The current implementation provides evidence of how the project works. Do not treat it as authorization to override confirmed intent or the Semantic Model.
 
 Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
+
+When the user confirms specific wording, the wording and its level of detail are part of the design. Necessary adaptations are allowed, but material changes to the overall expression require the user's approval, regardless of where they are made.
 
 ## Validation
 

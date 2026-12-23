@@ -53,6 +53,57 @@ async function expectPublished(root: string, identity: string) {
 }
 
 describe('Record and current Semantic Model workflows', () => {
+  it('identifies the invalid record argument without changing the input or existing record', async () => {
+    const root = await workspace();
+    await setupFresh(root);
+    const payload = recordTemplate('create');
+    await fs.writeFile(path.join(root, 'payload.yaml'), payload);
+    const create = (name: string) => ['record', 'create', name, '--from', 'payload.yaml'];
+    const text = await runCLI(create('design.yaml'), { cwd: root });
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toMatch(/design\.yaml.*\.md/);
+    await run(root, create('design.md'));
+    const directory = path.join(root, '.xirang', 'records');
+    const original = await fs.readFile(path.join(directory, 'design.md'));
+    for (const [args, ref, reason] of [
+      [create('design.yaml'), 'design.yaml', /\.md/],
+      [['record', 'rename', 'old.yaml', 'new.md'], 'old.yaml', /\.md/],
+      [['record', 'rename', 'design.md', 'sub\\new.md'], 'sub\\new.md', /new.*path/i],
+    ] as const) {
+      const failure = await run(root, [...args, '--json'], 1);
+      expect(failure.diagnostics).toMatchObject([{
+        code: 'ARGUMENT_INVALID', scope: { ref }, message: expect.stringMatching(reason),
+      }]);
+    }
+    const check = await run(root, ['record', 'check', 'design.yaml', '--json'], 1);
+    expect(check.data.blockers[0].message).toBe(check.diagnostics[0].message);
+    expect(await fs.readdir(directory)).toEqual(['design.md']);
+    expect(await fs.readFile(path.join(directory, 'design.md'))).toEqual(original);
+    expect(await fs.readFile(path.join(root, 'payload.yaml'), 'utf8')).toBe(payload);
+  });
+
+  it('locates rename collisions at the occupied destination and preserves both records', async () => {
+    const root = await workspace();
+    await setupFresh(root);
+    const source = 'first.md', target = 'taken.md';
+    const readBoth = () => Promise.all([source, target].map(name => fs.readFile(path.join(root, '.xirang', 'records', name))));
+    for (const name of [source, target]) {
+      const payload = await input(root, 'record.json', { schemaVersion: 5, context: 'change', entries: [
+        { identity: 'scope', nature: 'normative', decision: 'pending', content: name },
+      ] });
+      await run(root, ['record', 'create', name, '--from', payload]);
+    }
+    const before = await readBoth();
+    const args = ['record', 'rename', source, target];
+    const failure = await run(root, [...args, '--json'], 1);
+    expect(failure.diagnostics).toMatchObject([{ code: 'RECORD_ALREADY_EXISTS', scope: { ref: target } }]);
+    const text = await runCLI(args, { cwd: root });
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(target);
+    expect(text.stderr).not.toContain(source);
+    expect(await readBoth()).toEqual(before);
+  });
+
   it('attributes repair failures to distinct file and stdin candidates without changing the original', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());

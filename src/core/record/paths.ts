@@ -5,8 +5,22 @@ import path from 'node:path';
 
 const MAX_FILENAME_LENGTH = 255;
 
-export function validateRecordFilename(filename: string): string {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw Object.assign(new Error(`Invalid Decision Record filename ${cliLiteral(filename)}.`), { code: 'ARGUMENT_INVALID' });
+function filenameProblem(filename: string): string | undefined {
+  // Windows semantics also recognize POSIX separators and reject drive-relative paths.
+  if (path.win32.basename(filename) !== filename) return 'must not be a path';
+  if (!/^[A-Za-z0-9]/.test(filename)) return 'must start with an ASCII letter or digit';
+  if (/[^A-Za-z0-9._-]/.test(filename)) return 'contains characters other than ASCII letters, digits, dots, underscores or hyphens';
+  if (!filename.endsWith('.md')) return 'must end in `.md`';
+  if (filename.length > MAX_FILENAME_LENGTH) return `exceeds the limit of ${MAX_FILENAME_LENGTH} characters`;
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) return 'uses a reserved Windows device name';
+}
+
+export function validateRecordFilename(filename: string, role: 'current' | 'new' = 'current'): string {
+  const problem = filenameProblem(filename);
+  if (problem) {
+    const label = role === 'new' ? 'New Decision Record filename' : 'Decision Record filename';
+    throw Object.assign(new Error(`${label} ${cliLiteral(filename)} ${problem}.`), { code: 'ARGUMENT_INVALID', details: { filename } });
+  }
   return filename;
 }
 
@@ -48,8 +62,10 @@ export async function assertRegularDirectories(directories: string[], code: stri
 }
 
 export async function assertChangeDirectory(projectRoot: string, changeName: string): Promise<void> {
-  const validation = validateChangeName(changeName);
-  if (!validation.valid || changeName === 'archive') throw Object.assign(new Error(validation.error ?? 'The `archive` directory is not an active Change.'), { code: 'CHANGE_NAME_INVALID' });
+  if (!validateChangeName(changeName).valid || changeName === 'archive') {
+    const reason = changeName === 'archive' ? 'is not an active Change' : 'must be a lowercase kebab-case name starting with a letter';
+    throw Object.assign(new Error(`The \`--change\` value ${cliLiteral(changeName)} ${reason}.`), { code: 'CHANGE_NAME_INVALID' });
+  }
   const root = path.resolve(projectRoot);
   const changesRoot = path.join(root, '.xirang', 'changes');
   const changeDir = path.resolve(changesRoot, changeName);
