@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "7ea74be4573e6adbe255eac8cdeab4f5c3c2c51e",
+    "branchName": "record-interaction-and-fidelity",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "record-interaction-and-fidelity",
+  "reviews": [],
+  "opt": null
+}
