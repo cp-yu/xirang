@@ -590,6 +590,30 @@ describe('Record results and diagnostics', () => {
     expect(result.stdout + result.stderr).not.toContain('private');
   });
 
+  it('distinguishes a mismatched repair digest from evidence that the file changed during repair', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const broken = original.replace('\n---\nschemaVersion:', '\nschemaVersion:');
+    await fs.writeFile(file, broken);
+    await fs.writeFile(path.join(root, 'candidate.md'), original);
+    const repair = (...args: string[]) => runCLI(['record', 'repair', 'design.md', ...args], { cwd: root });
+    const { digest } = JSON.parse((await repair('--json')).stdout).data;
+    const wrong = (digest[0] === '0' ? '1' : '0') + digest.slice(1);
+    const submit = (value: string, ...args: string[]) => repair('--from', 'candidate.md', '--digest', value, ...args);
+    const failed = await submit(wrong, '--json');
+    expect(failed.exitCode).toBe(1);
+    const [issue] = JSON.parse(failed.stdout).diagnostics;
+    expect(issue).toMatchObject({ code: 'RECORD_SOURCE_CHANGED', message: expect.stringContaining('--digest') });
+    expect(issue.message).not.toMatch(/changed/i);
+    const text = await submit(wrong);
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(issue.message);
+    expect(await fs.readFile(file, 'utf8')).toBe(broken);
+    expect((await submit(digest)).exitCode).toBe(0);
+    expect(await fs.readFile(file, 'utf8')).toBe(original);
+  });
+
   it('exposes exact bytes and digest for damaged UTF-8 but refuses unverifiable repair', async () => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');

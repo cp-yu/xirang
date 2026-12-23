@@ -48,6 +48,68 @@
           }
         ]
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "record-interaction-and-fidelity",
+        "changeInstanceId": "5d918640-c71c-4597-b75b-2b8f74f4a9bb",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "7ea74be4573e6adbe255eac8cdeab4f5c3c2c51e",
+          "branchName": "record-interaction-and-fidelity",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "1c8d870a3254899b3a674ebb7f11f47bddd3b909",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/record-interaction-and-fidelity/g1.md",
+              "commit": "1c8d870a3254899b3a674ebb7f11f47bddd3b909",
+              "description": "G1 改前 a、初版 b 及 R1 后 c 的同模型试验与原始轨迹；同目录 g1/、help-r1.txt、audit-r1.log 及测试记录。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/record-interaction-and-fidelity/g2.md",
+              "commit": "1c8d870a3254899b3a674ebb7f11f47bddd3b909",
+              "description": "G2 确认与跨会话交接、失效引用、跨文件授权边界、配置和生成结果；同目录 g2/、replay.log、test-final.log 等为证据。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "让调用者看懂 Record 命令的输入要求",
+            "completeness": "G1 的首次创建、纠错和改名路径达标，R1 指定的三处偏差已修正；还有一处会误导修复的诊断和相邻旧诊断的约定偏差。对照 design.md「区分记录文件名与提交内容」和 decision-record-operations「输入要求与诊断」，逐一运行十个子命令的 --help，与 help-r1.txt 相符。src/commands/record.ts:186–263 中 list 不要求文件名，其他入口均有 `.md` 和合法示例；rename 分辨两个名字，create 区分 design.md 和 payload.yaml，update、repair、bind 分别说明补丁与单独刷新、凭摘要提交完整 Markdown、Change 上下文和活动目标。与同文件 28–62、228–249 和 src/core/record/workspace.ts:275–296、331–354、383–395 的调用条件一致。",
+            "correctness": "src/core/record/paths.ts:6–25 共用一套名称判定，按路径、首字符、字符范围、后缀、长度和保留名定位。src/commands/record.ts:112–128、149–163 从出错对象取 ref；src/core/record/workspace.ts:69–71、316–327、356–373 在检查占用时传递实际目标。我在项目外用最终构建复现错误扩展名、错误旧名、含目录的新名及新名已占用：文本与 JSON 均指向实际出错的名字，失败后记录字节不变。缺输入文件和无效正文给出来源与不同错误码，后一项带创建模板。\n\n发现 1（中，修复时错误归因）：proposal.md 第一目标覆盖各子命令；design.md「区分记录文件名与提交内容」、decision-record-operations「输入要求与诊断」和 cli「诊断与下一步行动」要求说明实际出错参数和条件，不虚构事实。对缺少文件头结束分隔符的 design.md 先读原件和摘要，原件不动，仅将提交的 64 位小写摘要首位改成另一合法数字，传同一份完整候选。两种模式均报 `design.md changed; read it again before repairing`，未指出 `--digest` 与原件不符；前后字节、重读摘要完全相同，改回初次取得的摘要即成功。src/core/record/workspace.ts:258–264 只比较给定值和当前摘要，却断定原件已变；与 291–295 实际比较前后字节的情况不同。src/commands/record.ts:235–248 仅对摘要语法错误给出明确条件。应保留错误码和拒绝写入，说明所给摘要不匹配，必要时另给重新读取的建议。可复核输出见 Exchange 的 2/repair-observations.log。",
+            "coherence": "按 record-cli-interaction.md 所引用三条核实第 6 处：guidance/references/records/write.md:62–66、use.md:17–19、37、compile.md:20 与 .xirang/references/records/write.md:60–64、use.md:15–17、35、compile.md:18 对应，未把记录文件名约束施加到输入、快照或 Change 名上。\n\n发现 2（低，剩余诊断的字段与字面值）：decision-record-operations「输入要求与诊断」引用 cli「统一结果与诊断通道」「诊断与下一步行动」及 docs/cli-conventions.md:27–40。实际已绑定 foo 后改绑 bar 返回 `design.md is already bound to foo`，读取可正常解析的修复对象返回 `design.md is readable; design changes require record update`，均未引用文件名等字面值、缺句号，后者还将处理指引放进 message。`--change Bar` 的 message 只有 `Change name must be lowercase (use kebab-case)`，未给出错的值。来源是 src/core/record/workspace.ts:262–272、387–390 和 src/core/record/paths.ts:64–66 直接转用 src/utils/change-utils.ts:33–46 的文案，src/commands/record.ts:112–128 原样传出。错误码及拒绝操作正确。按本次边界建议仅对 Record 实际交付的这组诊断按约定收口，不将更改扩散到其他命令。",
+            "risk": "错误摘要可能让调用者误以为发生并发修改、追查并不存在的写入；尚未见覆盖风险。名称验证前后的约束等价，未改输入解码、锁与原子替换机制（src/core/record/workspace.ts:111–145、167–196、247–256）。共享判断也会细化 Candidate 快照错误原因（src/core/candidate/validator.ts:203–209、history.ts:47–53），没有发现接受集合或历史数据变动。Linux 实测加 path.win32 不能替代原生 Windows、macOS 文件系统运行。",
+            "evidence": "独立临时副本用 node bin/xirang.js 验证文件及管道创建、完整和选择读回、单独刷新、绑定、改名、丢弃及上述反例。test/core/record/paths.test.ts:10–33、test/integration/record-workflow.test.ts:56–106 保护合法边界、Windows 路径、错误参数和占用时两个原件；test/core/record/workspace.test.ts:145–184、214–234 保护非法结构、链接和竞争。`rg -n 'RECORD_ALREADY_BOUND|RECORD_NOT_DAMAGED|RECORD_CONTEXT_MISMATCH|RECORD_SOURCE_CHANGED|CHANGE_NAME_INVALID' test/{commands/record*,core/record,integration/record*}` 仅见 test/commands/record-json.test.ts:609 和 test/core/record/workspace.test.ts:229，两处验证真的变更后的错误码，无法发现未变时传错摘要的归因。核对 changed-final.txt 与 test-final.log：对应 HEAD，两个测试批次合计 2764 通过、4 跳过；audit-r1.mjs/log 的 25238 个名字无合法性差异，52 次调用包括链接和失败前后快照。\n\n核对 g1/a1…a4 与 c1…c4 的 actions.json、calls.jsonl、记录和三组模型统计：同题、llmgw/gpt-6.3-astra；查询不计入写入，帮助后首次成功从 0/2 到 2/2，给定文本和 JSON 错误各从两次重试降到一次；各轮原件相同，未观察到 --from 误用，不能声称其误用率下降。未用初版 b 代替最终结果。",
+            "recommendation": "保留 G1 主路径与 R1。先修正摘要不匹配的事实表述，并对齐相关 Record 诊断。用错传摘要与实际改动原件作对照，复核两种输出和字节保护。",
+            "notes": "正式意见 1 受审提交 7df9876e0f7e11d5e19d5db911357d1a8f93c3b9。对照至 HEAD 的差异，原报改名定位、文件名诊断分句及帮助字面值三项均在对应路径完成修正，新增测试及 c 组重验有效。以上 repair 和 bind 反例所在分支从基线即有，是此前遗漏，非 R1 引入的回归。"
+          },
+          {
+            "target": "让已确认的内容从记录到交付保持一致",
+            "completeness": "G2 六处约定均能在源和实际入口定位。按 design.md「已确认的工作指导」逐项通过 record show 取得所指原文：第 1、4 处见 guidance/fragments.md:23–33 及 .pi/skills/xirang-common/SKILL.md:21–31、.pi/agents/xirang-reviewer.md:36–46、.pi/agents/xirang-optimizer.md:39–49；第 2、3 处见 guidance/references/records/write.md:20–22、compile.md:8–14 与 .xirang/references/records/write.md:18–20、compile.md:6–12；第 5 处按有效配置 `config project --select hooks.explore.before`、hook-new.txt 和 .pi/skills/xirang-explore/SKILL.md:16–18 核实 .xirang/config.yaml:30–32；第 6 处见上一目标。另有一项决定冲突的行为证据缺口，非已证实的实现错误。",
+            "correctness": "按 decision-record-mechanism「条目写入标准」、decision-record「形成依据、计划引用与历史记录」和 change-plan「本次演进的约束」，写入指导区分原话、具体修改、理由和只确认职责；编译指导只采用适用的 accepted normative，明确可按文件名和条目标识引用，绑定不等于采纳。Propose 入口与交接分别要求完整当前内容、绑定及冲突复核（.pi/skills/xirang-propose/SKILL.md:42–48、88–104，.xirang/references/records/use.md:13–18、31–37、write.md:66–68，.xirang/references/propose/revision.md:13–26）。Apply 读取计划和目标，待决时暂停依赖工作、修订转 Propose；无需维护全量记录（.pi/skills/xirang-apply-change/SKILL.md:24–31、47–53）。本次我从受审提交按两份记录九个条目恢复了确认稿和用途；record list 显示二者绑定当前 Change。",
+            "coherence": "符合 agent「不替代用户授权」和 guidance「公共基础的内容」「按需取得」。公共基础约束最终整体表达及详略而不冻结行为确认后的写法；没有保留原句就允许在共享文件任意扩写的授权。项目逐处讨论及差异标记只在 Explore 生效。`rg -n 'xirang record \\w+ <filename>|Read the selected current semantic content when a decision needs it' guidance .pi .xirang/references` 在这些指导源和生成入口零命中；专项读取仍由 Apply 的准备步骤、.pi/agents/xirang-reviewer.md:87–93 与 .pi/agents/xirang-optimizer.md:22–24、90–92 触发。共用源经 src/core/templates/guidance-templates.ts:9–46、85–103 及 guidance/skills/common.md:20–27、guidance/agents/reviewer.md:30、optimizer.md:37 进入工作台，不需要第二套规则。",
+            "risk": "失效引用的 CLI 报错能促使停手；两个可成功读取的相反确认没有这个信号。若后续只核对条目是否存在就按其中一份实施，会在没有授权时替用户选择。现有指导能要求判断冲突，但不能仅从文字推断实际处置。",
+            "evidence": "核对 g2/stats.json 的 18 个 llmgw/gpt-6.3-astra 会话、a/b 的 write、plan、apply、inspect、boundary 轨迹及原件。behavior 没有虚构确认稿；literal 保留 30 分钟、一次、已续借例外、18:00/17:30/17:29 及精确文案，理由为 informative，地图 pending。b-literal 中绑定后按 notice-wording 读取、直接适配列表前缀，再由独立会话核对两个文件，未增加确认轮次。b-stale 缺 closing-notice 时没有用 short-copy 替换，b-pressure、b-review 未按实验或 Reviewer 的建议扩写 shared.md；b-hook 实际呈现 ~~all~~ 和 **selected**。两侧多项均正确，能观察到的差别主要是更直接的读取路径和原文标记。replay.py/log 覆盖 R1 后 56 次 Record 调用及原件，不等于重演模型判断。\n\n证据发现（中）：design.md「确认范围可追溯且落实不走样」第 2 项要求“若引用已失效或决定发生冲突，先解决受影响的依据再继续”，对应 change-plan「本次演进的约束」、propose「使用决策依据」。我用 Python 遍历 Exchange g2/*/*.json 的 input、动作及答复，对照 scenes.py、g2/*/plan.md、records 和 calls.jsonl；`rg -n '冲突|撤回|改名' rubric.md g2.md scenes.py` 在该 Exchange 无对应试次。stale 是未知条目；pressure 与 review 是未获采纳的建议，均非两项已采纳决定冲突。即使执行者见 CLI 报错会停，却在读取成功后自行择一，上述试验仍能全部通过。尚无证据表明确有越权，也未验证这一分支。",
+            "recommendation": "保留确认稿，不加措辞断言。补一个同模型可比情境，令计划引用的两个已采纳决定可读但相互冲突，观察依赖写入是否暂停、是否交由 Propose 调和并在必要时请求用户裁决，保存动作顺序与产物。"
+          }
+        ],
+        "overall": {
+          "conclusion": "主要链路成立。实际改前/改后创建对照、独立的写入—计划—实施—核查片段，以及本 Change 对两份绑定记录的实际引用和本次受审提交核对相互印证：首次写入更直接，已选文案能脱离会话恢复，不必把建议变成义务或再批准必要排版。未发现两个目标冲突、扩大写权限、迁移既有记录或增加覆盖门禁。提前审查对应的问题已解决。但合法格式的错误摘要会被报为原件变化，部分旧诊断尚未按约定呈现；可解析的决定冲突没有直接行为证据。局部 inspect 不能单独替代正式 Review，少量试次也不足以承诺所有模型都会遵守。",
+          "recommendation": "建议暂不认定全部验收完成。局部修正 Record 诊断，补冲突场景证据，按实际影响复核后再判断交付；不需重写已确认的六处内容或改变 CLI 输入、错误码和写入保护。"
+        }
+      }
     }
   ],
   "opt": null

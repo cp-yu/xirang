@@ -62,8 +62,10 @@ export async function assertRegularDirectories(directories: string[], code: stri
 }
 
 export async function assertChangeDirectory(projectRoot: string, changeName: string): Promise<void> {
-  const validation = validateChangeName(changeName);
-  if (!validation.valid || changeName === 'archive') throw Object.assign(new Error(validation.error ?? 'The `archive` directory is not an active Change.'), { code: 'CHANGE_NAME_INVALID' });
+  if (!validateChangeName(changeName).valid || changeName === 'archive') {
+    const reason = changeName === 'archive' ? 'is not an active Change' : 'must be a lowercase kebab-case name starting with a letter';
+    throw Object.assign(new Error(`The \`--change\` value ${cliLiteral(changeName)} ${reason}.`), { code: 'CHANGE_NAME_INVALID' });
+  }
   const root = path.resolve(projectRoot);
   const changesRoot = path.join(root, '.xirang', 'changes');
   const changeDir = path.resolve(changesRoot, changeName);

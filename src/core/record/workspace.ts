@@ -260,7 +260,9 @@ async function repairSource(projectRoot: string, filename: string, expectedDiges
   const { bytes, absolutePath } = await readRecordFile(root, filename);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (expectedDigest !== undefined && digest !== expectedDigest) {
-    workspaceError('RECORD_SOURCE_CHANGED', `${filename} changed; read it again before repairing`);
+    workspaceError('RECORD_SOURCE_CHANGED', `The supplied \`--digest\` does not match the current bytes of ${cliLiteral(filename)}.`, {
+      suggestion: `Read the current source and digest with ${cliLiteral(`xirang record repair ${filename}`)} before retrying.`,
+    });
   }
   if (!isUtf8(bytes)) return { absolutePath, source: undefined, digest, bytes };
   const source = bytes.toString('utf8');
@@ -269,7 +271,9 @@ async function repairSource(projectRoot: string, filename: string, expectedDiges
     if (!(error instanceof RecordDocumentError)) throw error;
     return { absolutePath, source, digest, bytes };
   }
-  workspaceError('RECORD_NOT_DAMAGED', `${filename} is readable; design changes require record update`);
+  workspaceError('RECORD_NOT_DAMAGED', `Decision Record ${cliLiteral(filename)} already has a valid format.`, {
+    suggestion: `Use ${cliLiteral(`xirang record update ${filename}`)} for design changes.`,
+  });
 }
 
 export async function readRecordForRepair(projectRoot: string, filename: string) {
@@ -291,7 +295,7 @@ export async function repairRecord(projectRoot: string, filename: string, digest
     await atomicWrite(original.absolutePath, candidate, async () => {
       const root = await exactRecordRoot(projectRoot, filename);
       const { bytes } = await readRecordFile(root, filename);
-      if (!bytes.equals(original.bytes)) workspaceError('RECORD_SOURCE_CHANGED', `${filename} changed during repair`);
+      if (!bytes.equals(original.bytes)) workspaceError('RECORD_SOURCE_CHANGED', `Decision Record ${cliLiteral(filename)} changed during repair.`);
     });
   });
 }
@@ -384,12 +388,12 @@ export async function bindRecord(projectRoot: string, filename: string, change: 
   return withRecordWriteLock(projectRoot, async () => {
     await assertChangeDirectory(projectRoot, change);
     const record = await showRecord(projectRoot, filename);
-    if (record.document.payload.context !== 'change') workspaceError('RECORD_CONTEXT_MISMATCH', 'Only Change records can be bound to a Change');
+    if (record.document.payload.context !== 'change') workspaceError('RECORD_CONTEXT_MISMATCH', `Decision Record ${cliLiteral(filename)} must have context \`change\` to bind to a Change.`);
     const bound = record.document.metadata.change;
     if (bound === change) return;
-    if (bound) workspaceError('RECORD_ALREADY_BOUND', `${filename} is already bound to ${bound}`);
+    if (bound) workspaceError('RECORD_ALREADY_BOUND', `Decision Record ${cliLiteral(filename)} is already bound to Change ${cliLiteral(bound)}.`);
     const content = insertRecordBinding(record.bytes.toString('utf8'), change);
-    if (parseDecisionRecord(content).metadata.change !== change) workspaceError('RECORD_ENCODING_INVALID', `Cannot set binding for ${filename}`);
+    if (parseDecisionRecord(content).metadata.change !== change) workspaceError('RECORD_ENCODING_INVALID', `Cannot bind Decision Record ${cliLiteral(filename)} to Change ${cliLiteral(change)}.`);
     await atomicWrite(record.absolutePath, content);
   });
 }

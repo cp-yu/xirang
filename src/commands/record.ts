@@ -110,7 +110,7 @@ function structureBlockers(issues: RecordStructureDiagnostic[]): Blocker[] {
 }
 
 function reportFailure(error: unknown, filename?: string): void {
-  const issue = error as (NodeJS.ErrnoException & { details?: { filename?: string }; file?: string; line?: number; repair?: ArtifactRepair; suggestion?: string }) | undefined;
+  const issue = error as (NodeJS.ErrnoException & { details?: { filename?: string; suggestion?: string }; file?: string; line?: number; repair?: ArtifactRepair; suggestion?: string }) | undefined;
   const code = issue?.syscall ? 'RECORD_IO_ERROR' : issue?.code ?? 'INTERNAL_ERROR';
   const message = describeError(error);
   const file = issue?.file ?? issue?.path;
@@ -124,7 +124,7 @@ function reportFailure(error: unknown, filename?: string): void {
     }
     return;
   }
-  reportDiagnostic({ code, message, scope, level: 'error', suggestion: issue?.suggestion, repair: issue?.repair });
+  reportDiagnostic({ code, message, scope, level: 'error', suggestion: issue?.suggestion ?? issue?.details?.suggestion, repair: issue?.repair });
 }
 
 function yamlText(value: unknown): string {
