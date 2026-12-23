@@ -59,7 +59,7 @@ Delta 单元的 frontmatter 按实体类型现有的字段定义核对，出现�
 
 - 只写 `entity`、`identity` 与 Section 操作的单元一次通过 `xirang check`，交付后 Element 的声明不变。
 - 三类对象的 `MODIFIED` 只改变写出的字段。`null` 删除可选字段，`[]` 保留为空列表，二者在期望模型和交付结果中可以区分。必填字段为空或 `null` 时报错。
-- `ADDED` 与 `REMOVED` Element 的现有行为不变。
+- `ADDED` 与 `REMOVED` Element 的现有行为不变。新增 Project Root 时，省略 `parent` 与写 `parent: null` 得到相同的完整目标；新增非根 Element 仍需指定父级。
 - 校验、预览、交付与写回对同一 Delta 得出一致的目标。写回后重新编译的结果与提交内容一致。
 
 **写错会报错**

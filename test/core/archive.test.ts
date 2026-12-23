@@ -816,14 +816,29 @@ git:
       return { modelDir, source };
     }
 
-    it('delivers a complete first Change without writing empty partition placeholders', async () => {
+    it.each(['explicit', 'omitted'])('delivers a complete first Change without empty partition placeholders (root parent: %s)', async mode => {
       const { modelDir, source } = await prepareFirstChange();
+      const file = path.join('elements', 'first-root.md');
+      if (mode === 'omitted') {
+        const unit = await fs.readFile(path.join(source, file), 'utf8');
+        await fs.writeFile(path.join(source, file), unit.replace('parent: null\n', ''));
+      }
       await archiveCommand.execute('bootstrap', { yes: true });
       expect((await fs.readdir(modelDir)).sort()).toEqual(['elements', 'metamodel']);
       expect(await fs.readdir(path.join(modelDir, 'metamodel'))).toEqual(['project.md']);
-      await expect(fs.access(path.join(modelDir, 'elements', 'first-root.md'))).resolves.toBeUndefined();
+      expect(await fs.readFile(path.join(modelDir, file), 'utf8')).toContain('\nparent: null\n');
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
     });
+
+    it.each([['capability', 'ELEMENT_PARENT_MISSING'], ['project', 'PROJECT_ROOT_DUPLICATE']])(
+      'does not infer a valid hierarchy for an added %s with no parent in a rooted model', async (kind, code) => {
+        const unit = `---\noperation: ADDED\nentity: element-declaration\nidentity: another\nkind: ${kind}\ndefinition: Another.\n---\n`;
+        const source = await writeChangeDelta(tempDir, 'no-parent', { 'elements/another.md': unit });
+        await expect(archiveCommand.execute('no-parent', { yes: true })).rejects.toThrow(code);
+        expect(await fs.readFile(path.join(source, 'elements', 'another.md'), 'utf8')).toBe(unit);
+        await expect(fs.access(path.join(tempDir, '.xirang/model/elements/another.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+      },
+    );
 
     it('does not deliver a nonempty first target without its root', async () => {
       const { modelDir, source } = await prepareFirstChange(false);

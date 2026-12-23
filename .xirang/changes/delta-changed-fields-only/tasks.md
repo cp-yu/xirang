@@ -4,6 +4,7 @@
   - Proposal: Delta 只写要改的内容
   - Design: 编译时合并 MODIFIED
   - Design: 删去未落实的要求
+  - Contract: `element-declaration` / Section "声明层级位置"
   - Contract: `semantic-delta-entry` / Section "统一操作类型"
   - Contract: `semantic-delta-entry` / Section "省略的属性不得存在于目标态"
   - Contract: `semantic-delta-entry` / Section "Key Examples"
@@ -52,4 +53,4 @@
 - [x] R3: 保留旧字段迁移提示，逐项定位不允许的字段
   - Verify: 复核多字段、旧 `summary`、别名及大批量输入的文本和 JSON 诊断。
 - [x] R4: 使 CLI 写回承诺与只写变化字段的规则一致
-- [ ] R5: 明确新增根 Element 的父级写法
+- [x] R5: 明确新增根 Element 的父级写法

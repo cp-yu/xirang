@@ -182,6 +182,11 @@ entries:
     decision: accepted
     content: |
       用户确认（「yes」）：只要写了 operation，下面的字段就必须是 CLI 认识的，否则报错；ADDED 与 MODIFIED 不分开规定。取代 modified-known-fields-only 只针对 MODIFIED 的范围。
+  - identity: added-project-root-parent
+    nature: normative
+    decision: accepted
+    content: |
+      用户选择 A：新增 Project Root 时可省略 `parent`，与显式写 `parent: null` 等价。`ADDED` 的完整性要求作用于完整目标，不强制重复声明根节点的默认父级。非根 Element 仍需指定直接父级；唯一根、层级和 Kind 约束照常校验。`MODIFIED` 中省略 `parent` 仍表示保持原值。
 structure:
   elements: []
   relationships: []
