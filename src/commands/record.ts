@@ -110,11 +110,11 @@ function structureBlockers(issues: RecordStructureDiagnostic[]): Blocker[] {
 }
 
 function reportFailure(error: unknown, filename?: string): void {
-  const issue = error as (NodeJS.ErrnoException & { filename?: string; file?: string; line?: number; repair?: ArtifactRepair; suggestion?: string }) | undefined;
+  const issue = error as (NodeJS.ErrnoException & { details?: { filename?: string }; file?: string; line?: number; repair?: ArtifactRepair; suggestion?: string }) | undefined;
   const code = issue?.syscall ? 'RECORD_IO_ERROR' : issue?.code ?? 'INTERNAL_ERROR';
   const message = describeError(error);
   const file = issue?.file ?? issue?.path;
-  const ref = issue?.filename ?? filename ?? (file && path.basename(file));
+  const ref = issue?.details?.filename ?? filename ?? (file && path.basename(file));
   const scope = ref === undefined ? undefined : { kind: 'record', ref, file, line: issue?.line };
   if (error instanceof RecordStructureError) {
     reportDiagnostic({ code, message: `Decision Record structure has ${error.diagnostics.length} invalid reference${error.diagnostics.length === 1 ? '' : 's'}.`, scope });
@@ -186,13 +186,13 @@ function selectedEntries(filename: string, payload: DecisionRecordPayload, reque
 export function registerRecordCommand(program: Command): void {
   const record = program.command('record').description('Manage Decision Records by filename.');
   const named = (command: string) => record.command(command)
-    .argument('<filename>', 'Decision Record filename ending in .md (e.g. design.md).');
+    .argument('<filename>', 'Decision Record filename ending in `.md` (e.g. `design.md`).');
   const from = 'Read from a file of any extension instead of standard input.';
   named('create')
     .description('Create a Decision Record from complete YAML input (JSON also accepted).')
     .option('--from <path>', from)
     .option('--json', 'Output as JSON.')
-    .addHelpText('after', '\nExample: xirang record create design.md --from payload.yaml')
+    .addHelpText('after', '\nExample: `xirang record create design.md --from payload.yaml`')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       await withInput('create', options, async input => {
         const payload = normalizeRecordPayload(input);
@@ -233,9 +233,9 @@ export function registerRecordCommand(program: Command): void {
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
     }));
   named('repair')
-    .description('Read the raw text and digest of a malformed Decision Record. With --digest, submit the complete replacement Markdown.')
+    .description('Read the raw text and digest of a malformed Decision Record. With `--digest`, submit the complete replacement Markdown.')
     .option('--digest <sha256>', 'Replace only if the original bytes match this digest (64 lowercase hex digits).')
-    .option('--from <path>', 'With --digest, read from a file instead of standard input.')
+    .option('--from <path>', 'With `--digest`, read from a file instead of standard input.')
     .option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       if (options.digest === undefined) {
@@ -249,8 +249,8 @@ export function registerRecordCommand(program: Command): void {
     }));
   record.command('rename')
     .description('Rename a Decision Record.')
-    .argument('<filename>', 'Current filename ending in .md (e.g. design.md).')
-    .argument('<new-filename>', 'New filename ending in .md (e.g. scope.md).')
+    .argument('<filename>', 'Current filename ending in `.md` (e.g. `design.md`).')
+    .argument('<new-filename>', 'New filename ending in `.md` (e.g. `scope.md`).')
     .option('--json', 'Output as JSON.')
     .action((filename: string, next: string, options: Options) => execute(options, filename, async () => { await renameRecord(process.cwd(), filename, next); }));
   named('discard').description('Discard a Decision Record.').option('--json', 'Output as JSON.')

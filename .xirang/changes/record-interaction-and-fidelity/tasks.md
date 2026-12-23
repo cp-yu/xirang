@@ -22,3 +22,10 @@
   - Contract: `guidance` / Section "公共基础的内容"
   - Contract: `guidance` / Section "按需取得"
   - Verify: 按「确认范围可追溯且落实不走样」与「组合效果与证据」核对确认稿、各角色实际取得的依据和最终交付，验证失效引用的处置、必要适配与跨位置扩写的授权边界。确认公共基础不再重复模型读取提醒，项目配置不再放宽修改权限，专项读取仍可达；核实提前局部审查后的变化对证据的影响。
+
+## Required Corrections
+
+- [x] R1: 让改名目标冲突的诊断指向新名，按 CLI 约定说明失败条件并引用字面值
+  - Design: 区分记录文件名与提交内容
+  - Contract: `decision-record-operations` / Section "输入要求与诊断"
+  - Verify: 核对文本与 JSON 的改名冲突定位和两份记录的原始字节，复核帮助及诊断，重跑受影响的创建和纠错对照。

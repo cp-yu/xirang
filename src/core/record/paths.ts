@@ -7,19 +7,19 @@ const MAX_FILENAME_LENGTH = 255;
 
 function filenameProblem(filename: string): string | undefined {
   // Windows semantics also recognize POSIX separators and reject drive-relative paths.
-  if (path.win32.basename(filename) !== filename) return 'Use a filename, not a path.';
-  if (!/^[A-Za-z0-9]/.test(filename)) return 'Start with an ASCII letter or digit.';
-  if (/[^A-Za-z0-9._-]/.test(filename)) return 'Allowed characters are ASCII letters, digits, dots, underscores and hyphens.';
-  if (!filename.endsWith('.md')) return 'The filename must end in .md (for example, design.md).';
-  if (filename.length > MAX_FILENAME_LENGTH) return `Use at most ${MAX_FILENAME_LENGTH} characters, including .md.`;
-  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) return 'The name before the first dot is reserved on Windows.';
+  if (path.win32.basename(filename) !== filename) return 'must not be a path';
+  if (!/^[A-Za-z0-9]/.test(filename)) return 'must start with an ASCII letter or digit';
+  if (/[^A-Za-z0-9._-]/.test(filename)) return 'contains characters other than ASCII letters, digits, dots, underscores or hyphens';
+  if (!filename.endsWith('.md')) return 'must end in `.md`';
+  if (filename.length > MAX_FILENAME_LENGTH) return `exceeds the limit of ${MAX_FILENAME_LENGTH} characters`;
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) return 'uses a reserved Windows device name';
 }
 
 export function validateRecordFilename(filename: string, role: 'current' | 'new' = 'current'): string {
   const problem = filenameProblem(filename);
   if (problem) {
-    const label = role === 'new' ? 'new Decision Record filename' : 'Decision Record filename';
-    throw Object.assign(new Error(`Invalid ${label} ${cliLiteral(filename)}. ${problem}`), { code: 'ARGUMENT_INVALID', filename });
+    const label = role === 'new' ? 'New Decision Record filename' : 'Decision Record filename';
+    throw Object.assign(new Error(`${label} ${cliLiteral(filename)} ${problem}.`), { code: 'ARGUMENT_INVALID', details: { filename } });
   }
   return filename;
 }

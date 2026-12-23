@@ -6,6 +6,49 @@
   },
   "schemaVersion": 8,
   "changeId": "record-interaction-and-fidelity",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "record-interaction-and-fidelity",
+        "changeInstanceId": "5d918640-c71c-4597-b75b-2b8f74f4a9bb",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/tmp/xirang-fidelity-ADcGc1/review",
+        "baseline": {
+          "baseCommit": "7ea74be4573e6adbe255eac8cdeab4f5c3c2c51e",
+          "branchName": "record-interaction-and-fidelity",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "7df9876e0f7e11d5e19d5db911357d1a8f93c3b9",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/record-interaction-and-fidelity/g1.md",
+              "commit": "7df9876e0f7e11d5e19d5db911357d1a8f93c3b9",
+              "description": "改前改后各四次实际调用、相邻原始轨迹和独立 CLI 差异实验（audit.log、audit.mjs、help-g1.txt、g1/、g1-post.log）。"
+            }
+          ],
+          "reviewKind": "early-partial",
+          "goals": [
+            "G1"
+          ]
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1",
+            "completeness": "受审提交 7df9876e0 已实现 tasks.md G1 对应的主要交互，仍有改名目标冲突的定位遗漏和两项 CLI 文本约定偏差。逐项运行了十个子命令的 --help：src/commands/record.ts:186–262 中 list 不收文件名，其余均给出 .md 与合法示例，rename 区分两名；create 对照 design.md 和 payload.yaml，update 区分补丁与单独刷新，repair 区分读取和带摘要提交完整 Markdown，bind 明示 Change 上下文及活动 Change。与同文件 28–62、228–249 及 src/core/record/workspace.ts:254–293、327–348、379–390 的实际输入分支相符。当前检出无 Required Corrections；quality status --history 无既往正式意见。本评审不含 G2 或最终组合验收。",
+            "correctness": "文件名规则集中在 src/core/record/paths.ts:6–25，路径、首字符、字符集、扩展名、长度、保留名各有原因；src/commands/record.ts:112–128、149–162 将失败放入诊断，check 的阻塞信息也能说明错误。独立副本复现 design.yaml 的文本和 JSON 均明确 .md，修正后文件和管道两条路径读回内容一致，缺输入文件和坏正文分别指出路径和格式模板。\n\n发现 1（中，改名定位）：design.md「区分记录文件名与提交内容」要求“改名失败要能辨明哪个参数有误”，decision-record-operations「输入要求与诊断」及 cli「统一结果与诊断通道」要求 scope 定位诊断对象。已有 design.md 和 pipe.md 时运行 `xirang record rename design.md pipe.md`，文本是 error[RECORD_ALREADY_EXISTS] design.md: Decision Record `pipe.md` already exists.；加 --json 后 scope.ref 也是 design.md。正文正确，按正文能判断；但按结构化定位，已占用的是新名 pipe.md 而不是源，应指向 pipe.md。src/core/record/workspace.ts:352–368 仅语法错误带上新名，冲突分支未传；src/commands/record.ts:112–118、250–255 回退到源名，src/utils/output.ts:129–137 又把它用作文本前缀。这是基线已有、此次未覆盖的分支，不是新增覆盖写入；两种模式均退出 1，两文件原字节不变。",
+            "coherence": "已通过指定条目核对 record-cli-interaction.md。第 6 处确认原文及相关示例在 guidance/references/records/write.md:62–66、use.md:17–19、37、compile.md:18 和生成的 .xirang/references/records/write.md:60–64、use.md:15–17、35、compile.md:16 中一致；<new-name>.md 与 <change> 区分清楚，保留补丁说明、授权条件和快照含义。符合 design.md「区分记录文件名与提交内容」和 command-reference-consistency「Command-reference cleanup is source-backed」。\n\n发现 2（低，诊断字段）：decision-record-operations「输入要求与诊断」引用 cli「统一结果与诊断通道」「诊断与下一步行动」，后者要求遵循 docs/cli-conventions.md:34–40。src/core/record/paths.ts:8–22 将通用句和原因拼成两句 message，例如实测 Invalid new Decision Record filename `sub\\new.md`. Use a filename, not a path.；处理建议混入 message，而非单句说明违反的条件、必要时才另给 suggestion。原因本身准确，两种呈现都能恢复；问题是新诊断不符合字段分工。\n\n发现 3（低，字面值）：同一 cli 约定及 docs/cli-conventions.md:3、27–32 要求字面值加反引号。实际帮助中的示例命令、design.md、scope.md、说明文字中的 --digest 等未引用，repair 的 --from 说明还去掉了原有引用（src/commands/record.ts:188–195、235–238、250–253）；扩展名诊断中的 .md 与示例也一样（src/core/record/paths.ts:13–14）。只涉及自写文案，不需改变参数解析或 Commander 的用法栏。",
+            "risk": "主要风险是按错误码和 scope 处理改名冲突的调用方会选错对象；另两项影响输出约定而非写入结果。原有校验集合、目录隔离、互斥与写入路径未见放宽：src/core/record/workspace.ts:107–140、163–191、243–252、306–369 和 src/core/record/paths.ts:27–72 仍在读写前检查路径及文件。共享判断也用于 src/core/candidate/validator.ts:203–209 和 history.ts:47–53，快照错误原因会随之具体化，但校验与存储职责不变。Linux 与 path.win32 的结果不能作为原生 Windows/macOS 文件系统实测。",
+            "evidence": "在 HEAD 的独立归档副本重跑 Record 相关 11 个测试文件，166/166 通过；另用 node bin/xirang.js 在外部副本验证两种创建和读回、选择读取、JSON 补丁、单独刷新、输入与格式错误、修复选项、改名和失败前后文件字节。test/core/record/paths.test.ts:10–33 覆盖合法边界和 Windows 路径；test/integration/record-workflow.test.ts:56–115、558–612 及 test/commands/record-json.test.ts:59–152 覆盖两名语法错误、输入保留、修复、绑定和刷新。`rg -n 'record.*rename|renameRecord|RECORD_ALREADY_EXISTS' test/` 所见改名用例覆盖成功、大小写及非法名，已有重名错误测试是创建（test/core/record/workspace.test.ts:156–165），故改名冲突误定位仍能通过。\n\n独立核对 Exchange 的 g1/{a1…a4,b1…b4}/actions.json、calls.jsonl、records 和两份统计，配对任务相同，均为 llmgw/gpt-6.3-astra。剔除查询后，查帮助首创由 0/2 到 2/2，指定错误的文本和 JSON 各由两次重试降到一次；均未误用 --from，八份原件相同，不能推断 --from 误用率改善。耗时和工具报告用量与 g1.md 一致；不是总体成功率或成本估计。候选之后的 check 阻塞信息变化不影响这些试次。audit.mjs、audit.log 的 25238 个样本无合法性差异，含输入优先级、链接及失败不写入对照；另见 test/core/record/workspace.test.ts:167–184。",
+            "recommendation": "建议修正后再认定 G1 全部满足：目标已占用时传递新名，补一例两份现存记录的诊断定位和字节保护测试；将违反条件直接写成一句，必要建议另列，补齐自写帮助和诊断的字面值引用。按 design.md「实施顺序与审查」复核受影响的帮助、诊断和对照条件，特别是改过的创建输入提示；不需改变第 6 处确认稿。"
+          }
+        ]
+      }
+    }
+  ],
   "opt": null
 }

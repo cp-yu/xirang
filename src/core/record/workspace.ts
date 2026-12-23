@@ -66,6 +66,10 @@ function workspaceError(code: RecordWorkspaceErrorCode, message: string, details
   throw new RecordWorkspaceError(code, message, details);
 }
 
+function recordAlreadyExists(filename: string): never {
+  workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`, { filename });
+}
+
 async function lstat(target: string): Promise<Awaited<ReturnType<typeof fs.lstat>> | undefined> {
   return fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
@@ -315,7 +319,7 @@ export async function createRecord(
     const payload = normalizeRecordPayload(input);
     assertRecordStructure(payload.structure, context.model);
     const absolutePath = assertContainedPath(recordsRoot, path.join(recordsRoot, filename));
-    if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
+    if (await lstat(absolutePath)) recordAlreadyExists(filename);
     const document: DecisionRecordDocument = {
       metadata: await captureMetadata(projectRoot, context), payload,
     };
@@ -362,7 +366,7 @@ export async function renameRecord(
     const target = path.join(root, filename);
     const aliased = !!await lstat(target);
     if (aliased && (filename.toLowerCase() !== currentFilename.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
-      workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
+      recordAlreadyExists(filename);
     }
     await fs.rename(current.absolutePath, target);
     return showRecord(projectRoot, filename);

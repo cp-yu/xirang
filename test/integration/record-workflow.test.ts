@@ -82,6 +82,28 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await fs.readFile(path.join(root, 'payload.yaml'), 'utf8')).toBe(payload);
   });
 
+  it('locates rename collisions at the occupied destination and preserves both records', async () => {
+    const root = await workspace();
+    await setupFresh(root);
+    const source = 'first.md', target = 'taken.md';
+    const readBoth = () => Promise.all([source, target].map(name => fs.readFile(path.join(root, '.xirang', 'records', name))));
+    for (const name of [source, target]) {
+      const payload = await input(root, 'record.json', { schemaVersion: 5, context: 'change', entries: [
+        { identity: 'scope', nature: 'normative', decision: 'pending', content: name },
+      ] });
+      await run(root, ['record', 'create', name, '--from', payload]);
+    }
+    const before = await readBoth();
+    const args = ['record', 'rename', source, target];
+    const failure = await run(root, [...args, '--json'], 1);
+    expect(failure.diagnostics).toMatchObject([{ code: 'RECORD_ALREADY_EXISTS', scope: { ref: target } }]);
+    const text = await runCLI(args, { cwd: root });
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(target);
+    expect(text.stderr).not.toContain(source);
+    expect(await readBoth()).toEqual(before);
+  });
+
   it('attributes repair failures to distinct file and stdin candidates without changing the original', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
