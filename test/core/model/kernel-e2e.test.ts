@@ -62,7 +62,6 @@ const DELTA: Record<string, string> = {
     'identity: cap.a',
     'kind: capability',
     'parent: root',
-    'title: A renamed',
     'definition: First capability revised',
     '---',
     '',
@@ -88,7 +87,6 @@ const DELTA: Record<string, string> = {
     'identity: cap.c',
     'kind: capability',
     'parent: root',
-    'title: C',
     'definition: Third capability',
     '---',
     '',
@@ -163,7 +161,7 @@ describe('kernel pipeline end to end', () => {
       .filter(file => !(before.get(file)?.equals(tree.get(file) ?? Buffer.alloc(0)) ?? false));
     expect(rewritten).toEqual(['elements/cap.a.md', 'elements/cap.c.md', 'relationships/invokes.yaml']);
     expect(tree.get('metamodel/capability.md')!.equals(before.get('metamodel/capability.md')!)).toBe(true);
-    expect(tree.get('elements/cap.a.md')!.toString('utf8')).toContain('title: A\n');
+    expect(tree.get('elements/cap.a.md')!.toString('utf8')).not.toContain('title:');
     expect(tree.get('elements/cap.c.md')!.toString('utf8')).not.toContain('title:');
 
     await applyTree(root, tree);

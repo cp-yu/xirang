@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { moveDirectory } from '../../src/core/archive.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 async function prepareDelivery(root: string) {
   const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: root });
@@ -125,7 +125,7 @@ describe('architecture archive workflow', () => {
   it('excludes a second CLI process after both passed archive preflight', async () => {
     const unit = 'elements/existing.id.md';
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'existing.id' }] }));
-    const change = (definition: string) => '---\noperation: MODIFIED\n' + elementUnit({ identity: 'existing.id', definition }).slice(4);
+    const change = (definition: string) => deltaElementUnit({ identity: 'existing.id', definition }, 'MODIFIED');
     const winningSource = await writeChangeDelta(root, 'first-process', { [unit]: change('Winner') });
     const contenderSource = await writeChangeDelta(root, 'contending-process', { [unit]: change('Contender') });
     await prepareDelivery(root);
@@ -162,7 +162,7 @@ describe('architecture archive workflow', () => {
   it('can read completed history during another CLI commit without reporting pending history as completed', async () => {
     const unit = 'elements/existing.id.md';
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'existing.id' }] }));
-    const delta = '---\noperation: MODIFIED\n' + elementUnit({ identity: 'existing.id', definition: 'In flight' }).slice(4);
+    const delta = deltaElementUnit({ identity: 'existing.id', definition: 'In flight' }, 'MODIFIED');
     await writeChangeDelta(root, 'in-flight', { [unit]: delta });
     const history = path.join(root, '.xirang', 'changes', 'archive');
     const delivered = path.join(history, '2026-01-01-finished');

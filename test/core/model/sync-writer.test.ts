@@ -71,13 +71,13 @@ describe('writeMinimal', () => {
     }
   });
 
-  it('does not change the model or its original bytes for a title-only MODIFIED Entry', async () => {
+  it('rejects a title-only MODIFIED Entry without changing the model bytes', async () => {
     const { root } = await prepare();
     const previous = await parseSemanticModel(root);
     const path = 'elements/cap.a.md';
     const edited = FILES[path].replace('entity:', 'operation: MODIFIED\nentity:').replace('title: A', 'title: Replacement');
     const { delta, diagnostics } = parseSemanticDeltaFiles(new Map([[path, edited]]));
-    expect(diagnostics).toEqual([]);
+    expect(diagnostics).toMatchObject([{ code: 'DELTA_FIELD_UNSUPPORTED' }]);
     const applied = applySemanticDelta(previous.model, delta);
     expect(applied.diagnostics).toEqual([]);
     expect(applied.expected).toEqual(previous.model);

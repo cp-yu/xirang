@@ -6,7 +6,7 @@ import path from 'path';
 import { select } from '@inquirer/prompts';
 import { reviewTaskIssues, validateTaskStructure } from '../../src/core/parsers/task-structure.js';
 import { runCLI } from '../helpers/run-cli.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 vi.mock('@inquirer/prompts', async importOriginal => ({
   ...await importOriginal<typeof import('@inquirer/prompts')>(), select: vi.fn(),
@@ -54,7 +54,6 @@ const ALPHA_DELTA = [
   'identity: alpha.id',
   'kind: capability',
   'parent: root',
-  'title: Alpha',
   'definition: Alpha summary',
   '---',
   '',
@@ -269,15 +268,15 @@ describe('top-level check command', () => {
   it.each(['identity: bad name', 'identity: 123', '', 'identity: alpha.id'])(
     'retains Section notation repairs alongside %j in single and batch validation', async identity => {
       const file = 'elements/alpha.id.md';
-      const lines = ['---', 'entity: element-declaration', identity, 'kind: capability', 'definition: Alpha', '---',
+      const lines = ['---', 'entity: element-declaration', identity, '---',
         '## ADDED Sections', '###Section: broken', 'unowned'];
       await writeChangeDelta(testDir, 'c1', { [file]: lines.join('\r\n') });
       for (const args of [['c1'], ['--changes']]) {
         const result = await runCLI(['check', ...args, '--json'], { cwd: testDir });
         const issues = JSON.parse(result.stdout).diagnostics;
-        const body = issues.filter((issue: { scope: { file?: string; line?: number } }) => issue.scope.file === file && (issue.scope.line ?? 0) > 6);
+        const body = issues.filter((issue: { scope: { file?: string; line?: number } }) => issue.scope.file === file && (issue.scope.line ?? 0) > 4);
         expect(body.length).toBeGreaterThanOrEqual(3);
-        expect(issues.filter(issue => issue.repair?.templatePath?.endsWith('delta-element-declaration.md'))).toHaveLength(1);
+        expect(issues.filter(issue => issue.repair?.templatePath?.endsWith('delta-element-declaration-modified.md'))).toHaveLength(1);
         expect(issues.filter(issue => issue.repair?.agentPrompt)).toHaveLength(1);
       }
     },
@@ -484,8 +483,8 @@ describe('top-level check command', () => {
   });
 
   it.each([
-    ['unreadable new Element', Buffer.concat([Buffer.from(elementUnit({ identity: 'opaque' }).replace(/^---/, '---\noperation: ADDED')), Buffer.from([0xff])]), 'UNIT_ENCODING_INVALID', ['ghost']],
-    ['unreadable Section-only body', Buffer.concat([Buffer.from(elementUnit({ identity: 'opaque' })), Buffer.from([0xff])]), 'UNIT_ENCODING_INVALID', ['opaque', 'ghost']],
+    ['unreadable new Element', Buffer.concat([Buffer.from(deltaElementUnit({ identity: 'opaque' }, 'ADDED')), Buffer.from([0xff])]), 'UNIT_ENCODING_INVALID', ['ghost']],
+    ['unreadable Section-only body', Buffer.concat([Buffer.from(deltaElementUnit({ identity: 'opaque' })), Buffer.from([0xff])]), 'UNIT_ENCODING_INVALID', ['opaque', 'ghost']],
     ['unreadable owner', Buffer.from([0xff]), 'UNIT_ENCODING_INVALID', []],
     ['malformed header', Buffer.from('---\nentity: [broken\n---\n'), 'UNIT_FRONTMATTER_MALFORMED', []],
     ['invalid relationship list', Buffer.from('relationships: 42\n'), 'UNIT_MALFORMED', ['opaque', 'ghost']],
@@ -522,11 +521,11 @@ describe('top-level check command', () => {
 
   it('defers missing Contract diagnostics only for the unreadable Section host', async () => {
     await fs.writeFile(path.join(testDir, '.xirang/model/metamodel/required.md'), `---\nentity: element-kind\nidentity: required\ncontract: required\n---\n`);
-    const declaration = (identity: string) => elementUnit({ identity, kind: 'required' }).replace(/^---/, '---\noperation: ADDED');
+    const declaration = (identity: string) => deltaElementUnit({ identity, kind: 'required' }, 'ADDED');
     const file = 'elements/sections.md';
     const dir = await writeChangeDelta(testDir, 'c1', {
       'elements/covered.md': declaration('covered'), 'elements/empty.md': declaration('empty'),
-      [file]: elementUnit({ identity: 'covered', sections: '## ADDED Sections\n\n### Section: Rule\n\nCovered MUST act.' }),
+      [file]: deltaElementUnit({ identity: 'covered', sections: '## ADDED Sections\n\n### Section: Rule\n\nCovered MUST act.' }),
     });
     await fs.appendFile(path.join(dir, file), Buffer.from([0xff]));
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
@@ -568,9 +567,9 @@ describe('top-level check command', () => {
   });
 
   it.each(['ADDED', 'MODIFIED', 'REMOVED', 'none'])('checks task references against an omitted %s Declaration', async operation => {
-    const unit = elementUnit({ identity: 'new' });
+    const unit = deltaElementUnit({ identity: 'new' }, 'ADDED');
     const source = await writeChangeDelta(testDir, 'c1', {
-      'elements/new.md': operation === 'none' ? unit : unit.replace('---', `---\noperation: ${operation}`),
+      'elements/new.md': operation === 'none' ? deltaElementUnit({ identity: 'new' }) : unit.replace('ADDED', operation),
       'tasks.md': '## Goals\n\n- [ ] G1: Verify it\n  - Contract: `new` / Section "Rule"\n  - Contract: `alpha.id` / Section "Validator SHALL support alpha change deltas"\n  - Verify: The rules hold.\n',
     });
     await fs.appendFile(path.join(source, 'elements/new.md'), Buffer.from([0x80]));
@@ -585,8 +584,8 @@ describe('top-level check command', () => {
   it.each(['MODIFIED', 'REMOVED'])('distinguishes an omitted %s of an existing host from a missing Project Root', async operation => {
     const root = elementUnit({ identity: 'root', kind: 'project', parent: 'alpha.id' });
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/root.md'), root);
-    const source = await writeChangeDelta(testDir, 'c1', { 'elements/root.md': elementUnit({ identity: 'root', kind: 'project', parent: null })
-      .replace('---', `---\noperation: ${operation}`) });
+    const source = await writeChangeDelta(testDir, 'c1', { 'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null }, 'MODIFIED')
+      .replace('MODIFIED', operation) });
     await fs.appendFile(path.join(source, 'elements/root.md'), Buffer.from([0x80]));
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -658,8 +657,7 @@ describe('top-level check command', () => {
 
   it('locates inherited multiple roots at their current Semantic Model units, not at a Delta that only edits a Definition', async () => {
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/other.md'), elementUnit({ identity: 'second', kind: 'project', parent: null }));
-    await writeChangeDelta(testDir, 'c1', { 'elements/definition.md': elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A revised Definition.' })
-      .replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration') });
+    await writeChangeDelta(testDir, 'c1', { 'elements/definition.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A revised Definition.' }, 'MODIFIED') });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     const issues = JSON.parse(result.stdout).diagnostics;
@@ -712,7 +710,7 @@ describe('top-level check command', () => {
     ['MODIFIED', 'New rule', 'ADDED'],
   ])('suggests the valid operation when %s cannot map a Section', async (operation, section, suggested) => {
     const file = 'elements/alpha.id.md';
-    const unit = elementUnit({ identity: 'alpha.id', sections: `## ${operation} Sections\n\n### Section: ${section}\n\nRoot SHALL preserve behavior.` });
+    const unit = deltaElementUnit({ identity: 'alpha.id', sections: `## ${operation} Sections\n\n### Section: ${section}\n\nRoot SHALL preserve behavior.` });
     await writeChangeDelta(testDir, 'c1', { [file]: unit });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -796,12 +794,12 @@ describe('top-level check command', () => {
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'),
       elementUnit({ ...declaration, sections: ALPHA_CONTRACT }));
     await writeChangeDelta(testDir, 'c1', {
-      'elements/alpha.id.md': elementUnit({ ...declaration, sections: `## ADDED Sections\n\n${section}` }).replaceAll('\n', '\r\n'),
+      'elements/alpha.id.md': deltaElementUnit({ ...declaration, sections: `## ADDED Sections\n\n${section}` }).replaceAll('\n', '\r\n'),
     });
     const delta = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(delta.exitCode).toBe(1);
     expect(JSON.parse(delta.stdout).diagnostics).toContainEqual(
-      expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', line: 16 }), code, repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', line: 12 }), code, repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
     );
     expect(JSON.parse(delta.stdout).diagnostics).not.toContainEqual(expect.objectContaining({ identity: 'alpha.id#Earlier', code: 'SECTION_EMPTY' }));
   });
@@ -811,7 +809,7 @@ describe('top-level check command', () => {
     const sections = sequence.split('/').flatMap((op, i, ops) => [
       ...(op === ops[i - 1] ? [] : [`## ${op} Sections`]), `### Section: A${op === 'REMOVED' ? '' : '\n\nAlpha MUST act.'}`,
     ]).join('\n\n');
-    await writeChangeDelta(testDir, 'c1', { [file]: elementUnit({ identity: 'alpha.id', sections }) });
+    await writeChangeDelta(testDir, 'c1', { [file]: deltaElementUnit({ identity: 'alpha.id', sections }) });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
@@ -821,7 +819,7 @@ describe('top-level check command', () => {
 
   it('reports an empty operation once at its heading', async () => {
     const file = 'elements/alpha.id.md';
-    const source = elementUnit({ identity: 'alpha.id', sections: '## REMOVED Sections' });
+    const source = deltaElementUnit({ identity: 'alpha.id', sections: '## REMOVED Sections' });
     await writeChangeDelta(testDir, 'c1', { [file]: source });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -835,19 +833,19 @@ describe('top-level check command', () => {
     await writeChangeDelta(testDir, 'c1', { [file]: ALPHA_DELTA.replace('## ADDED Sections', '## RENAMED Sections') });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 11)).toEqual([
+    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 10)).toEqual([
       expect.objectContaining({ scope: expect.objectContaining({ file }), code: 'DELTA_OPERATION_UNSUPPORTED', suggestion: expect.stringMatching(/`## REMOVED Sections`.*`## ADDED Sections`/) }),
     ]);
   });
 
   it('reports an operation header once at its absolute file line', async () => {
     const file = 'elements/alpha.id.md';
-    await writeChangeDelta(testDir, 'c1', { [file]: elementUnit({ identity: 'alpha.id',
+    await writeChangeDelta(testDir, 'c1', { [file]: deltaElementUnit({ identity: 'alpha.id',
       sections: 'ADDED Sections\n--------------\n\n### Section: New\n\nRoot SHALL keep the record.',
     }) });
     const result = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 10)).toEqual([
+    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 6)).toEqual([
       expect.objectContaining({ scope: expect.objectContaining({ file }), code: 'DELTA_SECTION_HEADER_MALFORMED' }),
     ]);
   });
@@ -1103,7 +1101,7 @@ describe('top-level check command', () => {
     await writeChangeDelta(testDir, 'c1', {
       'elements/alpha.id.md': [
         '---', 'operation: MODIFIED', 'entity: element-declaration', 'identity: alpha.id',
-        'kind: capability', 'parent: root', 'title: Alpha', 'definition: Alpha summary', '---', '',
+        'kind: capability', 'parent: root', 'definition: Alpha summary', '---', '',
         '## RENAMED Sections', '',
         'FROM: ### Section: Alpha module SHALL produce deterministic output',
         'TO: ### Section: Alpha module SHALL produce renamed output',

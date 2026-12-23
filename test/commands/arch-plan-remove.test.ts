@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCLI } from '../helpers/run-cli.js';
-import { elementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('arch plan-remove command', () => {
   let root: string;
@@ -95,7 +95,7 @@ describe('arch plan-remove command', () => {
     const updated = { identity: 'kept', parent, definition: '[replacement](element:project.root)' };
     const directory = await writeActiveChange('merge', {
       'elements/retired.md': remove('retired'), 'elements/gone.md': remove('gone'),
-      'elements/kept.md': elementUnit(updated).replace(/^---/, '---\noperation: MODIFIED'),
+      'elements/kept.md': deltaElementUnit(updated, 'MODIFIED'),
     });
     args.push('--change', 'merge');
     const pending = await runCLI([...args, '--json'], { cwd: root });
@@ -107,8 +107,8 @@ describe('arch plan-remove command', () => {
     const text = await runCLI(args, { cwd: root });
     expect(text.stdout).toContain('kept (Section: Rules)');
 
-    const redirected = elementUnit({ ...updated, sections: `## MODIFIED Sections\n\n${section.replaceAll('element:retired', 'element:project.root')}` });
-    await fs.writeFile(path.join(directory, 'elements', 'kept.md'), redirected.replace(/^---/, '---\noperation: MODIFIED'));
+    const redirected = deltaElementUnit({ ...updated, sections: `## MODIFIED Sections\n\n${section.replaceAll('element:retired', 'element:project.root')}` }, 'MODIFIED');
+    await fs.writeFile(path.join(directory, 'elements', 'kept.md'), redirected);
     const resolved = await runCLI([...args, '--json'], { cwd: root });
     expect(resolved.exitCode).toBe(0);
     expect(JSON.parse(resolved.stdout).data).toMatchObject({ handled: before.unresolved, unresolved: { count: 0, relationships: [], descendants: [], references: [] } });
@@ -202,8 +202,7 @@ describe('arch plan-remove command', () => {
 
   it('marks partial materialization but retains dependencies computed from applied operations', async () => {
     await writeActiveChange('partially-applied', {
-      [path.posix.join('elements', 'missing.md')]: elementUnit({ identity: 'missing.id', parent: 'old.id' })
-        .replace(/^---/, '---\noperation: MODIFIED'),
+      [path.posix.join('elements', 'missing.md')]: deltaElementUnit({ identity: 'missing.id', parent: 'old.id' }, 'MODIFIED'),
       [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
     });
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'partially-applied'];
@@ -237,7 +236,7 @@ describe('arch plan-remove command', () => {
   it('uses the Contract-only target to classify added references', async () => {
     const sections = '## ADDED Sections\n\n### Section: Dependency\nConsumers SHALL follow [the rule](element:old.id).';
     await writeActiveChange('contract-only', {
-      'elements/consumer.id.md': elementUnit({
+      'elements/consumer.id.md': deltaElementUnit({
         identity: 'consumer.id', parent: 'project.root', title: 'Consumer', definition: 'Consumer summary', sections,
       }),
     });
@@ -269,7 +268,7 @@ describe('arch plan-remove command', () => {
 
   it('reports compilation errors separately with a failing exit status in either encoding', async () => {
     await writeActiveChange('invalid-parent', {
-      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ntitle: New\ndefinition: New summary\n---\n',
+      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ndefinition: New summary\n---\n',
       [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
     });
     for (const json of [false, true]) {
@@ -302,7 +301,7 @@ describe('arch plan-remove command', () => {
   it.each([false, true])('classifies removed dependencies and separates real diagnostics (warning=%s)', async warning => {
     if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     await writeActiveChange('replace-old', {
-      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ntitle: New\ndefinition: New summary\n---\n',
+      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ndefinition: New summary\n---\n',
       'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
     });
 

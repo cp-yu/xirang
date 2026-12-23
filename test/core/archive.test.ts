@@ -13,7 +13,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { promisify } from 'util';
-import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -60,7 +60,7 @@ describe('ArchiveCommand', () => {
   }
 
   const MODIFY_EXISTING = '---\noperation: MODIFIED\nentity: element-declaration\nidentity: existing.id\n'
-    + 'kind: capability\nparent: root\ntitle: Existing\ndefinition: Changed summary\n---\n';
+    + 'kind: capability\nparent: root\ndefinition: Changed summary\n---\n';
 
   const COMPLETED_TASKS = '## Goals\n- [x] G1: Update the summary\n  - Contract: `existing.id` / Section "Summary"\n  - Verify: The new summary is visible.\n';
 
@@ -581,7 +581,7 @@ git:
       const current = path.join(tempDir, '.xirang', 'model', unit);
       const before = await fs.readFile(current);
 
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: DELTA_OPERATION_MISSING`);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit}:4 [existing.id]: DELTA_OPERATION_MISSING`);
       await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -592,7 +592,7 @@ git:
       const unit = 'elements/existing.id.md';
       const current = path.join(tempDir, '.xirang', 'model', unit);
       const before = await fs.readFile(current);
-      const delta = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary' });
+      const delta = '---\nentity: element-declaration\nidentity: existing.id\n---\n';
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
 
       await archiveCommand.execute(name, { yes: true, json: true });
@@ -719,7 +719,7 @@ git:
       expect(section?.body).toBe('The system SHALL publish the result.\n\n   #### Example\nThe result is visible.');
     });
 
-    it('preserves unknown Element Kind frontmatter when a MODIFIED Delta rewrites the Kind', async () => {
+    it('drops unknown Element Kind frontmatter when a MODIFIED Delta rewrites the Kind', async () => {
       const unit = path.join('metamodel', 'capability.md');
       const file = path.join(tempDir, '.xirang', 'model', unit);
       const original = await fs.readFile(file, 'utf8');
@@ -731,10 +731,10 @@ git:
 
       const rewritten = await fs.readFile(file, 'utf8');
       expect(rewritten).toContain('Updated Kind body.');
-      expect(rewritten).toContain('nodePresentation:\n  color: unknown\n');
+      expect(rewritten).not.toContain('nodePresentation:');
     });
 
-    it('preserves Relationship Kind presentation when delivering a body-only Delta', async () => {
+    it('drops Relationship Kind presentation when delivering a body-only Delta', async () => {
       const unit = path.join('metamodel', 'uses.md');
       const file = path.join(tempDir, '.xirang', 'model', unit);
       const header = '---\nentity: relationship-kind\nidentity: uses\nsourceKinds: [capability]\n';
@@ -747,7 +747,7 @@ git:
       const rewritten = await fs.readFile(file, 'utf8');
       expect(rewritten).toContain('Updated Kind body.');
       expect(rewritten).not.toContain('Existing Kind body.');
-      expect(rewritten).toContain('presentation:\n  color: red\n');
+      expect(rewritten).not.toContain('presentation:');
     });
 
     it('delivers normative Section prose below an ordinary subheading', async () => {
@@ -780,7 +780,7 @@ git:
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:metamodel\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:metamodel\/section\.md:11 \[existing\.id#No text\]: .*SECTION_EMPTY/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -790,7 +790,7 @@ git:
       await writeChangeDelta(tempDir, 'dot-identity', {
         'metamodel/.element-kind.md': added(elementKindUnit({ identity: '.element-kind' })),
         'metamodel/.relationship-kind.md': '---\noperation: ADDED\nentity: relationship-kind\nidentity: .relationship-kind\n---\n',
-        'elements/.element.md': added(elementUnit({ identity: '.element', kind: '.element-kind' })),
+        'elements/.element.md': deltaElementUnit({ identity: '.element', kind: '.element-kind' }, 'ADDED'),
         'relationships/.relationship-kind.yaml': 'relationships:\n  - operation: ADDED\n    source: .element\n    kind: .relationship-kind\n    target: root\n',
         'elements/.element.md.12345678-1234-4321-8765-0123456789ab.tmp': 'not a Delta unit',
       });
@@ -811,7 +811,7 @@ git:
       const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
       const source = await writeChangeDelta(tempDir, 'bootstrap', {
         'metamodel/project.md': added(elementKindUnit({ identity: 'project', root: true })),
-        ...(includeRoot && { 'elements/first-root.md': added(elementUnit({ identity: 'first-root', kind: 'project', parent: null })) }),
+        ...(includeRoot && { 'elements/first-root.md': deltaElementUnit({ identity: 'first-root', kind: 'project', parent: null }, 'ADDED') }),
       });
       return { modelDir, source };
     }
@@ -877,7 +877,7 @@ git:
     it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
       const insensitive = await fs.access(path.join(modelDir, 'ROOT.md')).then(() => true, () => false);
-      const added = (identity: string) => '---\noperation: ADDED\n' + elementUnit({ identity }).slice(4);
+      const added = (identity: string) => deltaElementUnit({ identity }, 'ADDED');
       const source = await writeChangeDelta(tempDir, 'case-paths', {
         'elements/one.md': added('Foo'),
         'elements/two.md': added('foo'),
@@ -932,7 +932,7 @@ git:
       const current = path.join(modelDir, 'existing.id.md');
       const before = await fs.readFile(current);
       const unit = 'elements/new.md';
-      const delta = '---\noperation: ADDED\n' + elementUnit({ identity: 'EXISTING.ID' }).slice(4);
+      const delta = deltaElementUnit({ identity: 'EXISTING.ID' }, 'ADDED');
       const removed = '---\noperation: REMOVED\nentity: element-declaration\nidentity: existing.id\n---\n';
       const source = await writeChangeDelta(tempDir, 'existing-alias', {
         [unit]: delta, ...(removeExisting ? { 'elements/old.md': removed } : {}),
@@ -1046,7 +1046,7 @@ git:
         ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'IDENTITY_INVALID'],
         ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'IDENTITY_INVALID'],
         ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'IDENTITY_INVALID'],
-        ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'IDENTITY_INVALID'],
+        ['Section host', 'elements/invalid.md', deltaElementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'IDENTITY_INVALID'],
         ...['source', 'kind', 'target'].map(field => {
           const relationship = { source: 'root', kind: 'links', target: 'existing.id', [field]: 'bad identity' };
           return [`Relationship ${field}`, 'relationships/invalid.yaml', `relationships:\n  - operation: REMOVED\n    source: ${relationship.source}\n    kind: ${relationship.kind}\n    target: ${relationship.target}\n`, 'IDENTITY_INVALID'];
@@ -1069,7 +1069,7 @@ git:
         const name = 'already-removed';
         const source = await writeChangeDelta(tempDir, name, {
           'elements/ghost.md': removal('element-declaration', 'ghost.id'),
-          'elements/existing.id.md': elementUnit({ identity: 'existing.id' }) + '## REMOVED Sections\n### Section: Old behavior\n',
+          'elements/existing.id.md': deltaElementUnit({ identity: 'existing.id' }) + '## REMOVED Sections\n### Section: Old behavior\n',
           'metamodel/ghost-kind.md': removal('element-kind', 'ghost_kind'),
           'metamodel/ghost-relationship-kind.md': removal('relationship-kind', 'ghost-kind'),
           'relationships/ghost.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: ghost-kind\n    target: ghost.id\n',
@@ -1541,7 +1541,7 @@ git:
       const alias = path.join(model, 'link-parent.md');
       await fs.symlink(outside, alias);
       const source = await writeChangeDelta(tempDir, 'link-model', {
-        'elements/child.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'child', parent: 'link-parent' }).slice(4),
+        'elements/child.md': deltaElementUnit({ identity: 'child', parent: 'link-parent' }, 'ADDED'),
       });
       await expect(archiveCommand.execute('link-model', { yes: true })).rejects.toThrow(/link-parent/);
       await expect(fs.access(path.join(model, 'child.md'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1555,7 +1555,7 @@ git:
       const alias = path.join(tempDir, '.xirang', 'model', 'elements', 'child.md');
       await fs.symlink(outside, alias);
       const source = await writeChangeDelta(tempDir, 'link-destination', {
-        'elements/child.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'child' }).slice(4),
+        'elements/child.md': deltaElementUnit({ identity: 'child' }, 'ADDED'),
       });
       await expect(archiveCommand.execute('link-destination', { yes: true })).rejects.toThrow(/child\.md: UNIT_PATH_UNSAFE/);
       await expect(fs.readlink(alias)).resolves.toBe(outside);
@@ -1757,8 +1757,8 @@ git:
     it('does not probe current Semantic Model case sensitivity before confirmation', async () => {
       const name = 'no-probe-before-confirmation';
       const source = await writeChangeDelta(tempDir, name, {
-        'elements/one.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'Foo' }).slice(4),
-        'elements/two.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'foo' }).slice(4),
+        'elements/one.md': deltaElementUnit({ identity: 'Foo' }, 'ADDED'),
+        'elements/two.md': deltaElementUnit({ identity: 'foo' }, 'ADDED'),
       });
       await fs.writeFile(path.join(source, 'tasks.md'), '## Goals\n- [ ] G1: Pending\n');
       const { confirm } = await import('@inquirer/prompts');
@@ -1829,7 +1829,7 @@ git:
       const name = 'delta-file-boundary';
       const first = 'elements/first.md';
       const second = 'elements/second.md';
-      const added = '---\noperation: ADDED\n' + elementUnit({ identity: 'added' }).slice(4);
+      const added = deltaElementUnit({ identity: 'added' }, 'ADDED');
       const source = await writeChangeDelta(tempDir, name, { [first]: MODIFY_EXISTING, [second]: added });
       await fs.writeFile(path.join(source, 'tasks.md'), '## Goals\n- [ ] G1: Pending\n');
       const existing = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');

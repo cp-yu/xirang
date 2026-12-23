@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bindRecord, createRecord, discardRecord, renameRecord } from '../../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../../src/core/record/validator.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
+import { minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
 describe('bound Record structure at Change validation', () => {
@@ -13,8 +13,7 @@ describe('bound Record structure at Change validation', () => {
   const validate = (...args: string[]) => runCLI(['check', ...args, '--json'], { cwd: root });
   const target = (parent: string) => writeChangeDelta(root, 'checkout', {
     'proposal.md': 'Reparent payment.',
-    'elements/payment.md': elementUnit({ identity: 'payment', parent, title: 'Unconfirmed title' })
-      .replace('entity:', 'operation: MODIFIED\nentity:'),
+    'elements/payment.md': `---\noperation: MODIFIED\nentity: element-declaration\nidentity: payment\nparent: ${parent}\n---\n`,
   });
   async function bind(filename: string, elements: { identity: string; parent?: string | null; removed?: true }[]) {
     const record = await createRecord(root, filename, {

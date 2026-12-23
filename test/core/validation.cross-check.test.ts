@@ -8,7 +8,7 @@ import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/mo
 const CONTRACT = '## Contract\n\n### Section: Login\nThe system SHALL support login.\n\n#### Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
 
 function deltaUnit(operation: string, body: string): string {
-  return `---\noperation: ${operation}\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n${body}`;
+  return `---\noperation: ${operation}\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n${body}`;
 }
 
 /**

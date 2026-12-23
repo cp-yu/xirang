@@ -17,7 +17,7 @@ import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from '../
 import { serializeElementUnit } from '../../src/core/model/serializer.js';
 import type { ModelDiagnostic } from '../../src/core/model/types.js';
 import { getActiveChangeIds } from '../../src/utils/item-discovery.js';
-import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, deltaElementUnit, elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
 import { addGuidance, resultData, withOutput } from '../../src/utils/output.js';
 import { diagnosticRegistry } from '../../src/utils/diagnostic-registry.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -385,7 +385,7 @@ it('rejects validation and delivery when a POSIX name is not UTF-8', async conte
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
-  const add = (identity: string) => '---\noperation: ADDED\n' + elementUnit({ identity }).slice(4);
+  const add = (identity: string) => deltaElementUnit({ identity }, 'ADDED');
   const source = await writeChangeDelta(root, 'bad-path', {
     'proposal.md': '# Bad path\n',
     'elements/unit-�.md': add('utf8-unit'),
@@ -423,7 +423,7 @@ it('rejects validation and delivery when a POSIX name is not UTF-8', async conte
 
 it('indexes and delivers extensionless hidden Delta units without applying CLI staging files', async () => {
   await writeProjectModel(root, minimalModel({ relationshipKinds: [{ identity: 'links' }] }));
-  const add = (identity: string) => '---\noperation: ADDED\n' + elementUnit({ identity }).slice(4);
+  const add = (identity: string) => deltaElementUnit({ identity }, 'ADDED');
   const source = await writeChangeDelta(root, 'hidden-units', {
     'proposal.md': '# Hidden Delta units\n',
     'elements/.author-unit': add('hidden-unit'),
@@ -475,7 +475,7 @@ it.each(['relationships: [\n', '{"relationships": [\n', 'relationships\n  - oper
 });
 
 it('compiles a split Element and its Sections with the same order after renaming all source files', async () => {
-  const host = elementUnit({ identity: 'split-host' });
+  const host = deltaElementUnit({ identity: 'split-host' });
   const sections = (headings: string[]) => host + '## ADDED Sections\n\n' + headings.map(heading =>
     `### Section: ${heading}\nThe system SHALL provide this behavior.\n`).join('\n');
   let expected: string | undefined;
@@ -484,7 +484,7 @@ it('compiles a split Element and its Sections with the same order after renaming
     await writeProjectModel(project, minimalModel());
     await writeChangeDelta(project, 'split-element', {
       'proposal.md': '# Split Element\n',
-      [`elements/${declaration}.md`]: '---\noperation: ADDED\n' + host.slice(4),
+      [`elements/${declaration}.md`]: deltaElementUnit({ identity: 'split-host' }, 'ADDED'),
       [`elements/${one}.md`]: sections(['B first', 'A second']),
       [`elements/${two}.md`]: sections(['C third']),
     });
@@ -509,7 +509,7 @@ it.each([
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const sectionFile = `elements/${section}.md`;
-  const delta = elementUnit({ identity: 'removed-host' }) + `## ${operation} Sections\n\n`
+  const delta = deltaElementUnit({ identity: 'removed-host' }) + `## ${operation} Sections\n\n`
     + `### Section: ${operation === 'ADDED' ? 'New' : 'Still needed'}\nThe system SHALL provide new behavior.\n`;
   const source = await writeChangeDelta(root, 'remove-host', {
     'proposal.md': '# Remove a host\n',
@@ -531,7 +531,7 @@ it('requires .delta-noop to validate a Change with only writeback staging and pl
   await writeProjectModel(root, minimalModel());
   const source = await writeChangeDelta(root, 'staging-only', {
     'proposal.md': '# Staging-only change\n',
-    'elements/.draft.12345678-1234-4321-8765-0123456789ab.tmp': '---\noperation: ADDED\n' + elementUnit({ identity: 'staged' }).slice(4),
+    'elements/.draft.12345678-1234-4321-8765-0123456789ab.tmp': deltaElementUnit({ identity: 'staged' }, 'ADDED'),
     'relationships/.gitkeep': '',
   });
   const check = () => runCLI(['check', 'staging-only', '--json'], { cwd: root });
@@ -552,7 +552,7 @@ it('rejects a new owner of the exact path of a removed current Semantic Model un
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const source = await writeChangeDelta(root, 'path-reuse', {
-    'elements/add.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'new-id' }).slice(4),
+    'elements/add.md': deltaElementUnit({ identity: 'new-id' }, 'ADDED'),
     'elements/remove.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: old-id\n---\n',
   });
   await expect(prepareChangeSync(root, 'path-reuse')).rejects.toThrow(
@@ -606,7 +606,7 @@ it.each(['Delta', 'current Semantic Model'])('reports a %s partition that is a r
   const before = await readModelTree(model);
   const source = await writeChangeDelta(root, 'bad-partition', {
     'proposal.md': '# Bad partition\n',
-    'elements/root.md': elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
+    'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
       definition: 'Project root definition.', sections: '## ADDED Sections\n\n### Section: New\n\nRoot SHALL keep the record.' }),
   });
   const badPartition = path.join(damaged === 'Delta' ? source : model, 'relationships');
@@ -631,7 +631,7 @@ it.each(['delta-partition', 'current-partition', 'current-root'])('rejects linke
   const model = path.join(root, '.xirang', 'model');
   const currentUnit = 'elements/linked-item.md';
   const initial = await readModelTree(model);
-  const delta = '---\noperation: MODIFIED\n' + elementUnit({ identity: 'linked-item', definition: 'Planned definition.' }).slice(4);
+  const delta = deltaElementUnit({ identity: 'linked-item', definition: 'Planned definition.' }, 'MODIFIED');
   const source = await writeChangeDelta(root, 'linked-root', {
     'proposal.md': '# Linked root\n', 'design.md': 'Update the existing definition.\n', [currentUnit]: delta,
   });
@@ -671,7 +671,7 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
   const source = await writeChangeDelta(root, 'linked-change', {
     'proposal.md': '# Linked Change\n', 'design.md': '# Design\n',
     'tasks.md': '## Goals\n\n- [x] G1: Example\n  - Contract: Example contract\n  - Verification: Example check\n',
-    [file]: elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
+    [file]: deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
       definition: 'Project root definition.', sections: '## ADDED Sections\n\n### Section: Sample\n\nRoot SHALL do this.' }),
   });
   const external = path.join(root, 'external-active-change');
@@ -691,7 +691,7 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
 
 it.each([
   ['element-kind', 'group', 'parents', 'capability'],
-  ['element-kind', 'group', 'children', 'null'],
+  ['element-kind', 'group', 'children', '[null]'],
   ['relationship-kind', 'links', 'sourceKinds', '[capability, 7]'],
   ['relationship-kind', 'links', 'targetKinds', '{capability: true}'],
 ])('rejects a malformed %s constraint on %s (%s)', async (entity, identity, field, malformed) => {
@@ -837,8 +837,8 @@ it.each(['header', 'body'])('rejects validation and delivery when the current Se
   const unit = elementUnit({ identity: 'existing', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL retain the rule.' });
   await fs.writeFile(path.join(model, file), damaged === 'body' ? Buffer.concat([Buffer.from(unit), Buffer.from([0x80])]) : unit.replace(/^definition:.*$/m, 'definition: ['));
   const source = await writeChangeDelta(root, 'partial', {
-    'proposal.md': '# Partial\n', 'elements/claim.md': elementUnit({ identity: 'existing' }).replace('---', '---\noperation: ADDED'),
-    'elements/independent.md': elementUnit({ identity: 'root', kind: 'project', parent: null, sections: '## ADDED Sections\n\n### Section: Safe\n\nRoot SHALL retain the rule.' }),
+    'proposal.md': '# Partial\n', 'elements/claim.md': deltaElementUnit({ identity: 'existing' }, 'ADDED'),
+    'elements/independent.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, sections: '## ADDED Sections\n\n### Section: Safe\n\nRoot SHALL retain the rule.' }),
   });
   const before = await readModelTree(model);
   const checked = await runCLI(['check', 'partial', '--json'], { cwd: root });
@@ -892,11 +892,11 @@ async function renderSections(delta: string, expected: string, current?: string)
 
 it.each([
   ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'ELEMENT_KIND_ROOT_INVALID'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'ELEMENT_PARENT_INVALID'],
+  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ndefinition: Updated definition.\n', 'parent: [not-present]', 'ELEMENT_PARENT_INVALID'],
 ])('rejects malformed %s frontmatter (%s, %s, %s)', (file, entity, fields, malformed, code) => {
   const operation = 'MODIFIED';
   expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}${malformed}\n---\n`, code,
-    entity === 'element-declaration' ? 8 : 6, path.parse(file).name, malformed.split(':')[0]);
+    entity === 'element-declaration' ? 7 : 6, path.parse(file).name, malformed.split(':')[0]);
 });
 
 it.each(['---not a delimiter', '----', '--- # hidden prose'])('rejects a Delta with a malformed closing delimiter (%s)', delimiter => {
@@ -904,22 +904,22 @@ it.each(['---not a delimiter', '----', '--- # hidden prose'])('rejects a Delta w
   expectInvalidDelta('metamodel/new-kind.md', unit, 'UNIT_FRONTMATTER_MALFORMED', 6);
 });
 
-it.each(['[project]', 'null', 'false', '"project/root"'])('rejects an invalid Element kind (%s) in a Section-only Delta', kind => {
+it.each(['[project]', 'null', 'false', '"project/root"'])('rejects an invalid Element kind (%s) in a MODIFIED Declaration with Sections', kind => {
   const sections = '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.';
-  const delta = elementUnit({ identity: 'root', kind, parent: null, title: 'Root', definition: 'Project root definition.', sections });
-  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_KIND_FIELD_INVALID', 4, 'root', 'kind');
+  const delta = deltaElementUnit({ identity: 'root', kind, parent: null, title: 'Root', definition: 'Project root definition.', sections }, 'MODIFIED');
+  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_KIND_FIELD_INVALID', 5, 'root', 'kind');
 });
 
-it.each(['invalid/parent', '"invalid\\\\parent"', '""'])('rejects an invalid parent identity (%s) in a Section-only Delta', parent => {
-  const delta = elementUnit({ identity: 'root', kind: 'project', parent, title: 'Root', definition: 'Project root definition.',
-    sections: '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.' });
-  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_PARENT_INVALID', 5, 'root', 'parent');
+it.each(['invalid/parent', '"invalid\\\\parent"', '""'])('rejects an invalid parent identity (%s) in a MODIFIED Declaration with Sections', parent => {
+  const delta = deltaElementUnit({ identity: 'root', kind: 'project', parent, title: 'Root', definition: 'Project root definition.',
+    sections: '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.' }, 'MODIFIED');
+  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_PARENT_INVALID', 6, 'root', 'parent');
 });
 
 it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that ends an operation block', heading => {
   const file = 'elements/root.md';
   const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.`;
-  expectInvalidDelta(file, elementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 16);
+  expectInvalidDelta(file, deltaElementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 12);
 });
 
 it.each([
@@ -932,13 +932,13 @@ it.each([
 
 it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that ends an operation block', heading => {
   const sections = `## ADDED Sections\n\n### Section: First rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.\n\n### Section: Unscoped rule\n\nRoot SHALL NOT accept this rule.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_CONTENT_UNSCOPED', 16);
+  expectInvalidDelta('elements/root.md', deltaElementUnit({ ...rootDeclaration, sections }), 'DELTA_CONTENT_UNSCOPED', 12);
 });
 
 it.each(['Delta', 'current Semantic Model'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
   const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
-  const unit = elementUnit({ ...rootDeclaration, sections });
-  if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'DELTA_CONTENT_UNSCOPED', 12);
+  const unit = (target === 'Delta' ? deltaElementUnit : elementUnit)({ ...rootDeclaration, sections });
+  if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'DELTA_CONTENT_UNSCOPED', 8);
   else expect(parseSemanticModelFiles([[rootFile, unit]]).diagnostics).toContainEqual(expect.objectContaining({
     code: 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED', path: rootFile, identity: 'root',
   }));
@@ -946,25 +946,25 @@ it.each(['Delta', 'current Semantic Model'] as const)('rejects a nonbreaking-spa
 
 it.each(['Delta', 'current Semantic Model'] as const)('rejects invalid UTF-8 in a %s semantic unit', target => {
   const section = '### Section: Rule\n\nRoot SHALL follow';
-  const unit = elementUnit({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n${section}` });
+  const unit = (target === 'Delta' ? deltaElementUnit : elementUnit)({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n${section}` });
   const bytes = Buffer.concat([Buffer.from(unit.trimEnd() + ' '), Buffer.from([0x80]), Buffer.from('.\n')]);
   const diagnostics: ModelDiagnostic[] = [];
   const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'current');
   expect(decoded.size).toBe(0);
   expect(diagnostics).toMatchObject([{
-    code: 'UNIT_ENCODING_INVALID', path: rootFile, line: 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
-    repair: { templatePath: expect.stringContaining(`${target === 'Delta' ? 'delta' : 'model'}-element-declaration.md`) },
+    code: 'UNIT_ENCODING_INVALID', path: rootFile, line: target === 'Delta' ? 10 : 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
+    repair: { templatePath: expect.stringContaining(target === 'Delta' ? 'delta-element-declaration-modified.md' : 'model-element-declaration.md') },
   }]);
 });
 
 it.each(['RENAMED Sections\n-----------', 'RENAMED Sections\n==========='])('rejects a Setext heading (%j) that could hide a Section operation', heading => {
   const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\n### Section: Old rule\nRoot SHALL NOT treat this as ADDED.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 16);
+  expectInvalidDelta('elements/root.md', deltaElementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 12);
 });
 
 it.each(['<div>\n```\n</div>', '<!--\n```\n-->'])('rejects a retired operation after a Markdown HTML block (%j)', example => {
   const sections = `## ADDED Sections\n\n### Section: Real rule\n\nRoot SHALL keep the record.\n\n${example}\n\n## RENAMED Sections\n\n### Section: Old rule\nRoot SHALL keep the old rule.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_OPERATION_UNSUPPORTED', 20);
+  expectInvalidDelta('elements/root.md', deltaElementUnit({ ...rootDeclaration, sections }), 'DELTA_OPERATION_UNSUPPORTED', 16);
 });
 
 it.each([
@@ -973,11 +973,11 @@ it.each([
   '<!-- first --> <!-- second -->',
 ])('rejects an empty ADDED Section (%j)', async body => {
   const sections = `## ADDED Sections\n\n### Section: Missing rule\n\n${body}`;
-  const result = await compileSections(elementUnit({ ...rootDeclaration, sections }));
+  const result = await compileSections(deltaElementUnit({ ...rootDeclaration, sections }));
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toMatchObject([{
-    code: 'SECTION_EMPTY', source: 'delta', path: rootFile, identity: 'root#Missing rule', line: 12,
-    repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+    code: 'SECTION_EMPTY', source: 'delta', path: rootFile, identity: 'root#Missing rule', line: 8,
+    repair: { templatePath: expect.stringContaining('delta-element-declaration-modified.md') },
   }]);
 });
 
@@ -992,7 +992,7 @@ it.each([
   '#### Situation\n\nRoot keeps the record.',
 ])('accepts an ADDED Section with content and no keyword (%j)', async body => {
   const sections = `## ADDED Sections\n\n### Section: Plain rule\n\n${body}`;
-  const result = await compileSections(elementUnit({ ...rootDeclaration, sections }));
+  const result = await compileSections(deltaElementUnit({ ...rootDeclaration, sections }));
   expect(result.diagnostics).toEqual([]);
   expect(result.valid).toBe(true);
 });
@@ -1005,12 +1005,12 @@ it.each([
   ['- `###\u00a0Section: Existing`', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
   ['-     ### Section: Existing', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
 ])('rejects malformed removal syntax in a Section operation (%j)', (removal, code) => {
-  expectInvalidDelta(rootFile, elementUnit({ ...rootDeclaration, sections: `## REMOVED Sections\n\n${removal}` }), code, removal.includes('\n') ? 14 : 12);
+  expectInvalidDelta(rootFile, deltaElementUnit({ ...rootDeclaration, sections: `## REMOVED Sections\n\n${removal}` }), code, removal.includes('\n') ? 10 : 8);
 });
 
 it('rejects a mapped Section that would swallow its current Semantic Model successor', async () => {
   const current = elementUnit({ ...rootDeclaration, sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
-  const delta = elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
+  const delta = deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
   await fs.writeFile(path.join(model, rootFile), current);
@@ -1022,8 +1022,8 @@ it('rejects a mapped Section that would swallow its current Semantic Model succe
     const result = await runCLI([...args, '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code: 'CONTRACT_ROUNDTRIP_MISMATCH', scope: { file: rootFile, line: 12 }, identity: 'root#A',
-      repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+      code: 'CONTRACT_ROUNDTRIP_MISMATCH', scope: { file: rootFile, line: 8 }, identity: 'root#A',
+      repair: { templatePath: expect.stringContaining('delta-element-declaration-modified.md') },
     }]);
     await expect(readModelTree(model)).resolves.toEqual(before);
     await expect(fs.readFile(path.join(source, rootFile), 'utf8')).resolves.toBe(delta);
@@ -1037,8 +1037,8 @@ it('locates a round-trip mismatch at the Section that opened the fence, not an e
     '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.\n\n### Section: C\n\nRoot SHALL keep C.' }] }));
   await writeChangeDelta(root, 'split-contract', {
     'proposal.md': '# Split Contract\n',
-    'elements/a.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL update A.' }),
-    'elements/b.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nRoot SHALL update B.\n\n```md\nExample reaches EOF.' }),
+    'elements/a.md': deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL update A.' }),
+    'elements/b.md': deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nRoot SHALL update B.\n\n```md\nExample reaches EOF.' }),
   });
 
   const result = await compileChange(root, 'split-contract');
@@ -1057,8 +1057,8 @@ it('validates a surviving Section after omitting another that does not round-tri
     '## Contract\n\n### Section: A\n\nItem SHALL keep A.\n\n### Section: B\n\nItem SHALL keep B.' }] }));
   await writeChangeDelta(root, 'partial-prose', {
     'proposal.md': '# Partial Contract\n',
-    'elements/a.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nItem SHALL update A.\n\n```md\nExample reaches EOF.' }),
-    'elements/b.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\n<!-- B is not written yet. -->' }),
+    'elements/a.md': deltaElementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nItem SHALL update A.\n\n```md\nExample reaches EOF.' }),
+    'elements/b.md': deltaElementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\n<!-- B is not written yet. -->' }),
   });
 
   const result = await compileChange(root, 'partial-prose');
@@ -1080,8 +1080,8 @@ it.each([
     `## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.${existingFence ? fence : ''}` }] }));
   await writeChangeDelta(root, 'split-edits', {
     'proposal.md': '# Split edits\n',
-    'elements/modified.md': elementUnit({ ...rootDeclaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
-    'elements/added.md': elementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
+    'elements/modified.md': deltaElementUnit({ ...rootDeclaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
+    'elements/added.md': deltaElementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
   });
   const result = await compileChange(root, 'split-edits');
   const pathToFix = rejected === 'C' ? 'elements/added.md' : 'elements/modified.md';
@@ -1106,8 +1106,8 @@ it('excludes ambiguous current Semantic Model hosts without discarding diffs of 
     sections: '## Contract\n\n' + section('Second MUST keep A.') }));
   await writeChangeDelta(root, 'ambiguous-host', {
     'proposal.md': '# Ambiguous host\n',
-    'elements/duplicate.md': elementUnit({ identity: 'duplicate', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
-    'elements/unique.md': elementUnit({ identity: 'unique', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
+    'elements/duplicate.md': deltaElementUnit({ identity: 'duplicate', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
+    'elements/unique.md': deltaElementUnit({ identity: 'unique', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
   });
   const result = await compileChange(root, 'ambiguous-host');
   expect(result.valid).toBe(false);
@@ -1126,7 +1126,7 @@ it.each([
     '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' }] }));
   await writeChangeDelta(root, 'bad-removal-item', {
     'proposal.md': '# Bad removal item\n',
-    'elements/root.md': elementUnit({ ...rootDeclaration, sections:
+    'elements/root.md': deltaElementUnit({ ...rootDeclaration, sections:
       '## REMOVED Sections\n\n' + selectors }),
   });
   const result = await compileChange(root, 'bad-removal-item');
@@ -1137,6 +1137,36 @@ it.each([
   ] });
 });
 
+it.each([
+  ['operation: ADDED\n', 'parnt: root', 'DELTA_FIELD_UNSUPPORTED', 'delta-element-declaration.md'],
+  ['operation: MODIFIED\n', 'defintion: Typo', 'DELTA_FIELD_UNSUPPORTED', 'delta-element-declaration-modified.md'],
+  ['', 'definition: Copied', 'DELTA_OPERATION_MISSING', 'delta-element-declaration-modified.md'],
+])('rejects forbidden Delta fields before delivery (%s%s)', async (operation, field, code, template) => {
+  await writeProjectModel(root, minimalModel());
+  const model = path.join(root, '.xirang', 'model');
+  const before = await readModelTree(model);
+  const identity = operation.includes('ADDED') ? 'new' : 'root';
+  const file = 'elements/invalid.md';
+  const unit = `---\nentity: element-declaration\nidentity: ${identity}\n${operation}${field}\n`
+    + (operation ? 'kind: capability\ndefinition: Revised.\n' : '') + '---\n';
+  await writeChangeDelta(root, 'invalid-fields', { 'proposal.md': '# Invalid fields', [file]: unit, 'elements/valid.md': deltaElementUnit({ identity: 'valid' }, 'ADDED') });
+  const line = operation ? 5 : 4;
+  const text = await runCLI(['check', 'invalid-fields'], { cwd: root });
+  expect(text.stderr).toContain(`${file}:${line}:`);
+  expect(text.stderr).toContain(field.split(':')[0]);
+  expect(text.stderr).toContain(operation ? 'identity' : 'operation: MODIFIED');
+  for (const args of [['check', 'invalid-fields'], ['archive', 'invalid-fields', '--yes']]) {
+    const result = await runCLI([...args, '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code, identity, scope: expect.objectContaining({ file, line }),
+      repair: expect.objectContaining({ field: [field.split(':')[0]], templatePath: expect.stringContaining(template) }),
+    }));
+  }
+  expect((await compileChange(root, 'invalid-fields')).diff.entries.map(entry => entry.identity)).toEqual(['valid']);
+  expect(await readModelTree(model)).toEqual(before);
+});
+
 it('excludes entity removals with forbidden payload while keeping an independent addition', async () => {
   await writeProjectModel(root, minimalModel({
     elements: [{ identity: 'item', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL keep the rule.' }],
@@ -1145,7 +1175,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
     'proposal.md': '# Bad removals\n',
     'elements/item.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: item\nkind: Forbidden\n---\n',
     'metamodel/capability.md': '---\nentity: element-kind\noperation: REMOVED\nidentity: capability\ncontract: optional\nowner: PRIVATE\n---\n\nPRIVATE\n',
-    'elements/independent.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'independent' }).slice(4),
+    'elements/independent.md': deltaElementUnit({ identity: 'independent' }, 'ADDED'),
   });
   const result = await runCLI(['check', 'bad-entity-removals', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
@@ -1172,8 +1202,8 @@ it('previews a Section edit on a current Semantic Model host when its Declaratio
   const file = 'elements/redefine.md';
   await writeChangeDelta(root, 'partial-declaration', {
     'proposal.md': '# Invalid Declaration and valid Section\n',
-    [file]: '---\noperation: MODIFIED\n' + elementUnit(declaration).slice(4).replace(/^definition:.*$/m, 'definition: 100'),
-    'elements/rule.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: Rule\n\nItem SHALL update the rule.' }),
+    [file]: deltaElementUnit(declaration, 'MODIFIED').replace(/^definition:.*$/m, 'definition: 100'),
+    'elements/rule.md': deltaElementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: Rule\n\nItem SHALL update the rule.' }),
   });
 
   const result = await compileChange(root, 'partial-declaration');
@@ -1191,7 +1221,7 @@ it('locates the second Project Root at the Delta unit that added it', async () =
   const file = 'elements/noncanonical.md';
   await writeChangeDelta(root, 'add-root', {
     'proposal.md': '# Add root\n',
-    [file]: '---\noperation: ADDED\n' + elementUnit({ identity: 'second-root', kind: 'project', parent: null }).slice(4),
+    [file]: deltaElementUnit({ identity: 'second-root', kind: 'project', parent: null }, 'ADDED'),
   });
   const result = await compileChange(root, 'add-root');
   expect(result.valid).toBe(false);
@@ -1234,7 +1264,7 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
   const second = '### Section: Next\n\n[The system MUST keep the record](/guide)\n\n    indented Section example' + '  '
     + '\n\n#### Literal example\n\n    indented case example' + ' \t';
   const sections = `## ADDED Sections\n\n${first}\n\n${second}`;
-  const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.', sections }).replaceAll('\n', ending);
+  const delta = deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.', sections }).replaceAll('\n', ending);
   const rendered = await renderSections(delta, `${first}\n\n${second}`);
   expect(rendered.sections.map(({ name }) => name)).toEqual(['Real rule', 'Next']);
   expect(rendered.sections[1].body).toContain('#### Literal example\n\n    indented case example');
@@ -1259,7 +1289,7 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
 it.each(['', '\n', '    ', '    \n\n'])('retains EOF fence content through compilation and serialization (%j tail)', async tail => {
   const example = `\`\`\`md\nExample content.\n${tail}`;
   const section = `### Section: Rule\n\nRoot SHALL keep the example.\n\n${example}`;
-  const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.',
+  const delta = deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.',
     sections: `## ADDED Sections\n\n${section}` });
   const { rendered: current, diff } = await renderSections(delta, section);
   expect(diff.entries).toMatchObject([{ kind: 'section', identity: 'root#Rule', operation: 'ADDED' }]);
@@ -1279,7 +1309,7 @@ it.each([
 ])('preserves Markdown nodes containing Section-like text (%j)', async example => {
   const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Observable\n\nThe example stays literal.`;
   const current = '## Contract\n\n' + section;
-  const modify = (text: string) => elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
+  const modify = (text: string) => deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
   const same = await compileSections(modify(section), current);
   expect(same.diagnostics).toEqual([]);
   expect(same.diff.entries).toEqual([]);
@@ -1298,7 +1328,7 @@ it.each([
   const kept = '### Section: Keep\n\nRoot SHALL follow the surviving rule.';
   const added = '### Section: New\n\n<!-- Preserve this note. -->\nRoot SHALL follow the new rule.';
   const current = `## Contract\n\n${kept}\n\n${retired}`;
-  const delta = elementUnit({ ...rootDeclaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
+  const delta = deltaElementUnit({ ...rootDeclaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
   if (placement !== 'nested') {
     const result = await renderSections(delta, `${kept}\n\n${added}`, current);
     expect(result.sections.map(section => section.name)).toEqual(['Keep', 'New']);
@@ -1341,7 +1371,7 @@ it('rejects a Section removal with an ambiguous current Semantic Model identity 
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const file = 'elements/item.md';
-  const delta = elementUnit({ identity: 'item', sections: '## REMOVED Sections\n\n### Section: Duplicated rule' });
+  const delta = deltaElementUnit({ identity: 'item', sections: '## REMOVED Sections\n\n### Section: Duplicated rule' });
   const source = await writeChangeDelta(root, 'ambiguous-section', { 'proposal.md': '# Remove rule\n', [file]: delta });
   for (const command of [
     ['check', 'ambiguous-section'],
@@ -1362,8 +1392,8 @@ it('previews only independent Sections when two Delta units conflict on one iden
     sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'conflicting-sections', {
     'proposal.md': '# Conflicting sections\n',
-    'elements/first.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.' }),
-    'elements/second.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
+    'elements/first.md': deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.' }),
+    'elements/second.md': deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
   });
   const result = await compileChange(root, 'conflicting-sections');
   expect(result.valid).toBe(false);
@@ -1380,7 +1410,7 @@ it('excludes a malformed target and conflicting repeated blocks while retaining 
     sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'bad-targets', {
     'proposal.md': '# Bad targets\n',
-    'elements/root.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.\n\n'
+    'elements/root.md': deltaElementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.\n\n'
       + '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
     'metamodel/bad.md': '---\nentity: element-kind\noperation: ADDED\nidentity: bad\ncontract: optional\nroot: 42\n---\n',
   });
@@ -1544,7 +1574,7 @@ it('requires archive confirmation for a pending goal whose text starts on the ne
   await writeProjectModel(root, minimalModel());
   const source = await writeChangeDelta(root, 'wrapped-pending-goal', {
     'proposal.md': '# Wrapped pending goal\n',
-    'elements/root.md': elementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: Rule\n\nRoot SHALL keep the rule.' }),
+    'elements/root.md': deltaElementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: Rule\n\nRoot SHALL keep the rule.' }),
     'tasks.md': tasks,
   });
   expect(await runCLI(['check', 'wrapped-pending-goal', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
@@ -1615,7 +1645,7 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
     initDelivery(project);
     const change = await writeChangeDelta(project, 'sample', {
       'proposal.md': '## Why\n\nPreserve the requested change and its real validation warnings.\n\n## What Changes\n\n- Revise root definition.\n',
-      'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated project definition.' }).slice(4),
+      'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated project definition.' }, 'MODIFIED'),
     });
     const flags = json ? ['--json'] : [];
     const diagnostics = ({ stdout, stderr }: { stdout: string; stderr: string }) => {
@@ -2107,7 +2137,7 @@ it('reports an archive error and incomplete model rollback in structured diagnos
   await writeProjectModel(root, minimalModel());
   initDelivery(root);
   const source = await writeChangeDelta(root, 'rollback-failure', {
-    'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }).slice(4),
+    'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }, 'MODIFIED'),
   });
   const target = path.join(root, '.xirang', 'model', 'elements', 'root.md');
   const rename = fs.rename;
@@ -2138,7 +2168,7 @@ it('warns without undoing delivery if post-commit current Semantic Model staging
   await writeProjectModel(root, minimalModel());
   initDelivery(root);
   const source = await writeChangeDelta(root, 'current-cleanup-failure', {
-    'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }).slice(4),
+    'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }, 'MODIFIED'),
   });
   const elements = path.join(root, '.xirang', 'model', 'elements');
   const rm = fs.rm;

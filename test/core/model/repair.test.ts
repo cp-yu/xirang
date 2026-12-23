@@ -35,6 +35,7 @@ it.each(['model', 'delta'])('offers parseable %s choices when the type is unknow
     expect(formatArtifactRepair(repair!)).not.toContain('private');
     const links = [...readFileSync(index, 'utf8').matchAll(/\]\(([^)]+)\)/g)];
     expect(links.map(([, name]) => name).sort()).toEqual([
+      ...(group === 'delta' ? ['element-declaration-modified.md'] : []),
       'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
     ].map(name => `${group}-${name}`));
     for (const [, name] of links) {
@@ -55,7 +56,7 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(current.diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } });
   const delta = parseSemanticDeltaFiles(files(header + '## INVALID Sections\n### Section: OK\nbody'));
   expect(delta.diagnostics.find(issue => issue.code === 'DELTA_OPERATION_UNSUPPORTED')).toMatchObject({
-    line: 8, repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+    line: 8, repair: { templatePath: expect.stringContaining('delta-element-declaration-modified.md') },
   });
 });
 
@@ -200,7 +201,7 @@ it('locates undecodable bytes without echoing them in current Semantic Model, Ca
   for (const origin of ['current', 'delta'] as const) {
     const diagnostics: import('../../../src/core/model/types.js').ModelDiagnostic[] = [];
     expect(decodeSemanticFiles(new Map([[file, bytes]]), diagnostics, origin).size).toBe(0);
-    expect(diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining(origin === 'delta' ? 'delta-element-declaration.md' : 'model-element-declaration.md') } });
+    expect(diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining(origin === 'delta' ? 'delta-element-declaration-modified.md' : 'model-element-declaration.md') } });
     expect(JSON.stringify(diagnostics)).not.toMatch(/private|\/w==|�/);
   }
   expect(issues).toContainEqual(expect.objectContaining({ code: 'UNIT_ENCODING_INVALID',

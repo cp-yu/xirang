@@ -10,7 +10,7 @@ import { renderDecisionRecord } from '../../src/core/record/document.js';
 import { splitFrontmatter } from '../../src/core/model/frontmatter.js';
 import { serializeSemanticModel, serializeElementUnit } from '../../src/core/model/serializer.js';
 import { runCLI } from '../helpers/run-cli.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import type { ModelElement } from '../../src/core/model/types.js';
 
 const section = (name: string, body: string) => ({ name, body });
@@ -26,10 +26,10 @@ describe('Expected Model text writeback', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-writeback-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
       '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
-    original = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
+    original = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', {
       'elements/custom-name.md': original,
-      'elements/other.md': '---\nentity: element-declaration\nidentity: other\nkind: capability\nparent: root\ntitle: Other\ndefinition: Other definition.\noperation: ADDED\n---\n',
+      'elements/other.md': '---\nentity: element-declaration\nidentity: other\nkind: capability\nparent: root\ndefinition: Other definition.\noperation: ADDED\n---\n',
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Demo\n');
     source = path.join(directory, relative);
@@ -51,16 +51,13 @@ describe('Expected Model text writeback', () => {
     });
   });
 
-  it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
-    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]\nrates: [1.000000000000000001e-15]'));
-    const target = await expected();
-    target.sections[0].body = 'Item SHALL use updated text.';
-    const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
-    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ source: sourceId, changed: true, ignored: ignoredFields('owner') });
-    const written = await fs.readFile(source, 'utf8');
-    expect(written).toContain('1.000000000000000001e-15');
-    expect(splitFrontmatter(written)).toMatchObject({ data: { owner: ['draft', 'author'] } });
-    expect(await expected()).toEqual(target);
+  it('rejects custom metadata in the selected Delta without replacing it', async () => {
+    const invalid = original.replace('identity: item', 'identity: item\nowner: [draft, author]');
+    await fs.writeFile(source, invalid);
+    await expect(writebackExpectedModel(root, 'demo', relative, original)).rejects.toMatchObject({
+      code: 'CHANGE_INVALID', diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'DELTA_FIELD_UNSUPPORTED' })]),
+    });
+    expect(await fs.readFile(source, 'utf8')).toBe(invalid);
   });
 
   it('saves Definition and visible context edits, ignores structural fields and preserves other sources and the current Semantic Model', async () => {
@@ -85,7 +82,8 @@ describe('Expected Model text writeback', () => {
     expect(actual.declaration).toMatchObject({ identity: 'item', parent: 'root', definition: 'Adjusted definition.' });
     expect(actual.sections[1].body).toBe(target.sections[1].body);
     expect((await compileChangeDelta(root, 'demo')).delta.entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({ entity: 'element-declaration', identity: 'item', operation: 'MODIFIED' }),
+      expect.objectContaining({ entity: 'element-declaration', identity: 'item', operation: 'MODIFIED',
+        target: { identity: 'item', definition: 'Adjusted definition.' } }),
       expect.objectContaining({ identity: 'item#Existing', operation: 'MODIFIED' }),
       expect.objectContaining({ identity: 'item#Context', operation: 'MODIFIED' }),
     ]));
@@ -380,7 +378,7 @@ describe('Expected Model text writeback', () => {
   });
 
   it('preserves unaffected entries in another source for the same Element', async () => {
-    const external = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Context\n\nItem SHALL keep externally planned context.' });
+    const external = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Context\n\nItem SHALL keep externally planned context.' });
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -397,7 +395,7 @@ describe('Expected Model text writeback', () => {
   });
 
   it('preserves an unaffected Declaration Entry owned by another source', async () => {
-    const external = elementUnit({ identity: 'item', parent: 'other' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
+    const external = deltaElementUnit({ identity: 'item', parent: 'other' }, 'MODIFIED');
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -412,7 +410,7 @@ describe('Expected Model text writeback', () => {
   it('keeps a sibling-owned Declaration editable after reverting the last local Section', async () => {
     const currentPath = path.join(root, '.xirang', 'model', 'elements', 'item.md');
     const current = await fs.readFile(currentPath, 'utf8');
-    const external = elementUnit({ identity: 'item', parent: 'other' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
+    const external = deltaElementUnit({ identity: 'item', parent: 'other' }, 'MODIFIED');
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -420,11 +418,8 @@ describe('Expected Model text writeback', () => {
 
     expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).toMatchObject({ changed: true });
     expect(await expected()).toEqual(target);
-    const declaration = splitFrontmatter(current);
-    expect(declaration.ok).toBe(true);
-    if (!declaration.ok) throw new Error(declaration.message);
     const placeholder = await fs.readFile(source, 'utf8');
-    expect(splitFrontmatter(placeholder)).toMatchObject({ ok: true, data: declaration.data, body: '' });
+    expect(splitFrontmatter(placeholder)).toMatchObject({ ok: true, data: { entity: 'element-declaration', identity: 'item' }, body: '' });
     expect(await fs.readFile(externalPath, 'utf8')).toBe(external);
 
     target.sections[0].body = 'Item SHALL save from the Declaration source.';
@@ -432,14 +427,14 @@ describe('Expected Model text writeback', () => {
       .toEqual({ source: path.posix.join('elements', 'second.md'), changed: true, ignored: [] });
     expect(await expected()).toEqual(target);
     expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.identity === 'item'))
-      .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'MODIFIED', target: target.declaration })]);
+      .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'MODIFIED', target: { identity: 'item', parent: 'other' } })]);
     expect(await fs.readFile(externalPath, 'utf8')).toMatch(/^operation: MODIFIED$/m);
     expect(await fs.readFile(source, 'utf8')).toBe(placeholder);
     expect(await fs.readFile(currentPath, 'utf8')).toBe(current);
   });
 
   it('retains existing rejection and original bytes when an externally owned entry changes', async () => {
-    const external = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Context\n\nItem SHALL keep externally planned context.' });
+    const external = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Context\n\nItem SHALL keep externally planned context.' });
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -453,7 +448,7 @@ describe('Expected Model text writeback', () => {
   });
 
   it('retains a new entry when another source only contains a no-operation navigation declaration', async () => {
-    const external = elementUnit({ identity: 'item' });
+    const external = deltaElementUnit({ identity: 'item' });
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
     const target = await expected();
@@ -488,13 +483,13 @@ describe('Expected Model text writeback', () => {
 
   it('keeps unsupported Declaration changes already present in the Expected model', async () => {
     await fs.writeFile(source, original.replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration')
-      .replace(/^parent:.*$/m, 'parent: other').replace('title: "item"', 'title: "Planned title"'));
+      .replace('identity: item', 'identity: item\nparent: other'));
     const target = await expected();
     target.declaration.parent = 'root';
     target.declaration.definition = 'Adjusted definition.';
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect((await expected()).declaration).toMatchObject({ parent: 'other', definition: 'Adjusted definition.' });
-    expect(await fs.readFile(source, 'utf8')).toContain('title: "Planned title"');
+    expect(await fs.readFile(source, 'utf8')).toContain('parent: other');
   });
 
   it('ignores edits to non-Element entities and retains their existing Delta bytes', async () => {

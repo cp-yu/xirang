@@ -47,7 +47,7 @@ describe('Semantic Model validation integration', () => {
   }
 
   function addOperation(identity: string, parent: string, contract = OPERATION_CONTRACT): string {
-    return `---\noperation: ADDED\nentity: element-declaration\nidentity: ${identity}\nkind: operation\nparent: ${parent}\ntitle: Run\ndefinition: Run payment\n---\n\n`
+    return `---\noperation: ADDED\nentity: element-declaration\nidentity: ${identity}\nkind: operation\nparent: ${parent}\ndefinition: Run payment\n---\n\n`
       + `## ADDED Sections\n\n${contract.replace('## Contract\n\n', '')}\n`;
   }
 
@@ -98,7 +98,7 @@ describe('Semantic Model validation integration', () => {
 
   it('rejects a required Contract missing from the change target', async () => {
     await writeChange('missing-contract', {
-      'elements/payment.run.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.run\nkind: operation\nparent: payments\ntitle: Run\ndefinition: Run payment\n---\n',
+      'elements/payment.run.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.run\nkind: operation\nparent: payments\ndefinition: Run payment\n---\n',
     });
 
     const result = await runCLI(['check', 'missing-contract', '--json'], { cwd: root });
@@ -206,7 +206,7 @@ describe('Semantic Model validation integration', () => {
 
   it('distinguishes an empty operation block from an explicit no-op', async () => {
     await writeChange('empty-block', {
-      'elements/payments.md': '---\nentity: element-declaration\nidentity: payments\nkind: area\nparent: project.root\ntitle: Payments\ndefinition: Payment area\n---\n\n## ADDED Sections\n',
+      'elements/payments.md': '---\nentity: element-declaration\nidentity: payments\n---\n\n## ADDED Sections\n',
     });
     await writeChange('noop', { '.delta-noop': '' });
     const run = (change: string) => runCLI(['check', change, '--json'], { cwd: root });

@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "bb3d5cadb49205c126684d359cee54e34fb1a541",
+    "branchName": "delta-changed-fields-only",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "delta-changed-fields-only",
+  "reviews": [],
+  "opt": null
+}

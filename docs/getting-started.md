@@ -78,9 +78,6 @@ Delta units use `## ADDED/MODIFIED/REMOVED Sections` headings for Section change
 ---
 entity: element-declaration
 identity: auth
-kind: capability
-parent: root
-definition: Authentication verifies user identities and manages their sessions.
 ---
 
 ## ADDED Sections
@@ -161,9 +158,6 @@ Start with a dark system theme and no saved choice. Choose light, navigate to an
 ---
 entity: element-declaration
 identity: ui
-kind: capability
-parent: root
-definition: The user interface presents settings and application controls.
 ---
 
 ## ADDED Sections

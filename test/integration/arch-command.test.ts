@@ -267,7 +267,7 @@ describe('arch commands', () => {
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(path.dirname(changeDir), 'proposal.md'), '# Add next');
     await fs.writeFile(path.join(changeDir, 'payment.next.md'),
-      '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
+      '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ndefinition: Runs next work\n---\n');
 
     const result = await runCLI(['check', 'add-next', '--json'], { cwd: root });
 
@@ -284,7 +284,7 @@ describe('arch commands', () => {
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(path.dirname(changeDir), 'proposal.md'), '# Add next');
     await fs.writeFile(path.join(changeDir, 'payment.next.md'),
-      '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
+      '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ndefinition: Runs next work\n---\n');
     const before = await readModelTree(modelRoot(root));
 
     const result = await runCLI(['check', 'add-next', '--json'], { cwd: root });

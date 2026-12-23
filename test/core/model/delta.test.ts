@@ -26,7 +26,7 @@ describe('parseSemanticDeltaFiles', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
         '---', 'operation: ADDED', 'entity: element-declaration', 'identity: a',
-        'kind: capability', 'parent: root', 'title: [Old, name]', 'definition: A.', '---',
+        'kind: capability', 'parent: root', 'definition: A.', '---',
         '## ADDED Sections', '', '### Section: One', '', 'SHALL hold.',
       ].join('\n'),
     }));
@@ -52,7 +52,6 @@ describe('parseSemanticDeltaFiles', () => {
         'identity: cap.a',
         'kind: capability',
         'parent: root',
-        'title: Renamed',
         'definition: Full new definition.',
         '---',
         '',
@@ -110,7 +109,7 @@ describe('parseSemanticDeltaFiles', () => {
   it('uses frontmatter without operation only to locate the host', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
-        '---', 'entity: element-declaration', 'identity: cap.a', 'definition: Host definition.', '---', '',
+        '---', 'entity: element-declaration', 'identity: cap.a', '---', '',
         '## ADDED Sections', '', '### Section: Only contract', '', 'SHALL hold.', '',
       ].join('\n'),
     }));
@@ -119,15 +118,13 @@ describe('parseSemanticDeltaFiles', () => {
     expect(delta.entries.map(entry => entry.entity)).toEqual(['section']);
   });
 
-  it('does not treat a legacy title as a changed navigation Declaration', () => {
-    const [root] = base().elements;
+  it('rejects a legacy title in a locator', () => {
     const files = new Map([['elements/root.md', [
-      '---', 'entity: element-declaration', 'identity: root', 'kind: project', 'parent: null',
-      'definition: Definition of root.', 'title: null', '---', '',
+      '---', 'entity: element-declaration', 'identity: root', 'title: null', '---', '',
     ].join('\n')]]);
-    const { delta, diagnostics } = parseSemanticDeltaFiles(files, new Map([['root', root.declaration]]));
+    const { delta, diagnostics } = parseSemanticDeltaFiles(files);
     expect(delta.entries).toEqual([]);
-    expect(diagnostics).toEqual([]);
+    expect(diagnostics).toMatchObject([{ code: 'DELTA_FIELD_UNSUPPORTED', line: 4 }]);
   });
 
   it.each(['\n', '\r\n', '\r'])('locates REMOVED fields and forbidden bodies across %j line endings', eol => {

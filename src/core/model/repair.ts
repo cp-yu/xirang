@@ -7,12 +7,13 @@ import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, 
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
   const group = delta ? 'delta' : 'model';
-  let entity = issue.entity ?? issue.omittedOwner?.entity;
-  if (!entity && content) {
-    const header = splitFrontmatter(content, '', null);
-    if (header.ok && ENTITY_TYPES.includes(header.data.entity as EntityType)) entity = header.data.entity as EntityType;
-  }
+  const header = content && (delta || !issue.entity) ? splitFrontmatter(content, '', null) : undefined;
+  const data = header?.ok ? header.data : undefined;
+  const entity = issue.entity ?? issue.omittedOwner?.entity
+    ?? (ENTITY_TYPES.includes(data?.entity as EntityType) ? data?.entity as EntityType : undefined);
   if (!entity) return group + '.md';
+  if (delta && (entity === 'element-declaration' || entity === 'section')
+    && (data?.operation ?? issue.omittedOwner?.operation) !== 'ADDED') return 'delta-element-declaration-modified.md';
   if (entity === 'relationship') return group + '-relationship.yaml';
   return group + '-' + (entity === 'section' ? 'element-declaration' : entity) + '.md';
 }

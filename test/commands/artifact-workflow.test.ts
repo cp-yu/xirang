@@ -323,7 +323,7 @@ change: ${name}
     it('reports hidden Delta units in artifact-only status but excludes writeback staging and placeholders', async () => {
       const name = 'hidden-delta';
       const directory = await createTestChange(name, ['proposal', 'design', 'tasks']);
-      const delta = '---\nentity: element-declaration\noperation: ADDED\nidentity: example\nkind: capability\nparent: root\ntitle: Example\ndefinition: Example definition.\n---\n';
+      const delta = '---\nentity: element-declaration\noperation: ADDED\nidentity: example\nkind: capability\nparent: root\ndefinition: Example definition.\n---\n';
       const folder = path.join(directory, 'elements', '.drafts');
       await fs.mkdir(folder, { recursive: true });
       const unit = path.join(folder, '.author-unit');

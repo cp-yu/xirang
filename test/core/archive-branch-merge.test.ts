@@ -105,9 +105,6 @@ describe('archive branch merge', () => {
 operation: MODIFIED
 entity: element-declaration
 identity: root
-kind: project
-parent: null
-title: Root
 definition: Delivered root.
 ---
 `);

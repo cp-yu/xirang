@@ -18,7 +18,7 @@ describe('rules removed by the kernel rebuild', () => {
   it('allows MODIFIED to change an Element Kind while the identity stays', async () => {
     const model = (await parseSemanticModel(await createModelRoot(MODEL))).model;
     const change = parseSemanticDeltaFiles(new Map(Object.entries({
-      'elements/cap.a.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: cap.a\nkind: project\nparent: null\ntitle: A\ndefinition: A\n---\n',
+      'elements/cap.a.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: cap.a\nkind: project\nparent: null\ndefinition: A\n---\n',
     })));
 
     expect(change.diagnostics).toEqual([]);
