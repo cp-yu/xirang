@@ -52,10 +52,6 @@ Record SHALL 以文件名称作为唯一标识符，条目与结构对象保留�
 
 重命名后使用新文件名，未变条目标识不变。获用户允许修订已采纳条目时保存最新内容，不并列保留冲突版本，也不通过降为 pending 绕过确认。
 
-### Section: 仅作为形成来源与历史记录
-
-记录 SHALL 为 Build 或 Propose 提供形成、修订与核对依据，不属于 Change Artifacts，也不替代遗漏的计划或规范。Change 的绑定记录可用于核对已确认结构，目标语义仅由 Semantic Model 与 Semantic Delta 决定。归档后的记录只作形成历史。Build 来源快照按原名和原始字节绑定审阅版本并进入 Build history，不进入 current Semantic Model。
-
 ### Section: 按 Change 绑定并归档
 
 Change-context Record SHALL 至多绑定一个 Change；一个 Change MAY 绑定多份 Record。绑定由 Propose 在开始处理目标 Change 时建立；Snack 不绑定 Record。绑定只确定归属，不表示接受或归档；绑定后 Record 仍是活动记录，Explore、Propose 可按确认规则继续更新，阶段切换不改变绑定或活动状态。除非用户明确授权通过 `record discard` 丢弃，绑定的 Record SHALL 保持活动直至其 Change 归档。丢弃会从活动集合移除该 Record，使其不再属于任何 Change，不形成归档副本。交付和放弃均随 Change 原样归档当时仍绑定且活动的 Record，不解绑或放回活动记录。Build Record 不绑定 Change；Build 将其原样复制为 Candidate 来源快照，活动 Record 仅在 Candidate 成功提升且其字节与已审快照完全一致时清理，提升失败或活动 Record 在复制后发生变化时保留。
@@ -85,3 +81,7 @@ Change-context Record SHALL 至多绑定一个 Change；一个 Change MAY 绑定
 每份记录用一个 `semanticModelFingerprint` 标识创建或最近一次显式刷新时工作区的 Semantic Model。创建和显式刷新使用有效语义计算指纹，包括尚未提交的修改，不随非语义存储差异、无关代码提交或安全空目录的增减而变化。已初始化且没有语义内容是有效的空状态，与非空模型可区分；模型损坏不是空状态。格式迁移保留原指纹，不将文件内容指纹视作已经复核的语义指纹。
 
 `baseCommit` 是取得基准时项目所在 Git 检出的完整提交标识，仅供追溯，不证明该提交与工作区模型一致。不能取得提交时省略。基准大小与模型对象数量和正文长度无关，不保存模型快照、对象清单、字段摘要或 `relatedIdentities`。`structure` 只表达已确认的目标结构，不用作变化检测范围。
+
+### Section: 形成依据、计划引用与历史记录
+
+记录为 Build 或 Propose 提供形成、修订与核对依据。绑定记录可用于核对已确认结构，也可由 [Change Plan](element:change-plan) 引用。记录不属于 Change Artifacts，不替代计划或规范中遗漏的要求；目标语义仅由当前 Semantic Model 与 Semantic Delta 决定。归档后的记录只作形成历史。Build 来源快照按原名和原始字节绑定审阅版本并进入 Build history，不进入 current Semantic Model。
