@@ -377,6 +377,28 @@ describe('Expected Model text writeback', () => {
     expect((await expected()).sections).toEqual(target.sections);
   });
 
+  it('does not reorder split additions when a Declaration edit appears or disappears', async () => {
+    const add = (name: string) => deltaElementUnit({ identity: 'item', sections: `## ADDED Sections\n\n### Section: ${name}\n\nRule.` });
+    await fs.writeFile(source, add('C'));
+    await fs.writeFile(path.join(path.dirname(source), 'second.md'), add('B'));
+    const target = await expected();
+    expect(target.sections.map(item => item.name)).toEqual(['Existing', 'Context', 'B', 'C']);
+    const originalDefinition = target.declaration.definition;
+    for (const definition of ['Changed.', originalDefinition]) {
+      target.declaration.definition = definition;
+      await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
+      expect(await expected()).toEqual(target);
+    }
+  });
+
+  it.each(['reorder', 'insert'])('rejects an unrepresentable Section order (%s) before replacing the source', async edit => {
+    const target = await expected();
+    if (edit === 'reorder') target.sections.reverse();
+    else target.sections.unshift(section('First', 'New rule.'));
+    const issues = await rejected(serializeElementUnit(target), 'WRITEBACK_TARGET_INVALID');
+    expect(issues).toMatchObject([{ code: 'DELTA_ROUNDTRIP_MISMATCH' }]);
+  });
+
   it('preserves unaffected entries in another source for the same Element', async () => {
     const external = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Context\n\nItem SHALL keep externally planned context.' });
     const externalPath = path.join(path.dirname(source), 'second.md');

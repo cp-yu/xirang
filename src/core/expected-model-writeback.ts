@@ -220,13 +220,9 @@ export async function writebackExpectedModel(
       [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
-  const contentByIdentity = (element: ModelElement) => ({
-    declaration: element.declaration,
-    sections: [...element.sections].sort((left, right) => left.name.localeCompare(right.name)),
-  });
-  if (!roundTrip || !same(contentByIdentity(roundTrip), contentByIdentity(edited))) {
+  if (!roundTrip || !same(roundTrip, edited)) {
     fail('WRITEBACK_TARGET_INVALID', `Cannot write back edits to Element ${cliLiteral(identity)}.`, [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity,
-      message: `The proposed Semantic Delta does not reproduce the submitted content for Element ${cliLiteral(identity)}.` }]);
+      message: `The proposed Semantic Delta does not reproduce the submitted content and Section order for Element ${cliLiteral(identity)}.` }]);
   }
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
   try {

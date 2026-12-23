@@ -35,6 +35,6 @@ CLI 读取 Semantic Model 时仍忽略不认识的字段，但重写文件时不
 
 - 编写和审阅 Delta 的 Agent 与用户：源文件只呈现实际修改，完整目标仍由 `xirang expected` 与编辑器审阅提供。
 - CLI：`xirang check`、`xirang expected`、`xirang archive` 与 `xirang delta writeback`。
-- Semantic Model：`semantic-delta-entry`、`semantic-delta`、`semantic-model`、`element-declaration`、`check-command`、`change-sync`、`deterministic-operations`、`propose`、`propose-workflow`。
+- Semantic Model：`semantic-delta-entry`、`semantic-delta`、`semantic-model`、`element-declaration`、`cli`、`check-command`、`change-sync`、`deterministic-operations`、`propose`、`propose-workflow`。
 - 编写指导、校验报错所附的修复模板，以及 `docs/getting-started.md`、`docs/concepts.md` 的示例。
 - 活动 Change `test-change-derived-view` 随本次实施更新为有效的 Change。已归档的 Change 不重新编译，不受影响。

@@ -33,6 +33,7 @@
 - [x] G4: 写回只写必要内容
   - Proposal: Delta 只写要改的内容
   - Design: 写回
+  - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
   - Verify: 分别写回只改 Section、修改 `definition`、新增 Element，以及声明与 Section 分写两个文件的情形，确认源文件只含必要内容、重新编译结果与提交内容一致，失败时原文件不变。
 - [x] G5: 指导、模板、文档与活动 Change 采用同一写法
   - Proposal: Delta 只写要改的内容
@@ -41,3 +42,14 @@
   - Contract: `propose-workflow` / Section "Propose 使用制品定义先行写作"
   - Contract: `propose` / Section "编写完整 Definition 目标态"
   - Verify: 对照 Decision Record 的确认原文阅读四种 Agent 工具实际读取的指导，用实际校验核对各示例和两个活动 Change；按 Acceptance Criteria 运行两个 Propose 案例，并保存证据及其局限。
+
+## Required Corrections
+
+- [x] R1: Kind 的说明正文只含空白时保留原文
+  - Verify: 对两类 Kind 使用全角空格和不换行空格，核对预览与交付后回读。
+- [x] R2: 保持分文件新增的 Section 顺序，不接受无法还原提交顺序的写回
+  - Verify: 只改 Definition 时顺序不变；仅重排或插入到无法表达的位置时，写回失败且原文件不变。
+- [x] R3: 保留旧字段迁移提示，逐项定位不允许的字段
+  - Verify: 复核多字段、旧 `summary`、别名及大批量输入的文本和 JSON 诊断。
+- [x] R4: 使 CLI 写回承诺与只写变化字段的规则一致
+- [ ] R5: 明确新增根 Element 的父级写法

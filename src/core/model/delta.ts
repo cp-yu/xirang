@@ -1,6 +1,6 @@
 import { cliLiteral } from '../../utils/cli-text.js';
 import { diagnosticKey } from '../yaml-diagnostic.js';
-import { attachModelRepair } from './repair.js';
+import { attachModelRepairs } from './repair.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
@@ -200,24 +200,27 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaE
   const locator = entity === 'element-declaration' && data.operation === undefined;
   const fields = frontmatterKeys(entity);
   const allowed = ['operation', 'entity', ...fields];
-  const unknown = Object.keys(data).filter(key => !allowed.includes(key)).map(key => diagnosticKey(data, key));
-  if (unknown.length) {
-    diagnostics.push(atSource({
-      ...error('DELTA_FIELD_UNSUPPORTED', file,
-        `Unsupported fields in ${cliLiteral(entity)} ${cliLiteral(identity)}: ${unknown.map(cliLiteral).join(', ')}.`, identity, entity),
-      suggestion: `Remove unsupported fields. Allowed fields: ${(locator ? ['entity', 'identity'] : allowed).map(cliLiteral).join(', ')}.`,
-    }, unknown[0]));
+  const start = diagnostics.length;
+  for (const key of Object.keys(data)) {
+    const field = diagnosticKey(data, key);
+    if (entity === 'element-declaration' && key === 'summary') {
+      const retired = outcome.diagnostics.find(issue => issue.code === 'ELEMENT_SUMMARY_RETIRED')!;
+      diagnostics.push(atSource({ ...retired, entity }, field));
+    } else if (!allowed.includes(key)) {
+      diagnostics.push(atSource({
+        ...error('DELTA_FIELD_UNSUPPORTED', file,
+          `Unsupported field ${cliLiteral(field)} in ${cliLiteral(entity)} ${cliLiteral(identity)}.`, identity, entity),
+        suggestion: `Remove the field or use an allowed field: ${(locator ? ['entity', 'identity'] : allowed).map(cliLiteral).join(', ')}.`,
+      }, field));
+    } else if (locator && key !== 'identity' && key !== 'entity') {
+      diagnostics.push(atSource({
+        ...error('DELTA_OPERATION_MISSING', file,
+          `Element ${cliLiteral(identity)} has no operation for field ${cliLiteral(field)}.`, identity, entity),
+        suggestion: 'Add `operation: MODIFIED` to change this field, or remove it to keep the Declaration unchanged.',
+      }, field));
+    }
   }
-  if (locator) {
-    const edits = Object.keys(data).filter(key => key !== 'identity' && fields.includes(key));
-    if (edits.length) diagnostics.push(atSource({
-      ...error('DELTA_OPERATION_MISSING', file,
-        `Element ${cliLiteral(identity)} has no operation for fields: ${edits.map(cliLiteral).join(', ')}.`, identity, entity),
-      suggestion: 'Add `operation: MODIFIED` to change these fields, or remove them to keep the Declaration unchanged.',
-    }, edits[0]));
-    return;
-  }
-  if (unknown.length) return;
+  if (locator || diagnostics.length > start) return;
   if (!operation) {
     diagnostics.push(atSource(error(data.operation === undefined ? 'DELTA_OPERATION_MISSING' : 'DELTA_OPERATION_INVALID',
       file, `${entity} delta unit requires an operation: ADDED, MODIFIED or REMOVED.`, identity, entity), 'operation'));
@@ -228,7 +231,7 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaE
   // The model parser supplies defaults for absent fields. Only authored keys belong to a patch.
   const target = partial ? Object.fromEntries([
     ...fields.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]),
-    ...('body' in unit && !isMarkdownBlank(body) ? [['body', unit.body]] : []),
+    ...('body' in unit && unit.body ? [['body', unit.body]] : []),
   ]) : unit;
   entries.push({ operation, entity, identity, target });
 }
@@ -308,10 +311,13 @@ export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, onWa
   const diagnostics: ModelDiagnostic[] = [];
   for (const [file, content] of [...files].sort(([left], [right]) => compareUtf8Bytes(left, right))) {
     const entries: DeltaEntry[] = [];
+    const start = diagnostics.length;
     let locator: string | undefined;
     if (normalizeLineEndings(content).startsWith('---\n')) locator = parseDeltaUnit(file, content, entries, diagnostics, onWarning);
     else parseDeltaContainer(file, content, entries, diagnostics, onWarning);
-    const first = entries[0];
+    if (diagnostics.length > start) attachModelRepairs(diagnostics.slice(start), content, true);
+    // A Declaration edit must not change the order of additions split across files.
+    const first = entries.find(entry => entry.entity === 'section') ?? entries[0];
     if (first) units.push({ key: `${first.entity}\u0000${first.identity}`, path: file, entries });
     const entities = entries.map(({ entity, identity }) => ({ entity, identity }));
     if (locator) entities.push({ entity: 'element-declaration', identity: locator });
@@ -319,7 +325,6 @@ export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, onWa
   }
   // Preserve the author's order within each unit, but derive cross-unit order from identity, not path.
   units.sort((left, right) => compareUtf8Bytes(left.key, right.key));
-  for (const issue of diagnostics) attachModelRepair(issue, files.get(issue.path)!, true);
   detectConflicts(units, diagnostics);
   return { delta: { entries: units.flatMap(unit => unit.entries) }, sources, diagnostics };
 }

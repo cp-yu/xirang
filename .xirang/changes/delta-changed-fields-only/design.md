@@ -20,7 +20,7 @@ Delta 单元的 frontmatter 按实体类型现有的字段定义核对，出现�
 
 ### 写回
 
-`xirang delta writeback` 按同一规则写出：只改 Section 时写 `entity` 与 `identity`；声明有变化时写 `operation: MODIFIED` 与变化的字段；新增时写完整内容。`neovim` 依赖写回，其承诺不变。
+`xirang delta writeback` 按同一规则写出：只改 Section 时写 `entity` 与 `identity`；声明有变化时写 `operation: MODIFIED` 与变化的字段；新增时写完整内容。`cli` 的写回承诺与此一致，`neovim` 仍提交完整目标。按 `deterministic-operations` 的「保留 Contract 条目顺序」，写回时按原顺序比较重新编译的 Section，无法还原提交顺序时保留原文件并报错。
 
 ### 删去未落实的要求
 

@@ -84,8 +84,8 @@ describe('Semantic Model sync workflow', () => {
       relationshipKinds: [{ identity: 'uses', sourceKinds: ['capability'], targetKinds: ['project'], body: 'Usage prose.' }],
     }));
     await writeChangeDelta(root, 'add', {
-      'metamodel/detail.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: detail\nparents: null\nchildren: []\n---\n',
-      'metamodel/uses.md': '---\noperation: MODIFIED\nentity: relationship-kind\nidentity: uses\nsourceKinds: []\ntargetKinds: null\n---\n',
+      'metamodel/detail.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: detail\nparents: null\nchildren: []\n---\n\u3000\n',
+      'metamodel/uses.md': '---\noperation: MODIFIED\nentity: relationship-kind\nidentity: uses\nsourceKinds: []\ntargetKinds: null\n---\n\u00a0\n',
     });
     const preview = await compileChange(root, 'add');
     expect(preview.diagnostics).toEqual([]);
@@ -98,6 +98,8 @@ describe('Semantic Model sync workflow', () => {
     await applyPreparedChangeSync(root, prepared);
     expect((await prepareChangeSync(root, 'add')).manifest).toEqual([]);
     const read = (name: string) => fs.readFile(path.join(modelRoot(root), 'metamodel', name), 'utf8');
+    expect(await read('detail.md')).toContain('Detail prose.');
+    expect(await read('uses.md')).toContain('Usage prose.');
     expect(await read('detail.md')).toContain('children: []');
     expect(await read('detail.md')).not.toContain('parents:');
     expect(await read('uses.md')).toContain('sourceKinds: []');

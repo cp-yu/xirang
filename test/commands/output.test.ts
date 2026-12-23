@@ -1167,6 +1167,27 @@ it.each([
   expect(await readModelTree(model)).toEqual(before);
 });
 
+it('locates each invalid field and explains how to migrate a legacy summary', async () => {
+  await writeProjectModel(root, minimalModel());
+  const file = 'elements/edit.md';
+  const fields = ['defintion: 文本', 'parnt: root', 'summary: legacy', 'kind: project', 'parent: null'];
+  const unit = ['---', 'entity: element-declaration', 'identity: root', ...fields, '---', ''].join('\r\n');
+  await writeChangeDelta(root, 'bad-keys', { 'proposal.md': '# Invalid keys', [file]: unit });
+  const check = (...args: string[]) => runCLI(['check', 'bad-keys', ...args], { cwd: root });
+  const text = (await check()).stderr;
+  const issues = JSON.parse((await check('--json')).stdout).diagnostics;
+  expect(issues).toHaveLength(fields.length);
+  for (const [i, field] of fields.entries()) {
+    const name = field.split(':')[0];
+    const line = 4 + i;
+    expect(text).toContain(`${file}:${line}:`);
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file, line }),
+      repair: expect.objectContaining({ field: [name], location: { line, column: 1, offset: Buffer.byteLength(unit.slice(0, unit.indexOf(field))) } }),
+    }));
+  }
+  expect(issues).toContainEqual(expect.objectContaining({ code: 'ELEMENT_SUMMARY_RETIRED', suggestion: expect.stringContaining('definition') }));
+});
+
 it('excludes entity removals with forbidden payload while keeping an independent addition', async () => {
   await writeProjectModel(root, minimalModel({
     elements: [{ identity: 'item', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL keep the rule.' }],
@@ -1489,17 +1510,17 @@ it('writes a complete large archive error to piped JSON stdout in the built CLI'
   const source = await writeChangeDelta(root, 'long-diagnostic', { [file]: unit });
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const result = spawnSync(process.execPath, [cli, 'archive', 'long-diagnostic', '--yes', '--json'], {
-    cwd: root, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, timeout: 10_000,
+    cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 10_000,
   });
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(1);
   expect(result.stderr).toBe('');
   const { success, diagnostics } = JSON.parse(result.stdout);
   expect(success).toBe(false);
-  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics).toHaveLength(fields.length);
   expect(diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file, line: 6 }, identity: 'invalid', code: 'DELTA_FIELD_UNSUPPORTED' });
   expect(diagnostics[0].repair.field).toEqual([fields[0]]);
-  expect(diagnostics[0].message.match(/unknown-x/g)).toHaveLength(fields.length);
+  expect(diagnostics.at(-1).scope.line).toBe(fields.length + 5);
   expect(diagnostics.at(-1).message).toContain('`' + fields.at(-1) + '`');
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);

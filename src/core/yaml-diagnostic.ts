@@ -67,23 +67,36 @@ export function yamlValue(document: Document): unknown {
 export function yamlPosition(
   source: string, field: readonly (string | number)[] = [], offset?: number, raw = source, startLine = 1,
 ): { line?: number; location?: SourceLocation } {
+  return yamlLocator(source, raw, startLine)(field, offset);
+}
+
+/** Resolve multiple paths in one source without reparsing YAML for every diagnostic. */
+export function yamlLocator(source: string, raw = source, startLine = 1) {
   const counter = new LineCounter();
   const document = parseDocument(source, { lineCounter: counter, prettyErrors: false, logLevel: 'silent' });
-  const syntax = offset ?? document.errors[0]?.pos[0];
-  function locate(index: number) {
-    if (index < 0 || index > source.length) return {};
+  const lines = raw.split(/(?<=\n)|(?<=\r)(?!\n)/);
+  const byteOffsets = [0];
+  for (const line of lines) byteOffsets.push(byteOffsets.at(-1)! + Buffer.byteLength(line));
+  const keys = new Map<string, number>();
+  if (isMap(document.contents)) {
+    for (const { key } of document.contents.items) {
+      if (isNode(key) && key.range) keys.set(String(key), key.range[0]);
+    }
+  }
+  return (field: readonly (string | number)[] = [], offset?: number): { line?: number; location?: SourceLocation } => {
+    let index: number | undefined = offset ?? document.errors[0]?.pos[0];
+    if (index === undefined && field.length === 1 && isMap(document.contents)) {
+      index = keys.get(String(field[0]));
+    } else if (index === undefined && field.length) {
+      const parent = document.getIn(field.slice(0, -1), true);
+      const node = isMap(parent) ? parent.items.find(pair => String(pair.key) === field.at(-1))?.key
+        : document.getIn(field, true);
+      if (isNode(node)) index = node.range?.[0];
+    }
+    if (index === undefined || index < 0 || index > source.length) return {};
     const position = counter.linePos(index);
     const line = startLine + position.line - 1;
-    const before = raw.split(/(?<=\n)|(?<=\r)(?!\n)/).slice(0, line - 1).join('');
-    const prefix = raw.slice(0, before.length + position.col - 1);
-    return { line, location: { line, column: position.col, offset: Buffer.byteLength(prefix) } };
-  }
-  if (syntax !== undefined) return locate(syntax);
-  // An empty YAML path selects the document root, even for conversion errors elsewhere.
-  if (!field.length) return {};
-  const parent = document.getIn(field.slice(0, -1), true);
-  const node = isMap(parent) ? parent.items.find(pair => String(pair.key) === field.at(-1))?.key
-    : document.getIn(field, true);
-  if (isNode(node) && node.range) return locate(node.range[0]);
-  return {};
+    const prefix = lines[line - 1]?.slice(0, position.col - 1) ?? '';
+    return { line, location: { line, column: position.col, offset: byteOffsets[line - 1] + Buffer.byteLength(prefix) } };
+  };
 }
