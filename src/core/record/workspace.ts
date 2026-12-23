@@ -354,7 +354,7 @@ export async function renameRecord(
   currentFilename: string,
   filename: string,
 ): Promise<RecordWorkspaceRecord> {
-  validateRecordFilename(filename);
+  validateRecordFilename(filename, 'new');
   return withRecordWriteLock(projectRoot, async () => {
     const current = await showRecord(projectRoot, currentFilename);
     if (filename === currentFilename) return current;

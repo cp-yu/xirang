@@ -8,8 +8,16 @@ import {
 
 describe('record paths', () => {
   it('accepts contained portable filenames and rejects escapes and Windows reserved names on every platform', () => {
-    for (const name of ['design.md', 'design_2-accepted.md']) expect(validateRecordFilename(name)).toBe(name);
-    for (const name of ['../design.md', 'folder/design.md', 'folder\\design.md', 'C:design.md', 'CON.md', 'nul.md', 'COM1.md', '.hidden.md']) expect(() => validateRecordFilename(name)).toThrow('filename');
+    for (const name of ['design.md', 'design_2-accepted.md', '1..md', 'a'.repeat(252) + '.md']) expect(validateRecordFilename(name)).toBe(name);
+  });
+
+  it.each([
+    ['../design.md', /path/i], ['folder\\design.md', /path/i], ['C:design.md', /path/i],
+    ['CON.md', /reserved/i], ['nul.extra.md', /reserved/i], ['COM1.md', /reserved/i],
+    ['.hidden.md', /start/i], ['', /start/i], ['a b.md', /characters/i],
+    ['design.yaml', /\.md/], ['design.MD', /\.md/], ['a'.repeat(253) + '.md', /255/],
+  ] as const)('explains why %s is not a portable record filename', (name, reason) => {
+    expect(() => validateRecordFilename(name)).toThrow(reason);
   });
 
   it('checks containment and presents POSIX paths with Windows semantics', () => {
