@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initializeCandidate } from '../../../src/core/candidate/workspace.js';
 import { writebackExpectedModel } from '../../../src/core/expected-model-writeback.js';
 import { applyPreparedChangeSync, prepareChangeSync } from '../../../src/core/change-sync.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
+import { deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
 const code = 'ELEMENT_REFERENCE_UNKNOWN';
@@ -80,7 +80,7 @@ describe('Element references in complete models', () => {
 
   it('rejects a dangling link in an edited case at the submitted source without replacing the Delta', async () => {
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'b' }] }));
-    const original = elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases.replaceAll('rule.D_1', 'root')}` });
+    const original = deltaElementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases.replaceAll('rule.D_1', 'root')}` });
     const directory = await writeChangeDelta(root, 'edit', { 'proposal.md': '## Why\n\nAdjust the cases.\n', 'elements/b.md': original });
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
@@ -94,15 +94,15 @@ describe('Element references in complete models', () => {
     await writeProjectModel(root, minimalModel());
     await writeChangeDelta(root, 'introduce', {
       'proposal.md': '# Introduce rules',
-      'elements/a.md': elementUnit({ identity: 'a', definition: link }).replace(/^---/, '---\noperation: ADDED'),
-      'elements/b.md': elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases}` }).replace(/^---/, '---\noperation: ADDED'),
-      'elements/z.md': elementUnit({ identity: 'rule.D_1' }).replace(/^---/, '---\noperation: ADDED'),
+      'elements/a.md': deltaElementUnit({ identity: 'a', definition: link }, 'ADDED'),
+      'elements/b.md': deltaElementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases}` }, 'ADDED'),
+      'elements/z.md': deltaElementUnit({ identity: 'rule.D_1' }, 'ADDED'),
     });
     expect(await runCLI(['check', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'introduce'));
     await writeChangeDelta(root, 'remove', {
       'proposal.md': '# Remove the shared rule',
-      'elements/a.md': elementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }).replace(/^---/, '---\noperation: MODIFIED'),
+      'elements/a.md': deltaElementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }, 'MODIFIED'),
       'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
     });
     const result = await runCLI(['check', 'remove', '--json'], { cwd: root });

@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compileChangeDelta } from './change-compiler.js';
 import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
-import { preserveUserMetadata, renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
+import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
 import { relationshipFromIdentity, type ModelDiagnostic, type ModelElement, type Section } from './model/types.js';
@@ -95,10 +95,13 @@ function sectionEntries(base: Section[], target: Section[], host: string): Delta
   ];
 }
 
-function serializeDelta(element: ModelElement, entries: DeltaEntry[]): string {
+function serializeDelta(element: ModelElement, entries: DeltaEntry[], base?: ModelElement): string {
   const declaration = entries.find(entry => entry.entity === 'element-declaration');
   const parts = [renderFrontmatter('element-declaration', {
-    ...element.declaration, ...(declaration ? { operation: declaration.operation } : {}),
+    identity: element.declaration.identity,
+    operation: declaration?.operation,
+    ...(declaration && Object.fromEntries(Object.entries(element.declaration).filter(([key, value]) =>
+      !base || value !== base.declaration[key as keyof ModelElement['declaration']]))),
   }).trimEnd()];
   for (const operation of ['ADDED', 'MODIFIED', 'REMOVED'] as Operation[]) {
     const sections = entries.filter(entry => entry.entity === 'section' && entry.operation === operation);
@@ -197,11 +200,11 @@ export async function writebackExpectedModel(
   const localEntries = entries.filter(entry => {
     const key = entryKey(entry);
     const existing = existingEntries.get(key);
-    return !otherEntries.has(key) || !existing || !same(existing, entry);
+    if (!otherEntries.has(key) || !existing) return true;
+    return entry.entity === 'element-declaration' ? !same(expected.declaration, edited.declaration) : !same(existing, entry);
   });
   if (same(edited, expected)) return { source: sourcePath, changed: false, ignored };
-  const rendered = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
-  const content = preserveUserMetadata('element-declaration', original, rendered);
+  const content = serializeDelta(edited, localEntries, base);
   files.set(sourcePath, content);
   const { change: candidate, notation } = await new Validator().compileAndValidateDelta(root, change, {
     base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
@@ -217,13 +220,9 @@ export async function writebackExpectedModel(
       [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
-  const contentByIdentity = (element: ModelElement) => ({
-    declaration: element.declaration,
-    sections: [...element.sections].sort((left, right) => left.name.localeCompare(right.name)),
-  });
-  if (!roundTrip || !same(contentByIdentity(roundTrip), contentByIdentity(edited))) {
+  if (!roundTrip || !same(roundTrip, edited)) {
     fail('WRITEBACK_TARGET_INVALID', `Cannot write back edits to Element ${cliLiteral(identity)}.`, [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity,
-      message: `The proposed Semantic Delta does not reproduce the submitted content for Element ${cliLiteral(identity)}.` }]);
+      message: `The proposed Semantic Delta does not reproduce the submitted content and Section order for Element ${cliLiteral(identity)}.` }]);
   }
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
   try {

@@ -1,5 +1,5 @@
 import { cliLiteral } from '../../utils/cli-text.js';
-import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
+import { diagnosticKey, diagnosticKeySource, type KeySource, yamlValue } from '../yaml-diagnostic.js';
 import { attachModelRepair, undecodableModelRepair } from './repair.js';
 import { ArtifactError, invalidUtf8Line } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
@@ -130,6 +130,11 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
   };
 }
 
+export function atMappingKey(issue: ModelDiagnostic, { field, offset }: KeySource): ModelDiagnostic {
+  if (offset !== undefined) issue[DIAGNOSTIC_SOURCE_OFFSET] = offset;
+  return atSource(issue, field);
+}
+
 export function readEntity(data: Record<string, unknown>): EntityType | undefined {
   const declared = text(data.entity);
   return ENTITY_TYPES.includes(declared as EntityType) ? (declared as EntityType) : undefined;
@@ -146,7 +151,7 @@ export interface UnitParseOutcome {
 }
 
 /** Converts one markdown unit into IR. Notation-level checks only; no semantic judgement. */
-export function parseUnit(file: string, data: Record<string, unknown>, body: string, bodyStartLine = 1): UnitParseOutcome | ModelDiagnostic[] {
+export function parseUnit(file: string, data: Record<string, unknown>, body: string, bodyStartLine = 1, partial = false): UnitParseOutcome | ModelDiagnostic[] {
   const entity = readEntity(data);
   if (!entity) {
     return [atSource(error('UNIT_ENTITY_UNKNOWN', file, `The unit has an unknown \`entity\` type; expected ${ENTITY_TYPES.map(cliLiteral).join(', ')}.`), 'entity')];
@@ -160,17 +165,17 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   if (entity === 'element-declaration') {
     const definition = text(data.definition);
     const parent = text(data.parent);
-    if (!isIdentity(data.kind)) {
+    if ((!partial || data.kind !== undefined) && !isIdentity(data.kind)) {
       diagnostics.push(atSource(error('ELEMENT_KIND_FIELD_INVALID', file, `Invalid Element \`kind\` field; expected an Element Kind identity.`, identity), 'kind'));
     }
     if (data.parent !== undefined && data.parent !== null && !isIdentity(parent)) {
       diagnostics.push(atSource(error('ELEMENT_PARENT_INVALID', file, `Element ${identityLabel(identity)} field \`parent\` must be an identity or \`null\`.`, identity), 'parent'));
     }
     if (Object.hasOwn(data, 'summary')) {
-      diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, 'Element Declaration field `summary` is retired.', identity),
+      diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, `Element ${identityLabel(identity)} field \`summary\` is retired.`, identity),
         suggestion: 'Use `definition` instead.' }, 'summary'));
     }
-    if (definition === undefined || definition.trim() === '') {
+    if ((!partial || data.definition !== undefined) && !definition?.trim()) {
       diagnostics.push(atSource(error(
         'ELEMENT_DEFINITION_MISSING',
         file,
@@ -197,16 +202,18 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     };
   }
 
+  const constraint = (key: string) => partial && data[key] === null ? undefined
+    : kindConstraint(data[key], key, file, identity, diagnostics);
   if (entity === 'element-kind') {
     const contract = text(data.contract);
-    if (contract !== 'required' && contract !== 'optional') {
+    if ((!partial || data.contract !== undefined) && contract !== 'required' && contract !== 'optional') {
       diagnostics.push(atSource(error('ELEMENT_KIND_CONTRACT_MISSING', file, `Element Kind ${identityLabel(identity)} requires a \`contract\` value of \`required\` or \`optional\`.`, identity), 'contract'));
     }
-    if (data.root !== undefined && typeof data.root !== 'boolean') {
+    if (data.root !== undefined && !(partial && data.root === null) && typeof data.root !== 'boolean') {
       diagnostics.push(atSource(error('ELEMENT_KIND_ROOT_INVALID', file, `Element Kind ${identityLabel(identity)} requires a \`root\` value of \`true\` or \`false\`.`, identity), 'root'));
     }
-    const parents = kindConstraint(data.parents, 'parents', file, identity, diagnostics);
-    const children = kindConstraint(data.children, 'children', file, identity, diagnostics);
+    const parents = constraint('parents');
+    const children = constraint('children');
     return {
       entity,
       identity,
@@ -222,8 +229,8 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     };
   }
 
-  const sourceKinds = kindConstraint(data.sourceKinds, 'sourceKinds', file, identity, diagnostics);
-  const targetKinds = kindConstraint(data.targetKinds, 'targetKinds', file, identity, diagnostics);
+  const sourceKinds = constraint('sourceKinds');
+  const targetKinds = constraint('targetKinds');
   return {
     entity,
     identity,
@@ -278,9 +285,9 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
   const diagnostics: ModelDiagnostic[] = [];
   for (const key of Object.keys(document)) {
     if (key === 'relationships') continue;
-    const field = diagnosticKey(document, key);
-    diagnostics.push(atSource(error('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED', file,
-      `Relationship container does not support top-level field ${JSON.stringify(field)}`), field));
+    const source = diagnosticKeySource(document, key);
+    diagnostics.push(atMappingKey(error('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED', file,
+      `Relationship container does not support top-level field ${JSON.stringify(source.field)}`), source));
   }
   for (const [index, item] of items.entries()) {
     const line = lines[index];

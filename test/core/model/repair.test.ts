@@ -35,6 +35,7 @@ it.each(['model', 'delta'])('offers parseable %s choices when the type is unknow
     expect(formatArtifactRepair(repair!)).not.toContain('private');
     const links = [...readFileSync(index, 'utf8').matchAll(/\]\(([^)]+)\)/g)];
     expect(links.map(([, name]) => name).sort()).toEqual([
+      ...(group === 'delta' ? ['element-declaration-modified.md'] : []),
       'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
     ].map(name => `${group}-${name}`));
     for (const [, name] of links) {
@@ -55,7 +56,7 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(current.diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } });
   const delta = parseSemanticDeltaFiles(files(header + '## INVALID Sections\n### Section: OK\nbody'));
   expect(delta.diagnostics.find(issue => issue.code === 'DELTA_OPERATION_UNSUPPORTED')).toMatchObject({
-    line: 8, repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+    line: 8, repair: { templatePath: expect.stringContaining('delta-element-declaration-modified.md') },
   });
 });
 
@@ -157,11 +158,19 @@ it.each([true, false])('locates alias keys in a relationship mapping (container 
   }
 });
 
+it('keeps distinct alias and literal key locations on relationship containers', () => {
+  const source = 'relationships:\n  - source: &key PRIVATE\n    kind: uses\n    target: child\n    operation: ADDED\n*key : a\n"*key": b\n';
+  const files = new Map([['relationships/r.yaml', source]]);
+  const issues = parseSemanticDeltaFiles(files).diagnostics;
+  expect(JSON.stringify(issues)).not.toContain('PRIVATE');
+  expect(issues).toMatchObject([6, 7].map(line => ({ line, repair: { field: ['*key'] } })));
+});
+
 it('protects alias keys when rejecting extra fields on REMOVED declarations', () => {
-  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\nbad.key: 2\n---\n';
+  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\n"*key": 3\nbad.key: 2\n---\n';
   const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
   expect.soft(JSON.stringify(issues)).not.toContain('PRIVATE');
-  expect(issues).toContainEqual(expect.objectContaining({ line: 6, repair: expect.objectContaining({ field: ['*key'] }) }));
+  expect(issues.filter(issue => issue.repair?.field?.[0] === '*key').map(issue => issue.line)).toEqual([6, 7]);
   expect(JSON.stringify(issues)).toContain('bad.key');
 });
 
@@ -200,7 +209,7 @@ it('locates undecodable bytes without echoing them in current Semantic Model, Ca
   for (const origin of ['current', 'delta'] as const) {
     const diagnostics: import('../../../src/core/model/types.js').ModelDiagnostic[] = [];
     expect(decodeSemanticFiles(new Map([[file, bytes]]), diagnostics, origin).size).toBe(0);
-    expect(diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining(origin === 'delta' ? 'delta-element-declaration.md' : 'model-element-declaration.md') } });
+    expect(diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining(origin === 'delta' ? 'delta-element-declaration-modified.md' : 'model-element-declaration.md') } });
     expect(JSON.stringify(diagnostics)).not.toMatch(/private|\/w==|�/);
   }
   expect(issues).toContainEqual(expect.objectContaining({ code: 'UNIT_ENCODING_INVALID',

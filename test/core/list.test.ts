@@ -278,7 +278,7 @@ Regular text that should be ignored
         ...(warning ? { 'elements/broken.md': '---\nidentity: [bad\n---\n' } : {}),
         'elements/auth.md': [
           '---', 'operation: ADDED', 'entity: element-declaration', 'identity: auth', 'kind: capability', 'parent: root',
-          'title: Auth', 'definition: Authentication capability.', '---', '',
+          'definition: Authentication capability.', '---', '',
         ].join('\n'),
       });
       await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Add Auth\n\n## Why\nTest.\n\n## What Changes\nAdd auth.\n');
@@ -315,7 +315,7 @@ Regular text that should be ignored
       const changeDir = await writeChangeDelta(tempDir, 'edit-auth', {
         'proposal.md': '## Why\nAlign the authentication limits.\n\n### Section: Out of the Semantic Delta\n',
         [path.join('specs', 'legacy', 'spec.md')]: '## ADDED Sections\n\n### Section: Also out of the Semantic Delta\n',
-        'elements/auth.md': '---\nentity: element-declaration\nidentity: auth\ntitle: Authentication\ndefinition: Authentication of users.\n---\n\n'
+        'elements/auth.md': '---\nentity: element-declaration\nidentity: auth\noperation: MODIFIED\ndefinition: Authentication of users.\n---\n\n'
           + '## MODIFIED Sections\n\n### Section: Rules\nAuth SHALL verify.\n\n### Section: Limits\nAuth SHALL throttle.\n',
         'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: auth\n    kind: invokes\n    target: billing\n',
       });
@@ -333,7 +333,7 @@ Regular text that should be ignored
 
     it('lists an uncompilable Change with valid:false and null changedObjects while other fields remain', async () => {
       const changeDir = await writeChangeDelta(tempDir, 'broken', {
-        'elements/ghost.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: ghost\nkind: capability\nparent: missing\ntitle: Ghost\ndefinition: Ghost.\n---\n',
+        'elements/ghost.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: ghost\nkind: capability\nparent: missing\ndefinition: Ghost.\n---\n',
       });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), goals(' '));
       const result = await runCLI(['list', '--json'], { cwd: tempDir });

@@ -6,9 +6,9 @@
 
 在 Semantic Model 中新增：
 - Element Kind `test-component`（contract: required）
-- Element `test-entity`（kind: `test-component`, parent: `derived-views`），带一个简单 Requirement
+- Element `test-entity`（kind: `test-component`, parent: `change`），带一个简单 Requirement
 - Relationship Kind `test-references`
-- Relationship `test-entity` `test-references` `authored-views`
+- Relationship `test-entity` `test-references` `semantic-delta`
 
 不涉及任何代码修改。
 
@@ -40,7 +40,7 @@
 
 #### Modified Elements
 
-- `authored-views`: 修改 Declaration definition 文本，验证 MODIFIED 在 Change-derived View 中的差异呈现
+- `semantic-delta`: 修改 Declaration definition 文本，验证 MODIFIED 在 Change-derived View 中的差异呈现
 
 #### Removed Elements
 
@@ -48,8 +48,8 @@
 
 #### Architecture Relations
 
-- ADDED: `test-entity` `test-references` `authored-views`
-- REMOVED: `cli` `supports-presentation` `text-presentation`
+- ADDED: `test-entity` `test-references` `semantic-delta`
+- REMOVED: `git-adapter` `extends` `apply`
 
 ## Impact
 

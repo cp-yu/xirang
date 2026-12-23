@@ -24,7 +24,7 @@ export const groups = {
       'core/artifact-graph/graph', 'core/artifact-graph/outputs', 'core/artifact-graph/state',
       'core/artifact-graph/workflow.integration', 'core/candidate-digest', 'core/candidate-history',
       'core/change-compiler', 'core/change-sync.partitions', 'core/list', 'core/model/candidate-partitions',
-      'core/model/delta', 'core/model/sync-writer', 'core/parsers/task-structure', 'core/quality/protocol',
+      'core/model/delta', 'core/model/partial-delta', 'core/model/sync-writer', 'core/parsers/task-structure', 'core/quality/protocol',
       'core/record/diff', 'core/record/document',
       'core/record/document.property', 'core/record/paths', 'core/record/structure', 'core/record/target',
       'core/record/validator', 'core/record/workspace', 'core/validation.delta-specs', 'integration/sync-workflow',

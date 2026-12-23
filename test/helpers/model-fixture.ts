@@ -45,13 +45,22 @@ export function elementKindUnit(kind: ElementKindFixture): string {
   return content.endsWith('\n') ? content : `${content}\n`;
 }
 
-export function elementUnit(element: ElementFixture): string {
-  const frontmatter = `---\nentity: element-declaration\nidentity: ${element.identity}\n`
-    + `kind: ${element.kind ?? 'capability'}\n`
+function renderElement(element: ElementFixture, mode: 'model' | 'locator' | 'ADDED' | 'MODIFIED'): string {
+  const operation = mode === 'ADDED' || mode === 'MODIFIED' ? `operation: ${mode}\n` : '';
+  const declaration = mode === 'locator' ? '' : `kind: ${element.kind ?? 'capability'}\n`
     + `parent: ${element.parent === undefined ? 'root' : element.parent === null ? 'null' : element.parent}\n`
-    + `title: ${JSON.stringify(element.title ?? element.identity)}\n`
-    + `definition: ${JSON.stringify(element.definition ?? `Definition of ${element.identity}.`)}\n---\n`;
-  return element.sections ? `${frontmatter}\n${element.sections}\n` : frontmatter;
+    + (mode === 'model' ? `title: ${JSON.stringify(element.title ?? element.identity)}\n` : '')
+    + `definition: ${JSON.stringify(element.definition ?? `Definition of ${element.identity}.`)}\n`;
+  const header = `---\n${operation}entity: element-declaration\nidentity: ${element.identity}\n${declaration}---\n`;
+  return element.sections ? `${header}\n${element.sections}\n` : header;
+}
+
+export function elementUnit(element: ElementFixture): string {
+  return renderElement(element, 'model');
+}
+
+export function deltaElementUnit(element: ElementFixture, operation?: 'ADDED' | 'MODIFIED'): string {
+  return renderElement(element, operation ?? 'locator');
 }
 
 /** Writes a three-partition Semantic Model below `root` (a model root, not the project root). */

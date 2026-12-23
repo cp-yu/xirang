@@ -45,5 +45,11 @@ for (const group of ['model', 'delta']) {
     emit(file, modelTemplate(entity, group === 'delta'));
     choices.push('- [' + entity + '](' + file + ')');
   }
+  if (group === 'delta') {
+    const file = 'delta-element-declaration-modified.md';
+    emit(file, renderFrontmatter('element-declaration', { identity: 'example' }) + '\n## MODIFIED Sections\n\n'
+      + serializeSection({ name: 'Existing rule', body: 'The system SHALL keep the updated rule.' }));
+    choices.push('- [element-declaration (existing)](' + file + ')');
+  }
   emit(group + '.md', '# ' + group + ' templates\n\n' + choices.join('\n'));
 }

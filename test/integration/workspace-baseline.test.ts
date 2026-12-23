@@ -545,7 +545,7 @@ it('uses committed tasks, current Semantic Model and Delta Section identities in
   const taskFile = path.join(impl, tasks);
   const delta = path.join(impl, dir, 'elements', 'cli.md');
   await fs.mkdir(path.dirname(delta));
-  await fs.writeFile(delta, '---\nentity: element-declaration\nidentity: cli\nkind: capability\nparent: root\ntitle: CLI\ndefinition: CLI.\n---\n\n## ADDED Sections\n\n### Section: New rule\nCLI SHALL check the input.\n');
+  await fs.writeFile(delta, '---\nentity: element-declaration\nidentity: cli\n---\n\n## ADDED Sections\n\n### Section: New rule\nCLI SHALL check the input.\n');
   await fs.rm(path.join(impl, dir, '.delta-noop'));
   await fs.writeFile(taskFile, goal.replace('Business Logic', 'Missing'));
   await expect(checkAt(committed)).rejects.toThrow('UTF-8');

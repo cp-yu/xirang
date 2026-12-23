@@ -8,8 +8,7 @@ purpose: Express the semantics this Change adds, modifies, or removes.
 compilationRole: Semantic Delta compiled against the current Semantic Model.
 content:
   includes:
-    - Complete target-state Semantic Delta entries across elements, metamodel,
-      and relationships.
+    - Semantic Delta entries across elements, metamodel, and relationships.
   excludes:
     - Motivation, implementation decisions, rationale, task planning, change-log
       narration, and Agent reasoning.
@@ -37,11 +36,11 @@ Author units by self-declared entity type:
 - Default filenames are organizational conventions only; unchanged partitions stay empty.
 
 Apply Delta semantics per entry:
-- Declaration and Kind entries add `operation: ADDED|MODIFIED|REMOVED`; ADDED and MODIFIED carry complete target content, while REMOVED carries only identity.
+- `operation: ADDED` creates the object and carries its complete content. `MODIFIED` changes only the fields written with it; `null` removes an optional field. `REMOVED` deletes the object and carries only `entity` and `identity`.
 - Element Contract target content is `## Contract`; Delta Section entries factor operation into `## ADDED Sections`, `## MODIFIED Sections`, and `## REMOVED Sections` sections.
 - ADDED and MODIFIED Sections contain the complete target Section with a canonical `### Section:` header and a free body; REMOVED names only the Section.
 - Express a rename as a REMOVED Section with the old title and an ADDED Section with the new title and complete target content.
-- When only Contract entries change, declaration frontmatter locates the Element without `operation`; when only the Declaration changes, leave the body empty.
+- When only Contract entries change, write only `entity` and `identity` in the frontmatter. When only the Declaration changes, leave the body empty.
 
 Follow partition-specific rules:
 - `elements/` units combine one Element Declaration entry with zero or more Section entries. A Section identity is `<element identity>#<title>` globally and only `<title>` within its unit; complete concept identity and scope prose belongs only in `definition`.
@@ -69,6 +68,19 @@ definition: <complete target definition>
 
 ### Section: <name>
 <normative target-state commitment; body is free — any carrier, any sub-headings>
+```
+
+<!-- elements/<identity>.md, changing only a Section -->
+```markdown
+---
+entity: element-declaration
+identity: <identity>
+---
+
+## MODIFIED Sections
+
+### Section: <existing name>
+<complete target content>
 ```
 
 <!-- metamodel/<kind identity>.md -->

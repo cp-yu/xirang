@@ -17,7 +17,7 @@ describe('complete target delta Specs', () => {
   it('accepts examples written as plain headings in a MODIFIED Section', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
     const changeDir = await writeChangeDelta(tempDir, 'change', {
-      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n'
+      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
         + '#### Existing path\n- **WHEN** valid credentials are supplied\n- **THEN** login succeeds\n\n'
         + '#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n',
@@ -31,7 +31,7 @@ describe('complete target delta Specs', () => {
   it('reports notation issues at the Element delta unit path', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
     const changeDir = await writeChangeDelta(tempDir, 'change', {
-      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n'
+      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n'
         + '## RENAMED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
         + '#### Existing path\n- **WHEN** x\n- **THEN** y\n',
     });
@@ -39,9 +39,9 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
+      { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 10, message: expect.any(String),
         suggestion: expect.stringContaining('`## REMOVED Sections`'),
-        repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
+        repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration-modified.md') }) },
     );
   });
 

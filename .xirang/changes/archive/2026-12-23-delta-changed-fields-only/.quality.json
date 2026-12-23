@@ -1,0 +1,113 @@
+{
+  "baseline": {
+    "baseCommit": "bb3d5cadb49205c126684d359cee54e34fb1a541",
+    "branchName": "delta-changed-fields-only",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "delta-changed-fields-only",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "delta-changed-fields-only",
+        "changeInstanceId": "2b78e412-da72-42e8-bccb-18a1bc309d5b",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "bb3d5cadb49205c126684d359cee54e34fb1a541",
+          "branchName": "delta-changed-fields-only",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "50306bf6a2e2ac73fe34628467d956122adf96f7",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/delta-changed-fields-only/verification/propose.json",
+              "commit": "50306bf6a2e2ac73fe34628467d956122adf96f7",
+              "description": "两次独立 Propose 的输入、模型、设置、首次检查与 Delta，以及在本提交的复核和已安装旧 CLI 对照。首次运行在本分支实施期间，非旧版 Agent 对照实验。"
+            },
+            {
+              "path": ".xirang/exchange/delta-changed-fields-only/verification/examples.log",
+              "commit": "50306bf6a2e2ac73fe34628467d956122adf96f7",
+              "description": "四种工具 Propose 入口与共享指导一致性、指导/文档/修复模板示例的实际严格校验及两个活动 Change 预览计数。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "Delta 只写要改的内容",
+            "completeness": "G1、G4、G5 的主路径已实现。只改 Section 不再要求宿主声明；三类 MODIFIED 合并到同一基准，能区分省略、null、[]，只改 Definition 的写回不抄 kind 和 parent。指导、模板和两个活动 Change 已同步。仍有两处会使实际结果超出用户声明的修改范围，另有一处目标模型遗漏和一处历史边界需要处理。",
+            "correctness": "① Kind 说明仍能被清空。proposal.md 本目标的 BREAKING 明确“说明正文不能通过 MODIFIED 清空”；semantic-delta-entry「统一操作类型」要求未写的说明不变。现有说明为 Original. 时，两类 Kind 的 MODIFIED 正文仅含全角空格 U+3000 或 NBSP U+00A0，check 仍通过，expected 把正文改成空串。另在带 children: [] / sourceKinds: null 的两个单元实测，严格检查通过且交付后原说明均消失。普通空格、制表符保留原说明，实质新正文正常替换。src/core/model/delta.ts:226-233 用原始 body 判断是否写出；src/core/parsers/section-blocks.ts:43-46 仅识别 ASCII Markdown 空白，而 src/core/model/parser.ts:52-54,215-236 已用 trimEnd 将这两种正文归一为空，随后该空值覆盖了旧值（delta.ts:366-374；serializer.ts:11-14,33-41）。应按 Kind 实际规范化后的正文是否有内容决定是否写入补丁。\n② 只改 definition 也会重排 Section。design.md「写回」和验收“写回后重新编译的结果与提交内容一致”、deterministic-operations「保留 Contract 条目顺序」均适用。在 editor 已有“自动保存”、两个仅定位的文件分别新增 B、C 时，取得 C 的完整编辑投影，仅改 definition 后写回，返回 changed:true、ignored:[]，重新读取从 [自动保存,B,C] 变为 [自动保存,C,B]。src/core/model/delta.ts:314-324,390-398 以文件第一项排序再追加，C 文件多出声明后排在 B 前；src/core/expected-model-writeback.ts:190-208,222-230 按名称排序后才比对，掩盖差异。单文件把新增节插在已有节前也会成功但被追加至末尾。此机制在基线已存在，仍不满足本次 G4 的往返保证，尤其是用户未编辑任何 Section 的第一例。应避免声明有无改变跨文件 Section 次序；对无法复现的目标顺序拒绝写回并保留原件，而非忽略顺序。",
+            "coherence": "目标模型修订建议（不是要求恢复旧实现）：cli「写回 Neovim 的目标模型微调」仍写“只修改 `definition` 时，写入完整的 `MODIFIED` 声明”（.xirang/model/elements/cli.md:65-74，按 identity 查 expected 仍如此）。按源文件理解与 Decision Record self-review-boundaries、design.md「写回」冲突；若指合并后的完整声明，则代码符合，但“写入”误导后续实施。应把这句同步为只写有变化的字段、未写字段在目标中不变。neovim「Key Examples」要求完整 Definition 而非完整声明，无须扩大修改。用户已撤回无效 MODIFIED 必须报错的旧要求，不应恢复。",
+            "risk": "① 会在常见中文空白输入或粘贴时丢失共享说明，影响使用该 Kind 的全部对象；② 会在成功保存时改变未编辑的、有语义顺序的内容。另有历史边界：首个 Change 的唯一根 Kind root:true，ADDED 根 Element 含 kind 和 definition 但完全省略 parent，实测 check 成功且 expected 自动补 null（src/core/model/parser.ts:160-168,187-193）。semantic-delta-entry「Key Examples / 新增 element」明确 Entry SHALL 包含 parent（.xirang/changes/delta-changed-fields-only/elements/semantic-delta-entry.md:37-41），element-declaration「声明层级位置」要求根使用 parent:null；按输入约束看尚未落实。但 design.md 同时要求“ADDED 与 REMOVED Element 的现有行为不变”，按历史容错看并未回归。不要未经裁决扩大不兼容面；明确该例要求的是输入还是完整目标后再对齐。",
+            "evidence": "src/core/model/delta.ts:185-233,366-374,426-457 与 change-compiler.ts:369-405,449-458 展示了补丁、完整目标和联合校验。复跑 test/core/model/partial-delta.test.ts:27-100、test/integration/sync-workflow.test.ts:66-105、test/core/expected-model-writeback.test.ts:63-92,294-352,380-448 等通过，覆盖必填值、空列表、重复交付、取消、新增、分文件所有权与拒写；空白正文只覆盖常规省略，分文件测试没有两条新增 Section 因新增声明而交换次序，故上述两例可以漏过。独立复现见本次 Exchange 1/blank.log、sync.log、extra.log、probe.log。src/commands/show.ts:61-95 交付完整编辑投影，单独修改 Section、definition 与另一文件已有 parent 的往返均另行实测通过。\nG5：guidance/references/artifacts/semantic-delta.md:5-7,29-39,47-75 与记录中三项确认措辞及示例一致；docs/getting-started.md:75-96,155-170、docs/concepts.md:192-222 均仅用定位字段。经 src/core/templates/sync-engine.ts:798-818 在隔离样例生成四种工作台，四份 Propose 入口与已读 Pi 入口逐字节相同，均经 .xirang/references/propose/drafting.md:30-43 到同一份实际指导。核对 verification/examples.log:1-19 示例检查记录、verification/propose.json 两组模型与首次结果，并以本提交重放两份首次 Delta：严格检查通过、完整预览与记录一致，声明未动。两例只说明本次观察。本项目 check --changes --strict 通过 2/2；expected 分别 9 个修改及 4 增 1 改 1 删，与 test-change-derived-view 的实际覆盖目标相符。",
+            "recommendation": "先修复两处目标内容偏差，分别保留包含非 ASCII 空白的 Kind 交付回读和分文件只改 Definition 后顺序不变的回归用例；同步 cli 的过时承诺，另行处理首建根 parent 的历史歧义。"
+          },
+          {
+            "target": "写错字段名会报错",
+            "completeness": "G2 的拒绝和禁止部分交付已落实：三类 frontmatter 均核对可用字段，定位单元抄写等值字段也报错，新增和其他 Element 的修复模板已区分。仍缺旧 summary 的专门迁移说明及多字段时后续字段的准确位置。",
+            "correctness": "① 活动 Change 中已有 Element 写 `operation: MODIFIED` 与 `summary: legacy`，实际只得到 DELTA_FIELD_UNSUPPORTED 和删除该字段的建议，未说明它已退役、应迁移为 definition。deterministic-operations「拒绝 Legacy Declaration Summary」和 element-declaration「只持久化 Definition」要求明确指出迁移方向，不强求特定错误码。src/core/model/parser.ts:169-172 仍生成专用错误，src/core/model/delta.ts:189-226 却先把 summary 归为未知字段并返回，抛弃了该错误。test/core/change-compiler.test.ts:65-84 反而改为只期待通用码。该回归不影响拒绝输入，但会引导用户删除本来想修改的表述。\n② 同一单元两行分别写 defintion、parnt，文本和 JSON 都列出了两个名称，但只有第一个的行号及 repair.field；定位单元同时抄写 kind、parent、definition 同样只定位第一项。src/core/model/delta.ts:203-218 仅传 unknown[0] 或 edits[0]，与 REMOVED 分项定位（:86-92）不同。design.md「写错会报错」、check-command「Edge Cases and Exception Handling」要求报告字段及其位置。若只要求首处位置已有结果可指导修复，但后续直接书写的字段都有可靠位置，按 cli「按现行格式诊断制品」应保留，不应把第一处位置用于整组。",
+            "coherence": "Decision Record known-fields-under-any-operation 统一了拒绝范围，未撤销 summary 的迁移指引；通用规则和专门说明可以同时满足。title 和自定义字段按新规则拒绝，不能再按历史兼容要求放行。",
+            "risk": "已确认上述两类输入都失败，没有观察到错误字段被应用；风险主要是旧声明迁移时误删内容、多处错误修复时反复定位。未把修复模板换成完整 MODIFIED 视作缺陷，用户明确指定非新增时使用只改 Section 的示例。",
+            "evidence": "src/core/model/frontmatter.ts:11-20、delta.ts:185-226、repair.ts:8-18,63-79、scripts/build-repair-templates.js:17-23,41-54 决定字段和模板；change-compiler.ts:137-152,437-449、change-sync.ts:72-95 在写入前阻止无效目标。复跑 test/commands/output.test.ts:1140-1196，文本、JSON、归档拒绝、独立合法条目不写入和 REMOVED 逐字段定位通过。test/core/model/partial-delta.test.ts:37-43,93-100 逐次只给一个错误字段，不能发现多字段定位遗漏。本次 1/probe.log 和 1/extra.log 分别为 JSON 摘录与默认文本实测。",
+            "recommendation": "在统一拒绝规则内保留 summary 退役及迁移提示；逐项提供可靠的字段位置，兼顾别名保护。补测多行错误与 legacy 字段的实际可行动诊断。"
+          },
+          {
+            "target": "CLI 不再维护自定义字段",
+            "completeness": "G3 已完成。当前模型的 Element Declaration、Element Kind 用户元数据不参与语义读取，实际重写时只序列化框架内容，未重写文件复用原字节，Delta 不再接纳自定义键。",
+            "correctness": "独立运行 arch check、arch query --contract 和交付事务：带 owner 的原件可读、查询不返回 owner；只改 Section 后该文件的 owner 消失，其他文件字节不变。准备后只改 owner 仍会被识别为过期；注入归档后续步骤失败时恢复原文，成功重试后再次准备无写入。",
+            "coherence": "符合 semantic-model「用户元数据」、change-sync「Business Logic」「Key Examples」及 deterministic-operations「序列化是 IR 的确定性函数」。custom-fields-not-maintained 已明确取代旧保留义务；失败回滚和未触及文件保持原样不属于应移除的保留机制。",
+            "risk": "成功重写会无提示丢弃用户元数据，属提案已披露且用户接受的破坏性变化。git diff bb3d5cad HEAD --name-only 未列出现行 .xirang/model/ 单元；未见主动迁移或清理无关数据。",
+            "evidence": "src/core/model/parser.ts:183-236、frontmatter.ts:11-20,114-123、sync-writer.ts:82-105 与 expected-model-writeback.ts:98-116,196-211 的实际路径只处理框架字段；rg -n 'preserveUserMetadata|userMetadata|custom.*etadata|metadata.*preserv' src scripts test 在实现和脚本无命中，仅剩拒绝与重写测试。src/core/archive.ts:267-296,348、change-sync.ts:72-105,116-138 保留快照和写后核验。test/integration/sync-workflow.test.ts:107-187、test/core/expected-model-writeback.test.ts:54-61 复跑通过；独立实测见 1/sync.log。",
+            "recommendation": "本目标可接受；不恢复自定义字段保留逻辑。"
+          }
+        ],
+        "overall": {
+          "conclusion": "50306bf6a2e2ac73fe34628467d956122adf96f7 已解决只改 Section 仍需抄写声明的主要问题，且错误字段不再静默放行。但 Kind 空白正文会清掉既有说明，分文件只改 Definition 会在成功写回时重排 Section，实际目标仍可能超出确认修改。诊断和目标模型也有局部遗漏。限定 test/ 复跑 6 个文件 325 项全过（1/rerun-final.log），未运行全套或跨平台测试；补充样例证明现有通过结果不能排除上述问题。quality status --history 无此前正式意见，未发现待核对的历史修正。",
+          "recommendation": "暂不判整单完成。优先修复两处内容偏差，再补齐迁移诊断与多字段定位；将 cli 的遗留写法作为语义制品纠偏而非实现回退，首建根 parent 的输入要求与历史容错单列处理。复核时按实际保存后的完整有序内容、交付回读和诊断位置判定。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "delta-changed-fields-only",
+        "changeInstanceId": "2b78e412-da72-42e8-bccb-18a1bc309d5b",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "bb3d5cadb49205c126684d359cee54e34fb1a541",
+          "branchName": "delta-changed-fields-only",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "519c9ee030989531cf8ea980228eef76543755c9",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "reviewKind": "follow-up",
+          "subject": "复核完整 Review 1 的 R1–R5 修正及受影响行为",
+          "basis": "核对 Kind 空白正文、分文件 Section 顺序与往返失败保护、summary 迁移和逐字段定位（含大输入与别名）、cli 写回承诺、新增根节点可省略 parent 的确认边界。对照 9c7c53912、519c9ee03 和第一次 Review 的证据，检查是否引入影响目标的回归。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "对照 quality status --history 中 1 号正式意见（50306bf6a2e2ac73fe34628467d956122adf96f7），审查了 9c7c53912 和 519c9ee03，复核目标为 519c9ee030989531cf8ea980228eef76543755c9。R1、R2、R4 已解决；R5 按用户新裁决已澄清。R3 原样例的迁移提示及普通多字段定位已修正，但有一处文本回归和一处别名定位遗漏，均影响报错信息，未观察到无效输入被应用。\n\nR1：src/core/model/parser.ts:52-54,215-236 与 src/core/model/delta.ts:229-236,371-378 现在按规范化后的 Kind 说明决定是否覆盖。重放首次审查的两类 Kind × 普通空格、制表符、全角空格、NBSP，预览均为 UNCHANGED，实质正文仍可替换。带 null 和 [] 的字段修改交付后说明仍在，重复交付无额外改写（test/integration/sync-workflow.test.ts:81-107；2/blank.log、sync.log）。符合 proposal.md「Delta 只写要改的内容」和 semantic-delta-entry「统一操作类型」。\n\nR2、R4：src/core/model/delta.ts:308-329,396-403,442-460 按首个 Section 而非声明确定分文件相对顺序；src/core/expected-model-writeback.ts:98-105,189-234 在替换前比较完整有序目标。1 号仅改 C 文件 Definition 而顺序变成 C、B 的案例现保持 B、C，源文件只新增操作及 definition。撤销定义修改仍保持顺序；仅重排或在已有节之前插入无法表达的节，返回 DELTA_ROUNDTRIP_MISMATCH 且原件不变（2/extra.log、probe.log；test/core/expected-model-writeback.test.ts:94-100,380-400）。cli「写回 Neovim 的目标模型微调」已按 design.md「写回」区分提交完整目标和写出局部差量并保留顺序约束（.xirang/changes/delta-changed-fields-only/elements/cli.md:8-17），原过时要求不再适用。\n\nR3：src/core/model/delta.ts:200-223 逐键诊断并恢复 summary 迁移提示；src/core/model/repair.ts:67-89 按文件复用位置查询。实测原先的 parnt、defintion 与多项定位字段各有位置，CRLF 中文样例 1600 项文本与 JSON 都返回 1600 项、逐项字节位置正确；常规别名未展开正文。test/commands/output.test.ts:1170-1189,1503-1528 覆盖多字段和 1400 个长键的归档拒绝。仍有以下两个可复现缺口，见 2/fields.py、fields.log：\n① 新回归：单元 elements/unit.md 定位 editor，写 operation: MODIFIED 和 summary: legacy。原提交的默认文本给出 editor 但没有迁移指引；本提交现在正确要求改用 definition，却只报“Element Declaration field `summary` is retired.”，标签是 Change 名和文件行号，不再报 editor；JSON 仍有 identity: editor。ADDED 和无 operation 的同类输入也如此。src/core/model/delta.ts:206-208 直接沿用 src/core/model/parser.ts:169-172 的通用消息，src/commands/validate.ts:90-93、src/utils/output.ts:99-120,129-137 以 Change 为文字标签，不自动显示独立 identity。路径不等于对象身份，不满足 design.md「写错会报错」、check-command「Edge Cases and Exception Handling」要求的对象、字段和位置。现有测试核对了文本行号和 JSON 迁移指引，但不能发现文本缺身份。\n② 逐字段定位未完全修正：同一 MODIFIED 声明第 5–7 行依次为 `definition: &n \"PRIVATE note\"`、`*n : a`、`\"*n\": b`。别名键和字面键是两个不同的非法字段，文本和 JSON 均报了两次第 7 行、相同字节偏移，遗漏第 6 行；重用锚名绑定不同值也会发生。src/core/yaml-diagnostic.ts:4-10,51-60,80-90 将用于安全展示的同名键作为唯一位置索引，后一次覆盖前一次。未泄露被引用的正文，但不符合 tasks.md R3 逐项定位以及 cli「按现行格式诊断制品」保留可靠位置的要求。test/core/model/repair.test.ts:151-167 只含单个同名别名来源，无法发现这一边界。\n\nR5：用户选择 A（记录 added-project-root-parent）后，完整性指目标而非根节点输入必须显写 parent。element-declaration「声明层级位置」、semantic-delta-entry「统一操作类型」「Key Examples」及 design.md 验收已一致。src/core/model/parser.ts:160-168,187-193、model/delta.ts:229-236、model/validator.ts:120-169（均在 src/core 下）保持新增根省略等价于 null、MODIFIED 未写保持原值、非根缺父及重复根报错。test/core/archive.test.ts:807-848 验证两种首建均落盘 parent: null，非法新增保留源文件且不写模型；2/probe.log 复核省略时的完整目标。\n\n复跑 9 个相关测试文件 558 项通过（2/rerun.log），两个活动 Change 严格检查均通过，重放两个 Propose 首次 Delta 和元数据并发、回滚、重试结果不变。未运行全套或跨平台测试。",
+          "recommendation": "接受 R1、R2、R4、R5；仅就 R3 补齐两处诊断。保留迁移指引，同时在默认文本标明实际对象 identity；区分别名键与字面键各自的来源坐标，不能用显示名唯一反查，也不要回显别名所引正文。用上述输入核对文本及 JSON 的身份、位置和保密性，并保留大输入的批量定位能力。无须改变根节点方案、重启完整声明写法或恢复元数据保留。",
+          "subject": "复核完整 Review 1 的 R1–R5 修正及受影响行为"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "已在实施与审查修正中合并字段处理、移除旧保留路径并消除逐项重复解析。复审后仅调整诊断提示与定位，回归已覆盖，未发现值得另开优化轮次的事项。"
+  }
+}

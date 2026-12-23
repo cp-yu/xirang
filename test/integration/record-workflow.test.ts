@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 import { runCLI } from '../helpers/run-cli.js';
 import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
@@ -261,7 +261,7 @@ describe('Record and current Semantic Model workflows', () => {
     await writeChangeDelta(root, name, {
       'proposal.md': '# Replace the published root',
       'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
-      'elements/owner.md': added(elementUnit({ identity: 'owner', kind: 'product', parent: null, definition: text })),
+      'elements/owner.md': deltaElementUnit({ identity: 'owner', kind: 'product', parent: null, definition: text }, 'ADDED'),
     });
     await run(root, ['candidate', 'init', '--clean', '--json']);
     await writeModel(candidate, minimalModel());
@@ -435,7 +435,7 @@ describe('Record and current Semantic Model workflows', () => {
     await writeChangeDelta(root, name, {
       'proposal.md': '## Why\n\nDefine the new project.\n\n## What Changes\n\n- Introduce its root.\n',
       'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
-      [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
+      [`elements/${id}.md`]: deltaElementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content }, 'ADDED'),
     });
     await run(root, ['check', name, '--json']);
     const status = await run(root, ['status', name, '--files', '--json']);
@@ -452,7 +452,7 @@ describe('Record and current Semantic Model workflows', () => {
     ]));
     expect(await run(root, ['status', name])).not.toContain('Target source:');
     const competingRoot = path.join(root, '.xirang', 'changes', name, 'elements', 'another.md');
-    await fs.writeFile(competingRoot, added(elementUnit({ identity: 'another', kind: 'product', parent: null })));
+    await fs.writeFile(competingRoot, deltaElementUnit({ identity: 'another', kind: 'product', parent: null }, 'ADDED'));
     expect(await run(root, ['status', name, '--json'])).toMatchObject({
       records: [{ filename }],
     });
@@ -620,7 +620,7 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await run(root, ['record', 'check', filename, '--json'])).toMatchObject({ valid: true, checks: { modelChanged: true } });
     await writeChangeDelta(root, 'root-change', {
       'proposal.md': '## Why\n\nThe confirmed root definition becomes canonical.\n\n## What Changes\n\n- Update root scope.\n',
-      'elements/root.md': `---\noperation: MODIFIED\n${elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Target root definition.' }).slice(4)}`,
+      'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Target root definition.' }, 'MODIFIED'),
     });
     await run(root, ['record', 'bind', filename, '--change', 'root-change', '--json']);
     expect(await changed()).toBe(true);
@@ -682,7 +682,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.writeFile(path.join(root, 'D.txt'), 'not transferred');
     await writeChangeDelta(root, change, {
       'proposal.md': '## Why\n\nDefine the root.\n\n## What Changes\n\n- Update root.\n',
-      'elements/root.md': `---\noperation: MODIFIED\n${elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A confirmed boundary.' }).slice(4)}`,
+      'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A confirmed boundary.' }, 'MODIFIED'),
     });
     for (const name of names) await bindRecord(root, name, change);
     const bytes = await Promise.all(names.map(file => fs.readFile(path.join(root, relative(file)))));

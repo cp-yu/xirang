@@ -4,7 +4,7 @@ import filesystem, { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import { parseSemanticModel } from '../../src/core/model/parser.js';
 import { outsideProject } from '../../src/core/model/export.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -15,7 +15,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-expected-'));
   const item = { identity: 'item', sections: '## Contract\n\n### Section: Behavior\n\nSHALL retain context.\nOld detail.\n\n### Section: Stable\n\nSHALL keep this promise.' };
   await writeProjectModel(root, minimalModel({ elements: [item], relationshipKinds: [{ identity: 'item' }] }));
-  await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ ...item, sections: '## MODIFIED Sections\n\n### Section: Behavior\n\nSHALL retain context.\nNew detail.' }) });
+  await writeChangeDelta(root, 'demo', { 'elements/changed.md': deltaElementUnit({ ...item, sections: '## MODIFIED Sections\n\n### Section: Behavior\n\nSHALL retain context.\nNew detail.' }) });
 });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
@@ -44,24 +44,17 @@ it('reports an invalid operation without echoing the aliased definition', async 
   expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
 });
 
-it('omits metadata-only operations from Expected and review without losing a real Section edit', async () => {
-  const header = elementUnit({ identity: 'item' }).replace('entity:', 'operation: MODIFIED\nowner: private\nentity:');
+it('rejects metadata fields in Delta sources while retaining Section-only edits', async () => {
+  const header = '---\nentity: element-declaration\nidentity: item\nowner: private\n---\n';
   await writeChangeDelta(root, 'demo', {
-    'proposal.md': '# Demo',
-    'elements/changed.md': header,
-    'metamodel/other.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: capability\ncontract: optional\ncontractFormat: private\n---\n',
+    'elements/changed.md': header + '\n## MODIFIED Sections\n\n### Section: Behavior\nSHALL adapt.\n',
+    'metamodel/other.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: capability\ncontractFormat: private\n---\n',
   });
-  expect(JSON.parse((await run('--json')).stdout).data.objects).toEqual([]);
-  const selected = await run('element:item', 'capability', '--json');
-  expect(JSON.parse(selected.stdout).data.objects).toMatchObject([{ operation: 'UNCHANGED' }, { operation: 'UNCHANGED' }]);
-  expect(selected.stdout).not.toContain('private');
-  await writeChangeDelta(root, 'demo', { 'elements/changed.md': header + '\n## MODIFIED Sections\n\n### Section: Behavior\nSHALL adapt.\n' });
-  const review = await runCLI(['show', 'demo', '--editor', '--json'], { cwd: root });
-  expect(review.stdout).not.toContain('private');
-  expect(JSON.parse(review.stdout).data.sources).toMatchObject([
-    { path: 'elements/changed.md', entries: [{ entity: 'section', identity: 'item#Behavior', operation: 'MODIFIED' }] },
-    { path: 'metamodel/other.md', entries: [] },
-  ]);
+  const response = JSON.parse((await run('--json')).stdout);
+  expect(response.success).toBe(false);
+  expect(response.diagnostics).toEqual(expect.arrayContaining([
+    expect.objectContaining({ code: 'DELTA_FIELD_UNSUPPORTED' }),
+  ]));
 });
 
 it('indexes a section-only change without prose; selected content retains context exactly once', async () => {
@@ -128,7 +121,7 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   expect(JSON.parse((await run('--json')).stdout).data).toEqual({ change: 'demo', counts: { objects: 0, ADDED: 0, MODIFIED: 0, REMOVED: 0, parentChanges: 0 }, objects: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {
-    'elements/root.md': elementUnit({ identity: 'root', parent: null, kind: 'project' }).replace('entity:', 'operation: ADDED\nentity:'),
+    'elements/root.md': deltaElementUnit({ identity: 'root', parent: null, kind: 'project' }, 'ADDED'),
     'metamodel/project.md': '---\noperation: ADDED\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\nShared kind semantics.\n',
   });
   expect((await run()).stdout).toContain('  + parent: (none)');
@@ -167,9 +160,9 @@ it('counts added, modified and removed objects the same way as show without list
     relationships: [{ source: 'root', kind: 'item', target: 'item' }],
   }));
   await writeChangeDelta(root, 'demo', {
-    [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item', sections:
+    [path.posix.join('elements', 'changed.md')]: deltaElementUnit({ identity: 'item', sections:
       '## MODIFIED Sections\n\n### Section: Behavior\n\nNew private body.\n\n## ADDED Sections\n\n### Section: More\n\nOther private body.' }),
-    [path.posix.join('elements', 'new.md')]: elementUnit({ identity: 'new' }).replace(/^---/, '---\noperation: ADDED'),
+    [path.posix.join('elements', 'new.md')]: deltaElementUnit({ identity: 'new' }, 'ADDED'),
     [relationshipFile]: 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',
   });
 
@@ -204,7 +197,7 @@ it('reports a rejected Relationship operation with a tuple, never its internal k
 });
 
 it('does not label a Section as modified just because its preceding Section was removed', async () => {
-  await writeChangeDelta(root, 'demo', { [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item',
+  await writeChangeDelta(root, 'demo', { [path.posix.join('elements', 'changed.md')]: deltaElementUnit({ identity: 'item',
     sections: '## REMOVED Sections\n\n### Section: Behavior',
   }) });
   const result = await run('--all', '--json');
@@ -219,8 +212,7 @@ it('renders shared field lines only once when a value becomes multiline', async 
   const after = `${before}\nAdded line`;
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
   await writeChangeDelta(root, 'demo', {
-    [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item', definition: after })
-      .replace('entity:', 'operation: MODIFIED\nentity:'),
+    [path.posix.join('elements', 'changed.md')]: deltaElementUnit({ identity: 'item', definition: after }, 'MODIFIED'),
   });
   const detail = await run('element:item');
   expect(detail.exitCode, detail.stderr).toBe(0);
@@ -232,10 +224,9 @@ it('renders shared field lines only once when a value becomes multiline', async 
 
 it('preserves trailing spaces in multiline Declaration field diffs', async () => {
   const before = 'first line\nlast line';
-  const modified = (unit: string) => unit.replace('entity:', 'operation: MODIFIED\nentity:');
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
   await writeChangeDelta(root, 'demo', {
-    'elements/changed.md': modified(elementUnit({ identity: 'item', definition: before + '  ' })),
+    'elements/changed.md': deltaElementUnit({ identity: 'item', definition: before + '  ' }, 'MODIFIED'),
   });
   const detail = await run('element:item');
   expect(detail.exitCode, detail.stderr).toBe(0);
@@ -259,7 +250,7 @@ const builtExpected = (...args: string[]) => spawnSync(process.execPath, [
 ], { cwd: root, encoding: 'utf8' });
 
 it('keeps the unknown-tag warning and the invalid operation together on the JSON error channel', async () => {
-  await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ identity: 'item' })
+  await writeChangeDelta(root, 'demo', { 'elements/changed.md': deltaElementUnit({ identity: 'item' })
     .replace('entity:', 'operation: !MODIFIED\nentity:') });
   const result = builtExpected();
   expect(result.status).toBe(1);
@@ -308,8 +299,8 @@ it('separates membership changes from changes to the parent or its children', as
   await writeProjectModel(root, minimalModel({ elements: [
     { identity: 'item' }, { identity: 'moved', parent: 'item' }, { identity: 'stays', parent: 'item' },
   ] }));
-  const unit = (operation: string, identity: string, parent: string) =>
-    elementUnit({ identity, parent }).replace('entity:', `operation: ${operation}\nentity:`);
+  const unit = (operation: 'ADDED' | 'MODIFIED', identity: string, parent: string) =>
+    deltaElementUnit({ identity, parent }, operation);
   await writeChangeDelta(root, 'demo', {
     [path.posix.join('elements', 'changed.md')]: unit('ADDED', 'new', 'item'),
     [path.posix.join('elements', 'moved.md')]: unit('MODIFIED', 'moved', 'root'),
@@ -341,7 +332,7 @@ it('exports the complete target outside the project and reports its absolute pat
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-snapshot-'));
   onTestFinished(() => fs.rm(outside, { recursive: true, force: true }));
   await writeChangeDelta(root, 'demo', {
-    [path.posix.join('elements', 'extra.md')]: elementUnit({ identity: '.extra' }).replace('entity:', 'operation: ADDED\nentity:'),
+    [path.posix.join('elements', 'extra.md')]: deltaElementUnit({ identity: '.extra' }, 'ADDED'),
   });
   const directory = path.join(await fs.realpath(outside), 'missing', 'snapshot');
   const result = await run('--export', path.relative(await fs.realpath(root), directory), '--json');
@@ -432,8 +423,7 @@ it.for([false, true])('rolls back partial writes without removing foreign files 
 it('distinguishes removing the old root from moving a child to the root', async () => {
   await writeChangeDelta(root, 'demo', {
     [path.posix.join('elements', 'old.md')]: '---\noperation: REMOVED\nentity: element-declaration\nidentity: root\n---\n',
-    [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item', kind: 'project', parent: null })
-      .replace('entity:', 'operation: MODIFIED\nentity:'),
+    [path.posix.join('elements', 'changed.md')]: deltaElementUnit({ identity: 'item', kind: 'project', parent: null }, 'MODIFIED'),
   });
   const text = await run();
   expect(text.exitCode, text.stderr).toBe(0);
@@ -451,7 +441,7 @@ it('round-trips identities that cannot share portable snapshot filenames', async
   const long = 'a'.repeat(253);
   const kind = 'b'.repeat(253);
   const link = 'c'.repeat(253);
-  const added = (identity: string) => elementUnit({ identity, kind }).replace('entity:', 'operation: ADDED\nentity:');
+  const added = (identity: string) => deltaElementUnit({ identity, kind }, 'ADDED');
   await writeChangeDelta(root, 'demo', {
     [path.posix.join('elements', 'long.md')]: added(long),
     [path.posix.join('elements', 'device.md')]: added('CON'),

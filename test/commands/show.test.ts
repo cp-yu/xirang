@@ -17,7 +17,7 @@ describe('top-level show command', () => {
 
     const changeContent = `# Change: Demo\n\n## Why\nBecause reasons.\n\n## What Changes\nAdd authentication capability.\n`;
     const changeDir = await writeChangeDelta(testDir, 'demo', {
-      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Authentication capability.\n---\n',
+      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ndefinition: Authentication capability.\n---\n',
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), changeContent, 'utf-8');
   });
@@ -94,7 +94,7 @@ describe('top-level show command', () => {
       relationships: [{ source: 'root', kind: 'invokes', target: 'unchanged' }],
     }));
     const changeDir = await writeChangeDelta(testDir, 'review', {
-      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Authentication capability.\n---\n',
+      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ndefinition: Authentication capability.\n---\n',
       'elements/old.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old\n---\n',
       'relationships/custom-file.yaml': 'relationships:\n  - operation: ADDED\n    source: root\n    kind: invokes\n    target: auth\n  - operation: ADDED\n    source: auth\n    kind: invokes\n    target: root\n',
     });
@@ -132,7 +132,7 @@ describe('top-level show command', () => {
     await writeProjectModel(testDir, minimalModel({ elements: [{ identity: 'item', sections:
       '## Contract\n\n### Section: Edited\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
     const directory = await writeChangeDelta(testDir, 'complete', {
-      'elements/custom.md': '---\nentity: element-declaration\nidentity: item\nkind: capability\nparent: root\ntitle: Item\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
+      'elements/custom.md': '---\nentity: element-declaration\nidentity: item\nkind: capability\nparent: root\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Complete\n');
     const result = await runCLI(['show', 'complete', '--editor', '--json'], { cwd: testDir });
@@ -147,8 +147,8 @@ describe('top-level show command', () => {
   });
 
   it('keeps navigation placeholders editable without reporting a sibling Declaration operation', async () => {
-    const navigation = await fs.readFile(path.join(testDir, '.xirang', 'model', 'elements', 'root.md'), 'utf8');
-    const owner = navigation.replace('---\n', '---\noperation: MODIFIED\n').replace(/^definition: .*$/m, 'definition: Updated Root.');
+    const navigation = '---\nentity: element-declaration\nidentity: root\n---\n';
+    const owner = '---\noperation: MODIFIED\nentity: element-declaration\nidentity: root\ndefinition: Updated Root.\n---\n';
     await writeChangeDelta(testDir, 'source-ownership', {
       'proposal.md': '# Change: Source ownership\n',
       'elements/navigation.md': navigation,
@@ -243,7 +243,7 @@ describe('top-level show command', () => {
 
   it('ignores legacy proposal and change-local specs as semantic sources', async () => {
     const changeDir = await writeChangeDelta(testDir, 'legacy-noise', {
-      'elements/session.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: session\nkind: capability\nparent: root\ntitle: Session\ndefinition: Session capability.\n---\n',
+      'elements/session.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: session\nkind: capability\nparent: root\ndefinition: Session capability.\n---\n',
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), [
       '## Why',

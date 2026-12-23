@@ -199,9 +199,6 @@ Delta units are the key concept that makes Xirang work for brownfield developmen
 ---
 entity: element-declaration
 identity: auth
-kind: capability
-parent: root
-definition: Authentication verifies user identities and manages their sessions.
 ---
 
 ## ADDED Sections

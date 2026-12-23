@@ -14,7 +14,7 @@ import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/mo
 
 const CONTRACT = '## Contract\n\n### Section: Existing behavior\nThe system SHALL keep behaving.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** it works';
 
-const ADD_ELEMENT = '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.added\nkind: capability\nparent: root\ntitle: Added\ndefinition: Added summary\n---\n\n'
+const ADD_ELEMENT = '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.added\nkind: capability\nparent: root\ndefinition: Added summary\n---\n\n'
   + '## ADDED Sections\n\n### Section: Added behavior\nThe system SHALL add behavior.\n\n'
   + '#### Added succeeds\n- **WHEN** added runs\n- **THEN** it succeeds\n';
 
@@ -63,10 +63,9 @@ describe('Semantic Model sync workflow', () => {
     expect(after.get('elements/cap.added.md')?.toString('utf8')).toContain('### Section: Added behavior');
   });
 
-  it('keeps the Declaration and stored metadata when the last optional Section is removed', async () => {
+  it('keeps the Declaration and drops metadata when the last optional Section is removed', async () => {
     const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
-    const original = await fs.readFile(file, 'utf8');
-    const header = original.split('## Contract')[0].replace(/^title:.*\n/m, '');
+    const header = '---\nentity: element-declaration\nidentity: cap.existing\n---\n';
     await writeChangeDelta(root, 'clear', {
       'elements/clear.md': header + '## REMOVED Sections\n\n### Section: Existing behavior\n',
     });
@@ -76,37 +75,60 @@ describe('Semantic Model sync workflow', () => {
     expect(host?.sections).toEqual([]);
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'clear'));
     const stored = splitFrontmatter(await fs.readFile(file, 'utf8'));
-    expect(stored).toMatchObject({ ok: true, data: { ...host!.declaration, title: 'Existing' }, body: '' });
+    expect(stored).toMatchObject({ ok: true, data: { entity: 'element-declaration', ...host!.declaration }, body: '' });
   });
 
-  it('keeps current Semantic Model metadata by entity and identity, never importing the Delta’s keys', async () => {
+  it('delivers the previewed Kind patches and keeps a retry free of writes', async () => {
+    await writeProjectModel(root, minimalModel({
+      elementKinds: [{ identity: 'detail', parents: ['project'], children: ['capability'], body: 'Detail prose.' }],
+      relationshipKinds: [{ identity: 'uses', sourceKinds: ['capability'], targetKinds: ['project'], body: 'Usage prose.' }],
+    }));
+    await writeChangeDelta(root, 'add', {
+      'metamodel/detail.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: detail\nparents: null\nchildren: []\n---\n\u3000\n',
+      'metamodel/uses.md': '---\noperation: MODIFIED\nentity: relationship-kind\nidentity: uses\nsourceKinds: []\ntargetKinds: null\n---\n\u00a0\n',
+    });
+    const preview = await compileChange(root, 'add');
+    expect(preview.diagnostics).toEqual([]);
+    expect(preview.target!.elementKinds.find(kind => kind.identity === 'detail')).toEqual({
+      identity: 'detail', contract: 'optional', children: [], body: 'Detail prose.',
+    });
+    expect(preview.target!.relationshipKinds).toEqual([{ identity: 'uses', sourceKinds: [], body: 'Usage prose.' }]);
+    const prepared = await prepareChangeSync(root, 'add');
+    expect(prepared.manifest).toHaveLength(2);
+    await applyPreparedChangeSync(root, prepared);
+    expect((await prepareChangeSync(root, 'add')).manifest).toEqual([]);
+    const read = (name: string) => fs.readFile(path.join(modelRoot(root), 'metamodel', name), 'utf8');
+    expect(await read('detail.md')).toContain('Detail prose.');
+    expect(await read('uses.md')).toContain('Usage prose.');
+    expect(await read('detail.md')).toContain('children: []');
+    expect(await read('detail.md')).not.toContain('parents:');
+    expect(await read('uses.md')).toContain('sourceKinds: []');
+    expect(await read('uses.md')).not.toContain('targetKinds:');
+  });
+
+  it('reads custom Model metadata and discards it only in rewritten units', async () => {
     const model = modelRoot(root);
     const host = path.join(model, 'elements', 'cap.existing.md');
     const kind = path.join(model, 'metamodel', 'other-name.md');
-    const declaration = await fs.readFile(host, 'utf8');
-    await fs.writeFile(host, declaration.replace('title:', 'title: &old').replace('entity:', 'owner: team-a\ntags: [inventory, transaction]\nentity:')
-      .replace('definition:', 'original: *old\nicon: !!binary AQI=\ndefinition:'));
-    await fs.writeFile(kind, '---\nentity: element-kind\nidentity: cap.existing\ncontract: optional\nparents: [project]\n'
-      + 'contractFormat: business-specification\nowner: {teams: [a, b], primary: false}\nticket: 9007199254740993\n---\n');
-    const header = declaration.split('## Contract')[0];
+    await fs.writeFile(host, (await fs.readFile(host, 'utf8')).replace('entity:', 'owner: team-a\nentity:'));
+    await fs.writeFile(kind, '---\nentity: element-kind\nidentity: cap.existing\ncontract: optional\nparents: [project]\nowner: team-a\n---\n');
     await writeChangeDelta(root, 'add', {
-      'elements/modified.md': header.replace('entity:', 'operation: MODIFIED\nowner: team-b\nextra: true\nentity:').replace('Existing summary', 'Updated').replace('title: "Existing"', 'title: Renamed'),
-      'metamodel/modified.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: cap.existing\ncontract: required\ncontractFormat: false\n---\n',
-      'elements/new.md': ADD_ELEMENT.replace('entity:', 'owner: new\nentity:'),
+      'elements/modified.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: cap.existing\ndefinition: Updated\n---\n',
+      'metamodel/modified.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: cap.existing\ncontract: required\n---\n',
     });
+    expect((await compileChange(root, 'add')).valid).toBe(true);
+    const untouched = path.join(model, 'elements', 'root.md');
+    const before = await fs.readFile(untouched);
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'add'));
-    const read = async (file: string) => splitFrontmatter(await fs.readFile(file, 'utf8'));
-    const updated = await read(host);
-    expect(updated).toMatchObject({ data: { title: 'Existing', definition: 'Updated', owner: 'team-a',
-      tags: ['inventory', 'transaction'], original: 'Existing', icon: Buffer.from([1, 2]) } });
-    expect(updated).not.toHaveProperty('data.extra');
-    expect(await read(kind)).toMatchObject({ data: { contract: 'required', contractFormat: 'business-specification', owner: { teams: ['a', 'b'], primary: false } } });
-    expect(await read(kind)).not.toHaveProperty('data.parents');
-    expect(await fs.readFile(kind, 'utf8')).toContain('9007199254740993');
-    expect(await read(path.join(model, 'elements', 'cap.added.md'))).not.toHaveProperty('data.owner');
+    expect(splitFrontmatter(await fs.readFile(host, 'utf8'))).toMatchObject({
+      data: { entity: 'element-declaration', identity: 'cap.existing', definition: 'Updated' },
+    });
+    for (const file of [host, kind]) expect(await fs.readFile(file, 'utf8')).not.toMatch(/^(?:owner|title):/m);
+    expect(splitFrontmatter(await fs.readFile(kind, 'utf8'))).toMatchObject({ data: { contract: 'required', parents: ['project'] } });
+    expect(await fs.readFile(untouched)).toEqual(before);
   });
 
-  it('preserves Section-only host metadata and the case’s original Section across rollback and retry', async () => {
+  it('restores original metadata on rollback and drops it after a successful retry', async () => {
     const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const metadata = [
       'owner: supply-chain', 'priority: high', 'credit: &credit 123456789012345.68',
@@ -116,7 +138,7 @@ describe('Semantic Model sync workflow', () => {
     const before = (await fs.readFile(file, 'utf8')).replace('entity:', `${metadata}\nentity:`);
     await fs.writeFile(file, before);
     await writeChangeDelta(root, 'add', {
-      'elements/edit.md': '---\nentity: element-declaration\nidentity: cap.existing\ndefinition: Context.\nowner: draft\n---\n\n'
+      'elements/edit.md': '---\nentity: element-declaration\nidentity: cap.existing\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Existing behavior\nThe system SHALL adapt.\n\n#### Revised\n',
     });
     const prepared = await prepareChangeSync(root, 'add');
@@ -126,24 +148,22 @@ describe('Semantic Model sync workflow', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(before);
     await applyPreparedChangeSync(root, prepared);
     const written = await fs.readFile(file, 'utf8');
-    expect(written).toContain('123456789012345.68');
-    expect(written).toContain('1735689600.123456789');
-    expect(written).toContain('!!timestamp 2025-01-01T00:00:00.123456Z');
+    expect(written).not.toMatch(/^(?:owner|priority|credit|details|time):/m);
     expect(splitFrontmatter(written)).toMatchObject({
-      data: { owner: 'supply-chain', priority: 'high', details: { copy: 123456789012345.68 } },
+      data: { identity: 'cap.existing', definition: 'Existing summary' },
       body: expect.stringContaining('### Section: Existing behavior\n\nThe system SHALL adapt.\n\n#### Revised'),
     });
   });
 
-  it('ignores metadata-only changes in the diff, but never overlooks an external edit before writing', async () => {
+  it('rejects Delta metadata and detects external edits before writing', async () => {
     const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const before = (await fs.readFile(file, 'utf8')).replace('entity:', 'owner: first\nentity:');
     await fs.writeFile(file, before);
     const delta = before.split('## Contract')[0].replace('owner: first', 'operation: MODIFIED\nowner: second');
     await writeChangeDelta(root, 'add', { 'elements/edit.md': delta });
     expect((await compileChange(root, 'add')).diff.entries).toEqual([]);
-    expect((await prepareChangeSync(root, 'add')).manifest).toEqual([]);
-    await writeChangeDelta(root, 'add', { 'elements/edit.md': delta.replace('Existing summary', 'Changed') });
+    await expect(prepareChangeSync(root, 'add')).rejects.toThrow();
+    await writeChangeDelta(root, 'add', { 'elements/edit.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: cap.existing\ndefinition: Changed\n---\n' });
     const prepared = await prepareChangeSync(root, 'add');
     const external = before.replace('owner: first', 'owner: external');
     await fs.writeFile(file, external);
@@ -171,7 +191,7 @@ describe('Semantic Model sync workflow', () => {
   it('does not undo an independent current Semantic Model write when staging failed before installation', async () => {
     const model = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const original = await fs.readFile(model, 'utf8');
-    const modified = original.replace('---\n', '---\noperation: MODIFIED\n').replace('Existing summary', 'Planned summary').split('## Contract')[0];
+    const modified = original.replace('---\n', '---\noperation: MODIFIED\n').replace('Existing summary', 'Planned summary').split('## Contract')[0].replace(/^title:.*\n/m, '');
     const external = original.replace('Existing summary', 'Independent summary');
     await writeChangeDelta(root, 'add', { 'elements/cap.existing.md': modified });
     const prepared = await prepareChangeSync(root, 'add');
@@ -210,7 +230,7 @@ describe('Semantic Model sync workflow', () => {
 
   it('rejects an invalid Expected Semantic Model before any write', async () => {
     await writeChangeDelta(root, 'add', {
-      'elements/cap.orphan.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.orphan\nkind: capability\nparent: ghost\ntitle: Orphan\ndefinition: Orphan\n---\n',
+      'elements/cap.orphan.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.orphan\nkind: capability\nparent: ghost\ndefinition: Orphan\n---\n',
     });
     const before = await readModelTree(modelRoot(root));
 

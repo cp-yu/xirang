@@ -1,4 +1,4 @@
-import { yamlPosition } from '../yaml-diagnostic.js';
+import { yamlLocator, yamlPosition } from '../yaml-diagnostic.js';
 import { ENTITY_TYPES, type EntityType } from './types.js';
 import { artifactRepair } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
@@ -7,12 +7,13 @@ import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, 
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
   const group = delta ? 'delta' : 'model';
-  let entity = issue.entity ?? issue.omittedOwner?.entity;
-  if (!entity && content) {
-    const header = splitFrontmatter(content, '', null);
-    if (header.ok && ENTITY_TYPES.includes(header.data.entity as EntityType)) entity = header.data.entity as EntityType;
-  }
+  const header = content && (delta || !issue.entity) ? splitFrontmatter(content, '', null) : undefined;
+  const data = header?.ok ? header.data : undefined;
+  const entity = issue.entity ?? issue.omittedOwner?.entity
+    ?? (ENTITY_TYPES.includes(data?.entity as EntityType) ? data?.entity as EntityType : undefined);
   if (!entity) return group + '.md';
+  if (delta && (entity === 'element-declaration' || entity === 'section')
+    && (data?.operation ?? issue.omittedOwner?.operation) !== 'ADDED') return 'delta-element-declaration-modified.md';
   if (entity === 'relationship') return group + '-relationship.yaml';
   return group + '-' + (entity === 'section' ? 'element-declaration' : entity) + '.md';
 }
@@ -60,20 +61,30 @@ export function attachValidationRepair(
 }
 
 export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {
-  if (issue.level !== 'error' || issue.code === 'IDENTITY_DUPLICATE' || issue.repair) return;
-  const field = issue[DIAGNOSTIC_SOURCE_PATH];
-  let location;
+  attachModelRepairs([issue], content, delta);
+}
+
+export function attachModelRepairs(issues: (RepairIssue & { level: string })[], content: string, delta: boolean): void {
   const source = normalizeLineEndings(content);
   const lines = source.split('\n');
   const { closing, damaged } = frontmatterDelimiters(lines);
-  if (issue.code === 'UNIT_FRONTMATTER_MALFORMED' && closing < 0) {
-    if (damaged) issue.line = damaged.line;
-  } else if (field || issue.code === 'UNIT_MALFORMED' || issue.code === 'UNIT_FRONTMATTER_MALFORMED') {
-    const yaml = closing > 0 ? lines.slice(1, closing).join('\n') + '\n' : source;
-    const position = yamlPosition(yaml, field, issue[DIAGNOSTIC_SOURCE_OFFSET], content, closing > 0 ? 2 : 1);
-    if (position.line) issue.line = position.line;
-    location = position.location;
+  const templates = new Map<ModelDiagnostic['entity'], string>();
+  let locate: ReturnType<typeof yamlLocator> | undefined;
+  for (const issue of issues) {
+    if (issue.level !== 'error' || issue.code === 'IDENTITY_DUPLICATE' || issue.repair) continue;
+    const field = issue[DIAGNOSTIC_SOURCE_PATH];
+    let location;
+    if (issue.code === 'UNIT_FRONTMATTER_MALFORMED' && closing < 0) {
+      if (damaged) issue.line = damaged.line;
+    } else if (field || issue.code === 'UNIT_MALFORMED' || issue.code === 'UNIT_FRONTMATTER_MALFORMED') {
+      locate ??= yamlLocator(closing > 0 ? lines.slice(1, closing).join('\n') + '\n' : source, content, closing > 0 ? 2 : 1);
+      const position = locate(field, issue[DIAGNOSTIC_SOURCE_OFFSET]);
+      if (position.line) issue.line = position.line;
+      location = position.location;
+    }
+    const entity = field?.[0] === 'relationships' && closing < 0 ? 'relationship' : issue.entity ?? issue.omittedOwner?.entity;
+    const template = templates.get(entity) ?? modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta);
+    templates.set(entity, template);
+    issue.repair = artifactRepair(template, undefined, field, location);
   }
-  const entity = field?.[0] === 'relationships' && closing < 0 ? 'relationship' : issue.entity;
-  issue.repair = artifactRepair(modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta), undefined, field, location);
 }

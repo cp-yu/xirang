@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import { cliProjectRoot } from '../helpers/run-cli.js';
 
 describe('Neovim writeback adapter', () => {
@@ -12,7 +12,7 @@ describe('Neovim writeback adapter', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-save-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
       '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.' }] }));
-    const original = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
+    const original = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', { 'elements/item.md': original });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Demo\n');
   });

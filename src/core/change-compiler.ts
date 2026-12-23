@@ -1,4 +1,4 @@
-import { attachValidationRepair } from './model/repair.js';
+import { attachModelRepair, attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { changeTitle, projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
@@ -7,6 +7,7 @@ import { sourceModuleOf, type ModelIndex } from './model/index-map.js';
 import { changeRoot } from './model/paths.js';
 import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
+  atSource,
   DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
@@ -169,18 +170,20 @@ function currentValue(base: SemanticModel, entry: DeltaEntry): unknown {
   }
 }
 
-/** A delta entry is already applied when the current Semantic Model already carries its declared target state. */
+/** MODIFIED is naturally idempotent. Only additions and removals need a retry exception. */
 function alreadyApplied(base: SemanticModel, entry: DeltaEntry): boolean {
+  if (entry.operation === 'MODIFIED') return false;
   const current = currentValue(base, entry);
   if (entry.operation === 'REMOVED') return current === undefined;
   return current !== undefined && equalSemanticEntity(entry.entity, current, entry.target);
 }
 
 function suppressApplied(base: SemanticModel, delta: SemanticDelta, diagnostics: ModelDiagnostic[]): ModelDiagnostic[] {
+  if (!diagnostics.length) return diagnostics;
   const applied = new Set(delta.entries.filter(entry => alreadyApplied(base, entry)).map(entry => `${entry.entity}\u0000${entry.identity}`));
   if (applied.size === 0) return diagnostics;
   return diagnostics.filter(item => {
-    if (!/^(DELTA_ADDED_TARGET_EXISTS|DELTA_MODIFIED_TARGET_MISSING|DELTA_REMOVED_TARGET_MISSING)$/.test(item.code)) return true;
+    if (!/^(DELTA_ADDED_TARGET_EXISTS|DELTA_REMOVED_TARGET_MISSING)$/.test(item.code)) return true;
     if (item.entity !== undefined) return !applied.has(`${item.entity}\u0000${item.identity ?? ''}`);
     return ![...applied].some(key => key.endsWith(`\u0000${item.identity ?? ''}`));
   });
@@ -344,8 +347,6 @@ export interface CompiledDelta {
   delta: SemanticDelta;
   sources: ParsedDelta['sources'];
   taskSectionLookup(): TaskSectionLookup;
-  /** A complete target safe to render without treating an invalid current Semantic Model as a delivery base. */
-  readOnlyTarget(): SemanticModel | null;
   /** Diagnostics from reading and parsing the Delta sources, before any operation is applied. */
   inputDiagnostics: readonly ChangeDiagnostic[];
   /** Diagnostics from applying operations, separate from validation of the resulting model. */
@@ -368,10 +369,20 @@ export async function compileChangeDelta(
   const { onYamlWarning } = options;
   const sink = (source: 'current' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
   const base = options.base ?? (await readCurrentBaseline(projectRoot, sink('current'))).parsed;
-  const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const readIssues: ModelDiagnostic[] = [];
   const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName), readIssues);
-  const parsed = parseSemanticDeltaFiles(deltaFiles, navigationBaseline, sink('delta'));
+  const parsed = parseSemanticDeltaFiles(deltaFiles, sink('delta'));
+  for (const source of parsed.sources) {
+    if (!source.navigationOnly) continue;
+    const { identity } = source.entities[0];
+    if (base.index.moduleOf('element-declaration', identity) || parsed.delta.entries.some(entry =>
+      entry.entity === 'element-declaration' && entry.identity === identity && entry.operation === 'ADDED')) continue;
+    const issue = atSource({ level: 'error', code: 'DELTA_MODIFIED_TARGET_MISSING', path: source.path, identity,
+      entity: 'element-declaration', message: `No Element exists for locator ${identity}.`,
+      suggestion: 'Use an existing Element identity or add the Element in this Change.' }, 'identity');
+    attachModelRepair(issue, deltaFiles.get(source.path)!, true);
+    parsed.diagnostics.push(issue);
+  }
   const uncertain = uncertainCurrentIdentities(base, parsed.delta);
   const inputIssues = [...readIssues, ...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
   const determinateDelta = determinateOperations(parsed.delta, inputIssues, uncertain);
@@ -453,28 +464,6 @@ export async function compileChangeDelta(
     sources: parsed.sources,
     inputDiagnostics,
     applicationDiagnostics,
-    readOnlyTarget() {
-      if (valid) return applied.expected;
-      if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]
-        .some(issue => issue.level === 'error')) return null;
-      // Only a complete operation on the affected unit can discard its parse error.
-      // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
-      const replaced = new Set<string>();
-      const removedHosts = new Set<string>();
-      for (const { entity, identity, operation } of determinateDelta.entries) {
-        if (operation !== 'ADDED') replaced.add(identityKey(entity, identity));
-        if (operation === 'REMOVED' && entity === 'element-declaration') removedHosts.add(identity);
-      }
-      if (base.diagnostics.some(issue => {
-        if (issue.level !== 'error') return false;
-        if (issue.omittedOwner) return true;
-        // A determinate Element removal also discards every diagnostic from its Contract.
-        if (issue.entity === 'element-declaration' && issue.identity && removedHosts.has(issue.identity)) return false;
-        const unit = issue[DIAGNOSTIC_UNIT];
-        return !unit || !replaced.has(identityKey(unit.entity, unit.identity));
-      })) return null;
-      return validateSemanticModel(applied.expected).some(issue => issue.level === 'error') ? null : applied.expected;
-    },
     taskSectionLookup() {
       const sections = new Map<string, Set<string>>();
       for (const model of [base.model, previewModel]) {

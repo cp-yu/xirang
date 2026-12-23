@@ -1,0 +1,56 @@
+## Goals
+
+- [x] G1: Delta 只写要改的内容即可得到正确的期望模型
+  - Proposal: Delta 只写要改的内容
+  - Design: 编译时合并 MODIFIED
+  - Design: 删去未落实的要求
+  - Contract: `element-declaration` / Section "声明层级位置"
+  - Contract: `semantic-delta-entry` / Section "统一操作类型"
+  - Contract: `semantic-delta-entry` / Section "省略的属性不得存在于目标态"
+  - Contract: `semantic-delta-entry` / Section "Key Examples"
+  - Contract: `semantic-delta` / Section "支持 Element 单元内独立 Entries"
+  - Contract: `semantic-delta` / Section "禁止冲突操作"
+  - Contract: `semantic-delta` / Section "联合验证 Kind 目标"
+  - Contract: `semantic-delta` / Section "统一操作类型"
+  - Verify: 按 Acceptance Criteria 的“只写要改的内容”核对校验、预览与交付，覆盖三类对象、`null`、空列表和必填字段；确认省略不再表示删除，`ADDED` 与 `REMOVED` 行为不变，已写入模型后重新交付仍能完成。
+- [x] G2: Delta 中不允许的字段被拒绝并得到可行动的诊断
+  - Proposal: 写错字段名会报错
+  - Design: 按已定义的字段核对
+  - Contract: `semantic-delta` / Section "在 Entry 粒度表达 operation"
+  - Contract: `semantic-delta` / Section "Key Examples"
+  - Contract: `check-command` / Section "Edge Cases and Exception Handling"
+  - Contract: `check-command` / Section "Key Examples"
+  - Contract: `change-sync` / Section "Edge Cases and Exception Handling"
+  - Contract: `element-declaration` / Section "以 Definition 承担名称"
+  - Verify: 按 Acceptance Criteria 的“写错会报错”核对文本与 JSON 诊断、字段位置和所附模板；确认不应用有效部分，声明与 Section 可以分写在两个文件。
+- [x] G3: CLI 不再保留自定义字段
+  - Proposal: CLI 不再维护自定义字段
+  - Design: 删除自定义字段的保留机制
+  - Contract: `semantic-model` / Section "用户元数据"
+  - Contract: `change-sync` / Section "Business Logic"
+  - Contract: `change-sync` / Section "Key Examples"
+  - Contract: `deterministic-operations` / Section "序列化是 IR 的确定性函数"
+  - Verify: 按 Acceptance Criteria 的“自定义字段”核对读取与重写结果，确认归档和写回中不再有保留路径，并发修改复核与失败回滚仍有效。
+- [x] G4: 写回只写必要内容
+  - Proposal: Delta 只写要改的内容
+  - Design: 写回
+  - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
+  - Verify: 分别写回只改 Section、修改 `definition`、新增 Element，以及声明与 Section 分写两个文件的情形，确认源文件只含必要内容、重新编译结果与提交内容一致，失败时原文件不变。
+- [x] G5: 指导、模板、文档与活动 Change 采用同一写法
+  - Proposal: Delta 只写要改的内容
+  - Design: 编写指导、修复模板与示例
+  - Design: 更新活动 Change
+  - Contract: `propose-workflow` / Section "Propose 使用制品定义先行写作"
+  - Contract: `propose` / Section "编写完整 Definition 目标态"
+  - Verify: 对照 Decision Record 的确认原文阅读四种 Agent 工具实际读取的指导，用实际校验核对各示例和两个活动 Change；按 Acceptance Criteria 运行两个 Propose 案例，并保存证据及其局限。
+
+## Required Corrections
+
+- [x] R1: Kind 的说明正文只含空白时保留原文
+  - Verify: 对两类 Kind 使用全角空格和不换行空格，核对预览与交付后回读。
+- [x] R2: 保持分文件新增的 Section 顺序，不接受无法还原提交顺序的写回
+  - Verify: 只改 Definition 时顺序不变；仅重排或插入到无法表达的位置时，写回失败且原文件不变。
+- [x] R3: 保留旧字段迁移提示，逐项定位不允许的字段
+  - Verify: 复核多字段、旧 `summary`、别名及大批量输入的文本和 JSON 诊断，确认对象身份可见、同名显示键各自指向原位置且不泄露别名正文。
+- [x] R4: 使 CLI 写回承诺与只写变化字段的规则一致
+- [x] R5: 明确新增根 Element 的父级写法

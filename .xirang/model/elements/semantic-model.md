@@ -188,7 +188,7 @@ Semantic Model SHALL 将 identity 唯一性约束在各自的实体类型命名�
 
 ### Section: 用户元数据
 
-Element Declaration 与 Element Kind 的顶层 frontmatter 中，框架不认识的字段 SHALL 作为用户元数据保留在存储中，不构成模型语义。current Semantic Model、Candidate、Delta 的新增和修改均忽略其语义，不因有这些字段拒绝输入。框架已识别的字段仍按其定义、类型和适用限制处理。
+Element Declaration 与 Element Kind 的顶层 frontmatter 中，框架不认识的字段属于用户元数据，不构成模型语义。读取 current Semantic Model 与 Candidate 时 SHALL 忽略这些字段，不因此拒绝输入。CLI 不维护用户元数据，也不承诺保留，重写所在单元时可以丢弃。Semantic Delta 不接受用户元数据。框架已识别的字段仍按其定义、类型和适用限制处理。
 
 ### Section: 完整三分区持久化
 
