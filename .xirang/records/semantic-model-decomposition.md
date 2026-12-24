@@ -478,11 +478,12 @@ entries:
       Agent 由现有承诺推导的默认，2026-12-24 向用户说明后，用户回复时未反对。合并时，只为否定已退役名称或格式而写的句子删去或改短，约 80 句，分布在 28 个 Element。例如「CLI SHALL NOT 注册 deprecated `xirang change` command group」「不接受派生 FQN」「`check` 不提供 `--preview`」。
       依据：project.root「上下文内容设计原则」规定「内容按目标状态表达，不写为纠正旧规则或某次问题而加的反向强调」；element-contract「只表达当前模型状态」规定不保留历史过程叙述；docs/glossary.md 把未定义的 FQN 列为不再使用的写法。
       - 删去后由一般规则承担：未知的命令、选项和字段报错，不转到其他操作（结果与诊断）；CLI 不为旧用法提供兼容（project.root）；三个分区之外的文件和不认识的字段不参与语义（模型结构）。
-      - 保留今天仍有专门处理的行为，改写为正面规则，同一规则只写一次：不兼容配置键报错；旧格式 Record 的修复；含 summary 字段的 Element 报错；[code_fix] 与 [artifact_fix] 写法报错；尚无归属标识的 Change 首次建立 Exchange 归属；清理退役的受管文件并保护用户文件。
+      - 保留今天仍有专门处理的行为，改写为正面规则，同一规则只写一次：不兼容配置键报错；旧格式 Record 的修复；含 summary 字段的 Element 报错；尚无归属标识的 Change 首次建立 Exchange 归属；清理退役的受管文件并保护用户文件。
       - 识别派生 FQN 的代码随这些句子一起删除：src/core/model/local-names.ts、src/commands/arch/element-lookup.ts 中的相应部分和对应测试。2026-12-20 移除 Semantic Browser 后，没有任何命令再产生这种名称。删除后输入这种名称按未知标识报错。
       - 代码退役指导等面向用户项目的内容不受影响。
       - 退役名称的检查清单留在 scripts/audit-active-command-references.mjs。
       涉及 agent-tool-integration、arch-check、arch-impact、arch-outline、arch-plan-remove、arch-query、arch-search、artifact-workflow-commands、authoring-conventions、change-archive、check-command、cli、command-reference-consistency、completion-command、config-command、deterministic-operations、element-declaration、framework-identity、global-config、metamodel、project-build-role、project.root、quality-cli、semantic-delta、semantic-model、semantic-model-build、semantic-validation、task-decomposition。shared-references 列出的退役文件名同样处理。
+      - 用户 2026-12-24 第三次查看时更正：[code_fix] 与 [artifact_fix] 写法报错也不写进模型。它是对原来行为的否定，适合写在 Change 中；模型只从正面说明任务的格式。同时删去「不按对象分类」。命令行为不变。
   - identity: stale-model-statements
     nature: normative
     decision: accepted
