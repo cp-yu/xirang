@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "5507c22f556970eb3cb4b3afb132a2a882eaaa46",
+    "branchName": "semantic-model-quality",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "semantic-model-quality",
+  "reviews": [],
+  "opt": null
+}

@@ -16,7 +16,7 @@
 
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
-| Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目用户意图的完整结构化规范表达 | `.xirang/model/` |
+| Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目意图的完整结构化规范表达 | `.xirang/model/` |
 | current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`；字段 `semanticModelFingerprint` |
 | Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang expected`、`model/expected.md` |
 | Candidate Semantic Model | 候选语义模型 | Candidate | 候选模型源、单用的“候选”；正文中小写的 candidate | Semantic Model Build 中由 Agent 编写、经校验后可提升为 Semantic Model 的完整模型 | `xirang candidate` |
@@ -125,6 +125,9 @@
 
 | 用词 | 用法 | 不再使用 / 替换 |
 |---|---|---|
+| 用户意图 | 用户希望项目是什么、如何变化，包括项目意图和演进意图。与“人类意图”（human intent）同义，中文统一写“用户意图” | — |
+| 项目意图 | 项目应该是什么，由 Semantic Model 表达 | — |
+| 演进意图 | 项目应该如何变化，包括本次要达成的改进和对演进过程的要求，由 Change 承载 | — |
 | 验证 | 中文正文可作 Verification 的中文名，普通用法也应与其含义一致 | — |
 | 确认（confirm） | 只表示用户认可某项内容准确表达了自己的意图，如确认设计、Candidate、措辞 | 用“确认”指 Validation；“确认记录” |
 | 授权（authorize） | 用户允许 Agent 执行某个动作或状态转换，如实施、写入、归档 | 批准、approval（按意思改为“确认”或“授权”） |

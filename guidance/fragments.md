@@ -15,7 +15,7 @@ Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent. Human intent has two parts. The Semantic Model expresses project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what requirements each must satisfy under the applicable conditions and constraints.
 4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.

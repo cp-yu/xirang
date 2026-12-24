@@ -15,7 +15,9 @@ Xirang has one persisted Semantic Model in three partitions:
 └── changes/            # Change Plans and Semantic Deltas
 ```
 
-The three partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
+Xirang distinguishes two parts of human intent. The three partitions of the Semantic Model together express the current authorized project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
+
+Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
 
 Every Semantic Model contains one Project Root. Each Element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each Element has at most one Contract.
 
