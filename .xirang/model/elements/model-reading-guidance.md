@@ -13,7 +13,7 @@ definition: Semantic Model 读取指导说明 Agent 与 Subagent 如何围绕当
 Semantic Model 读取指导 SHALL 使执行者围绕当前问题取得充分依据，而不通读整个模型：
 
 1. 以 [Arch Outline](element:arch-outline) 了解项目由什么组成，依据 Definition 选择相关分支并逐层展开。
-2. 完整读取负责该问题的 Element 的 Contract。祖先 Element 的 Contract 只在引用或检索结果指向它时读取。
+2. 完整读取负责该问题的 Element 的 Contract。所依赖的内容有一部分写在被引用的 Element 中时，接着读取那个 Element 的 Contract，它又把内容交给别处时同样处理；只是顺带提到某个概念的链接不必读取。祖先 Element 的 Contract 只在引用或检索结果指向它时读取。
 3. 同时按主题检索层级没有指向的承诺。[Arch Search](element:arch-search) 只匹配 identity、Definition 与 Section 标题；Contract 正文使用环境中可用的检索工具，在 `.xirang/model/` 内查找。命中后完整读取相关 Element，不凭片段下结论，也不把搜不到当作模型没有规定。
 4. 需要核实局部影响时用 [Arch Impact](element:arch-impact)，再按 identity 以 [Arch Query](element:arch-query) 取得所需内容，不批量查询全部影响对象。
 
@@ -50,3 +50,7 @@ impact 返回多个标识时，只 query 当前判断需要的完整语义；整
 #### 搜不到不等于没有规定
 
 `xirang arch search "兼容层"` 没有命中某条只写在 Contract 正文中的规则。执行者再在 `.xirang/model/` 内检索正文，找到负责的 Element 并完整读取，而不是据此认为模型没有规定。
+
+#### 引用是否承载所需的内容
+
+`check-command` 写明校验不因正文长度产生诊断，并以链接说明长度不是划分 Section 的依据。判断一段长正文是否应当拆成两个 Section 时，依据写在被引用的 `section` 中，接着读取它；只判断校验会不会报告诊断时，`check-command` 已经足够，不必读取 `section`。

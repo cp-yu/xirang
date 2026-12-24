@@ -1,0 +1,28 @@
+## Goals
+
+- [x] G1: 建模指导引导 Agent 从两个方向形成抽象，并在同一个 Change 内完整归并共同的概念与规则
+  - Proposal: 归并共同规则
+  - Design: 归并共同的概念与规则
+  - Design: 提示词的措辞
+  - Contract: `authoring-conventions` / Section "从两个方向形成抽象"
+  - Contract: `authoring-conventions` / Section "归并共同的概念与规则"
+  - Contract: `authoring-conventions` / Section "模型演进中的目标表达"
+  - Contract: `authoring-conventions` / Section "整体与局部"
+  - Contract: `hierarchical-elements` / Section "概念与规则的归属"
+  - Contract: `hierarchical-elements` / Section "以父子层级精化语义"
+  - Contract: `section` / Section "以独立机制划定 Section"
+  - Verify: 刷新后的建模指导与记录确认的措辞逐字一致，被替换和删除的原句不再出现；对照「模型中各条规则的归属」，模型与指导没有相反或重复的说法；除本次确认的措辞外，Agent 工作台没有其他内容变化，现有测试通过。
+- [x] G2: 读取指导使执行者顺着引用取得所依赖的内容
+  - Proposal: 顺着引用取得依据
+  - Design: 顺着引用读取
+  - Contract: `model-reading-guidance` / Section "从总览找到负责的承诺"
+  - Contract: `model-reading-guidance` / Section "Key Examples"
+  - Verify: 刷新后的读取指导与记录确认的措辞逐字一致；按 `design.md` 的验收标准核对两类场景的原始轨迹，确认共同规则场景中每次都在提出建议前读到规则并正确判断四种位置，如实说明上层原则的漏读及未运行的样本。
+- [x] G3: 公共基础与项目文档说明用户意图包括项目意图和演进意图，并统一以“项目意图”称呼模型所表达的内容
+  - Proposal: 明确模型质量的标准
+  - Design: 模型质量的标准与用词
+  - Design: 提示词的措辞
+  - Contract: `semantic-model` / Section "完整表达项目语义"
+  - Contract: `project.root` / Section "以用户意图驱动项目演进"
+  - Contract: `guidance` / Section "公共基础的内容"
+  - Verify: 刷新后的公共基础在 common、Reviewer 和 Optimizer 中都与记录确认的措辞逐字一致；`AGENTS.md`、`docs/glossary.md` 和 `docs/concepts.md` 说明模型表达什么时使用“项目意图”，说明 Realization 落实什么时使用“用户意图”；术语表登记“用户意图”“项目意图”“演进意图”的用法和三者的关系；其他指用户想要什么的“用户意图”保持不变。
