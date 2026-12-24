@@ -9,7 +9,7 @@
   - Design: 名称与措辞
   - Design: 程序与文档
   - Verify: 分解方法与 `AGENTS.md` 的改动与记录确认的措辞逐字一致；移出模型的每项内容都能在所列文档中找到；术语表、`README.md` 与现行文档不再使用已撤去的名称；`docs/cli.md` 提到 CLI 的全部命令。
-- [ ] G2: 总则与写作 6 个 Element 和 `explore` 写成并经核对，写法由用户确定
+- [x] G2: 总则与写作 6 个 Element 和 `explore` 写成并经核对，写法由用户确定
   - Proposal: 一件事只在一处讲清楚
   - Proposal: 原则和共同规则在用到的地方能读到
   - Design: 归并时怎样取舍
