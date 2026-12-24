@@ -132,7 +132,7 @@
 - **Change Lifecycle** 取代 Change Realization，identity 为 `change-lifecycle`。不用 Change Workflow，因为阶段划分的是授权范围，不是只能依次执行的步骤（`change-lifecycle-term`）。
 - `docs/glossary.md` 删去或改写随结构撤去的词条，加入 Change Lifecycle，修订 stage 与 workflow 的释义，并更新词条关联的标识。`README.md`、`docs/installation.md` 与 `docs/workflows.md` 中的旧名称一并修改（`follow-up-text-changes`）。
 - `AGENTS.md` 中「语义对象」「Realization」两节按 `agents-md-wording` 改写。
-- 提示词逐字采用 `prompt-wording-changes`，共 9 处：`guidance/skills/propose.md` 第 37、108 行，`guidance/skills/common.md` 第 74 行，`guidance/skills/apply-change.md` 第 32 行，`guidance/skills/archive-change.md` 第 3、14 行，`guidance/references/model/decomposition.md` 第 13 行，`guidance/references/cli/use.md` 第 10 行，`guidance/references/model/context.md` 第 6 行，以及内容相同的 `guidance/agents/experimenter.md` 第 14 行与 `guidance/references/experiments/routing.md` 第 6 行。Agent 工作台由 CLI 从源文件刷新，不手工修改生成的文件。
+- 提示词逐字采用 `prompt-wording-changes`，共 10 处：`guidance/skills/propose.md` 第 37、108 行，`guidance/skills/common.md` 第 74 行，`guidance/skills/apply-change.md` 第 32 行，`guidance/skills/archive-change.md` 第 3、14 行，`guidance/references/model/decomposition.md` 第 13 行，`guidance/references/cli/use.md` 第 10 行，`guidance/references/model/context.md` 第 6 行，`guidance/fragments.md` 第 25 行，以及内容相同的 `guidance/agents/experimenter.md` 第 14 行与 `guidance/references/experiments/routing.md` 第 6 行。Agent 工作台由 CLI 从源文件刷新，不手工修改生成的文件。
 - `.xirang/config.yaml` 逐字采用 `config-wording-changes`，共 3 处：第 10 行改指新的 Element，第 43–44 行改为先读共同的路径规则，第 45–46 行删去。
 
 ### 程序与文档
