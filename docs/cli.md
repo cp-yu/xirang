@@ -34,13 +34,11 @@ Most CLI commands are designed for **human use** in a terminal. Some commands al
 
 ### Human-Only Commands
 
-These commands are interactive and designed for terminal use:
+This command needs an interactive terminal:
 
 | Command | Purpose |
 |---------|---------|
-| `xirang setup` | Initialize project (interactive prompts) |
 | `xirang config edit` | Open config in editor |
-| `xirang completion install` | Install shell completions |
 
 ### Agent-Compatible Commands
 
@@ -48,6 +46,8 @@ These commands support `--json` output for programmatic use by Agents and script
 
 | Command | Human Use | Agent Use |
 |---------|-----------|-----------|
+| `xirang setup` | Initialize a project with interactive prompts | `--tools <list> --json` to skip the prompts |
+| `xirang completion install` | Install shell completions | `[shell] --json` for structured data |
 | `xirang list` | Browse active Changes | `--json` for structured data |
 | `xirang show <change>` | Read content | `--json` for parsing |
 | `xirang check` | Check for issues | `--all --json` for bulk checks |
@@ -536,8 +536,8 @@ xirang config get featureFlags.example
 # Set a value
 xirang config set featureFlags.example false
 
-# Set a string value explicitly
-xirang config set user.name "My Name" --string
+# Set a custom key as a string
+xirang config set user.name "My Name" --string --allow-unknown
 
 # Remove a custom setting
 xirang config unset user.name
