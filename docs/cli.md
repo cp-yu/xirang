@@ -8,7 +8,7 @@ Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Status blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` shows the top three levels by default. Use `xirang arch outline <identity>` to expand a branch or `xirang arch outline --all` for the complete hierarchy. It accepts `--format text` or `--format markdown`; use `--json` for JSON output.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. [CLI conventions](cli-conventions.md) lists every field. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` shows the top three levels by default. Use `xirang arch outline <identity>` to expand a branch or `xirang arch outline --all` for the complete hierarchy. It accepts `--format text` or `--format markdown`; use `--json` for JSON output.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -34,13 +34,11 @@ Most CLI commands are designed for **human use** in a terminal. Some commands al
 
 ### Human-Only Commands
 
-These commands are interactive and designed for terminal use:
+This command needs an interactive terminal:
 
 | Command | Purpose |
 |---------|---------|
-| `xirang setup` | Initialize project (interactive prompts) |
 | `xirang config edit` | Open config in editor |
-| `xirang completion install` | Install shell completions |
 
 ### Agent-Compatible Commands
 
@@ -48,6 +46,8 @@ These commands support `--json` output for programmatic use by Agents and script
 
 | Command | Human Use | Agent Use |
 |---------|-----------|-----------|
+| `xirang setup` | Initialize a project with interactive prompts | `--tools <list> --json` to skip the prompts |
+| `xirang completion install` | Install shell completions | `[shell] --json` for structured data |
 | `xirang list` | Browse active Changes | `--json` for structured data |
 | `xirang show <change>` | Read content | `--json` for parsing |
 | `xirang check` | Check for issues | `--all --json` for bulk checks |
@@ -239,6 +239,33 @@ The export directory must be outside the project after resolving links. Keep it 
 
 ---
 
+### `xirang arch`
+
+Read the current Semantic Model. These commands do not write to the project.
+
+| Command | Result |
+|---------|--------|
+| `arch outline [identity]` | Hierarchy with Definitions |
+| `arch search <query>` | Elements whose identity, Definition or Section titles contain the text |
+| `arch query <element-ids...>` | Declarations of the given Elements; `--contract` adds their complete Contracts |
+| `arch impact <element-ids...>` | How the given Elements connect to others |
+| `arch plan-remove <element-id>` | What still depends on an Element you intend to remove |
+| `arch check` | Whether the current Semantic Model is valid |
+
+- `search` matches literal text and ignores case. It does not search Contract bodies. Exact identity matches come first. `--limit <n>` limits the matches returned, and the result still reports the total.
+- `query` accepts several identities at once and fails as a whole if any is unknown. The error suggests similar identities. The result does not include the hierarchy, Relationships or references.
+- `impact` lists ancestors, descendants, Relationships and Markdown links to the given Elements. `--depth <n>` sets the Relationship and descendant depth (default: 2), and `--paths` adds the edges and shortest paths. A connection does not mean the other Element must change.
+- `plan-remove` lists Relationships, references and descendants to resolve before removal. With `--change <name>`, it separates those the Change already handles from those still unresolved.
+
+```bash
+xirang arch search "dark mode" --limit 5
+xirang arch query ui theme --contract
+xirang arch impact ui --depth 1 --paths
+xirang arch plan-remove theme --change add-dark-mode
+```
+
+---
+
 ### `xirang show`
 
 Display the Change overview and compiled object index followed by the proposal Markdown.
@@ -272,8 +299,6 @@ For the ordinary `show` command, JSON `data` contains:
 | `objects` | The same index as `expected` |
 | `proposal` | Original proposal text, or `null` if absent |
 
-`delta writeback <change> --source <path> --json` accepts the edited target on stdin. Read `changed` to see whether it wrote the Delta and `ignored` for unsupported edits.
-
 Compiler warnings and errors appear in top-level `diagnostics`. Failed compilation exits nonzero and does not provide a usable target.
 
 **Examples:**
@@ -288,6 +313,24 @@ xirang show add-dark-mode
 # Show the compiled object index as JSON
 xirang show add-dark-mode --json
 ```
+
+### Editor interface
+
+External tools can read the model before and after a Change and write small edits back to its Semantic Delta. The [Neovim integration](../integrations/nvim/README.md) uses this interface.
+
+`xirang show <change> --editor --json` returns `change`, `title`, `valid`, `sources` and `plans`. It does not write files. `--editor` requires `--json`.
+
+- `sources` has one item per Semantic Delta file, with `path`, `entries`, `before` and `after`. `before` and `after` hold the complete text of the matching model file, including unchanged content. `before` is empty only when the model has no such file yet, and `after` only when the file is removed. Adding a Section to an existing Element still shows the whole file on both sides. A Relationship file shows every Relationship of that Kind.
+- `entries` gives the `entity`, `operation` and `identity` of each change. Relationships use `source`, `kind` and `target` instead of `identity`.
+- `plans` contains the `proposal.md`, `design.md` and `tasks.md` files that exist.
+
+`xirang delta writeback <change> --source <path> --json` reads the complete edited `after` text from stdin. `--source` takes a `path` from `sources`.
+
+- Only the `definition` field and Contract Sections are written back. A changed Section becomes `MODIFIED`, a new one `ADDED` and a deleted one `REMOVED`. A renamed Section becomes a removal and an addition.
+- Other edits are ignored and listed in `ignored` as `{scope, name, reason}`. `scope` is `field` for a Declaration field and `source` for an edit to a file that does not hold an Element. In text mode, only ignored edits are printed.
+- `changed` reports whether the Delta file was rewritten. It is `false` when the text contains no supported change.
+- The command compiles and checks the whole Change before replacing the Delta file. The recompiled result must also reproduce the submitted `definition` and Sections, including Section order, so an edit that only reorders existing Sections is rejected. If the input, a check or the write fails, the file is left as it was. The current Semantic Model is never changed.
+- There is no version check. The last successful write wins.
 
 ---
 
@@ -493,8 +536,8 @@ xirang config get featureFlags.example
 # Set a value
 xirang config set featureFlags.example false
 
-# Set a string value explicitly
-xirang config set user.name "My Name" --string
+# Set a custom key as a string
+xirang config set user.name "My Name" --string --allow-unknown
 
 # Remove a custom setting
 xirang config unset user.name
@@ -576,6 +619,10 @@ xirang completion uninstall
 - [Getting Started](getting-started.md) - First-time setup guide
 
 ### Record and Candidate results
+
+`xirang candidate init` creates the active Candidate at `.xirang/candidate/`. Choose exactly one starting point: `--current` for the current Semantic Model, `--clean` for an empty model, or `--from <path>` for the three partitions in another directory. It fails if a Candidate already exists.
+
+`xirang record rename <filename> <new-filename>` renames an active Record. `xirang record discard <filename>` deletes one. Neither asks for confirmation, so the Agent needs your authorization first.
 
 Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` header and `schemaVersion: 5` YAML body (`context`, `entries`, `structure`); older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
 

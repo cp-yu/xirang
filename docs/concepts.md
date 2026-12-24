@@ -245,7 +245,7 @@ A MODIFIED Section carries its complete target content. A REMOVED entry names th
 
 Xirang ships one artifact definition at `definitions/change-artifacts.yaml`. It describes the artifacts, their outputs, completion markers, dependencies and guidance paths. Project and user directories do not override it. Writing guidance is maintained separately and delivered as skills and references.
 
-`design` depends on `proposal`, `semantic-delta` on `design`, and `tasks` on `semantic-delta`. Project Build uses the Candidate contract directly.
+`design` depends on `proposal`, `semantic-delta` on `design`, and `tasks` on `semantic-delta`. A Semantic Model Build does not use these artifacts; it works on a Candidate.
 
 ## Archive
 

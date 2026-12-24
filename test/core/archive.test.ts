@@ -178,6 +178,24 @@ describe('ArchiveCommand', () => {
     } finally { release.mockRestore(); }
   });
 
+  it('keeps every bound Record when the destination cannot distinguish their filenames', async () => {
+    const name = 'archive-record-alias';
+    const changeDir = await writeSemanticArchiveFixture(name);
+    const first = await confirmedArchiveRecord('first.md', name);
+    const second = await confirmedArchiveRecord('second.md', name);
+    const lstat = fs.lstat.bind(fs);
+    // The destination resolves both names to one entry, as a case-insensitive directory does for `A.md` and `a.md`.
+    const alias = vi.spyOn(fs, 'lstat').mockImplementation(((file: string, options: never) => lstat(
+      String(file).includes('.archive-source-') && path.basename(String(file)) === 'second.md'
+        ? path.join(path.dirname(file), 'first.md') : file, options)) as typeof fs.lstat);
+    try {
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toMatchObject({ code: 'ARCHIVE_RECORD_CONFLICT' });
+    } finally { alias.mockRestore(); }
+    expect(await fs.readFile(first.absolutePath)).toEqual(first.bytes);
+    expect(await fs.readFile(second.absolutePath)).toEqual(second.bytes);
+    await expect(fs.access(path.join(changeDir, 'tasks.md'))).resolves.toBeUndefined();
+  });
+
   it('restores the current Semantic Model, the active Change and Records when moving a second bound Record fails', async () => {
     const name = 'archive-record-rollback';
     const changeDir = await writeSemanticArchiveFixture(name);

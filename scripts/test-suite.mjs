@@ -50,7 +50,7 @@ export const groups = {
   'architecture': {
     light: [
       'commands/arch-outline', 'commands/arch-plan-remove', 'commands/arch-query', 'commands/arch-search',
-      'core/model/local-names', 'unit/utils/architecture-validator',
+      'unit/utils/architecture-validator',
     ],
     heavy: ['commands/arch-impact', 'integration/arch-command'],
   },

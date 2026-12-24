@@ -1,28 +1,22 @@
 ---
 name: xirang-project-decomposition
-description: 使用本项目 Perspective 维度按需精化 Xirang Semantic Model hierarchy。
+description: 形成或重组息壤 Semantic Model 的层级时，决定内容归到哪里、怎样划分 Element。
 ---
 
-# Xirang Project Decomposition
+# 息壤的分解方法
 
-本方法在共享 semantic-authoring 所定义的父子按需精化、同组兄弟采用单一分解维度的框架内，依据项目的 Perspective 维度组织息壤 Semantic Model；用户确认与 Agent 的局部组织权限始终遵循当前 workflow 的决策与授权规则。
+第一层是理解息壤所需的产品概念，以及贯穿全局的原则。其余内容归到它所属的概念之下：
 
-## 顶层边界
+| 内容 | 归到哪里 | 例子 |
+|---|---|---|
+| 活动 | 它作用的对象 | 模型构建归 Semantic Model；Explore 至 Archive 归 Change |
+| 角色 | 它承担的活动；不专属某个活动时归 Agent | Reviewer 归审查；Experimenter 归 Agent 之下的 Subagent |
+| 命令 | 它操作的对象 | `xirang record` 归 Decision Record |
+| 指导 | 它服务的对象或阶段；几个对象共用时归工作指导 | 取证与诊断归 Apply；写作归工作指导 |
+| 对整个项目都成立的承诺 | `project.root` | 跨平台行为一致 |
 
-Project Root 的直接 children SHALL 区分两个项目定义维度：
+划分 Element 时：
 
-- `semantic-objects`：项目持久表达和演进的语义对象，包括 Semantic Model 与 Change。
-- `realization`：参与者如何构建或重建 Semantic Model，以及形成、实施和归档 Change。
-
-不得把 CLI、代码模块、文件目录或单次 workflow 步骤提升为第三个顶层维度。
-
-## Realization Perspectives
-
-`realization` SHALL 通过两个互补 Perspective 继续分解：
-
-- `realization-process`：只按推进过程拆分，表达 Semantic Model Build、Change Formation、Change Implementation 与 Archive 等阶段及其细化活动。
-- `collaboration-structure`：只按协作结构拆分，表达 Participants、Decision Record 机制与 Interaction Surfaces 等职责和交互边界。Participants 中的 Agents 包括 Agent 和 Subagents。
-
-Perspective 是观察同一 Realization 的分解角度，不是重复 ownership。跨 Perspective 的调用、产出、约束、验证或职责协作 SHALL 使用类型化 Relationships 表达，不得通过复制 Element 或混合 sibling 维度表达。
-
-Perspective 是 kind 为 `perspective` 的树内 Element，承载规范性语义（Declaration 与 Contract）；它不是呈现投影层，也不以颜色、形状或布局定义语义。
+- 一个阶段或活动用一个 Element 完整描述，包括谁来做、怎样推进、怎样判断和交接；其中需要单独查找或引用的概念才另设下级。
+- 同级 Element 都回答关于父级的同一个问题。例如，Change 之下都回答「一次演进包含什么」。
+- Element 表达用户和 Agent 看得到的概念与结果。CLI、代码模块和文件目录是实现上的分组，不据此设 Element。

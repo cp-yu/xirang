@@ -1,4 +1,5 @@
 import { cliLiteral } from '../../utils/cli-text.js';
+import { CliError } from '../../utils/diagnostic-registry.js';
 import { ArtifactError } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
@@ -72,7 +73,11 @@ async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap
   for (const [relative, bytes] of targetTree) {
     const target = path.join(stagingRoot, ...relative.slice(MODEL_PATH_PREFIX.length + 1).split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, bytes);
+    // Where the file system ignores case, overwriting would silently drop a file whose path differs only in case.
+    await fs.writeFile(target, bytes, { flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error;
+      throw new CliError('CANDIDATE_PATH_INVALID', `Candidate file ${cliLiteral(relative.slice(MODEL_PATH_PREFIX.length + 1))} is the same as another Candidate file on this file system.`);
+    });
   }
 }
 

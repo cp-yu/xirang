@@ -59,7 +59,7 @@ async function snapshot(root: string, commit: string, change: string) {
 
 export async function checkCommittedTasks({ checkoutRoot, commit, change, assignment }: Omit<ReviewContext, 'assignmentId'>) {
   const tree = await snapshot(checkoutRoot, commit, change);
-  const tasksPath = path.join(XIRANG_DIR_NAME, 'changes', change, 'tasks.md');
+  const tasksPath = path.posix.join(XIRANG_DIR_NAME, 'changes', change, 'tasks.md');
   if (!tree.tasks) fail('TASKS_MISSING', 'The committed `tasks.md` file is missing.', tasksPath);
   const hasSection = await tree.lookup();
   const structure = validateTaskStructure(tree.tasks, hasSection);

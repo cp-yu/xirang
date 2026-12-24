@@ -180,7 +180,7 @@ describe('architecture archive workflow', () => {
       expect(await running.paused).toBe('write');
       for (const [destination, flags] of [[delivered, []], [abandoned, ['--abandon']]] as const) {
         const { stdout } = await lookup('finished', ...flags);
-        expect(JSON.parse(stdout).data).toEqual({ archive: path.relative(root, destination), alreadyArchived: true });
+        expect(JSON.parse(stdout).data).toEqual({ archive: path.relative(root, destination).split(path.sep).join('/'), alreadyArchived: true });
       }
       await expect(lookup('partial')).rejects.toMatchObject({
         code: 1, stderr: '', stdout: expect.stringContaining('ARCHIVE_INCOMPLETE'),

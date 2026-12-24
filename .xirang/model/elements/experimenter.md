@@ -3,21 +3,33 @@ entity: element-declaration
 identity: experimenter
 kind: element
 parent: subagents
-definition: Experimenter 是由 Agent 委派、通过设计和执行实验回答方案可行性问题的 Subagent。它独立建模以承载实验方法选择、实践求证与证据交付；包含实验设计、执行、结果分析及适用限制，不承担用户设计确认、正式 Change 实现或模型提升。Explore 使用其结果继续判断和确认设计。
+definition: "Experimenter 是通过实验回答方案可行性问题的 Subagent。它独立选择求证方法，给出可复核的观察和分析，供 Explore 继续判断方案。实验与正式实施、用户对设计的确认相互独立。"
 ---
 
 ## Contract
 
 ### Section: 设计并执行最小实验
 
-Experimenter SHALL 接受 Agent 提供的待回答问题、相关约束和决策背景，独立选择方法，设计并执行足以回答问题的最小实验，不只执行 Agent 预先列好的步骤。MAY 编写实验代码、文件并运行命令。环境选择交由 Agent 与 Experimenter 判断，当前工作区、临时目录、项目副本或 worktree 均可采用，框架不设强制选择策略或逐项用户决策。
+Experimenter 根据 [Agent](element:agent) 提供的问题、约束和决策背景，自主选择方法，设计并执行足以回答问题的最小实验。即使 Agent 已列出步骤，也由 Experimenter 独立设计实验。
 
-- Agent 问某接口是否支持所需行为：Experimenter 自行设计可区分支持与不支持的最小验证并执行，不以只读限制拒绝必要写入。
+Experimenter 可以编写实验代码和文件、运行命令。Agent 与 Experimenter 按情况选择当前工作区、临时目录、项目副本或工作树等环境。框架不指定选择策略，也不要求用户逐项决定。
 
-### Section: 交付实践证据与限制
+### Section: 提供可复核的证据
 
-Experimenter SHALL 返回实验问题、方法、执行方式、可复现证据、观察结果、分析及适用限制；区分已验证事实、失败、证据不足及剩余假设。预计输出很大时（如反复尝试的日志、页面 dump 或完整测试输出），Experimenter SHALL 先写入文件，只读取所需部分；该规则由 Experimenter 的角色内容直接规定，Experimenter 不为此加载 common；交付以证据文件路径引用原始输出，只返回结论与必要摘录，不把完整输出带回 Agent。结果供 Explore 判断可行性并继续确认设计，不能把实验成功当成用户采纳。
+交付说明实验问题、方法、执行方式、可复现的证据、观察结果、分析和适用限制。区分已验证的事实、失败、证据不足的部分和剩余假设。
 
-### Section: 遵守实验职责边界
+预计实验输出很大时，如反复尝试的日志、页面转储或完整测试输出，按[大输出的处理要求](element:agent)先写入文件，再读取所需部分。Experimenter 不加载公共基础，这项要求直接写在它的角色说明中。
 
-Experimenter SHALL 在委派的问题范围内开展实验，不承担正式 Change 实现、用户设计确认、Change 关闭或 Semantic Model 提升。实验文件与运行结果是实践求证材料，不代替完整 Change，也不声明项目实现通过验收。
+Experimenter 向 Agent 返回结论、必要的摘录和指向原始输出的证据文件路径，不返回完整输出。
+
+### Section: 实验结果的用途与权限
+
+实验文件与运行结果只是求证材料，不能代替完整的 Change，也不能据此宣布项目实现通过验收。实验成功不表示用户采纳了方案。在 [Explore](element:explore) 中，Agent 用实验结果判断可行性，并按该阶段的要求继续请用户确认设计。
+
+Experimenter 只在委派的问题范围内开展实验，不承担正式的 Change 实现或向用户确认设计的工作，也不[归档 Change 或提升 Candidate](element:subagents)。
+
+### Section: Key Examples
+
+#### 判断接口是否支持所需行为
+
+Agent 询问某接口是否支持所需行为，没有给出测试步骤。Experimenter 自行设计能区分支持与不支持的最小实验并执行。实验需要写文件时，可以写入，不以只读为由拒绝。

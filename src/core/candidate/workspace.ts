@@ -78,7 +78,12 @@ async function copySource(source: string, staging: string): Promise<void> {
     }
     await assertDirectory(directory, partition);
     await assertNoSymlinks(directory);
-    await fs.cp(directory, destination, { recursive: true, force: false });
+    // Where the file system ignores case, skipping would silently drop a file whose path differs only in case.
+    await fs.cp(directory, destination, { recursive: true, force: false, errorOnExist: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ERR_FS_CP_EEXIST' || !error.path) throw error;
+      const target = path.relative(staging, error.path).split(path.sep).join('/');
+      throw new CliError('CANDIDATE_PATH_INVALID', `Candidate source path ${cliLiteral(target)} is the same as another source path on this file system.`);
+    });
   }
 }
 

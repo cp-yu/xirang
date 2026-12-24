@@ -1,6 +1,6 @@
 ---
 name: xirang-archive-change
-description: Deliver or abandon a Change in the Xirang change workflow. Use when
+description: Deliver or abandon an Xirang Change. Use when
   the user wants to deliver a change or explicitly abandon it without applying
   its Delta.
 license: MIT
@@ -11,7 +11,7 @@ metadata:
 references:
   - references/archive/abandon.md
 ---
-Deliver or abandon a Change in the Xirang change workflow.
+Deliver or abandon an Xirang Change.
 
 {{common-prerequisite}}
 {{model-context-entry}}

@@ -1,12 +1,6 @@
 relationships:
   - source: apply
     kind: precedes
-    target: review
-  - source: change-formation
-    kind: precedes
-    target: change-implementation
-  - source: change-implementation
-    kind: precedes
     target: archive
   - source: explore
     kind: precedes
@@ -19,4 +13,4 @@ relationships:
     target: optimization
   - source: snack
     kind: precedes
-    target: quality
+    target: review

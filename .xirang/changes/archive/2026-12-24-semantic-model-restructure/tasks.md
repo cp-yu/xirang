@@ -1,0 +1,42 @@
+## Goals
+
+- [x] G1: 分解方法、术语表、常驻说明和承接文档先于新模型就位
+  - Proposal: 按产品概念组织模型
+  - Proposal: 模型只写息壤应该是什么
+  - Proposal: 一个概念只用一个名称
+  - Design: 新的层级
+  - Design: 移出、删去与更正的内容
+  - Design: 名称与措辞
+  - Design: 程序与文档
+  - Verify: 分解方法与 `AGENTS.md` 的改动与记录确认的措辞逐字一致；移出模型的每项内容都能在所列文档中找到；术语表、`README.md` 与现行文档不再使用已撤去的名称；`docs/cli.md` 提到 CLI 的全部命令。
+- [x] G2: 总则与写作 6 个 Element 和 `explore` 写成并经核对，写法由用户确定
+  - Proposal: 一件事只在一处讲清楚
+  - Proposal: 原则和共同规则在用到的地方能读到
+  - Design: 归并时怎样取舍
+  - Design: 共同规则与整体承诺
+  - Design: 用 Candidate 交付模型
+  - Verify: 这 7 个 Element 的来源内容逐条有去处或不保留的理由，由没有参与写作的会话核对意思没有改变；路径规则与 `design.md` 逐字一致；用户看过后确认写法，并决定长 Element 是否拆分。
+- [x] G3: 完整的新模型写成并经核对，删改内容由用户确认
+  - Proposal: 按产品概念组织模型
+  - Proposal: 一件事只在一处讲清楚
+  - Proposal: 模型只写息壤应该是什么
+  - Design: 新的层级
+  - Design: 归并时怎样取舍
+  - Design: 移出、删去与更正的内容
+  - Design: 用 Candidate 交付模型
+  - Verify: Candidate 校验通过，层级、Kind 与 Relationship 与记录一致；脚本核对全部来源内容没有漏号；9 组必须保留的规则都能在新模型中找到；用户看过并确认删去、放宽、改变意思或互相矛盾的内容，以及新 Element 的 Definition；正文中没有遗留的来源标注。
+- [x] G4: CLI 输出与新模型的名称和路径规则一致，不再识别派生 FQN
+  - Proposal: 一个概念只用一个名称
+  - Proposal: 原则和共同规则在用到的地方能读到
+  - Design: 程序与文档
+  - Verify: `xirang status` 的 JSON 返回 `schema`，不再返回 `workflow`，文本输出不变；派生 FQN 按未知标识报错，仍给出相近的标识；`design.md` 所列 3 处输出中的项目内路径使用正斜杠；比较路径时的大小写处理已逐处核对，不符合的已由用户决定；`xirang config` 的字段说明不再使用已撤去的名称；其他命令的输出不变。
+- [x] G5: 提示词与项目配置采用已确认的措辞
+  - Proposal: 一个概念只用一个名称
+  - Proposal: 原则和共同规则在用到的地方能读到
+  - Design: 名称与措辞
+  - Verify: 刷新后的 Agent 工作台与 `.xirang/config.yaml` 和记录确认的措辞逐字一致，除此之外没有其他内容变化，被替换的原句不再出现。
+- [x] G6: 用户确认的新模型成为当前模型
+  - Proposal: 按产品概念组织模型
+  - Design: 用 Candidate 交付模型
+  - Design: 风险
+  - Verify: 替换前确认主分支的模型自分支起点以来没有变化；替换后的三个分区与审查过的 Candidate 逐字一致；`.xirang/model/views/` 中不再有指向旧 Element 的文件；`xirang check semantic-model-restructure`、`xirang check test-change-derived-view` 与 `xirang arch check` 都通过；默认总览的第一层为约定的七项。

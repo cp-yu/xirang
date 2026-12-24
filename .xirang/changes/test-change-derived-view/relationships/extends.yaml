@@ -1,5 +1,5 @@
 relationships:
   - operation: REMOVED
-    source: git-adapter
+    source: git-extension
     kind: extends
     target: apply

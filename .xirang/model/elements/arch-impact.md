@@ -2,152 +2,55 @@
 entity: element-declaration
 identity: arch-impact
 kind: capability
-parent: deterministic-operations
-definition: Arch Impact 是在 current Semantic Model 上发现指定 Element 影响范围的只读查询。它分别呈现层级上下文、有界的类型化关系和直接引用位置，供后续按标识读取与判断；不展开正文或实施证据。
+parent: model-reading
+definition: "arch impact 是在 current Semantic Model 中查找指定 Element 周围影响范围的能力。它分别呈现层级中的精化、一定跳数内的 Relationship 和直接引用这些 Element 的位置，为 Agent 分析影响提供依据。哪些内容需要修改或验证，取决于具体改动。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 选择分析范围
 
-`arch impact` SHALL 无状态地在 current Semantic Model 上发现有界关系影响、独立精化上下文与直接反向引用，不写报告、缓存或项目文件，不读取 Change、Delta、实现或 Git，不提供 `--change`、`--code` 或代替 Agent 判断。
+`xirang arch impact <elementIds...>` 接受一个或多个稳定 identity，把指定的 Element 称为 `focus Elements`。去重并按稳定 identity 排序后，一次分析全部指定的 Element。任一 identity 未知时，调用失败，指出该项并提示先用 [arch search](element:arch-search) 检索，不把输入当作自然语言猜测。
 
-### Section: Business Logic
+命令遵循[模型读取的只读限制](element:model-reading)，不读取任何 Change，不依赖上次的查询，不提供文件、符号、导入或调用信息。无论成败都不创建报告、缓存或会话状态。
 
-`xirang arch impact <elementIds...>` SHALL 接受一个或多个稳定 identity 作为 focus Elements，去重后分析 current Semantic Model。Canonical user-facing term SHALL 为 `focus Elements`，JSON field `focus` SHALL 为稳定 identity array；命令 MUST NOT 使用 `seed` 或 `seeds` 表达该输入。
+`--depth` 默认为 2，同时限定 Relationship 的跳数和后代的层数。结果给出实际采用的两个范围，并注明祖先始终全部列出。深度为 0 时不展开关系或后代。
 
-命令 SHALL 从全部 focus Elements 对 incoming 与 outgoing Relationships 双向展开，默认 depth SHALL 为 `2`，并 SHALL 使用 Metamodel 当前声明的全部 Relationship kinds。`--depth` 同时决定关系跳数与后代层数，祖先链始终完整返回；输出 SHALL 以 `scope: {relationHops, descendantLevels, ancestors: "all"}` 回显实际生效的范围。邻接不自动表示必须修改或必须验证：文本第二行 SHALL 写明这是邻接发现而非 must-change 或 must-verify 结论。
+### Section: 分开呈现三类邻接
 
-结果分为三块，互不混合，每块自述口径：
+结果保留全部 focus Elements 的 identity，按下列三类分别列出邻接，每一类都说明自己的范围。集合按稳定标识确定性排序，祖先和路径按各自的先后次序呈现。文本开头明确说明：邻接不表示必须修改或必须验证。
 
-- **containment**：每个 focus 一项 `{focus, ancestors, descendants}`。`ancestors` 为从 parent 到唯一 Project Root 的完整 identity 链；`descendants` 为 `--depth` 层内的后代，每项 `{identity, level}`。Containment SHALL NOT 消耗 Relationship hop，也 MUST NOT 出现在关系路径中。
-- **relationships**：`counts`（范围内边数与按 Relationship kind 的分布）与 `related`（关系邻居，每项 `{identity, hops}`）。边数的口径是 focus 与 related Elements 之间、depth 范围内的 Relationships，不含祖先与后代自身的关系，文本与 JSON 均写明该口径。仅当调用方显式使用 `--paths` 时另含 `edges`（完整 depth-bounded canonical Relationship subgraph，每条 `{source, kind, target}` 保持原方向）与 `paths`。
-- **referencedBy**：每个 focus 的直接引用方，依据 [Element 引用](element:semantic-model) 从 current Semantic Model 查出，按引用方 identity 归组，每项 `{target, source, at}`，`at` 为 `{in: "definition"}` 或 `{in: "section", title}`。案例归入所在 Section，同一目标、引用方、位置只列一次。不计逐次出现，不展开间接引用。引用独立于 `--depth` 和 `--paths`，不加入关系路径或持久化反向索引。
+- **层级。** 每个 focus Element 单列一项，只给出它的 identity、从父级到唯一 Project Root 的完整祖先标识链，以及限定层数内每个后代的 identity 和层数。层级不占用关系跳数，也不进入关系路径。
+- **关系。** 从所有 focus Elements 出发，沿入向和出向双向展开，采用当前 Metamodel 声明的全部 Relationship Kind，包括新增的 Kind。遇环在深度范围内终止并去重。对关系邻居只列稳定 identity 和跳数，另给出范围内的关系总数及按 Kind 的分布。没有相关关系时查询成功，邻居为空、关系数为 0，保留起点和层级信息。
+- **直接引用。** 对每个 focus Element，按[正文引用](element:model-structure)查出直接引用方，按引用方 identity 归组。列出被引用的 identity、引用方 identity 和位置，区分 Definition 与具体的 Section 标题。示例归入所在 Section。同一目标、引用方和位置只列一次，不计出现次数，不追查间接引用。引用不受 `--depth` 或 `--paths` 影响，不进入关系路径，也不持久化反向索引。
 
-指定 `--paths` 时 SHALL 为每个 focus Element 到每个 related Element 返回一条 canonical shortest path，每项 `{focus, related, steps}`，每个 step 包含 canonical `source`、`kind`、`target` 与相对 `traversal` direction。多个等长 shortest paths SHALL 按各 step 的 `source`、`kind`、`target` 字典序选择一条，并保留范围内全部关系的原方向。文本中的边与路径 SHALL 按真实方向书写：顺向为 `source --kind--> target`，沿 incoming 遍历时写作 `target <--kind-- source`，不得把遍历方向画成关系方向。
+文本和 JSON 都说明关系的计数范围：全部 focus Elements 和限定跳数内可达的关系邻居构成一个集合。来源和目标都在这个集合内的 Relationship 全部计入，包括邻居之间的关系。只因层级相邻而列出的祖先或后代不加入集合。计数与 `--paths` 展开的完整子图一致，不因是否请求路径而改变。
 
-默认与 JSON 从相同结果投影，集合按稳定标识确定性排序；文本以 `containment`、`relationships`、`referenced by` 三个标题分块，每块标题注明口径。执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section 的正文，也不含 contracts、contractCount 或 contractBytes。
+任何呈现都不附带完整 Element、Definition、Contract、Section 正文或契约统计。判断需要完整语义时，按 identity 用 [arch query](element:arch-query) 读取。
 
-### Section: Edge Cases and Exception Handling
+### Section: 展开关系子图和最短路径
 
-任一 focus 未知时 SHALL 指明该项并非零退出，不猜测 FQN 或自然语言，提示先用 `arch search`。深度 0 不展开关系，遇环须在深度内终止并去重。无相关关系时成功，保留 focus 和精化上下文并给出空关系摘要。
+只有显式选择 `--paths` 时，才在关系部分增加以下两项：
+
+- 限定跳数内的完整关系子图。每条 Relationship 都保留模型中原有的来源、Kind 与目标，包括没有出现在所选路径上的关系。
+- 在所选范围内，从每个 focus Element 到每个关系邻居的一条最短路径。存在等长最短路径时，按每一步的来源、Kind、目标依次作字典序比较，取最小的一条。
+
+每一步保留关系原方向，另标明相对遍历方向。沿入向关系反向遍历时，仍显示真实的关系方向。
 
 ### Section: Key Examples
 
-以下场景 SHALL 按实际输入、操作与可观察结果验收。
+#### 深度只限制两种展开
 
-#### 多个 focus Elements 合并分析
+起点有多层祖先和后代。指定 `--depth 1`，关系只展开一跳，后代只列直接子级，层数为 1；祖先仍从父级一直列到 Project Root。只有父子关系的子级不因此出现在关系邻居或路径中。
 
-- 用户传入多个存在的稳定 identity
-- 命令 SHALL 在一个结果中分析全部 focus Elements
-- `focus` SHALL 对重复 identity 去重并稳定排序
+#### 邻居之间的关系也计入总数
 
-#### unknown focus Element 失败
+模型中只有 A → B、A → C、B → C 三条关系。从 A 展开一跳，B 和 C 都是关系邻居，关系总数为 3。加 `--paths` 时，到 B 和 C 的最短路径都不经过 B → C，完整子图仍列出它。
 
-- 任一输入 identity 不存在于 current Semantic Model
-- 命令 SHALL 非零退出
-- SHALL 明确报告不存在的稳定 identity
+#### 深度为零仍有引用方
 
-#### 不接受 FQN 或 free-form concept
+A 在 Definition 和 `Business Logic` 中引用 D，B 在多个示例中引用 D，C 在 `Exception Handling` 中引用 D，E 只引用 B。运行 `xirang arch impact D --depth 0`，列出 A 的两个位置、B 的 `Key Examples` 一次、C 的 `Exception Handling` 一次，不列 E。
 
-- 输入不是已存在的稳定 identity
-- 命令 SHALL NOT 将其作为 FQN 或自然语言 query 猜测解析
-- SHALL 指示调用方先使用 `xirang arch search`
+#### 三类邻接分开，入向关系逆向遍历
 
-#### 默认不返回 directed Relationship records
-
-- 用户未指定 `--paths`
-- 输出 SHALL 提供稳定排序的 related identities 与关系计数
-- 输出 SHALL NOT 包含 `edges` 或 `paths`
-- 始终保留 focus identities 与独立的 containment 块，不含完整路径。
-
-#### 显式展开完整子图
-
-- 用户指定 `--paths`
-- 返回 depth-bounded Relationship records 与 canonical shortest paths
-- 每条 Relationship SHALL 保持 current Semantic Model 中的 source-to-target 方向，文本中 incoming 遍历写作 `target <--kind-- source`
-- 不在所选最短路径上的范围内关系仍保留在完整子图中。
-
-#### depth traversal 保留完整分析
-
-- 用户省略 `--depth`
-- 内部分析 SHALL 使用两跳 Relationship traversal
-- `--depth 0` SHALL 不展开 related Elements
-- 新 Relationship kind SHALL 无需硬编码更新即可参与分析
-
-#### related Elements 只返回 identity
-
-- Relationship traversal 发现相关 Element
-- `relationships.related` SHALL 包含其稳定 identity 与跳数
-- SHALL NOT 包含其 kind、parent、children、definition、contract policy 或 Contract
-
-#### 等长路径选择稳定
-
-- focus Element 到 related Element 存在多个等长 shortest paths
-- `paths` 只包含字典序最小的 canonical path
-- repeated execution 返回同一路径
-
-#### cycles 不导致无限遍历
-
-- Relationship graph 包含 cycle
-- 命令在 requested depth 内终止并返回去重、稳定排序的结果
-
-#### ancestor chain 完整返回
-
-- focus Element 位于多层 refinement hierarchy
-- `containment` 的 `ancestors` SHALL 以 Element identities 包含从其 parent 到 Project Root 的完整 chain
-
-#### nesting 不成为 Relationship impact
-
-- 一个 Element 仅因 containment 与 focus Element 相邻
-- 它 MAY 出现在 `containment`
-- SHALL NOT 仅因此出现在 `relationships` 或 `paths`
-
-#### descendants 按 depth 展开
-
-- focus Element 具有多层 children 且用户指定 `--depth 1`
-- `containment` 的 `descendants` SHALL 包含 direct child identities，`level` 为 1
-- SHALL NOT 包含更深 descendants；`scope` 回显 `relationHops: 1`、`descendantLevels: 1`
-
-#### refinement 不携带完整语义
-
-- ancestor 或 descendant 被加入 containment
-- 该块 SHALL 只包含 focus identity、ancestor identities 与带 level 的 descendant identities
-- SHALL NOT 包含 Definition、Contract 或嵌套 Element object
-
-#### active Change 不改变结果
-
-- 项目存在 active Change 且调用方未修改 current Semantic Model
-- `arch impact` 结果 SHALL 与没有该 Change 时相同
-- SHALL NOT 加载 Change 目录
-
-#### 命令保持只读且无状态
-
-- `arch impact` 成功或失败
-- 命令 SHALL NOT 创建 report、cache、session state 或其他项目文件
-- repeated execution SHALL NOT 依赖此前返回过的 identities
-
-#### 命令不分析代码
-
-- 当前 Semantic Model 中的 Element 与实现 symbol 名称不同
-- 命令 SHALL NOT 搜索或猜测实现文件
-- 输出 SHALL 不包含 files、symbols、imports 或 calls
-
-#### 无相关 Relationships 正常返回
-
-- focus Element 在 requested depth 内没有 semantic Relationships
-- 命令 exit code 为 `0`，返回空的 related 与零边数，并继续返回 focus identity 与 containment
-
-#### projection 不包含完整语义
-
-- 用户检查任一 impact projection
-- 输出不含 Definition 或 Section 正文，也不含 nested complete Element
-- 调用方使用 `arch query` 读取所需 identities 的完整语义
-
-#### 按直接引用位置归组
-
-A 的 Definition 与 Business Logic、B 的多个示例、C 的 Exception Handling 都引用 D，E 只引用 B。`arch impact D` 列出 A 的 Definition 和 Section: Business Logic、B 的 Section: Key Examples 一次、C 的 Section: Exception Handling，不把 E 列为 D 的引用方。即使深度为 0 也能找到这些位置。
-
-#### 三类邻接分开呈现
-
-`deterministic-operations` 有 5 个祖先、20 个直接子元素和 28 个关系邻居，`agent --invokes--> deterministic-operations` 是其中一条入向关系。默认输出中祖先与后代同属 `containment`，关系邻居列在 `relationships.related`，只有显式引用方及其位置列在 `referencedBy`，不合并为一个列表；文本第二行写明仅为邻接发现。`--paths` 时这条关系在文本中写作 `deterministic-operations <--invokes-- agent`，不写作 `deterministic-operations --invokes--> agent`。
+起点 D 有 5 个祖先、20 个直接子级和 28 个关系邻居，其中有一条是 `agent` `invokes` D。默认结果把祖先和后代列在层级中，28 个关系邻居列在关系中，只有显式引用 D 的 Element 及位置列在直接引用中。加 `--paths` 时，从 D 走到 `agent` 的一步仍显示关系由 `agent` 指向 D，并标明是反向遍历。

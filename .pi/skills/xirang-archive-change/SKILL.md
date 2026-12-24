@@ -1,6 +1,6 @@
 ---
 name: "xirang-archive-change"
-description: "Deliver or abandon a Change in the Xirang change workflow. Use when the user wants to deliver a change or explicitly abandon it without applying its Delta."
+description: "Deliver or abandon an Xirang Change. Use when the user wants to deliver a change or explicitly abandon it without applying its Delta."
 license: "MIT"
 compatibility: "Requires xirang CLI."
 metadata:
@@ -9,7 +9,7 @@ metadata:
   generatedBy: "0.3.1"
 ---
 
-Deliver or abandon a Change in the Xirang change workflow.
+Deliver or abandon an Xirang Change.
 
 Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 

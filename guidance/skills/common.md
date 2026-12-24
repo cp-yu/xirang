@@ -71,7 +71,7 @@ There is no default waiting budget for a delegated task. A wait timing out is no
 
 ## On-demand guidance
 
-Before authoring or revising a Change artifact, Record, Candidate unit or other workflow-managed document, read `.xirang/references/configuration/use.md`.
+Before authoring or revising a Change artifact, Record, Candidate unit or other Xirang-managed document, read `.xirang/references/configuration/use.md`.
 
 | Trigger | Project-root reference |
 |---|---|

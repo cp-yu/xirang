@@ -75,9 +75,9 @@ xirang arch query <element-id> --contract --json
 xirang arch check
 ```
 
-There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary Semantic Model preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
+There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary Semantic Model preview command. External or legacy material can only be used as user-approved evidence for a Semantic Model Build or as an explicit Candidate starting point.
 
-## Change Realization
+## Change Lifecycle
 
 If the design is ready, start with Propose; Explore is available when a design question needs investigation. For example:
 

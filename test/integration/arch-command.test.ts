@@ -135,7 +135,7 @@ describe('arch commands', () => {
     }
   });
 
-  it('queries a batch by stable identities and rejects derived FQNs', async () => {
+  it('queries a batch by stable identities and rejects unknown ones', async () => {
     const result = await queryArchitecture(root, ['payment.authorize', 'payment.audit', 'payment.authorize']);
 
     expect(Object.keys(result.elements)).toEqual(['payment.audit', 'payment.authorize']);
@@ -148,11 +148,8 @@ describe('arch commands', () => {
       contract: { required: false, present: true, sectionCount: 1, included: false },
     });
     expect(Object.keys(result)).toEqual(['elements', 'notIncluded']);
-    expect(result.elements['payment.authorize']).not.toHaveProperty('fqn');
     expect(result.elements['payment.authorize'].contract).not.toHaveProperty('sections');
 
-    await expect(queryArchitecture(root, ['root.payments.authorize']))
-      .rejects.toThrow('is not an Element identity');
     await expect(queryArchitecture(root, ['cap.missing']))
       .rejects.toThrow('Unknown Element `cap.missing`.');
   });

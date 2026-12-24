@@ -36,4 +36,4 @@ See [Concepts](concepts.md) for the current Semantic Model and Semantic Delta co
 
 ## External Or Legacy Input
 
-Former Xirang bundles, change-local `specs/`, and `architecture-delta.c4` are never runtime fallbacks. Project Build may use them only as explicitly authorized evidence.
+Former Xirang bundles, change-local `specs/`, and `architecture-delta.c4` are never runtime fallbacks. A Semantic Model Build may use them only as explicitly authorized evidence.

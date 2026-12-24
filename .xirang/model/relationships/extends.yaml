@@ -1,7 +1,7 @@
 relationships:
-  - source: git-adapter
+  - source: git-extension
     kind: extends
     target: apply
-  - source: git-adapter
+  - source: git-extension
     kind: extends
     target: archive

@@ -2,69 +2,61 @@
 entity: element-declaration
 identity: arch-outline
 kind: capability
-parent: deterministic-operations
-definition: Arch Outline 是按层级呈现 current Semantic Model 的确定性总览能力。它以 Element 的 identity 与 Definition 说明项目由什么组成，使 Agent 能了解整体、选择相关分支并逐层展开；它不返回 Element Contracts、实现证据或 Agent 判断，也不维护跨调用状态。
+parent: model-reading
+definition: "arch outline 是 current Semantic Model 的层级总览。它把每个 Element 的 Definition 放在层级中呈现，供读者理解整体、选择要展开的分支或恢复对模型的认识。总览可以附带全局的 Relationship 和 Metamodel，不包含 Contract。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 从起点展开层级
 
-Arch Outline SHALL 只读呈现 current Semantic Model 的层级与 Definition，供理解整体、选择分支与恢复认知。它不返回 Contracts 或 Sections，不读取活动 Change、实现代码或 Git 证据。
+`xirang arch outline [identity]` 从指定的 Element 开始，省略 identity 时从 Project Root 开始。起点深度为 0，向下每层加 1。指定分支与查看全局采用相同的呈现方式和深度规则：
 
-### Section: Business Logic
+- 默认显示到[项目配置](element:project-config)中 `architecture.outline.definitionDepth` 的有效值，默认值和非法值的处理也按该处的规定。
+- `--depth <n>` 只覆盖本次调用。只接受非负整数；0 只显示起点，仍给出隐藏的后代数。值非法时调用失败，说明合法取值，不回退。
+- `--all` 显示起点和全部后代。与 `--depth` 一起使用时调用失败，说明二者只能选一。
 
-`xirang arch outline [identity]` SHALL 从起点按层级先序显示各 Element 的 identity 与完整 Definition。省略 identity 时起点为 Project Root；指定时以该 Element 为起点，格式与深度规则相同。起点的 depth 为 0。
+遵循[模型读取的只读限制](element:model-reading)。每次调用都重新读取 current Semantic Model 和配置，不创建缓存、指纹、会话状态或报告。模型、配置与参数不变时，返回的集合和顺序确定。
 
-**显示范围。** 默认显示到有效的 architecture.outline.definitionDepth，其默认值为 2，即包括起点在内的三层。`--depth <n>` 只覆盖本次调用，不改项目配置。`--all` 显示起点及其全部后代，不能与 `--depth` 同时使用。范围以外的 Element 不显示；有后代被隐藏的 Element 标明隐藏的后代总数，使调用方知道可以继续展开。显示的 Definition 不摘要或截断。
+### Section: 呈现分支与全局规模
 
-**显式选择。** `--relationships` 返回全部持久 Relationships，保持 canonical source、kind 与 target。`--metamodel` 返回完整 Element Kind 与 Relationship Kind 声明，并给出所显示 Element 的 kind。两者的内容不随显示范围裁剪。
+按层级先序列出范围内的 Element。每项给出 identity、父级、相对起点的深度、完整 Definition 和未显示的后代总数。由父级与先序位置判定子级，不另列子级清单。不列范围外的节点，也不返回 Contract 或 Section。
 
-**结果。** JSON 的 `data` 为 `{selection, elements, relationships?, metamodel?, counts}`：
+结果说明起点、实际显示的最大深度、显示数、起点连同全部后代的总数，以及是否选择了 Relationship 和 Metamodel。另给出整个模型的 Element、Relationship 和两类 Kind 各自的总数。
 
-- `selection` 为 `{root, depth, shown, total, relationships, metamodel}`：起点 identity、实际显示的最大深度、显示的 Element 数、起点及其全部后代的总数，以及是否选择 Relationships 与 Metamodel。
-- `elements` 按层级先序排列，每项含 `identity`、`parent`、`depth`、`definition` 与 `hiddenDescendants`；选择 Metamodel 时另含 `kind`。不含 `children`，子元素由 `parent` 与先序位置确定。
-- `relationships` 每项为 `{source, kind, target}`；`metamodel` 含完整 Element Kinds 与 Relationship Kinds。
-- `counts` 给出整个模型的 Element、Relationship 与各类 Kind 的数量。
+- `--relationships` 列出全部持久化的 Relationship，保留每条的来源、Kind 和目标。
+- `--metamodel` 列出全部 Element Kind 与 Relationship Kind 的完整声明，并标明每个显示的 Element 的 Kind。
 
-文本与 markdown 首行回显 `selection`、全局 `counts` 与起点的 `parent`，并说明 `(+N)` 表示隐藏的后代数。每个 Element 以 `- <identity>` 逐层缩进呈现，有隐藏后代时在其后标明 `(+N)`，选择 Metamodel 时另标 `[<kind>]`；Definition 作为缩进块紧随节点，多行内容保持在块内，不破坏树结构。Relationships 一行一条 `source --kind--> target`；Metamodel 按 Kind 分块列出字段与正文，不内嵌 JSON。
+这两项附加内容不按分支或深度裁剪。
 
-`--format` SHALL 支持 text 与 markdown，默认为 text；JSON 只由 `--json` 请求，`--format json` 按非法取值拒绝。三种呈现从同一 canonical result 生成。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的标识及排序语义一致。
+### Section: 选择呈现方式
 
-### Section: Edge Cases and Exception Handling
+`--format` 接受 `text` 和 `markdown`，默认 `text`。JSON 只用 `--json` 请求，`--format json` 按非法值拒绝。三种方式呈现相同的内容与顺序。
 
-非法 `--depth`（负数或非整数）SHALL 非零退出并说明合法值，不静默替换为默认；同时使用 `--depth` 与 `--all` 时 SHALL 拒绝并说明二者只能选一。起点不存在或只匹配派生 FQN 时按 [Arch Query](element:arch-query) 的未知 identity 规则诊断，不返回其他内容。配置字段非法时按项目配置普通读取规则告警并回退 2。已初始化且无语义内容时，未指定起点的调用 SHALL 成功返回空层级与零计数，并以 info 诊断 `MODEL_EMPTY` 给出[首建指引](element:deterministic-operations)，此时 `selection.root` 为 null，`selection.depth` 为 0；无工作区、来源不安全、不可读或内容无效时 SHALL 非零退出并报告实际错误。depth 0 是合法值，只显示起点及其隐藏的后代数。
+文本和 Markdown 开头给出显示范围、全局计数和起点的父级，并说明怎样标示隐藏的后代数。Element 按层级呈现，只有隐藏了后代才标数量。选择 Metamodel 时在节点旁标明 Kind。多行 Definition 完整保留在所属节点之下。Relationship 逐条显示方向，Metamodel 分 Kind 列出字段与正文，不嵌入 JSON。
+
+### Section: 空层级与读取失败
+
+按[模型读取](element:model-reading)区分有效的空模型与读取失败。已初始化的空模型未指定起点时，成功返回空层级，各计数和深度均为 0，标明没有起点，并以 `info` 级诊断 `MODEL_EMPTY` 提示如何继续。
+
+指定的起点不存在时，按 [arch query](element:arch-query) 的未知 identity 规则诊断，不返回其他内容。没有工作区、来源不安全、不可读或无效时，调用失败，报告实际错误。
 
 ### Section: Key Examples
 
-#### 默认总览
+#### 分支规模不同于全局规模
 
-模型有 128 个 Element、最深 7 层，配置采用默认深度，运行 `xirang arch outline`：只显示 depth 0、1、2 的 Element 及其 Definition，不出现更深的 identity。`collaboration-structure` 有 65 个后代未显示，该行标明 `(+65)`；没有隐藏后代的 Element 不标数量。首行给出显示数、总数与深度范围。加 `--json` 时范围相同，该 Element 的 `hiddenDescendants` 为 65。Contracts 不出现。
+模型有 128 个 Element，最深 7 层。按默认深度 2 查看总览，只显示深度 0、1、2 的节点和 Definition。某分支还有 65 个后代未显示，文本和 JSON 都在该节点标明隐藏了 65 个后代。
 
-#### 展开分支
+指定该分支的 identity 再查，分支起点深度为 0，又能看到它下面两层。分支总数只计它和全部后代，全局 Element 数仍是 128。
 
-运行 `xirang arch outline collaboration-structure`：该 Element 的 depth 为 0，显示它及其下两层，更深处继续以 `(+N)` 标明。`selection.total` 只计该分支。
+#### 临时缩小范围
 
-#### 深度与配置
+配置深度为 4。加 `--depth 1` 只显示起点和直接子级；下一次省略 `--depth`，又显示到深度 4。加 `--depth 0` 时只显示起点。
 
-配置值为 4 时默认显示到 depth 4；显式 `--depth 1` 时只显示 depth 0、1，后续调用的默认值不变。`--depth 0` 只显示起点。
+#### 关系的端点在显示范围外
 
-#### 全部层级
+按默认深度 2 加 `--relationships`，层级仍只显示前三层，端点不在这三层中的关系也完整列出。改用 `--all --relationships --metamodel --json` 查看全局时，所有 Element 的隐藏后代数都是 0，每个 Element 都有 Kind，并列出全部 Relationship 和两类 Kind。
 
-运行 `xirang arch outline --all --relationships --metamodel --json`：返回全部 Element 的 identity、kind、parent、depth 与 Definition，`hiddenDescendants` 均为 0，并返回全部 Relationships 与 Kinds。
+#### 多段 Definition
 
-#### 限定层级时选择关系
-
-默认深度下选择 `--relationships`：层级仍只显示前三层，Relationships 完整返回，包括端点未显示的关系。
-
-#### 非法参数、空模型与读取失败
-
-`--depth -1`、非整数深度、`--all --depth 1`、不存在的起点均失败并指出原因；`--definitions` 与 `--definition-depth` 按未知选项失败。已 setup 的空模型返回空层级；现存来源读取失败则报告错误，不返回伪造的空层级。
-
-#### 确定性与跨平台只读
-
-相同模型、配置、选项重复执行，在 text、markdown 与 JSON 中保持相同内容及确定顺序；Windows 与 POSIX 的定位差异不改变 identity，工作区无新文件。
-
-#### 多段 Definition 不打断树
-
-`change` 的 Definition 有两段时，文本与 markdown 中两段都缩进在 `change` 节点之下，第二段不顶格出现，也不被读作独立节点。
+`change` 的 Definition 有两段。文本与 Markdown 都把第二段放在 `change` 之下，不把它显示成另一个节点。

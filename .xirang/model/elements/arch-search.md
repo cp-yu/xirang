@@ -2,126 +2,53 @@
 entity: element-declaration
 identity: arch-search
 kind: capability
-parent: deterministic-operations
-definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行为：只读 current Semantic Model，在 Element identity、definition 与其单一 Contract 的 Section 标题中执行确定性检索，使用稳定匹配优先级并返回可解释的统一结果。
+parent: model-reading
+definition: "arch search 是从 current Semantic Model 中按字面查找 Element 的能力。它用 identity、Definition 和 Section 标题中的命中证据帮助读者选择要读的 Element，不检索 Contract 正文，也不替读者判断语义是否相关。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 检索范围与排序
 
-`xirang arch search <query>` SHALL 只读取 current Semantic Model，并 SHALL 在 Element identity、definition、其单一 Contract 的 Section 标题中执行确定性文本检索。不检索派生 FQN。命令 MUST NOT 读取 active Change、Semantic Delta、implementation code 或 Git evidence。
+`xirang arch search <query>` 在 current Semantic Model 中做不区分大小写的字面子串匹配。只查稳定 identity、完整 Definition 和 Element 自己的 Contract 中的 Section 标题。检索遵循[模型读取的定位和只读限制](element:model-reading)。
 
-### Section: Business Logic
+同一个 Element 只列一次，保留各字段的命中证据，同一字段的同一命中不重复列出。按最优命中依次排列：
 
-匹配结果 SHALL 按以下优先级排序：identity 精确匹配、identity 部分匹配、definition 部分匹配、Section 标题。同一优先级 SHALL 按稳定 identity 升序排序。CLI MUST NOT 执行同义词推断、embedding、LLM semantic search 或自动选择唯一 Element。
+1. identity 精确匹配；
+2. identity 部分匹配；
+3. Definition 命中；
+4. Section 标题命中。
 
-命令 SHALL 从一个 canonical result object 投影 human-readable 与 `--json` 输出。JSON 的 `data` 为 `{query, matching, result, matches}`：
+同一优先级按稳定 identity 升序排列。只按字面判断，不推断同义词、不做语义检索或相似度评分，也不自动选定唯一的 Element。
 
-- `matching` 回显匹配规则：字面子串、不区分大小写、检索的字段（identity、definition、Section 标题）。
-- `result` 为 `{total, returned, limit, truncated}`；`--limit <n>` SHALL 只在完整排序后截断最终 matches，截断时 `truncated` 为 true。
-- 每个 match 为 `{rank, identity, kind, parent, hits}`；默认不返回完整 Element Declaration 或 Contract。
-- 每个 hit 为 `{field, match, excerpt, truncated, totalChars}`：`field` 取 `identity`、`definition` 或 `section`，`match` 取 `exact` 或 `substring`；片段被截取时 `truncated` 为 true 并给出原文长度，不得把截取片段呈现为完整内容。同一字段的同一命中只出现一次。
+### Section: 命中证据与结果上限
 
-显式请求完整语义时由 `arch query <identity>` 返回。同一宿主 SHALL 合并多字段命中，保留各字段证据。
+结果回显查询、匹配规则、检索字段，以及匹配总数、返回数、所用上限和是否截断。`--limit <n>` 只在全部匹配排好序后取前 n 项，不改变匹配或排序。
 
-文本首行回显查询与匹配规则，第二行写明 `<returned> of <total> shown` 及所用 limit；每个结果一行 `<rank>. <identity> [<kind>] parent=<parent>`，随后逐行列出命中字段、命中类型与片段，截取的片段注明原长。
+每项包含排名、identity、Kind、父级和各处命中证据。每处说明字段、匹配类型、命中文本片段、是否截取和原文长度。只有查询词与整个 identity 匹配时才算精确命中。其余都按子串报告，即使查询词等于整个 Definition 或 Section 标题。匹配类型与片段是否截取无关。文本中截取的片段也要注明原长。
 
-命令 SHALL NOT 创建、修改或删除任何文件。搜索 SHALL 在 current Semantic Model IR 上执行（identity、definition 与 Section 标题），不使用 Contract registry、文件路径构造或 filesystem 遍历，因此结果在 macOS、Linux 与 Windows 上保持一致。
+结果只列命中证据，不附完整的声明、Definition、Contract 或 Section；选定 identity 后用 [arch query](element:arch-query) 读完整声明，需要 Contract 时加 `--contract`。
 
-### Section: Edge Cases and Exception Handling
+### Section: 区分没有命中与模型不可用
 
-无字面命中 SHALL 退出 0 并返回空 matches，不做相似推断；文本与 JSON 仍回显匹配规则，文本提示这是字面检索，可换词或用 `xirang arch outline` 浏览。已初始化且没有语义内容时返回空结果，以 info 诊断 `MODEL_EMPTY` 指出可从获授权的项目证据继续探索，无需先 Build。已存在但无合法根等模型损坏须报错，不给首建指引。
+没有字面命中时查询成功，返回空集合，仍回显匹配规则。文本提示这是字面检索，可以换词或从[总览](element:arch-outline)浏览。
+
+已初始化但没有语义内容时，同样成功返回空集合，另以 `info` 级诊断 `MODEL_EMPTY` 给出[空模型引导](element:model-reading)。已有来源损坏时报告错误，不给这种引导。
 
 ### Section: Key Examples
 
-以下场景 SHALL 按实际输入、操作与可观察结果验收。
+#### 部分标识与精确标识
 
-#### 检索 Element declaration 与 owned Contract
+查 `outline` 时，`arch-outline` 的 identity 部分匹配，排在只在 Definition 中出现该词的 Element 之前。改查 `arch-outline`，精确匹配的 Element 排到首位。
 
-- query 出现在某 Element definition 和 owned Contract 的 Section 标题中
-- 结果 SHALL 返回该 Element 一次
-- SHALL 分别记录 definition 与 Section 标题的 match evidence
+#### 一个 Element 命中多个字段
 
-#### 不读取 Change 或代码
+一个 Element 的 identity 精确匹配，187 字符的 Definition 中部和一个 Section 的标题也命中。结果只列这个 Element 一次，identity 只列一条精确命中，另列 Definition 和标题的子串命中。Definition 只显示命中附近的内容，这一处标明是子串命中、片段经过截取，原文长 187 字符。标题命中不表示检索过正文。
 
-- 项目同时存在 active Change 与实现文件
-- `arch search` SHALL 仅从 current Semantic Model 构建结果
-- SHALL NOT 返回 Change、文件 symbol、import 或 call evidence
+#### 限制返回数
 
-#### exact identity 优先于文本命中
+共匹配 5 个 Element，指定 `--limit 2`，得到完整排序中的前两项。文本和 JSON 都给出总数 5、返回数和上限 2，标明结果已截断。这与某一处命中只显示片段分别判断。
 
-- 一个 Element 的 identity exact match query，另一个 Element 仅在 definition 中包含 query
-- exact identity match SHALL 排在 definition match 之前
+#### 只有根的 Kind
 
-#### 同级结果稳定排序
-
-- 多个 Elements 以相同字段等级命中 query
-- 结果 SHALL 按稳定 identity 升序排列
-- repeated execution SHALL 返回相同顺序
-
-#### Section 标题命中
-
-- query 出现在某 Element 的 owned Contract Section 标题中（而非 identity、definition）
-- 结果 SHALL 返回该宿主 Element 一次
-- match evidence SHALL 标记 `section` 字段并包含命中文本
-- 该命中 SHALL 排在 definition 命中之后、按稳定 identity 排序
-
-#### CLI 不推断同义词
-
-- query 与模型文本没有字面匹配但可能具有相近含义
-- 命令 SHALL 返回空 `matches`
-- SHALL NOT 生成 semantic similarity score
-
-#### JSON 输出保留有限 match evidence
-
-- 用户执行 `xirang arch search "Impact" --json`
-- stdout SHALL 为可解析 JSON
-- 每个结果 SHALL 返回 rank、identity、kind、parent 与 hits，`data.result` 给出 total、returned、limit、truncated
-- 默认结果 SHALL NOT 携带完整 Definition 或 Sections
-
-#### limit 在排序后生效
-
-- 完整结果包含 5 个已排序 matches 且用户传入 `--limit 2`
-- 命令 SHALL 返回完整排序结果的前两项
-- 文本写明 `2 of 5 shown`，JSON 的 `result` 为 `{total: 5, returned: 2, limit: 2, truncated: true}`
-- SHALL NOT 改变匹配分数或排序规则
-
-#### 无匹配正常返回
-
-- 有效 current Semantic Model 中没有任何 Element 字段或宿主 Element 的 Contract 文本命中 query
-- 命令 SHALL exit code `0`
-- JSON 输出 SHALL 包含空 `data.matches` 数组
-
-#### 按候选 identity 获取完整语义
-
-- 用户从 search 结果选定一个 identity
-- `arch query <identity> --json` 返回其完整 Declaration
-- 需要 Contract 时使用 `--contract` 返回完整 Contract
-
-#### 空起点与损坏来源
-
-- 已 setup 且尚无语义内容：搜索 SHALL 成功返回空 `matches`，并指出可从授权项目证据继续 Explore，无须先 Build。若只有根 Kind `hello-project` 而无根 Element，则报告模型缺陷，不给首建途径。
-
-#### 搜索不产生项目文件
-
-- `arch search` 成功或返回空结果
-- 项目工作区 SHALL 不新增或修改任何文件
-
-#### Windows 上命中 Contract Section 标题
-
-- 在 Windows 上搜索命中某 Element 的 owned Contract Section 标题
-- CLI SHALL 从模型 IR 返回该 Element 的稳定 identity 与字段级 evidence
-- 不构造或依赖文件路径，输出 SHALL 与 Unix 平台一致
-
-#### 派生名称不是检索字段
-
-输入只等于派生 FQN，未命中稳定 identity、定义或 Section 标题。查询成功，`data.matches` 为空。
-
-#### 截取的定义片段
-
-查询命中一个 187 字符 definition 的中部，返回的片段只含命中附近内容：该 hit 为 `field: definition`、`match: substring`、`truncated: true`、`totalChars: 187`，文本注明这是片段及原长。identity 同时精确命中时只出现一条 `match: exact` 的 identity 命中。
-
-#### 按部分 identity 查找
-
-查询 `outline`，`arch-outline` 以 `field: identity`、`match: substring` 命中，排在只在 definition 中出现该词的 Element 之前。查询 `arch-outline` 时，精确命中的该 Element 排在首位。
+项目已初始化，只有根的 Kind `hello-project`，没有 Project Root。检索失败，报告模型缺陷，不提示按空模型继续 Explore。

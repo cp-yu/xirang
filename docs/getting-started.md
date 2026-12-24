@@ -45,7 +45,7 @@ Start with Propose when the design is ready; use Explore first if a design quest
 
 - **`changes/`** - Each complete Change under `.xirang/changes/<name>/` includes the Change Plan and a Semantic Delta. The Delta uses `ADDED`, `MODIFIED` and `REMOVED` operations across the three partitions, or `.delta-noop` if no semantic change is needed. The current Semantic Model and the Delta together determine the Expected Semantic Model.
 
-- **`candidate/`** - Optional active Project Build Candidate that can be promoted atomically into the Semantic Model.
+- **`candidate/`** - Optional active Candidate from a Semantic Model Build. It can be promoted atomically into the Semantic Model.
 
 ## Understanding Artifacts
 

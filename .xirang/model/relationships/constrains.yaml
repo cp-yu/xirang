@@ -2,18 +2,6 @@ relationships:
   - source: change-plan
     kind: constrains
     target: apply
-  - source: framework-identity
-    kind: constrains
-    target: workspace-init-update
-  - source: guidance
-    kind: constrains
-    target: shared-references
-  - source: guidance
-    kind: constrains
-    target: skill-generation
-  - source: guidance
-    kind: constrains
-    target: subagent-generation
   - source: metamodel
     kind: constrains
     target: hierarchical-elements

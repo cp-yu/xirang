@@ -54,7 +54,7 @@ function presentQuality(record: QualityRecord) {
 
 export interface WorkflowStatus {
   change: string;
-  workflow: string;
+  schema: string;
   formation: { status: 'ready' | 'blocked'; applyRequires: string[]; artifacts: StatusArtifact[] };
   implementation: {
     status: ImplementationStatus;
@@ -116,7 +116,7 @@ export async function loadWorkflowStatus(
 
   const result: WorkflowStatus = {
     change: changeName,
-    workflow: context.schemaName,
+    schema: context.schemaName,
     formation: { status: blockers.length ? 'blocked' : 'ready', applyRequires: ['tasks'], artifacts },
     implementation: {
       status: implementationStatus(progress), goals: progress.goals, corrections: progress.corrections, skipped: progress.skipped,
@@ -190,7 +190,7 @@ function printQuality(quality: StatusQuality): void {
 
 export function printStatusText(status: WorkflowStatus): void {
   const { formation, implementation, quality, records, blockers } = status;
-  console.log(`${status.change} [${status.workflow}]`);
+  console.log(`${status.change} [${status.schema}]`);
   console.log(`formation: ${formation.status} (applyRequires: ${formation.applyRequires.join(', ')})`);
   console.log(`implementation: ${implementation.status}`);
   if (implementation.status !== 'invalid') {

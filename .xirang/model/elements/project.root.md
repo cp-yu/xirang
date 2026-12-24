@@ -3,108 +3,80 @@ entity: element-declaration
 identity: project.root
 kind: project
 parent: null
-definition: 息壤（Xirang）是面向 Agent、以结构化用户意图驱动项目构建与持续演进的开发框架。Semantic Model 表达项目应该是什么，Change 承载用户授权的演进意图，Realization 将这些意图落实为项目状态。三者使 Agent 能基于统一的项目认知探索需求、形成方案、实现代码、组织独立审查并按授权归档 Change。
+definition: "息壤（Xirang）是面向 Agent、以结构化用户意图驱动项目构建与持续演进的开发框架。Semantic Model 表达项目应该是什么，Change 承载用户授权的演进意图。两者使 Agent 能基于统一的项目认知探索需求、形成方案、实现代码、组织独立审查并按授权归档 Change。"
 ---
 
 ## Contract
 
 ### Section: 以用户意图驱动项目演进
 
-用户意图包括项目意图和演进意图。项目意图说明项目应该是什么，演进意图说明项目应该如何变化。息壤 SHALL 以 Semantic Model 表达项目意图，以 Change 承载新的演进意图，并通过 Realization 落实项目构建与变更。Agent 帮助用户澄清意图，将意图忠实地表达在模型与每个 Change 中，在授权范围内落实，并区分项目现状与用户期望。
+用户意图包括项目意图和演进意图。项目意图说明项目应该是什么，由 [Semantic Model](element:semantic-model) 表达；演进意图说明项目应该如何变化，由 [Change](element:change) 承载。息壤据此构建项目并落实变更。
 
-息壤 SHALL 充分发挥 Agent 的理解、判断与创造能力，由框架提供履行职责所需的充分依据、明确边界与可靠的确定性操作。「CLI 与运行时 Agent 的分工」和「上下文内容设计原则」分别规定如何落实。
+用户通过模型表达项目行为、架构意图、所有权、边界与语义协作。Agent 帮助用户澄清意图，把它忠实、完整地表达在模型和每个 Change 中，合理补全其成立所需的细节，使承诺的范围与强度都有依据。Agent 区分项目现状与用户期望：代码只作为现状的证据，不代替用户意图。从探索到归档，都以同一个 Semantic Model 为依据，模型的各个分区与 Element Contract 都是它的组成部分。
 
-### Section: 保留用户授权
+息壤充分发挥 Agent 的理解、判断与创造能力，为它提供履行职责所需的充分依据、明确边界与可靠的确定性操作。
 
-息壤 SHALL 由用户保留意图确认和无法由语义与项目证据确定之决策的授权权力。
+### Section: 由用户授权
 
-- **遇到未决语义**
-  - 目标层级、契约或关系无法从权威依据确定
-  - Agent 请求用户裁决而不自行猜测
+意图由用户确认。目标层级、契约或关系等决策无法由语义和项目证据确定时，由用户裁决，Agent 不自行猜测。超出已有依据的能力只作为建议，交用户决定。归档由用户授权。
 
-### Section: 表达项目意图与范围
+### Section: 改进的完成标准
 
-息壤 SHALL 让用户表达项目行为、架构意图、所有权、边界与语义协作，构成 Agent 可在不发明重大决策的前提下编译的模型。Agent 结合适用项目要求完整表达用户意图，合理补全其成立所需的细节，使承诺的范围与强度有据可依。超出这些依据的能力作为建议交用户决定。
+一个 Change 的每项改进都要达成，并共同解决约定的问题。结果同时符合本次约定和项目的长期承诺。
 
-- **Agent 编译一个 Change**
-  - Agent 探索、提议、实现、验证、同步或归档一个 Change
-  - 它 SHALL 将模型分区与 Element Contracts 视为同一个 Xirang Semantic Model 的组成来源
-  - SHALL 只把实现代码用作当前证据
+通常由 Agent 形成 Change、落实目标，并依据可复现的证据和独立评价判断结果。通过 [Apply](element:apply) 完成实施时，须取得对完整 Change 的独立[审查](element:review)，只有用户明确要求才可跳过；Agent 解决已证实的偏差，并确保必要的验证成立。用户知悉未完成的工作和审查情况后，也可以选择直接交付。
 
-### Section: 保持稳定成功标准
+[归档](element:archive)分为交付与放弃：交付在一次调用中校验并应用 Semantic Delta，然后归档 Change；放弃只归档，不应用 Semantic Delta。归档本身不证明实施或审查已经完成。
 
-息壤 SHALL 提供确定的 CLI 入口与生成的 Agent 工作流。通常由 Agent 形成 Change、落实目标并依据可复现证据和独立评价判断实施结果。每项改进都须达成，共同解决约定的问题；落实结果须符合本次约定及项目的长期承诺。通过 Apply 完成实施时，除非用户明确要求跳过，须取得对完整 Change 的独立评价；Agent 负责解决已证实的偏差，确认必要验证成立。
+Change 交付后，项目持续承诺的可观察行为由 Element Contract 表达，架构意图由稳定的 Element、层级与类型化关系表达。模型生效前，CLI 按[模型校验的范围](element:model-structure)检出可确定的缺失与矛盾。[Contract 的完整性与一致性](element:element-contract)还须由作者与审查者按各自职责核对，不能凭校验通过推定。
 
-用户掌握归档授权。用户知悉未完成工作与审查情况后也可选择直接交付。交付在一次调用中校验并应用 Semantic Delta，归档 Change；放弃只归档，不应用 Delta。归档结果不证明实施或审查完成。CLI 的旧版本用法不保证在新版本中继续可用，允许用户与 Agent 协作完成升级适配。
+### Section: CLI 与 Agent 的分工
 
-- **Change 达到稳态**
-  - 一个 Change 完成
-  - 项目持续承诺的外部可观察行为 SHALL 由 Element-owned Contracts 表达
-  - 其架构意图 SHALL 由稳定 Elements、refinement containment 与类型化语义关系表达
-  - validation SHALL 在提升前检测不完整或矛盾的 source
+CLI 负责可以确定性复现的操作：提供事实和取得权威信息的途径，执行必要操作，并保证适用的标识、权限、有效性、并发与原子写入。它不代替用户授权，也不代替 Agent、Reviewer 或 Optimizer 作语义判断。Agent 需要可复现的查询、校验或状态转换时，使用 CLI 已有的操作，不自行重做。输入不足以唯一确定目标时，CLI 报告问题，不自行创作语义，也不替用户归并或改写尚未决定的内容。
 
-### Section: 维护全局语义不变量
+Agent 在授权范围内取得上下文、判断意图、选择方法并验证结果。原意或历史依据无法可靠确定时，保留原件并请用户裁决。
 
-非空语义模型 SHALL 恰有一个 Project Root；每个非根 Element SHALL 恰有一个 parent；稳定 Element identity SHALL 独立于 containment path；每个 Element Contract SHALL 有一个显式 owner Element；contract required 的 Elements SHALL 具有真实契约。
+设计 CLI 能力时，先判断 Agent 能否用已有的信息与工具完成任务，再看由程序实现是否带来可核实的可靠性或效率收益，值得长期维护。效率要计入工具调用、交互和返工。交给 Agent 的判断，以实际任务中能否取得所需信息、保留原意、完成任务或在依据不足时停下询问为准。
 
-- **source 不完整**
-  - 绑定、层级决策、契约、关系端点或必需策略无法从授权 source 确定
-  - 息壤 SHALL 报告审查缺口
-  - SHALL NOT 从文件名、imports、calls、source 布局、文本相似性或 catch-all owner 推断该决策
+程序的保证与协作的结果按各自的适用条件核实。
 
-### Section: 独立产品与持久工作区
+### Section: 依据证据判断成果
 
-息壤 SHALL 通过唯一 `xirang` CLI 与 `.xirang` workspace 独立运行。Setup、Project Build、Candidate、current Semantic Model 与 history SHALL 具有明确边界，且不得存在 migration 或 history fallback semantic stores。
+Agent 依据客观证据区分两种判断：
 
-- **项目 setup 或 build**
-  - 息壤创建 setup skeleton 或 Agent 构建 Candidate
-  - generated workflows SHALL 使用当前 Xirang identity 和统一 Semantic Model
-  - retired bootstrap/migration workspaces SHALL 仅归档为 history evidence
-  - runtime SHALL NOT 消费这些 retired inputs
+- **Verification（验证）** 判断成果是否满足规定的要求，包括 [Change Plan](element:change-plan) 对本次演进的约束和 [Expected Semantic Model](element:expected-semantic-model) 中全部适用的规范。
+- **Validation** 判断用户意图是否在各自范围内得到忠实、完整的表达，在预期使用场景下能否或是否已经落实。
 
-### Section: 证据门禁的源提升
+审查系统地分析和评价成果与证据，找出问题、风险与不足，可以支持其中一种或两种判断。审查的目的与是否由独立角色执行分别确定。
 
-Candidate 模型与本次用户要求 SHALL 在 `.xirang/candidate/` 中保持隔离，直到记法、identities、policies、relationships、平台行为与 rollback path 通过 validation，且用户明确授权当前 `reviewDigest`。
+投入多少验证不改变产品承诺。只看最终结果，不能判定过程约束是否满足。
 
-- **Candidate 有未解决缺口**
-  - required validation 或 human decision 缺失
-  - `.xirang/model/` SHALL 保持不变
+### Section: 独立的产品
 
-- **用户确认后 Candidate 改变**
-  - `build.md` 或 Candidate source 在用户确认后发生变化
-  - prior authorization SHALL 失效
-  - promotion SHALL 要求新的 valid `reviewDigest`
+`xirang` 是息壤唯一的可执行命令，没有别名。用户通过 npm 安装后可以直接运行它；安装与命令补全都只注册这个名称。息壤为 Agent 生成[工作指导](element:guidance)，其中使用当前的命令和同一个 Semantic Model。
 
-- **Promotion 成功**
-  - confirmed digest 仍新鲜且原子转换完成
-  - `.xirang/model/` SHALL 被完整替换
-  - previous Semantic Model SHALL 保存在 `.xirang/history/`
+项目根目录的 `.xirang` 是项目唯一的持久[工作区](element:workspace)。项目初始化及项目配置、模型、Change、Candidate 和历史的维护都使用这一工作区，不回退到其他目录中的旧工作区，也不向其他工作区双写。current Semantic Model 只来自 `.xirang/model/`；current Semantic Model、构建中的 Candidate 与历史各有明确边界，历史只作证据，不作为当前内容读取。
 
-### Section: CLI 与运行时 Agent 的分工
+新版本可以直接改变已有用法。息壤不承诺旧用法继续可用，也不为它提供兼容入口或自动迁移工具，升级后的适配由用户与 Agent 协作完成。这不要求每次更新都破坏兼容，也不影响跨平台的正确性和对用户文件的保护。
 
-息壤 SHALL 在设计和实现 CLI 能力时，先判断运行时 Agent 能否利用已有信息与工具完成任务，再根据可核实的可靠性或效率收益判断程序化实现是否值得维护。CLI 提供可复现的事实、权威信息的获取途径和必要操作，负责适用的标识、权限、有效性、并发与原子写入保障。运行时 Agent 在授权范围内取得上下文、判断意图、选择方法并验证结果。原意或历史依据无法可靠确定时，保留原件并请用户裁决。
+### Section: 各平台行为一致
 
-Agent SHALL 依据客观证据区分两种判断：Verification（验证）判断成果是否满足规定要求，包括 [Change Plan](element:change-plan) 对本次演进的约束及目标模型的全部适用规范；Validation（确认）判断用户意图是否在各自范围内得到忠实、完整的表达，在预期使用场景下能否或是否已经得到落实。Review（审查）系统分析和评价工作成果与相关证据，识别问题、风险与不足，可支持任一判断或两者。审查的目的与是否由独立角色执行分别确定。
+息壤在 Windows、macOS 和 Linux 上行为一致。命令怎样定位和写出路径，见[结果与诊断](element:results-and-diagnostics)；其他 Element 只说明自己的差异。
 
-区分程序保证与协作结果，按各自的适用条件核实。验证投入与产品承诺分别确定。仅凭最终结果不能判定过程约束是否满足。交给 Agent 的判断以实际任务中能否取得所需信息、保留原意、完成任务或在依据不足时停下询问为准。评估效率时须计入工具调用、交互和返工。
+### Section: 不采集使用数据
 
-### Section: 上下文内容设计原则
-
-息壤为 Agent 与 Subagent 选取、组织和表达进入 LLM 上下文的信息时，SHALL 兼顾三个目标：
-
-- **充分性**：执行者在需要时能从自己的入口取得当前判断所需的充分依据。按照执行者作出判断时所需要的知识组织内容，直接提供，或明确何时、从何处读取。
-- **注意力效率**：只提供与当前工作相关、执行者无法自行推知的内容。优先使用准确、通用的专业术语，一个准确的词已能表达的含义，不再另加说明。同一知识只在一处维护，相关内容整体连贯。
-- **自主性**：明确工作目标、项目背景、判断依据、约束与质量要求，只规定为满足约束所必需的步骤和顺序。具体执行策略由 Agent 或 Subagent 结合专业知识和现场信息自主决定。
-
-三者相互制衡，缩短内容不能以缺少判断依据为代价。所需依据取决于要作的判断：判断是否展开某个分支，上层 Definition 就足够；判断方案是否违反既有承诺，须取得完整的相关 Contract。
-
-内容按目标状态表达，不写为纠正旧规则或某次问题而加的反向强调；不了解修改背景的读者按原文应能得出同样的判断和投入。
-
-本原则适用于息壤为 LLM 完成工作而主动设计的信息，包括 skill、Subagent 提示词、reference、CLI 为 Agent 组织的查询结果、诊断与后续操作指引、委派上下文和审查材料。用户项目的源代码和用户提供的原始内容不受此约束，息壤如何组织和呈现它们则受约束。具体设计由各自负责的 Element 规定，其中工作指导的要求见[工作指导](element:guidance)。
+息壤不采集、不发送使用数据，安装与运行也不依赖采集组件。这适用于全部命令，与是否首次运行、是否在交互终端以及环境变量无关。息壤不生成也不使用采集标识，不为采集或清理遗留的采集字段而查找、迁移、改写或删除配置，不显示相关提示，也不提供开启采集的开关或可选集成。
 
 ### Section: Key Examples
 
-#### 推进项目演进
+#### 只有旧工作区的项目
 
-- 用户表达项目目标或新的变更意图
-- Agent 依据相应 Semantic Model 或 Change 推进 Realization
+项目中没有 `.xirang`，只有另一名称的旧工作区。运行需要项目的命令时，报告没有找到 `.xirang` 项目，不读取旧工作区，也不迁移它。
+
+#### 不同平台定位同一工作区
+
+项目根目录的路径含空格时，CLI 在 Windows、macOS 和 Linux 上都定位到其中的 `.xirang`。在区分大小写的文件系统上，`.Xirang` 不是 `.xirang`。
+
+#### 首次在交互终端运行
+
+用户没有全局配置，首次在交互终端对有效的 Change 执行 `xirang expected`，得到正常结果。没有采集提示，不生成匿名标识，不创建全局配置，也不发出上报请求。
