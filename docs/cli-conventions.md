@@ -8,7 +8,7 @@
 
 名称要说明作用，让人看到名字就知道命令会做什么、选项会改变什么。
 
-1. **形式**：命令名与选项名用小写 kebab-case。命令组名是对象（名词），子命令是动作（动词），如 `record create`、`candidate check`。
+1. **形式**：命令名与选项名用小写 kebab-case。命令组名是对象（名词），子命令是动作（动词），如 `record create`、`candidate check`。Change 的常用操作例外，动作在前：`new change`、`list`、`show`、`check`。
 2. **动作词一词一义**：同一个动作词在所有命令中含义相同。`check` 只读校验并报告问题，不创建、不修改；`show` 读取一个对象，`list` 列出多个对象，`status` 报告进展或状态。
 3. **同名选项一词一义**：同名选项在所有命令中含义和取值类型都相同，如 `--change <name>` 总是选择一个活动 Change，`--json` 总是输出 JSON。
 4. **一种效果一个选项**：两个选项产生完全相同的结果时只保留一个。例如，`arch outline` 输出 JSON 只用 `--json`，`--format` 只用于选择 `text` 或 `markdown`。
@@ -41,7 +41,7 @@ CLI 的帮助、消息和诊断全部使用英文。
 
 ## 结果的格式
 
-JSON 与默认文本是同一数据的两种呈现，信息相同。
+JSON 与默认文本是同一数据的两种呈现，信息相同。校验没有发现问题时，默认文本可以不输出。
 
 ### JSON 外层
 
@@ -62,14 +62,14 @@ JSON 模式的整个 stdout 是一个对象 `{success, data?, diagnostics?, guid
 |---|---|
 | 当前或目标的状态与内容 | `data` 中按对象组织，每段正文只出现一次 |
 | 变化 | `change`，只写变化了什么，只有变化的部分带 `before` |
-| 导航（parent、children 等） | `hierarchy`，注明依据，如 `basis: "expected"` |
+| 导航（parent、children 等） | `hierarchy`，注明依据，如 `basis: "expected"`。它只供导航，不表示这些对象发生了变化 |
 | 实际范围与截断 | `scope`，以及 `result: {total, returned, limit, truncated}` |
 | 流程中的阻塞项 | `data.blockers`，每项为 `{code, message, ids?, owner}`，`owner` 由 `code` 确定 |
 | 调用本身的问题，或使 `data` 不可靠的情况 | `diagnostics` |
 
 ### 对象与状态
 
-- 对象类型为 `entity`，标识为 `identity`，需要消歧时写作 `<entity>:<identity>`。`kind` 只表示 Element Kind 或 Relationship Kind。Section 标题为 `title`，计数为 `counts`。
+- 对象类型为 `entity`，标识为 `identity`，需要消歧时写作 `<entity>:<identity>`。`kind` 只表示 Element Kind 或 Relationship Kind。Section 标题为 `title`，计数为 `counts`。选项、JSON、交互选项、补全和诊断中都以 `contract` 指 Element Contract。
 - Relationship 写作 `{source, kind, target}`，文本写作 `source --kind--> target`，反向遍历写作 `target <--kind-- source`。不用控制字符或前缀拼接标识。
 - 改动写作 `ADDED`、`MODIFIED`、`REMOVED`，选中但未改动的对象写作 `UNCHANGED`。
 
