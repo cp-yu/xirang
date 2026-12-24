@@ -29,4 +29,4 @@ cd your-project
 
 Setup creates `.xirang/` and installs managed stage skills for the selected Agent tools.
 
-See [Getting Started](getting-started.md) for the standard Change Realization path and [Supported Tools](supported-tools.md) for Agent-tool-specific skill locations.
+See [Getting Started](getting-started.md) for the standard Change Lifecycle and [Supported Tools](supported-tools.md) for Agent-tool-specific skill locations.

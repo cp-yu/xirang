@@ -2,19 +2,17 @@
 
 息壤是面向 Agent、以结构化用户意图驱动项目构建与持续演进的开发框架。
 
-## 语义对象（项目应该是什么、应该如何变化）
+## 项目应该是什么、应该如何变化
 
 用户意图包括项目意图和演进意图。
 
 - **Semantic Model** 是项目意图的完整结构化规范表达。它在不同抽象层级表达项目应该是什么，包括项目的设计原则、概念、职责、关系、行为与约束。它让用户以更少的注意力理解、讨论和决策项目，让 Agent 据此理解项目、形成和判断方案、实现、验证和演进项目，使项目成果与项目意图保持一致。
 - **Change** 是经用户授权、以一项或多项改进为目标的项目演进单元。这些改进共同构成一个交付整体。Change 由 Change Plan 与 Semantic Delta 组成。Change Plan 表达本次演进意图、解决方案与落实安排；Semantic Delta 表达本次演进引起的 Semantic Model 变化。
 
-## Realization（如何落实用户意图）
+## 如何落实用户意图
 
-Realization 是将用户意图落实为项目状态的维度，由两个角度共同描述：
-
-- **推进过程**：如何构建或重建 Semantic Model，以及形成、实施和归档 Change。
-- **协作结构**：参与者的职责、决策依据的维护、交互界面、扩展知识与本地交接空间。
+- **Semantic Model Build**：构建或重建 Semantic Model。
+- **Change Lifecycle**：一个 Change 从探索到交付或放弃所经历的阶段，依次为 Explore、Propose、Apply 和 Archive。从已有实现出发时，由 Snack 形成 Change。
 
 ## 术语
 

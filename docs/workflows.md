@@ -1,6 +1,6 @@
 # Stage Sequences
 
-Xirang provides six managed stage skills for Change Realization and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
+Xirang provides six managed stage skills for the Change Lifecycle and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
 
 ## Current Surface
 

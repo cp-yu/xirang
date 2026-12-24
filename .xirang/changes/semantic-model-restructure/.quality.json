@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "b0396cd1f05655886a4187a67f2fe92b08497db4",
+    "branchName": "semantic-model-restructure",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "semantic-model-restructure",
+  "reviews": [],
+  "opt": null
+}
