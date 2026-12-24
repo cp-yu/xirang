@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -99,6 +99,24 @@ describe('Candidate initialization', () => {
     const metadata = await fs.readFile(path.join(root, '.xirang', 'candidate', 'candidate.yaml'), 'utf8');
     expect(metadata).toContain('kind: path');
     expect(metadata).toContain('reference: baseline');
+  });
+
+  it('refuses a source file whose name the Candidate directory cannot distinguish from another', async () => {
+    const source = path.join(root, 'source');
+    await writeModel(source, minimalModel());
+    const [file] = await fs.readdir(path.join(source, 'elements'));
+    const cp = fs.cp.bind(fs);
+    // A second source file resolves to an entry already copied, as `a.md` does after `A.md` in a case-insensitive directory.
+    const alias = vi.spyOn(fs, 'cp').mockImplementation(async (from, to, options) => {
+      await cp(from, to, options);
+      if (path.basename(String(to)) === 'elements') await cp(path.join(String(from), file), path.join(String(to), file), options);
+    });
+    try {
+      await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toMatchObject({
+        code: 'CANDIDATE_PATH_INVALID', message: expect.stringContaining(`elements/${file}`),
+      });
+    } finally { alias.mockRestore(); }
+    expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml']);
   });
 
   it('refuses to overwrite an active Candidate', async () => {

@@ -785,6 +785,17 @@ entries:
       提前局部审查引用的意见若尚未包含在受审提交中，Reviewer 在独立检出里读不到原文。用户 2026-12-24 确认不为此修改模型、提示词或命令。
       理由：很少发生；先提交 .quality.json，再从新提交建立独立检出，只选要看的实施目标，就能避开；提前局部审查不要求引用以前的意见；必须引用分组意见的整体审查在实施检出进行，不受影响。
       未采用：让 Reviewer 到实施检出查阅；让 CLI 在独立检出返回所引用的意见。
+  - identity: path-case-handling
+    nature: normative
+    decision: accepted
+    content: |
+      逐处核对 41 处路径比较后，12 处符合「比较路径时考虑文件系统是否区分大小写」，3 处无法确定，26 处不符合。结论来自读代码和在 Linux 上模拟，没有在 Windows 或 macOS 上运行过。
+      用户 2026-12-24 在三个方案中选「a」：
+      - 本次只修会丢文件而不报错的 3 处：归档时移入多份 Decision Record、提升 Candidate、`xirang candidate init --from`。遇到重名就报错并停止，不再覆盖或跳过。
+      - 其余 23 处和无法确定的 3 处记入 Roadmap，以后单独做一个 Change。
+      - 模型中的这句话保持不变，它表达应当达到的结果；尚未做到的地方写进 design.md。
+      理由：这 3 处出错时用户不会察觉，每处只需加一道检查。其余大多误报错误或显示不准，要改约 20 个文件，还要换一种判断是否同一目录的方法，应当在 macOS 和 Windows 上实际验证。放进以模型为主的 Change 会增加审查负担，结果也难以确认。
+      未选：本次全部修完；本次都不修。
 structure:
   elements:
     - identity: semantic-model

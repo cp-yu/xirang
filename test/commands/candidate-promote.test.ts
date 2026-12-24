@@ -200,6 +200,33 @@ describe('Candidate promotion', () => {
     else expect(await fs.readFile(record.absolutePath, 'utf8')).toBe(current);
   });
 
+  it('stops when the staging directory cannot distinguish two Candidate filenames', async () => {
+    const partitions = path.join(root, 'aliased');
+    await writeModel(partitions, {
+      elementKinds: [{ identity: 'project', root: true }, { identity: 'capability' }],
+      elements: [
+        { identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' },
+        ...['alpha', 'beta'].map(identity => ({ identity, kind: 'capability', parent: 'project.root', definition: `${identity} definition.` })),
+      ],
+    });
+    for (const partition of SEMANTIC_PARTITIONS) await fs.cp(path.join(partitions, partition), path.join(candidate, partition), { recursive: true });
+    const review = await validateCandidate(root);
+    expect(review.valid).toBe(true);
+    const before = await readCurrentModelTree(root);
+    const writeFile = fs.writeFile.bind(fs);
+    // Both names resolve to one entry, as `A.md` and `a.md` do in a case-insensitive directory.
+    const alias = vi.spyOn(fs, 'writeFile').mockImplementation((file, ...rest) => writeFile(
+      String(file).includes('.candidate-promotion-') && path.basename(String(file)) === 'beta.md'
+        ? path.join(path.dirname(String(file)), 'alpha.md') : file, ...rest));
+    try {
+      await expect(promoteCandidate(root, review.reviewDigest!)).rejects.toMatchObject({
+        code: 'CANDIDATE_PATH_INVALID', message: expect.stringContaining('elements/beta.md'),
+      });
+    } finally { alias.mockRestore(); }
+    expect(await readCurrentModelTree(root)).toEqual(before);
+    expect(await exists(path.join(candidate, 'elements', 'beta.md'))).toBe(true);
+  });
+
   it('reports successful Record removal even if releasing the Record lock fails', async () => {
     const record = await writeProvenance(root, candidate);
     const review = await validateCandidate(root);

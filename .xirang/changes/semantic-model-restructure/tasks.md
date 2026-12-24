@@ -25,7 +25,7 @@
   - Design: 移出、删去与更正的内容
   - Design: 用 Candidate 交付模型
   - Verify: Candidate 校验通过，层级、Kind 与 Relationship 与记录一致；脚本核对全部来源内容没有漏号；9 组必须保留的规则都能在新模型中找到；用户看过并确认删去、放宽、改变意思或互相矛盾的内容，以及新 Element 的 Definition；正文中没有遗留的来源标注。
-- [ ] G4: CLI 输出与新模型的名称和路径规则一致，不再识别派生 FQN
+- [x] G4: CLI 输出与新模型的名称和路径规则一致，不再识别派生 FQN
   - Proposal: 一个概念只用一个名称
   - Proposal: 原则和共同规则在用到的地方能读到
   - Design: 程序与文档

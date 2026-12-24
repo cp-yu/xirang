@@ -136,6 +136,8 @@ export async function moveDirectory(
         for (const from of records) {
           if (!(await statIfPresent(from))?.isFile()) throw new CliError('ARCHIVE_RECORD_CONFLICT', `Archive Record source is not a regular file: ${from}`);
           const to = path.join(directory, path.basename(from));
+          // Where the directory ignores case, a Record moved earlier in this batch can already hold this name.
+          if (await statIfPresent(to)) throw new CliError('ARCHIVE_RECORD_CONFLICT', `Archive Record filename conflicts with another Record in the Change: ${from}`);
           await filesystem.rename(from, to);
           movedRecords.push({ from, to });
         }
