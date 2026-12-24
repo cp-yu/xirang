@@ -45,8 +45,8 @@ Agent 按[模型读取](element:model-reading)选择能回答当前问题的最�
 
 只对发生改动的部分呈现差异。按字段和 Section 的原值比较，比较前不裁剪或规范化空白，保留末尾空白。只有修改或移除的字段、Section 附当前原文，新增或未改动的部分不附原值。
 
-- 文本中，新增给出全文，修改用带完整上下文的 unified diff 表示。未变行只出现一次，`-` 行是当前内容，`+` 行是预期内容。每个 Section 只列一次标题。移除的 Section 排在预期保留的所有 Section 之后，以 `-` 行给出原文。移除整个 Element 时给出当前 Declaration 和 Contract，移除 Element Kind 时给出当前内容，均用 `-` 行。
-- JSON 直接给出当前原文与预期全文，不内嵌 diff 文本。
+- 文本中，新增给出全文，修改逐行标明差异并保留完整上下文，能分清当前内容与预期内容，未变行只出现一次。每个 Section 只列一次标题。移除的 Section 排在预期保留的所有 Section 之后，给出原文。移除整个 Element 时给出当前 Declaration 和 Contract，移除 Element Kind 时给出当前内容，均标为移除。
+- JSON 直接给出当前原文与预期全文，不内嵌差异文本。
 
 ### Section: 无法确定模型或所选对象
 
@@ -82,17 +82,17 @@ Delta 同时新增和移除同一类别、同一 identity 的对象时，命令�
 
 #### 对象数不是 Section 数
 
-Change 修改 `arch-search` 的 `definition`，新增 `test-entity` 和它的两个 Section，移除一条 Relationship。索引列出三个对象：标明 `arch-search` 修改了哪个字段，列出新增 Element 及两个带 `+` 的 Section 标题，并给出被移除的完整三元组。没有 Definition 或 Section 正文。
+Change 修改 `arch-search` 的 `definition`，新增 `test-entity` 和它的两个 Section，移除一条 Relationship。索引列出三个对象：标明 `arch-search` 修改了哪个字段，列出新增 Element 及它的两个标为新增的 Section 标题，并给出被移除的完整三元组。没有 Definition 或 Section 正文。
 
 #### 只改一个 Section 的一行
 
 一个 Element 有 15 个 Section，只改了其中一个的一行。索引标明该 Element 已修改而声明未改动，只列出一个标为修改的 Section 标题，没有父级改动信息，父级改动数为 0。
 
-按 identity 读取时，15 个 Section 都有全文。文本中只有改动的那一行以 `-` 和 `+` 成对出现，其余行只出现一次。`--all --json` 仍列出 15 个 Section，其中 14 个标明未包含正文，修改的那个有预期全文和改动前的原文。
+按 identity 读取时，15 个 Section 都有全文。文本中只有改动的那一行分别列出当前内容和预期内容，其余行只出现一次。`--all --json` 仍列出 15 个 Section，其中 14 个标明未包含正文，修改的那个有预期全文和改动前的原文。
 
 #### 只改末尾的空格
 
-给单行 Definition 的末尾，或多行 Definition 最后一行的末尾，加两个空格。文本列出 `-` 原行和 `+` 新行，后者保留两个空格。JSON 中原值与预期值也相差这两个空格。
+给单行 Definition 的末尾，或多行 Definition 最后一行的末尾，加两个空格。文本分别列出原行和新行，后者保留两个空格。JSON 中原值与预期值也相差这两个空格。
 
 #### 跨类别同名
 
@@ -102,7 +102,7 @@ Change 修改 `arch-search` 的 `definition`，新增 `test-entity` 和它的两
 
 在 `store` 下新增 `inventory`，把 `billing` 从 `store` 改挂到 `accounts`，再从 `tools` 下移除 `report`，其余归属不变。索引为三者分别列出新父级、原父级和新父级、原父级，父级改动数为 3。
 
-读取 `store` 时，子级列表中 `inventory` 标为新归入，`billing` 标为已移出，文本分别用 `(+)` 和 `(-)` 表示。其余子级标为归属未变。未改变的子级不进入改动清单。
+读取 `store` 时，子级列表中 `inventory` 标为新归入，`billing` 标为已移出。其余子级标为归属未变。未改变的子级不进入改动清单。
 
 #### 导出没有改动的整个分支
 

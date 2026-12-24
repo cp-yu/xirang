@@ -47,7 +47,7 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 
 `xirang config project --read <字段>` 一次只读一项，单独使用，不与 `--select` 或 `--json` 合用。只支持 `decomposition`、`correctionReview`、`optimizationReview` 和 `git.commitGuide`，其他参数值以非零退出并列出支持的字段。
 
-对这四个字段，`--select` 只查询路径，不要求所指文件可读。`--read` 读到文件时，首行标明来源字段和路径，随后给出全文，以 0 退出。
+对这四个字段，`--select` 只查询路径，不要求所指文件可读。`--read` 读到文件时，先标明来源字段和路径，再给出全文，以 0 退出。
 
 - 分解或任一复审指导的文件不存在或不可读时，以非零退出，指明路径和来源字段，要求 Agent 告知用户、停止依赖该项指导的工作，不改用其他指导。若填写的值不含路径分隔符，另提示这里要填文件路径而非方法名。未配置该字段且默认文件缺失时，提示运行 `xirang update` 恢复。
 - 查询或读取复审指导时，[不兼容的复审字段](element:project-config)引起的诊断关联到对应的现行字段。存在对应的不兼容输入时，读取该项指导失败，不输出默认文件正文。不兼容的名称也不能用作选择或读取参数。
@@ -77,7 +77,7 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 
 ### Section: 说明校验依据
 
-先给结论。文本首行列出所检查的文件、是否有效、错误数、警告数和未采用的文件。结果标明文件实际位置、是否存在、能否校验；两种扩展名同时存在时，明确 `.xirang/config.yml` 未采用。
+先给结论，包括所检查的文件、是否有效、错误数、警告数和未采用的文件。结果标明文件实际位置、是否存在、能否校验；两种扩展名同时存在时，明确 `.xirang/config.yml` 未采用。
 
 逐字段说明最终有效值、来源以及作用的阶段、制品或操作。区分显式设置、默认、缺失、回退、忽略和由别名取得的值，并指出具体别名。说明忽略了什么、实际回退到什么。每个字段只列一次，不另附重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时，标明不可校验，字段列表为空，不把未能读取的字段列为缺失。
 
@@ -85,17 +85,17 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 
 #### 选择名称中带点号的挂接点
 
-`semantic-delta.before` 的内容为 `["保持完整目标内容"]`，`proposal.before` 的内容为 `["说明动机"]`。校验识别两个合法点。`xirang config project --select hooks.semantic-delta.before --json` 只在 `data.hooks["semantic-delta.before"]` 返回前一组原文。改为 `--select proseLanguage --select hooks.proposal.before` 时，只返回有效语言和后一组原文。修改语言后重查，得到新值。
+`semantic-delta.before` 的内容为 `["保持完整目标内容"]`，`proposal.before` 的内容为 `["说明动机"]`。校验识别两个合法点。`xirang config project --select hooks.semantic-delta.before` 只返回前一组原文，仍以完整点名标明，不把点名中的点号当作层级。改为 `--select proseLanguage --select hooks.proposal.before` 时，只返回有效语言和后一组原文。修改语言后重查，得到新值。
 
 项目还配置了 `explore.before`、`apply.before` 和 `design.before`。单选 `hooks.explore.before` 时只有 Explore 的要求。合用 `--select hooks.apply.before --select hooks.design.before` 时，两个点都保留，不含 Explore 的要求。校验说明每项只在对应的挂接点生效。因此 `design.before` 只约束 `design.md` 的编写。
 
-未配置的 `hooks.snack.before` 是合法选择，单选成功返回 `{}`。`hooks.reviewer.before` 是合法路径；`hooks.planner.before` 则选择失败，写在项目配置中也会使校验失败。配置中有未知挂接点时，合法的 `apply.after` 仍可单独读取。
+未配置的 `hooks.snack.before` 是合法选择，单选成功，返回空映射。`hooks.reviewer.before` 是合法路径；`hooks.planner.before` 则选择失败，写在项目配置中也会使校验失败。配置中有未知挂接点时，合法的 `apply.after` 仍可单独读取。
 
 #### 同名字段由扩展名区分
 
 两个扩展各有 `Demo` 字段。完整查询同时返回 `A.Demo` 的 `quick` 和 `B.Demo` 的 `strict`，单选各得其值。交换启用顺序不改变结果。单选 `git.isolation` 不打开扩展声明，与 `B.Demo` 按任一顺序合选也不会被遮蔽。
 
-`acme.quality` 作为扩展名不能通过校验。已启用 `acme` 且它的 `quality.mode` 为 `strict` 时，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。
+`acme.quality` 作为扩展名不能通过校验。已启用 `acme` 且它的 `quality.mode` 为 `strict` 时，`--select acme.quality.mode` 只返回这个值，并保留原有的嵌套结构。
 
 #### 重名、声明不可读与指导缺失并存
 
@@ -111,7 +111,7 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 
 #### 提交说明指导被删除
 
-`git.commitGuide` 为 `~/.codex/skills/git-commit-reasons/SKILL.md`。当前平台的用户主目录下有这份可读文件时，`--read git.commitGuide` 的首行是 `# git.commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md`，随后给出全文。删除文件后再次读取，stderr 有警告，stdout 为空。去掉这项配置后再读，两者都为空。三次均退出 0。
+`git.commitGuide` 为 `~/.codex/skills/git-commit-reasons/SKILL.md`。当前平台的用户主目录下有这份可读文件时，`--read git.commitGuide` 先标明来源字段和配置中的路径，再给出全文。删除文件后再次读取，stderr 有警告，stdout 为空。去掉这项配置后再读，两者都为空。三次均退出 0。
 
 #### 回退与无关问题
 

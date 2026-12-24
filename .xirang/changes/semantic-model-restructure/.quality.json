@@ -144,6 +144,52 @@
           }
         ]
       }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "semantic-model-restructure",
+        "changeInstanceId": "24dfd57b-f806-4051-b407-be615cf0b24c",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "b0396cd1f05655886a4187a67f2fe92b08497db4",
+          "branchName": "semantic-model-restructure",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "49724c8d12aeac97b32276675cf4efe9bfef3097",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2,
+            3
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/semantic-model-restructure/reports/path-case.md",
+              "commit": "49724c8d12aeac97b32276675cf4efe9bfef3097",
+              "description": "41 处路径比较的大小写核对，来自读代码和在 Linux 上模拟；F01–F03 已修正，其余由用户决定留给以后的 Change"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-restructure/reports/forwarded.md",
+              "commit": "49724c8d12aeac97b32276675cf4efe9bfef3097",
+              "description": "2 号意见指出的 17 条只有转交记录的来源，在新模型中的最终去处"
+            }
+          ],
+          "gaps": [
+            "路径输出与大小写相关的修正没有在 Windows 或 macOS 上运行过，只在 Linux 上模拟"
+          ],
+          "reviewKind": "full",
+          "scope": "overall"
+        }
+      },
+      "opinion": {
+        "overall": {
+          "conclusion": "建议先修正两处模型问题，再请用户确认替换。49724c8d12aeac97b32276675cf4efe9bfef3097 的结构、导航和命令已能一起解决原来的查找问题；换成新模型的演练通过。阻碍确认的是一条新出现的错误示例，以及输出格式没有完全移出模型，不是提升程序或 G6 尚未执行。以下新 Element 的行号均相对 .xirang/candidate/elements/<identity>.md。\n\n一、配置示例把正常缺省写成校验错误。这是处理 2 号意见时引入的回归，违反 proposal.md「一件事只在一处讲清楚」、design.md:103–106 与 .xirang/candidate/build.md:7 的承诺保真要求。b5c215f86368190d41076ff9dda95b15eb85f9be 的 workspace-and-configuration「Key Examples」:45 分开写缺值和非法值；f555d8626 改为「缺少该字段或值非法时，两者仍采用同一个值，其他合法配置仍可用；`xirang config check` 则报告错误」。按分号前共同条件理解，删去可选字段也必须失败；若后半句只指非法值，结果才正确，但句中没有这一限定。example「示例怎样确定承诺」:13–15 明定示例也有约束力。旧 project-config-management「Edge Cases and Exception Handling」(.xirang/model/elements/project-config-management.md:48)、新 project-config「新建与更新」:43、config-command「校验范围与结论」:68–76 及 src/core/project-config-schema.ts:9–16、84–94 都区分两者。用本提交的 node bin/xirang.js 在外部新项目实测：省略 architecture.outline.definitionDepth 时配置查询与总览都用 2，check 退出 0、来源 default；设 -1，前两者告警并用 2，check 才退出 1、来源 fallback；设 4 时两者用 4 且校验通过。三种情况均保留合法的语言设置。只运行结构校验或只试非法值，都会漏掉这个差别。若据示例改命令，合法配置反会失败。\n\n二、1 号意见指出的格式归属问题只修了一部分。design.md:114、记录 shared-result-rules、.xirang/candidate/build.md:16 与 results-and-diagnostics「默认输出与 JSON」:19–27 要把输出字段名和文本格式留在文档。原先点出的 arch-search「Key Examples」:44–50、decision-record-operations:128–130、expected-semantic-model:79–91 的 JSON 字段例子已改为结果说明。但同一提交仍有 decision-record-operations「Key Examples」:164 指定 JSON 只有 `{\"success\":true}`，config-command「Key Examples」:88、114 指定 `data.hooks[\"semantic-delta.before\"]` 及 `# git.commitGuide: …` 整行，arch-outline「选择呈现方式」:36 固定 `(+N)`，expected-semantic-model「Key Examples」:105 固定 `(+)`、`(-)`。这些是 b5c215f86 已有、这轮未处理完的格式，不是业务输入键或配置名。docs/cli-conventions.md:48–53、195、208–215、392–404 已经规定相应写法。两处今天可以一致，但将来仅调整排版或外层字段也会变成违反模型；不能把有约束力的示例视为非规范说明。\n\n其余分组结果：我对读了 quality status --history 中 1、2、3 号原文及共同受审提交 b5c215f86368190d41076ff9dda95b15eb85f9be 至 HEAD 的差异。1、2 号共同指出的关系漂移检查与虚构派生查询已从 relationships「关系词汇由项目声明」:25–31 撤掉，仅保留写作要求；semantic-delta:91–94 等处删去普通旧用法的专门否定。1 号涉及的编辑器空侧、写回顺序和测试分组、计时边界已由 docs/cli.md:319–332、integrations/nvim/README.md:9、scripts/README.md:52–61 承接。2 号涉及的分类前缀现由 tasks-document「任务格式和引用的校验」:68 一处点明，符合 src/core/parsers/task-structure.ts:39–41、176–179、189–196。apply:59–64 已将跳过后的处置指向 tasks-document:56–64；arch-outline:13–17 已指向 project-config。核对 reports/forwarded.md 所列 17 项与最终正文，原转交缺口已有去处或合并理由，例如 quality-record:22–33、semantic-delta:54–64、project.root:62–64、76–78、config-command:74–76。这支持转交闭合，不等于机械证明全部 8,902 条自然语言等价。\n\n3 号的旧称已修。以 git grep -nE 'Project Build|Change Implementation|Agent role|artifact workflow|Change Realization' 检查 Candidate、现行文档、guidance、生成的工作台、README、AGENTS 和 src，余下仅 docs/glossary.md:150–153 的退役词说明及两处代码注释。src/core/config-fields.ts:15、23 采用现名；外部 setup --tools pi 产生的 48 份工作台文件与检出逐字相同，update --force 保留旧配置注释。status 的 JSON 有 schema、无 workflow，文本仍显示 [semantic-model]（src/commands/artifact-workflow.ts:55–60、117–124、191–195）；提升后 query、impact、outline、plan-remove 对 root.agent 均报告 ELEMENT_UNKNOWN 并提示 agent，project.root 可查（src/commands/arch/element-lookup.ts:7–23）。路径规则 results-and-diagnostics:81 与 design.md:115 逐字一致。src/core/archive.ts:136–165、src/core/candidate/promotion.ts:71–81、workspace.ts:70–88 分别逐次查目标并回退、排他创建、拒绝跳过重名文件。按 path-case-handling、group-review-handling 和 design.md:143–146，另 23 处不符合、3 处未确定及提升失败后权限可能被重设并影响硬链接（promotion.ts:84–99、117–131、333–339）由用户明确延期，不把内容不丢扩大成权限不变。没有 Windows/macOS 实机证据。\n\n整体交付演练：按 design.md:149–174 的本次特许，核对的是 Candidate 而不是旧 expected。与已采纳结构逐标识核对，64 个 Element 的父级、Kind 和 28 条关系全匹配；分解方法与 decomposition-method-wording 一致。semantic-model:22–28 和 change:19–23 都能找到 writing；默认总览显示 25/64，第一层七项符合约定，直接看到 context-design-principles 与 change-lifecycle 的 Definition。替换前本 Change 的 203 条诊断全为预期的 RECORD_STRUCTURE_MISMATCH。项目外按 HEAD 提取副本：旧摘要被拒，新摘要 f4de8e0c08f574d29f9c5f26a6a1299ec6dae9cb0c7a0ab1f091d395b68d4da1 提升成功，三个分区 79 个文件逐字相同，历史 previous 与旧三分区 152 个文件逐字相同，build.md 保留，活动记录没变。arch check 和本 Change 的 check 通过。test-change-derived-view 从通过变为 DELTA_REMOVED_TARGET_MISSING；只将 .xirang/changes/test-change-derived-view/relationships/extends.yaml:3 的 git-adapter 改为 git-extension 后，三项校验全通过，测试 Change 仍有 4 个新增、1 个修改、1 个移除，印证 active-test-change。旧 .xirang/model/views/workflow.md:4–6 原地未动且不进 previous；change-realization 已查无此标识。按 src/core/model/types.ts:9、transaction.ts:14 和 src/core/candidate/promotion.ts:269–295 仅交易三个分区，校验通过不证明旧 View 有效。View 已明确排除，不能以此为由擅自删除或重写。",
+          "recommendation": "暂缓 G6 的实际替换。先让 workspace-and-configuration:45 只举查询与总览一致的例子，缺省与非法时的校验结论引用 config-command；把残余输出格式改为用户可观察的差别，如只返回成功结论、点号属于完整挂接点名、指明来源路径、区分移入移出。保留锁释放失败的警告等实质边界，不改命令。针对这两类改动复核完整 Contract 与承接文档，重新校验并使用新摘要，不能沿用上面的演练摘要。\n\n本轮在外部隔离副本用现有 dist、不重建：tsc --noEmit、eslint src 及 14 份相关测试通过，752 通过、2 跳过；演练和配置对照见委派 4 的 rehearsal、config-cases、vitest。委派的两份报告不含适用于最终版本的完整构建和全套测试结果，局部通过不能排除未选入口或干净构建失败；请按 design.md:183 核实现有全量结果或补齐，并区分平台跳过与通过。\n\n本次核对本地主分支 main 与分支起点均为 c1e2a9ac4，受审分支的 .xirang/model 无变化；这不能代替替换前、合并前两次即时比对。按 tasks.md:38–42 和 design.md:161–174，请用户第三次确认最终版本后，才在本分支按确认摘要替换，同步只改测试 Change 上述一行，复核三分区字节、旧树快照、三项校验和默认总览。向用户说明旧 View 已失去引用目标，留给后续 View 工作；归档仍需单独授权。"
+        }
+      }
     }
   ],
   "opt": null

@@ -35,7 +35,7 @@ definition: "arch impact 是在 current Semantic Model 中查找指定 Element �
 - 限定跳数内的完整关系子图。每条 Relationship 都保留模型中原有的来源、Kind 与目标，包括没有出现在所选路径上的关系。
 - 在所选范围内，从每个 focus Element 到每个关系邻居的一条最短路径。存在等长最短路径时，按每一步的来源、Kind、目标依次作字典序比较，取最小的一条。
 
-每一步保留关系原方向，另标明相对遍历方向。文本中的箭头始终表示真实关系方向。顺向遍历写作 `source --kind--> target`，沿入向关系反向遍历写作 `target <--kind-- source`。
+每一步保留关系原方向，另标明相对遍历方向。沿入向关系反向遍历时，仍显示真实的关系方向。
 
 ### Section: Key Examples
 
@@ -53,4 +53,4 @@ A 在 Definition 和 `Business Logic` 中引用 D，B 在多个示例中引用 D
 
 #### 三类邻接分开，入向关系逆向遍历
 
-起点 D 有 5 个祖先、20 个直接子级和 28 个关系邻居，其中有一条 `agent --invokes--> D`。默认结果把祖先和后代列在层级中，28 个关系邻居列在关系中，只有显式引用 D 的 Element 及位置列在直接引用中。加 `--paths` 时，从 D 走到 `agent` 的一步写作 `D <--invokes-- agent`。
+起点 D 有 5 个祖先、20 个直接子级和 28 个关系邻居，其中有一条是 `agent` `invokes` D。默认结果把祖先和后代列在层级中，28 个关系邻居列在关系中，只有显式引用 D 的 Element 及位置列在直接引用中。加 `--paths` 时，从 D 走到 `agent` 的一步仍显示关系由 `agent` 指向 D，并标明是反向遍历。

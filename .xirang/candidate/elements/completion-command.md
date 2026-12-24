@@ -67,7 +67,7 @@ PowerShell 脚本提供 `Get-XirangChanges`、`Get-XirangArchiveChanges` 和 `Ge
 - Oh My Zsh：写入 `~/.oh-my-zsh/custom/completions/_xirang`。必要时更新 `~/.zshrc`，使 `~/.oh-my-zsh/custom/completions` 位于 `$fpath` 中。
 - 标准 Zsh：写入 `~/.zsh/completions/_xirang`。在 `~/.zshrc` 中按缺少的内容分别补上 `fpath=(~/.zsh/completions $fpath)` 和 `autoload -Uz compinit && compinit`。
 
-用受管标记维护所需配置。需要使改动生效时，只提示运行 `exec zsh` 或重启终端。用户拒绝卸载时，提示 `Uninstall cancelled.`。确认卸载后移除对应的 `_xirang`，按标记移除 `~/.zshrc` 中受管的 `fpath` 改动。
+用受管标记维护所需配置。需要使改动生效时，只提示运行 `exec zsh` 或重启终端。用户拒绝卸载时，提示已取消。确认卸载后移除对应的 `_xirang`，按标记移除 `~/.zshrc` 中受管的 `fpath` 改动。
 
 ### Section: Bash 的脚本和加载方式
 

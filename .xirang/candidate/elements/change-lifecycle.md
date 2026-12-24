@@ -63,7 +63,7 @@ Apply 不将 Delta 应用于 current Semantic Model，也不归档 Change。实�
 
 - 未指定名称且没有活动 Change 时，查询成功，返回空清单。文本明确说明没有活动 Change，不提示创建，也不附成功回执。
 - 已有活动 Change 却未指定名称时，查询失败，指出缺少必需的名称并列出可选项。
-- 显式指定的 Change 不存在时，查询失败，报告 `Change '<name>' not found`。失败按[结果与诊断](element:results-and-diagnostics)返回，不当作空查询。
+- 显式指定的 Change 不存在时，查询失败，指出该名称不存在。失败按[结果与诊断](element:results-and-diagnostics)返回，不当作空查询。
 
 结果先标明 Change 名和有效项目模式（默认为 `semantic-model`），给出可确定的状态与阻塞项，再给出制品明细。文本与 JSON 按同样的分类和状态值，分别表示制品是否齐备、两组任务的进度、质量概况和绑定的记录。查询得出 `blocked` 时仍以 0 退出。
 
@@ -85,7 +85,7 @@ Apply 不将 Delta 应用于 current Semantic Model，也不归档 Change。实�
 
 定义了完成标记的制品，总是列出标记的预期路径并注明是否存在。`semantic-delta` 按 [Change 的完成判定](element:change)检查三个分区和 `.delta-noop`。默认只列各分区的文件数，加 `--files` 才列出逐文件路径。
 
-文本直接用上述字样表示状态，不用任务勾选符号。交互终端支持颜色时，`done`、`ready`、`blocked` 可以分别用绿、黄、红标识。使用 `--no-color`、设置 `NO_COLOR`、以 JSON 输出或非交互调用时，不使用 ANSI 颜色。
+文本直接用上述字样表示状态，不用任务勾选符号。只有支持颜色的交互终端可以另用颜色区分。使用 `--no-color`、设置 `NO_COLOR`、以 JSON 输出或非交互调用时，不使用 ANSI 颜色。
 
 **整体是否齐备**只有两种结果：缺少任何必需制品（包括 `tasks.md`）、缺少合法的实施目标声明、已有任务清单不合法或无法可靠读取时为 `blocked`，并指出具体缺口。其余为 `ready`，包括合法的待办、跳过，以及明确声明没有实施目标且 Required Corrections 缺省或合法的情形。这里的 `ready` 只说明必需输入齐备，不是对语义完整性或实施完成的判断。
 

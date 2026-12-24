@@ -71,9 +71,9 @@ definition: "扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加�
 
 - 未登记的名称以非零退出，`HOOK_POINT_UNKNOWN` 列出可供程序读取的全部有效挂接点。
 - 先校验所有启用扩展的声明和本点引用的指导文件。校验失败以非零退出，不返回部分指导，项目内联内容也不例外。`HOOK_EXTENSION_INVALID` 指出实际出错的扩展、文件、挂接点和原因，提示 Agent 告知用户，不把其他点的问题归咎于所请求的点。
-- 校验通过时，先按 `extensions` 顺序拼接各扩展在该点的指导，再追加项目 `hooks` 的内联内容。每段前加来源标题 ``**Additional guidance from `<source>`:**``，来源为扩展名或 `project hooks`。
+- 校验通过时，先按 `extensions` 顺序拼接各扩展在该点的指导，再追加项目 `hooks` 的内联内容。每段前标明来源，即扩展名或项目内联的 `hooks`。
 
-默认输出是合并后的 Markdown，没有生成标记注释。JSON 给出挂接点、送达方式和按合并顺序排列的各段，逐段注明来源、类别（扩展 `extension` 或内联 `inline`）及内容。合法的空点以 0 退出，文本为空，JSON 中的内容列表为空。
+默认输出是合并后的 Markdown，没有生成标记注释。JSON 给出挂接点、送达方式和按合并顺序排列的各段，逐段注明来源、类别（扩展或内联）及内容。合法的空点以 0 退出，文本为空，JSON 中的内容列表为空。
 
 ### Section: 随状态转换返回指导
 
@@ -104,7 +104,7 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 
 #### 同一点有两种来源
 
-项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出 `git` 的来源标题和隔离指导，再给出 `project hooks` 的标题与「先读实现边界」。JSON 分别标明两段来自扩展和项目配置。`xirang hooks` 为该点列出这两个来源，为 `design.before` 写明只有内置指导。
+项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出标明来自 `git` 的隔离指导，再给出标明来自项目 `hooks` 的「先读实现边界」。JSON 分别标明两段来自扩展和项目配置。`xirang hooks` 为该点列出这两个来源，为 `design.before` 写明只有内置指导。
 
 #### 各次自查只取本次指导
 

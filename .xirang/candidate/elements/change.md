@@ -64,7 +64,7 @@ Change 制品只包括直接承载计划的 `proposal.md`、`design.md`、`tasks
 
 `xirang list` 只从 `.xirang/changes/` 下的活动目录取得清单，排除 `archive/`，不按对象种类筛选。目录存在但没有活动 Change 时，文本说明没有活动 Change，JSON 返回空列表。缺少 `.xirang/changes/` 时退出 1，指引运行 `setup`。
 
-默认按最近修改时间排序，`--sort name` 按名称排序。排序结果确定，其他排序值以 `ARGUMENT_INVALID` 失败。日期使用 ISO 8601，文本日期为 `YYYY-MM-DD`，不随系统区域改变。
+默认按最近修改时间排序，`--sort name` 按名称排序。排序结果确定，其他排序值以 `ARGUMENT_INVALID` 失败。日期格式符合 ISO 8601，不随系统区域改变。
 
 默认列表不扫描 Contract，也不编译 Change。只有 `--long` 和 `--json` 逐项编译 Change，统计改动对象数。
 
@@ -132,7 +132,7 @@ Change 制品只包括直接承载计划的 `proposal.md`、`design.md`、`tasks
 
 JSON 中的问题分别归属到所校验对象的标识和种类，保留具体问题、可用位置和适用的处置方法。不逐项返回通过回执或耗时。
 
-- 单项返回 Change 名、是否通过，以及四项校验各自的结果：通过（`ok`）、失败（`failed`）或跳过（`skipped`）。失败时仍返回未通过的结论和适用的分项结果。
+- 单项返回 Change 名、是否通过，以及四项校验各自的结果：通过、失败或跳过。失败时仍返回未通过的结论和适用的分项结果。
 - 批量按本次模式给出实际完成判定的对象总数、通过数和失败数。每项只计一次，总数等于通过数加失败数。空批次三项都是零。
 - 查找校验对象时失败，整体失败，仍给出确定的统计，并指出未查全的范围。不虚构未识别的对象，也不把未校验的项计为通过。
 
@@ -166,7 +166,7 @@ G1 完成、G2 合法跳过、R1 待办。实施目标总数 2，完成 1、跳�
 
 #### 一个 Element 有多处变化
 
-同一个 Change 修改一个 Element 的 Declaration 和两个 Section，又移除一条 Relationship。`list --long`、`list --json` 与 `show` 都计为两个改动对象。即使最后一次修改早于 30 天，默认表格中的日期仍是 `YYYY-MM-DD`。以 `--sort size` 排序失败。
+同一个 Change 修改一个 Element 的 Declaration 和两个 Section，又移除一条 Relationship。`list --long`、`list --json` 与 `show` 都计为两个改动对象。即使最后一次修改早于 30 天，默认列表仍给出 ISO 8601 日期，不改用相对时间。以 `--sort size` 排序失败。
 
 #### 正文长度和标题不决定有效性
 
@@ -174,9 +174,9 @@ G1 完成、G2 合法跳过、R1 待办。实施目标总数 2，完成 1、跳�
 
 #### 单项校验中各项结果不同
 
-`xirang check sample --json` 能从 Delta 得到合法的 Expected Semantic Model，却无法读取 `tasks.md`。命令退出 1，整体与校验结论均为失败，模型校验为 `ok`、任务校验为 `failed`，诊断指出任务读取失败。
+`xirang check sample --json` 能从 Delta 得到合法的 Expected Semantic Model，却无法读取 `tasks.md`。命令退出 1，整体与校验结论均为失败，模型校验通过、任务校验失败，诊断指出任务读取失败。
 
-如果 Delta 中有一处 `REMOVED` 指向不存在的 Element，即使其余部分都能正确处理，完整模型的校验也为 `failed`。命令退出 1，返回校验未通过，诊断指出这处错误及相应的 identity。
+如果 Delta 中有一处 `REMOVED` 指向不存在的 Element，即使其余部分都能正确处理，完整模型的校验也不通过。命令退出 1，返回校验未通过，诊断指出这处错误及相应的 identity。
 
 #### 批次失败但失败计数为零
 

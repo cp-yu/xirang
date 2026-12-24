@@ -33,11 +33,11 @@ definition: "arch outline 是 current Semantic Model 的层级总览。它把每
 
 `--format` 接受 `text` 和 `markdown`，默认 `text`。JSON 只用 `--json` 请求，`--format json` 按非法值拒绝。三种方式呈现相同的内容与顺序。
 
-文本和 Markdown 开头给出显示范围、全局计数和起点的父级，说明 `(+N)` 表示隐藏的后代数。逐层缩进显示 Element，只有隐藏了后代才标数量。选择 Metamodel 时在节点旁标明 Kind。多行 Definition 完整保留在所属节点的缩进块内。Relationship 逐条显示方向，Metamodel 分 Kind 列出字段与正文，不嵌入 JSON。
+文本和 Markdown 开头给出显示范围、全局计数和起点的父级，并说明怎样标示隐藏的后代数。Element 按层级呈现，只有隐藏了后代才标数量。选择 Metamodel 时在节点旁标明 Kind。多行 Definition 完整保留在所属节点之下。Relationship 逐条显示方向，Metamodel 分 Kind 列出字段与正文，不嵌入 JSON。
 
 ### Section: 空层级与读取失败
 
-按[模型读取](element:model-reading)区分有效的空模型与读取失败。已初始化的空模型未指定起点时，成功返回空层级，各计数为 0，起点为 `null`，深度为 0，并以 `info` 级诊断 `MODEL_EMPTY` 提示如何继续。
+按[模型读取](element:model-reading)区分有效的空模型与读取失败。已初始化的空模型未指定起点时，成功返回空层级，各计数和深度均为 0，标明没有起点，并以 `info` 级诊断 `MODEL_EMPTY` 提示如何继续。
 
 指定的起点不存在时，按 [arch query](element:arch-query) 的未知 identity 规则诊断，不返回其他内容。没有工作区、来源不安全、不可读或无效时，调用失败，报告实际错误。
 
@@ -59,4 +59,4 @@ definition: "arch outline 是 current Semantic Model 的层级总览。它把每
 
 #### 多段 Definition
 
-`change` 的 Definition 有两段。文本与 Markdown 都把第二段缩进在 `change` 之下，不把它显示成另一个节点。
+`change` 的 Definition 有两段。文本与 Markdown 都把第二段放在 `change` 之下，不把它显示成另一个节点。

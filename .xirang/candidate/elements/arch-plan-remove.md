@@ -22,8 +22,8 @@ definition: "arch plan-remove 是删除一个 Element 前的只读依赖分析�
 
 结果注明主体、分析模式和所选的 Change（如有），按依赖种类列出未解决项及其总数，另给出已处理项的分析情况。
 
-- 不带 `--change` 时为 `current-only`。只列 current Semantic Model 中要处理的依赖，明确标明已处理项未分析，区别于分析后没有已处理项。
-- 带 `--change <active-change>` 时为 `against-change`。对照 current Semantic Model 与该 Change 的 [Expected Semantic Model](element:expected-semantic-model)，按同样的种类分列两组。仍然存在的依赖列为未解决，current Semantic Model 中由该 Change 显式解决的依赖列为已处理。即使 Change 只改了 Contract，没有结构改动，也照常分析。
+- 不带 `--change` 时，只列 current Semantic Model 中要处理的依赖，明确标明已处理项未分析，区别于分析后没有已处理项。
+- 带 `--change <active-change>` 时，对照 current Semantic Model 与该 Change 的 [Expected Semantic Model](element:expected-semantic-model)，按同样的种类分列两组。仍然存在的依赖列为未解决，current Semantic Model 中由该 Change 显式解决的依赖列为已处理。即使 Change 只改了 Contract，没有结构改动，也照常分析。
 
 `REMOVED` 只声明移除该 identity，不自动迁移或解除任何依赖。引用方被删除或相应的引用被清除，该引用才算已处理。
 

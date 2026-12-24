@@ -42,7 +42,7 @@ Agent 在需要修改配置时才读取修改指导，不自动保存 LLM 的建
 
 #### 查询与总览采用同一个深度
 
-`architecture.outline.definitionDepth` 设为 4，查询得到 4，[模型总览](element:arch-outline)也默认显示到深度 4。缺少该字段或值非法时，两者仍采用同一个值，其他合法配置仍可用；`xirang config check` 则报告错误。
+`architecture.outline.definitionDepth` 设为 4，查询得到 4，[模型总览](element:arch-outline)也默认显示到深度 4。缺少该字段时，两者都采用默认值，[配置校验](element:config-command)通过。值非法时，两者都告警并采用同一个回退值，其他合法配置仍可用，配置校验则报错。
 
 #### 关闭扩展后仍可按阶段取得项目要求
 
