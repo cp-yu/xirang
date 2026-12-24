@@ -777,6 +777,13 @@ entries:
       说法改变：project.root 的 Definition 去掉「Realization 将这些意图落实为项目状态」；模型读写不再指定用属性测试验证。
       来源与现有命令不一致时，写现有命令的行为，不改命令。
       `apply` 约 10,040 字，不拆分：内容都围绕同一个实施过程，超出很少。这一项由 Agent 提出，用户回复时未反对。
+  - identity: early-review-missing-reference
+    nature: normative
+    decision: excluded
+    content: |
+      提前局部审查引用的意见若尚未包含在受审提交中，Reviewer 在独立检出里读不到原文。用户 2026-12-24 确认不为此修改模型、提示词或命令。
+      理由：很少发生；先提交 .quality.json，再从新提交建立独立检出，只选要看的实施目标，就能避开；提前局部审查不要求引用以前的意见；必须引用分组意见的整体审查在实施检出进行，不受影响。
+      未采用：让 Reviewer 到实施检出查阅；让 CLI 在独立检出返回所引用的意见。
 structure:
   elements:
     - identity: semantic-model
