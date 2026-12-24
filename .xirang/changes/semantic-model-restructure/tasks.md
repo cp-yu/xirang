@@ -39,4 +39,4 @@
   - Proposal: 按产品概念组织模型
   - Design: 用 Candidate 交付模型
   - Design: 风险
-  - Verify: 替换前确认主分支的模型自分支起点以来没有变化；替换后的三个分区与审查过的 Candidate 逐字一致；`xirang check semantic-model-restructure`、`xirang check test-change-derived-view` 与 `xirang arch check` 都通过；默认总览的第一层为约定的七项。
+  - Verify: 替换前确认主分支的模型自分支起点以来没有变化；替换后的三个分区与审查过的 Candidate 逐字一致；`.xirang/model/views/` 中不再有指向旧 Element 的文件；`xirang check semantic-model-restructure`、`xirang check test-change-derived-view` 与 `xirang arch check` 都通过；默认总览的第一层为约定的七项。

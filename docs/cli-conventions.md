@@ -155,7 +155,7 @@ objects (+ added, ~ modified, - removed; no bodies):
 
 #### `status`
 
-没有活动 Change 且未指定名称时，返回 `{"changes":[]}`，文本为 `No active changes.`。单项结果中 `change` 为名称，`schema` 为生效的项目模式（`semantic-model`）。`formation.status`、`formation.applyRequires`、`quality.status` 和查询选项见 [CLI Reference 的 `status`](cli.md#xirang-status)。
+没有活动 Change 且未指定名称时，返回 `{"changes":[]}`，文本为 `No active changes.`。指定的名称不存在时报 `CHANGE_UNKNOWN`，消息以 `Change '<name>' not found.` 开头，随后列出可用的 Change；没有时提示怎样新建。单项结果中 `change` 为名称，`schema` 为生效的项目模式（`semantic-model`）。`formation.status`、`formation.applyRequires`、`quality.status` 和查询选项见 [CLI Reference 的 `status`](cli.md#xirang-status)。
 
 - `formation.artifacts` 每项为 `{id, status, outputPath, missingDeps, outputs?, partitions?, completionMarker?}`。`id` 依次为 `proposal`、`design`、`semantic-delta`、`tasks`；`status` 为 `done`（已具备）、`ready`（依赖已齐）或 `blocked`（缺依赖）。`outputPath` 是相对 Change 目录的路径或匹配模式，`missingDeps` 列出缺少的制品 id，`outputs` 列出相对项目根目录的已有文件路径。`semantic-delta` 只在 `--files` 下带 `outputs`，另有 `partitions`（每项 `{partition, files}`，分别列出 `elements`、`metamodel`、`relationships` 的文件数）和 `completionMarker: {path, present}`（`.delta-noop` 路径及是否存在）。
 - `implementation` 含 `status`、`goals`、`corrections`（见 `list`）和 `skipped`（每个跳过项的 `{id, reason}`）。
@@ -179,7 +179,7 @@ artifacts:
   <状态> <id>: <outputPath> (requires: <缺失依赖>)
 ```
 
-`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, metamodel <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
+`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。终端支持颜色时，制品状态 `done`、`ready`、`blocked` 分别为绿、黄、红。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, metamodel <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
 
 #### `expected`
 
@@ -432,6 +432,7 @@ reviewDigest <摘要>
 
 - `completion generate` 的 `data.script` 为完整脚本，默认 stdout 只写脚本。
 - `completion install` 和 `completion uninstall` 有加载或移除指引时以 `instructions` 返回字符串列表，文本逐行输出。PowerShell 的指引见 [CLI Reference 的 `completion`](cli.md#xirang-completion)。自动更新 shell 配置后，文本可写 ``Restart the shell or run `<重载命令>`.``，JSON 指引写 ``Restart the `<shell>` shell to activate completions.``。
+- 卸载时未获确认，报 info 级 `OPERATION_CANCELLED`，消息为 `Completion removal was cancelled.`，以 0 退出。
 - `completion install --verbose` 另给出 `installedPath` 和已有备份的 `backupPath`。文本在指引前写 ``Installed the completion script at `<路径>`.``，有备份或更新了 shell 配置时分别追加 ``Saved a backup at `<路径>`.``、``Updated `<配置路径>` to load completions.``。
 - 动态补全 `__complete` 每项为 `<标识><制表符><说明>`，文本一项一行，JSON 的 `data` 是同样的字符串列表。`changes` 的说明是 `active Change`，`contracts` 是 `Element Contract`，`archive-changes` 是 `active Change` 或 `archived Change`，`archived-changes` 是 `archived Change`。
 

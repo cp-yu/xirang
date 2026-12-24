@@ -805,6 +805,19 @@ entries:
       三组审查（1–3 号意见，受审提交 b5c215f86）提出的问题经核实都成立。依据已采纳的决定可以直接修正的已在 f555d8626 改完。另有两项：
       1. `xirang config` 对两个字段的说明改用现行名称：`schema` 的作用范围由「artifact workflow」改为「Semantic Model and Change artifacts」，`git.isolation` 的「Select whether Change Implementation uses…」改为「Select whether Apply uses…」。新项目配置里的注释随之变化，已有配置不改写，字段取值和行为不变。理由：一个概念只用一个名称这项改进包括命令输出。这一项由 Agent 判断并向用户说明，用户 2026-12-24 回复时未反对。
       2. 提升 Candidate 失败时，会把 Candidate 文件和目录的权限改成固定值（文件 0644、目录 0755），不恢复原来的权限；有硬链接时会影响链接到的文件。这是原有行为，不是本次引入，文件内容不受影响。用户 2026-12-24 选「a」：本次不改，记入 Roadmap。理由：只有自己收紧过权限，又恰好提升失败时才会遇到；提升中途被强制终止时怎样恢复还要另外设计。未选：本次就改。
+  - identity: stale-view-file
+    nature: normative
+    decision: accepted
+    content: |
+      `.xirang/model/views/workflow.md` 是以前的 View，只选出 `change-realization`。新模型没有这个 Element，提升也只替换三个分区，不会清理它。用户 2026-12-24 选「a」：替换模型时一并删除。
+      理由：现在没有命令读取它；它想表达的「推进过程」已记入 candidate-views，留给重新引入 View 的 Change；需要时能从 Git 找回。
+      未选：保留到重新引入 View 时再处理。到时格式多半要重新设计，这个文件仍要重写。
+  - identity: output-format-boundary
+    nature: informative
+    decision: accepted
+    content: |
+      把输出格式移出模型时，前两次都没有查全，由审查再次指出。原因是按写法搜索残留：先搜 JSON 字段，再列行内代码，漏掉了与普通词同名的字段（如 `related`、`delta`）和用文字描述的排版。第三次改为从 docs/cli-conventions.md 与 docs/cli.md 取出全部字段名和固定字句，逐个到模型中比对，再检查描述排版的词。
+      执行 shared-result-rules 时采用的界限：状态名称、用户或 Agent 的输入写法、错误码、诊断级别、命令名和保存到文件里的格式留在模型；命令输出的字段名、文本标记、固定字句和排版归文档。改写时保留原来只适用于文本或 JSON 的限定，不把几种情况合成一句。
 structure:
   elements:
     - identity: semantic-model

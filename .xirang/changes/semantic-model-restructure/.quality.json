@@ -190,6 +190,38 @@
           "recommendation": "暂缓 G6 的实际替换。先让 workspace-and-configuration:45 只举查询与总览一致的例子，缺省与非法时的校验结论引用 config-command；把残余输出格式改为用户可观察的差别，如只返回成功结论、点号属于完整挂接点名、指明来源路径、区分移入移出。保留锁释放失败的警告等实质边界，不改命令。针对这两类改动复核完整 Contract 与承接文档，重新校验并使用新摘要，不能沿用上面的演练摘要。\n\n本轮在外部隔离副本用现有 dist、不重建：tsc --noEmit、eslint src 及 14 份相关测试通过，752 通过、2 跳过；演练和配置对照见委派 4 的 rehearsal、config-cases、vitest。委派的两份报告不含适用于最终版本的完整构建和全套测试结果，局部通过不能排除未选入口或干净构建失败；请按 design.md:183 核实现有全量结果或补齐，并区分平台跳过与通过。\n\n本次核对本地主分支 main 与分支起点均为 c1e2a9ac4，受审分支的 .xirang/model 无变化；这不能代替替换前、合并前两次即时比对。按 tasks.md:38–42 和 design.md:161–174，请用户第三次确认最终版本后，才在本分支按确认摘要替换，同步只改测试 Change 上述一行，复核三分区字节、旧树快照、三项校验和默认总览。向用户说明旧 View 已失去引用目标，留给后续 View 工作；归档仍需单独授权。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 5,
+        "change": "semantic-model-restructure",
+        "changeInstanceId": "24dfd57b-f806-4051-b407-be615cf0b24c",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "b0396cd1f05655886a4187a67f2fe92b08497db4",
+          "branchName": "semantic-model-restructure",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "bf5fff8a6111cb4e4dbcf751b1fb474b728a356a",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            4
+          ],
+          "reviewKind": "follow-up",
+          "subject": "4 号整体审查意见的两处修正：workspace-and-configuration 的配置示例，以及输出格式移出模型",
+          "basis": "核对 49724c8d1 至当前提交的 Candidate 差异：示例是否分清缺少字段与值非法；输出中的字段路径、标记符号和固定语句是否已全部移出模型，docs/cli-conventions.md 与 docs/cli.md 是否已承接；改写有没有丢失或改变承诺。筛选标准：用户或 Agent 要写的输入、保存到文件的格式、状态值、错误码和命令名保留在模型中。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "配置示例已修正；输出格式只移出了一部分，且本次改写扩大了一项配置校验承诺。建议先修订模型与承接文档，暂缓替换，不改 CLI。受审提交 bf5fff8a6111cb4e4dbcf751b1fb474b728a356a。以下新 Element 的行号均指 .xirang/candidate/elements/<identity>.md。\n\n配置示例通过。4 号意见所审 49724c8d12aeac97b32276675cf4efe9bfef3097 把正常缺省和非法值放在同一条件下。现在 workspace-and-configuration「Key Examples」:43–45 明确缺省通过校验，非法才报错；与 project-config:34、43、arch-outline:15 和 config-command「校验范围与结论」:68–76 一致。把本次 Candidate 三个分区复制到项目外临时工作区，以受审检出的 node bin/xirang.js 对照测试：深度设 4、缺省、设 -1，配置查询和总览分别都得到 4、2、2；来源依次为 explicit、default、fallback，校验退出码 0、0、1。仅第三组普通读取告警，仍能读到另设的语言。该例已无原歧义。\n\n一、本次新回归：config-command「说明校验依据」:78–82 把「文本首行列出」改成「先给结论，包括所检查的文件、是否有效、错误数、警告数和未采用的文件」。若只指文本，现有命令满足，但该限定恰被删掉了；按 :58 的两种完整结果及 results-and-diagnostics「默认输出与 JSON」:25，未特指模式就会要求 JSON 也给计数。实际三组 JSON 的结果都只有文件、有效性、可校验性和字段，错误和警告另见诊断，可自行计数不等于命令先给出数量。文本才直接列出 0/0 或 1/0。旧 .xirang/model/elements/config-command.md:41、49724c8d1 的 :80 与 docs/cli-conventions.md:406–412 都仅要求文本给计数；src/commands/config.ts:173–189 和 test/commands/config.test.ts:315–316 也明确区分。按 design.md:103–106、.xirang/candidate/build.md:7，不应据新措辞给 JSON 新增字段。保留文本特有的计数，首行写法交给文档。\n\n二、格式移出仍未完成。依据 proposal.md「模型只写息壤应该是什么」、design.md:114、shared-result-rules、.xirang/candidate/build.md:16 和 example「示例怎样确定承诺」:13–15，输出字段、标记与固定语句不得借示例重复规定。对读正式历史及两轮差异后确认：1 号意见所审 b5c215f86368190d41076ff9dda95b15eb85f9be 点出的 arch-search:44–50、decision-record-operations:128–130、expected-semantic-model:79–91，及 4 号点出的 decision-record-operations:164、config-command:88、114、arch-outline:36、expected-semantic-model:105 均已改为结果说明。片段与条数截断、绑定与计数、锁释放警告、完整挂接点名与指导路径、隐藏后代数、改动与归属仍可区分。相应写法见 docs/cli-conventions.md:48–53、184–195、207–235、314–318、392–404 及 docs/cli.md:642。其余改写中的关系真实方向、未分析与已处理零项、日期和分项校验、接续时的未提交改动、指导来源及顺序也有承接，见 arch-impact:38、56，arch-plan-remove:25–26，change:67、135、169、177–179，delegation:145–149，extensions:74–76、107 与 docs/cli-conventions.md:73、131、152、269–277、354–370、423–427 及 docs/cli.md:415。\n\n仍有以下两轮都未处理的同类遗漏：\n• delegation「指定优化工作」:63 和「Key Examples」:139、141 仍规定返回的 `related` 及「创建和打开结果中 `assignment.references` 为 `[3]`」。optimizer「从当前实现独立调查」:23 还说「只从委派上下文的 `related` 读取」。若上下文指打开命令的结果，可读到；若指保存的 context.json，则根本没有这项。src/core/quality/assignments.ts:195–197、211–232、236–247 与 assignment-result.ts:9–25 表明，仅优化时随核对结果另取并附上既有优化交付，并不存入原委派。实测打开审查 5 只给引用编号 1、4，不附历史。docs/cli-conventions.md:358–359 已有字段规定。保留 delegation:49 的输入 `references` 和 :74 的结果区别，明确 Optimizer 只读打开或接续时另附的优化交付，首次为空，不读取审查评价。\n• delegation「Key Examples」:159 在 `changed-files --json` 后用 `M src/a.ts` 等整段表示结果。若只是举例，状态、来源、路径均成立；若按前句理解成 JSON 原样结果，就混淆两种模式。实测同一路径在 JSON 中的状态与路径分开，文本才联写，见 src/core/quality/render.ts:28–37、docs/cli-conventions.md:352。保留 :93 的状态值，示例分述各路径的状态与来源即可。propose「把设计写入制品」:76 的 `delta`、`target` 同样是 `checks` 的两项输出键，不是检查状态或命令参数。src/commands/validate.ts:138–142、184–191 和 docs/cli-conventions.md:152–154 表明默认只报诊断；此次 JSON 明确两项均通过，记录项失败。按 change:127 直接写「修正 Semantic Delta 和完整 Expected Semantic Model 的全部校验错误」即可保留任务编写前的门槛，不扩大到其余两项。\n• 边界：extensions「随状态转换返回指导」「查询挂接点与当前来源」:82、86 仍说「用分隔行」「用带表头的表格」，并列出 `read`、`output`。送达方式本身可看作分类值，不把它们单独判作字段；但具体排版已由 docs/cli-conventions.md:423–427 规定（src/commands/hooks.ts:47–53、src/utils/output.ts:80–82）。按 build.md:16 宜只保留清楚分隔业务结果与追加指导、列明全部挂接点及送达方式等要求。没有把工作台文件中的固定指令、配置名、`reviewDigest`、记录的 `baseCommit`、状态值、错误码或用于描述环路的箭头当作 CLI 输出格式。\n\n三、新移出的细则没有全部进入文档。按 tasks.md G1:11、design.md:180，移出项须能在指定文档中找到。change-lifecycle「查询活动 Change 的状态」「制品的依赖与齐备条件」:66、88 已保留失败语义与用色条件，但旧 .xirang/model/elements/status-command.md:31 的 `Change '<name>' not found` 和 artifact-workflow-commands.md:23 允许的 done 绿、ready 黄、blocked 红对应关系，既不在 docs/cli-conventions.md:156–182，也不在 docs/cli.md:451 起的状态说明。completion-command「Zsh 的脚本和搜索路径」:70 保留拒绝即取消，但 docs/cli-conventions.md:431–435 和 docs/cli.md:565–575 也没有现行取消提示。对两份全文执行 git grep -niE 'CHANGE_UNKNOWN|OPERATION_CANCELLED|Change .{1,30} not found|green|yellow|\\bred\\b|[绿红黄]|cancel|取消|颜色|Available Changes|No changes exist' HEAD -- docs/cli.md docs/cli-conventions.md，无匹配。临时项目查询不存在的名称时，确有上述英文开头，之后根据有无活动 Change 列出可选项或提示新建；后缀是现行表现，不把它扩大成旧模型另有的承诺。伪终端实测三种颜色对应正确，--no-color 下无颜色；在临时 HOME 拒绝卸载 Zsh 补全，提示 `Completion removal was cancelled.`，退出 0，.zshrc 未改。见 src/commands/workflow/shared.ts:27–45、72–100，src/commands/artifact-workflow.ts:148–158、209–213，src/commands/completion.ts:229–244。旧 .xirang/model/elements/completion-command.md:260 的 `Uninstall cancelled.` 与现状不符，按 build.md:14 应据当前结果补文档，不恢复旧句。",
+          "recommendation": "先修正计数适用范围，把委派历史来源、结果示例及检查项改成所需信息与行为，补齐状态和补全的现行格式说明，再复核受影响的完整 Contract 和文档。无需为模型措辞修改 CLI、工作台或增设持久测试。\n\n本轮逐份读过 HEAD 的 64 个 Element，并核对 49724c8d1 到 HEAD 的 12 份 Element 改动；其余仅为正式审查记录，没有 CLI 或文档改动。配置、状态与伪终端实验见本委派 probe.out、pty.out。candidate check 通过，当前摘要 a8112a9f29f0a89776635fb1679f7198e6ee8397c2211a8e6b9117abe4f3f8d9；实际检出 check 只有替换前预期的 203 条 RECORD_STRUCTURE_MISMATCH。这些检查不能发现文本限定丢失或两份文档都缺少同一格式。未重建、未替换模型，亦未重跑整套测试；不据此评价真实提升结果。修改后重新校验和审查，以新的摘要请求用户授权再进行 G6。",
+          "subject": "4 号整体审查意见的两处修正：workspace-and-configuration 的配置示例，以及输出格式移出模型"
+        }
+      }
     }
   ],
   "opt": null

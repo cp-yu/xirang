@@ -73,7 +73,7 @@ Agent 复用仍适用的决定和证据，查证缺少的项目事实，必要�
 - 仅当 [Expected Semantic Model](element:expected-semantic-model) 不能准确表达长期要求时，修订 [Semantic Delta](element:semantic-delta)。关联修订分别落实到计划和模型，已有语义满足要求时不制造改动。
 - 记录不是完整的 Delta。按 [Decision Record 的成文要求](element:decision-record)编入适用且已采纳的规范性内容、已确认的规范场景与结构。排除项只保留必要依据，说明性材料按需进入计划或来源历史。
 
-新建或复杂修订时，在编写 [Tasks](element:tasks-document) 前运行 `xirang check "<name>"`，修正 `delta` 与 `target` 两项的全部错误，再依据提案、设计与目标语义编写任务。
+新建或复杂修订时，在编写 [Tasks](element:tasks-document) 前运行 `xirang check "<name>"`，修正 Semantic Delta 和完整 Expected Semantic Model 的全部校验错误，再依据提案、设计与目标语义编写任务。
 
 ### Section: 检查机制如何共同满足要求
 

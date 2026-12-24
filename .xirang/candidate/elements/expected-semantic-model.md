@@ -22,7 +22,7 @@ Agent 按[模型读取](element:model-reading)选择能回答当前问题的最�
 
 ### Section: 默认只列改动索引
 
-不给 identity、`--all` 或 `--export` 时，返回 Change 名、改动索引和对象级计数。索引列出实际改动，区分新增、修改和移除，不含任何 Declaration、Contract 或 Kind 正文。文本给出操作标记的图例。标为修改的对象至少有一项具体改动。
+不给 identity、`--all` 或 `--export` 时，返回 Change 名、改动索引和对象级计数。索引列出实际改动，区分新增、修改和移除，不含任何 Declaration、Contract 或 Kind 正文。文本说明所用的操作标记。标为修改的对象至少有一项具体改动。
 
 - Element 列出改变的 Declaration 字段名，以及每个改动的 Section 的标题和操作类型。只改 Section 也算修改了该 Element，声明标为未改动，改动字段列表为空。
 - 只有父级发生变化时才列父级信息。新增 Element 只列新父级，移除只列原父级，改挂同时列出原父级和新父级。Project Root 标明没有父级。

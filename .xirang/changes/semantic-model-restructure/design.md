@@ -159,7 +159,7 @@ Candidate 的起点是脚本生成的底稿：来源 Section 逐字放到新位�
 3. 其余 57 个 Element 分 12 组，由 Subagent 并行写在各自的目录，核对后由 Agent 并入 Candidate。用户逐条看删去、放宽、改变意思或互相矛盾的内容，以及新 Element 的 Definition。纯粹重复的内容和用户已同意删去的几类只报数量与例子，完整清单留在 Agent Exchange。
 4. 改程序、提示词和 `.xirang/config.yaml`，与新模型一致。
 5. 独立审查，先分组，再看整体。发现的问题在替换前改完。
-6. 用户确认最终版本后，在本 Change 的分支上替换模型，同时把 `test-change-derived-view` 中的 `git-adapter` 改为 `git-extension`。归档另需用户同意。
+6. 用户确认最终版本后，在本 Change 的分支上替换模型，同时把 `test-change-derived-view` 中的 `git-adapter` 改为 `git-extension`，并删除 `.xirang/model/views/workflow.md`（`stale-view-file`）。归档另需用户同意。
 
 审查放在替换之前，因为替换后每次修改都要重新替换和确认。实测替换后的内容与审查过的 Candidate 逐字一致。因此整体审查时，除替换模型以外的目标都已完成，替换留到审查之后。这与 Apply 通常等全部目标完成才做整体审查不同，只适用于本次。
 
