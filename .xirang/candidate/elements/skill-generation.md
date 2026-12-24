@@ -14,7 +14,7 @@ definition: "Skill 是安装到 Agent 工具中的入口指导。公共入口提
 
 ### Section: 文件头的值
 
-文件头中的 `name`、`description`、`license`、`compatibility` 和 `metadata` 写成合法的 YAML 字符串。无论字段是否含特殊字符，安装和更新后的值经 YAML 解析都与模板值相同。
+文件头中的 `name`、`description`、`license`、`compatibility` 和 `metadata` 中的各项值都写成合法的 YAML 字符串。无论字段是否含特殊字符，安装和更新后的值经 YAML 解析都与模板值相同。
 
 ### Section: 编写 Semantic Delta 的入口
 

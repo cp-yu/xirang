@@ -222,6 +222,38 @@
           "subject": "4 号整体审查意见的两处修正：workspace-and-configuration 的配置示例，以及输出格式移出模型"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 6,
+        "change": "semantic-model-restructure",
+        "changeInstanceId": "24dfd57b-f806-4051-b407-be615cf0b24c",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "b0396cd1f05655886a4187a67f2fe92b08497db4",
+          "branchName": "semantic-model-restructure",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "fa90e0b1d9193bf90ba0d84d0f842a5807a2de37",
+        "role": "review",
+        "assignment": {
+          "references": [
+            4,
+            5
+          ],
+          "reviewKind": "follow-up",
+          "subject": "5 号复审意见的修正，以及当前 Candidate 整体上能否用于替换",
+          "basis": "核对 bf5fff8a6 至当前提交的差异：5 号意见列出的计数范围、委派历史来源、结果示例、检查项、挂接点查询和文档缺口是否已解决，改写有没有丢失、扩大或混淆承诺。输出格式归模型还是文档，按记录条目 output-format-boundary 的界限判断。另外独立通读一遍 Candidate，确认没有妨碍替换的问题。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "建议先作小范围修订，再请用户确认替换。结构、导航和隔离提升演练都通过；需要先解决的是移出格式时又混淆了适用条件，以及一组未归并的重复示例。没有证据要求改 CLI、重新划层或更换提升方案。受审提交 fa90e0b1d9193bf90ba0d84d0f842a5807a2de37。下文新 Element 行号相对 .xirang/candidate/elements/<identity>.md。\n\n对读正式历史：4 号受审 49724c8d12aeac97b32276675cf4efe9bfef3097，5 号受审 bf5fff8a6111cb4e4dbcf751b1fb474b728a356a。5 号以来改了 8 份 Element、文档及本 Change 的计划、记录和质量历史；git diff --stat 49724c8d1 HEAD -- src test guidance .pi 无输出。\n\n已解决的部分：\n• 4 号的缺省示例和 5 号的计数回归均已消除。workspace-and-configuration「Key Examples」:43–45、config-command「校验范围与结论」「说明校验依据」:66–82 与 src/commands/config.ts:173–189、docs/cli-conventions.md:406–412 一致。隔离实测总览深度设 4、缺省、设 -1，配置查询和总览分别得到 4、2、2，来源 explicit、default、fallback；校验退出 0、0、1。只有文本直接给出 0/0、0/0、1/0；JSON 有结论和诊断，不要求直接给计数。其他合法配置仍可读。\n• delegation:59–74、137–141、157–159，optimizer「从当前实现独立调查」:23 和 reviewer:43–47 已区分引用编号、随优化委派结果另附的既有优化交付和正式历史。实开 6 号只有引用 4、5，不附原文。src/core/quality/assignments.ts:195–197、211–247、assignment-result.ts:9–25 与 .pi/agents/xirang-optimizer.md:22–26 支持该读法。改动路径示例不再把文本拼法当作 JSON；状态、来源、路径仍分明（render.ts:28–37，docs/cli-conventions.md:352–370）。propose「把设计写入制品」:76 仍要求写任务前修正 Delta 与完整目标的错误，未扩大到任务和记录（src/commands/validate.ts:138–142、183–191，文档:152–154）。\n• 4 号指出的输出写法已换成结果说明，仍保留锁释放警告、完整点名、指导来源、隐藏后代数及子级归属差异（decision-record-operations:164、config-command:88、114、arch-outline:36、expected-semantic-model:105）。change:67–73 和 expected-semantic-model:23–25 仍区分默认列表、长列表、文本标记和 JSON。extensions:76–82 仍区分两种模式的读取与送达；排版由 docs/cli-conventions.md:423–427 承接。status 未找到消息及三种状态的用色已补在同文档:158、182，符合 src/commands/workflow/shared.ts:20–45、76–100。\n\n替换前应处理：\n1. 5 号要求将表格写法移往文档，这次却连同文本限定一起删掉。extensions「查询挂接点与当前来源」:86 现在是「没有追加来源时写明只有内置指导」，另见「Key Examples」:107。旧 extension-mechanism（.xirang/model/elements/extension-mechanism.md:45）明确只要求文本，bf5fff8a6 也写了「默认输出」。按 results-and-diagnostics「默认输出与 JSON」:25，现句可读作两种模式均须明示。若空列表已足以表示没有追加，已有 JSON 可用；若须明示仅有内置指导，则 JSON 缺这一声明。实测同一 design.before：默认列表写 none (built-in only)，JSON 只有 additions: []；--read 则分别为空文本、空段落列表。apply.before 有两种来源时均保留顺序。src/commands/hooks.ts:28–53 和 docs/cli-conventions.md:423–425 证实差异。按 design.md:103–106、114、记录 output-format-boundary 的「保留原来只适用于文本或 JSON 的限定」，这与 5 号计数问题同因，是新引入的范围歧义，不是 CLI 故障。应在 :86 补回「默认文本」，示例同步明确。\n2. 5 号要求补卸载取消提示，docs/cli-conventions.md:435 的新句「卸载时未获确认……以 0 退出」只在交互询问后用户拒绝时成立。若包括 JSON 未给 --yes，就把授权不足的失败写成成功取消。实测伪终端回答 n 后提示 Completion removal was cancelled.，退出 0；相同临时 HOME 中 JSON 缺 --yes 报 CONFIRMATION_REQUIRED，退出 1；.zshrc 未改。见 src/commands/completion.ts:209–244、src/utils/diagnostic-registry.ts:38、76。completion-command「安装、重装与卸载的边界」:59、:70 和 results-and-diagnostics「交互与授权」:63–67 已正确区分。按 tasks.md G1、design.md:180 和 output-format-boundary，只改承接文档，分写两种结果，避免脚本按错退出码处理。\n3. 通读发现的早前遗漏，非本轮回归。旧 apply-quality-integration「Key Examples」（.xirang/model/elements/apply-quality-integration.md:83–105）中的六个场景，在新 apply 与 review 的「Key Examples」各写了一遍：首次查同因（:183–185 / :171–173）、第 14 轮快照路径（:205–207 / :175–177）、同轮裁决和中断恢复（:187–191 / :179–181、191–193）、范围外的符号链接（:193–195 / :183–185）、误判与微小偏差（:197–199 / :187–189）。两处不仅结论相同，连条件、动作和例外也相同；例如两处都指定核对 Contract 标识、Record 补丁、别名键、两种输出、修复信息和失败后原件。正文 review:65、80、84 已引用 apply，重复的具体情境不是父级独立保证。git diff 49724c8d1 HEAD -- .xirang/candidate/elements/{apply,review}.md 无差异。proposal.md「一件事只在一处讲清楚」、记录 model-writing-rules 第 2、5 项及 model-authoring「归并共同的概念与规则」:22–32 明确排除重复；example:13–15 又使两份示例都有约束力，日后须同步修改。按负责规则的 Element 各保留一份；不要整段删除 review:189 中普通低风险缺证的区别，也要保留 :123–131 与 apply:173–181 中各自独有的委派和恢复条件。\n\n不单独阻碍替换的措辞：docs/cli-conventions.md:182 的「终端支持颜色时」可简化为「启用颜色时」；change-lifecycle:88、docs/cli.md:69、611 已明确禁用例外，伪终端 --no-color 确无颜色。skill-generation「文件头的值」:17 沿用旧模型同名 Element「Business Logic」:23 的简写，把 metadata 与字符串字段并列。若指其各项值则成立，若指整个字段则不对。解析七份受管 skill 均为映射，子项是字符串；例如 guidance/skills/common.md:8–10、.pi/skills/xirang-common/SKILL.md:6–9。src/core/shared/skill-generation.ts:83–92、artifact-ownership.ts:12–23 正依赖此形态。建议顺手明确成「metadata 中的各项值」，不能反向把映射改成字符串。它是文件格式，不是应移出模型的命令输出。\n\n整体：已通读 Candidate 三分区，64 个 Element、478 个 Section、9 个 Kind、28 条关系；按 identity 比对父级、Kind 和关系与记录一致。candidate check 通过，摘要 206ee5bd2733b9f7e1107fe2fab734658c5b40d1d0ed1c397ddcb822edfd3238。替换前本 Change 仅有预期的 203 条 RECORD_STRUCTURE_MISMATCH。用受审 CLI 在项目外的 HEAD 副本演练，提升后 79 个目标文件与 Candidate、152 个历史文件与原三分区各自逐字节一致，活动记录未变。旧 View 未自动删除，测试 Change 的旧引用触发 DELTA_REMOVED_TARGET_MISSING。按 design.md:161–174 和 stale-view-file 在副本删除 .xirang/model/views/workflow.md、只改 .xirang/changes/test-change-derived-view/relationships/extends.yaml:3 为 git-extension 后，arch check、两个 Change 的 check 全通过；测试 Change 仍为 4 新增、1 修改、1 移除。默认总览 25/64，第一层七项符合约定。结构校验和演练不能识别自然语言适用范围及重复示例。未实际替换，未重建或重跑全套测试；构建、代码检查通过和两档测试 1509、1290 通过、各 2 跳过为交接提供的结果，不算本次重跑证据。",
+          "recommendation": "先补挂接点默认文本限定，分清交互拒绝和 JSON 缺确认，归并上述同源示例并保留独有条件；不为措辞更改 CLI 或增加提示词测试。仅对相应完整 Contract、示例与文档复核这几种可区分的结果，再校验最终 Candidate。演练见委派 6 的 probe.py、probe.out。修改后请以新摘要请求用户确认，不沿用本轮摘要。按 tasks.md G6、design.md:161–174，替换前和合并前分别即时核对主分支模型变化；获准后才在实际分支提升、处理旧 View 和测试 Change，复核分区字节、历史、三项校验和默认总览。归档另需授权。",
+          "subject": "5 号复审意见的修正，以及当前 Candidate 整体上能否用于替换"
+        }
+      }
     }
   ],
   "opt": null

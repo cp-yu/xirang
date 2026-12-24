@@ -179,7 +179,7 @@ artifacts:
   <状态> <id>: <outputPath> (requires: <缺失依赖>)
 ```
 
-`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。终端支持颜色时，制品状态 `done`、`ready`、`blocked` 分别为绿、黄、红。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, metamodel <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
+`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。启用颜色时，制品状态 `done`、`ready`、`blocked` 分别为绿、黄、红。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, metamodel <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
 
 #### `expected`
 
@@ -432,7 +432,7 @@ reviewDigest <摘要>
 
 - `completion generate` 的 `data.script` 为完整脚本，默认 stdout 只写脚本。
 - `completion install` 和 `completion uninstall` 有加载或移除指引时以 `instructions` 返回字符串列表，文本逐行输出。PowerShell 的指引见 [CLI Reference 的 `completion`](cli.md#xirang-completion)。自动更新 shell 配置后，文本可写 ``Restart the shell or run `<重载命令>`.``，JSON 指引写 ``Restart the `<shell>` shell to activate completions.``。
-- 卸载时未获确认，报 info 级 `OPERATION_CANCELLED`，消息为 `Completion removal was cancelled.`，以 0 退出。
+- 卸载前用户在交互询问中拒绝，报 info 级 `OPERATION_CANCELLED`，消息为 `Completion removal was cancelled.`，以 0 退出。JSON 模式不询问，未给 `--yes` 时报 `CONFIRMATION_REQUIRED`，以 1 退出。两种情况都不改动文件。
 - `completion install --verbose` 另给出 `installedPath` 和已有备份的 `backupPath`。文本在指引前写 ``Installed the completion script at `<路径>`.``，有备份或更新了 shell 配置时分别追加 ``Saved a backup at `<路径>`.``、``Updated `<配置路径>` to load completions.``。
 - 动态补全 `__complete` 每项为 `<标识><制表符><说明>`，文本一项一行，JSON 的 `data` 是同样的字符串列表。`changes` 的说明是 `active Change`，`contracts` 是 `Element Contract`，`archive-changes` 是 `active Change` 或 `archived Change`，`archived-changes` 是 `archived Change`。
 

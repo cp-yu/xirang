@@ -83,7 +83,7 @@ definition: "扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加�
 
 ### Section: 查询挂接点与当前来源
 
-`xirang hooks` 列出已启用的扩展和全部挂接点。每个点给出名称、触发时机、使用它的 skill、Subagent 角色说明、reference 或命令、送达方式（主动读取或随结果返回），以及当前生效的追加来源。没有追加来源时写明只有内置指导。某个启用扩展无效时，仍列出其他来源的挂接点，附上该扩展的诊断，以非零退出。
+`xirang hooks` 列出已启用的扩展和全部挂接点。每个点给出名称、触发时机、使用它的 skill、Subagent 角色说明、reference 或命令、送达方式（主动读取或随结果返回），以及当前生效的追加来源。没有追加来源时，默认输出写明只有内置指导。某个启用扩展无效时，仍列出其他来源的挂接点，附上该扩展的诊断，以非零退出。
 
 [项目配置的说明、注释示例与校验](element:config-command)也以这份清单为准。
 
@@ -104,7 +104,7 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 
 #### 同一点有两种来源
 
-项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出标明来自 `git` 的隔离指导，再给出标明来自项目 `hooks` 的「先读实现边界」。JSON 分别标明两段来自扩展和项目配置。`xirang hooks` 为该点列出这两个来源，为 `design.before` 写明只有内置指导。
+项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出标明来自 `git` 的隔离指导，再给出标明来自项目 `hooks` 的「先读实现边界」。JSON 分别标明两段来自扩展和项目配置。`xirang hooks` 为该点列出这两个来源，默认输出为 `design.before` 写明只有内置指导。
 
 #### 各次自查只取本次指导
 
