@@ -800,11 +800,11 @@ entries:
       未选：本次全部修完；本次都不修。
   - identity: group-review-handling
     nature: normative
-    decision: pending
+    decision: accepted
     content: |
-      三组审查（1–3 号意见，受审提交 b5c215f86）提出的问题经核实都成立。依据已采纳的决定可以直接修正的已经改完。下面两项由 Agent 判断，等用户答复：
-      1. `xirang config` 对两个字段的说明改用现行名称：`schema` 的作用范围由「artifact workflow」改为「Semantic Model and Change artifacts」，`git.isolation` 的「Select whether Change Implementation uses…」改为「Select whether Apply uses…」。已经修改，并在 design.md 和 G4 的验证要求中写明。新项目配置里的注释随之变化，已有配置不改写，字段取值和行为不变。理由：一个概念只用一个名称这项改进包括命令输出。
-      2. 提升 Candidate 失败时，会把 Candidate 文件和目录的权限改成固定值（文件 0644、目录 0755），不恢复原来的权限；有硬链接时会影响链接到的文件。这是原有行为，不是本次引入，文件内容不受影响。建议本次不改，记入 Roadmap。
+      三组审查（1–3 号意见，受审提交 b5c215f86）提出的问题经核实都成立。依据已采纳的决定可以直接修正的已在 f555d8626 改完。另有两项：
+      1. `xirang config` 对两个字段的说明改用现行名称：`schema` 的作用范围由「artifact workflow」改为「Semantic Model and Change artifacts」，`git.isolation` 的「Select whether Change Implementation uses…」改为「Select whether Apply uses…」。新项目配置里的注释随之变化，已有配置不改写，字段取值和行为不变。理由：一个概念只用一个名称这项改进包括命令输出。这一项由 Agent 判断并向用户说明，用户 2026-12-24 回复时未反对。
+      2. 提升 Candidate 失败时，会把 Candidate 文件和目录的权限改成固定值（文件 0644、目录 0755），不恢复原来的权限；有硬链接时会影响链接到的文件。这是原有行为，不是本次引入，文件内容不受影响。用户 2026-12-24 选「a」：本次不改，记入 Roadmap。理由：只有自己收紧过权限，又恰好提升失败时才会遇到；提升中途被强制终止时怎样恢复还要另外设计。未选：本次就改。
 structure:
   elements:
     - identity: semantic-model

@@ -142,7 +142,7 @@
 - 删去识别派生 FQN 的代码：`src/core/model/local-names.ts`，以及 `src/commands/arch/element-lookup.ts` 中的相应部分。已经没有命令产生这种名称，删去后输入它按未知标识报错（`retired-usage-wording`）。
 - 项目内的路径统一以 POSIX 记法输出。`xirang archive` 的归档位置（`src/core/archive.ts`）、Candidate 目录不是普通目录时的诊断（`src/core/candidate/validator.ts`），以及派出审查时关于 `tasks.md` 的诊断（`src/core/quality/review-tasks.ts`），在 Windows 上仍用反斜杠，改为与其他命令相同的转换。其他平台的输出不变。
 - 比较路径时的大小写处理已逐处核对 41 处：12 处符合，3 处无法确定，26 处不符合。结论来自读代码和在 Linux 上模拟，没有在 Windows 或 macOS 上运行过。按用户决定分两部分处理（`path-case-handling`）：
-  - 本次修正会丢文件而不报错的 3 处：归档时移入多份 Decision Record、提升 Candidate、`xirang candidate init --from`。源目录区分大小写而目标目录不区分时，`A.md` 与 `a.md` 会互相覆盖或被跳过，改为报错并停止，已有文件的内容不变。
+  - 本次修正会丢文件而不报错的 3 处：归档时移入多份 Decision Record、提升 Candidate、`xirang candidate init --from`。源目录区分大小写而目标目录不区分时，`A.md` 与 `a.md` 会互相覆盖或被跳过，改为报错并停止，已有文件的内容不变。提升失败后不恢复 Candidate 原来的文件权限，这是原有行为，按用户决定留给以后的 Change（`group-review-handling`）。
   - 其余 23 处和无法确定的 3 处留给以后的 Change，已记入 Roadmap。它们大多误报错误或显示不准。`results-and-diagnostics`「路径」表达应当达到的结果，不因此放宽。
 - `docs/cli.md` 补上缺少的 7 个命令：`arch query`、`arch search`、`arch impact`、`arch plan-remove`、`candidate init`、`record rename` 和 `record discard`。
 
