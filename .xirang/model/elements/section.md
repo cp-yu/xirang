@@ -3,40 +3,50 @@ entity: element-declaration
 identity: section
 kind: element
 parent: element-contract
-definition: Section 是 Element Contract 中具有稳定 identity 的规范性语义单元，用于表达宿主 Element 在自身抽象层级上一个可独立演进的机制或规则体及其蕴含的承诺。它是 Contract 的顶层规范节，以自由形式完整表达该机制，不限定表达载体，也不要求固定的子标题结构。
+definition: "Section 是 Element Contract 中表达一个可独立演进的机制或一组相关规则的规范节。它把决定结果的条件、行为和保证放在一起，是 Semantic Delta 直接修改 Contract 的最小单位。内部的子标题只组织正文。"
 ---
 
 ## Contract
 
-### Section: 作为 Contract 的差量单位
+### Section: 按能独立演进的机制划分
 
-Section SHALL 具有稳定 identity，并作为 Semantic Delta 直接作用于 Element Contract 的最小单位；identity 由宿主 Element identity 与 Section 标题共同确定，跨模型全局寻址使用 `<element identity>#<title>`。
+先按[概念与规则的归属](element:hierarchical-elements)判断内容是否成为独立的 Element。写进 Contract 时，在宿主 Element 的抽象层级上，只有能单独新增、修改或移除、值得独立维护的机制或规则体，才划为一个 Section。
 
-- 目标状态只改变一个 Section 时，Semantic Delta 直接寻址该 Section，而不替换整份 Contract。
-- Section 标题发生变化表示旧 Section 与新 Section，而不是同一个 Section 改名。
+承诺写在产生它的机制中。机制内部的条件、步骤、规则、结果与保证留在一起，可以用子标题自顶向下组织。正文长度不是划分 Section 的依据。不按句子、分句、规范关键词、单条承诺或预定的条数机械拆分。独立的不变量、顺序、原子性、一致性和完成条件仍要表达，不要求各自成为 Section。
 
-### Section: 以独立机制划定 Section
+只复述 Definition 或其他 Section、没有增加规范承诺的内容不构成 Section。可以自主命名时，用简洁的标题点明机制或规则所规定的、可验证的承诺，细节演进后仍适用。
 
-Section SHALL 表达宿主 Element 在自身抽象层级上一个可独立演进的机制或规则体，连同它蕴含的承诺。只有当一个机制能够单独新增、修改或移除时才划为独立 Section；SHALL NOT 按句子、分句、`SHALL` 数量、单条承诺或目标条数机械拆分。承诺写在产生它的机制中。
+### Section: 以宿主和标题定位
 
-- 机制内部的条件、步骤、规则、结果与保证留在同一 Section，可用无 identity 的子标题自顶向下组织；只有值得独立维护的机制才提升为独立 Section。
-- 只复述 Declaration Definition 或 sibling Sections 而不增加规范承诺的内容不构成 Section；独立的不变量、顺序、原子性、一致性与完成条件仍须表达，但不要求各自成为 Section。
+Section 的稳定标识由宿主 Element 的 identity 和 Section 标题共同确定。在同一个 Element 内用标题定位，在整个模型中用 `<element identity>#<title>` 定位。标题变化表示旧 Section 与新 Section，不是同一 Section 改名。
 
-内容应当成为独立的 Element 还是写进 Contract，按[概念与规则的归属](element:hierarchical-elements)判断。可自主命名时，标题 SHALL 以细节演进后仍适用的机制或规则体为名。
+[Semantic Delta](element:semantic-delta) 直接作用于 Contract 的最小单位是 Section。只改变一个 Section 时，直接定位它，不替换整份 Contract。内部子标题没有独立的 identity，不能单独作为修改目标。
 
-### Section: 正文载体与表达边界
+### Section: 选择表达形式
 
-Section 正文 SHALL 以最能完整表达该机制的形式书写，SHALL NOT 被限定为固定载体或固定子标题结构；规范 SHALL NOT 因缺少某类结构、某个子标题或某种载体而判定 Section 无效；只有完全为空的 Section 无效，只含空白或 HTML 注释即为空，代码块、表格、原始 HTML 等其余内容都算正文。
+选择最能完整、无歧义地表达机制的形式。可以使用散文、列表、表格、状态机、时序图、矩阵、结构化数据等，也可以混用。没有固定的形式清单或子标题结构。
 
-- 载体可以是散文、列表、表格、决策表、公式与输入输出依赖表、伪代码块、事件三元组、状态机、时序图或其它更贴合语义的形式，一个 Section 可混合多种载体。组内子标题不构成 identity，不参与差量寻址。
-- 正文 SHALL 保留原文。Markdown 注释块中的 Section 标题不产生标识，不需解释块内 HTML 标签。
-- 正文中对语义对象的引用 SHALL 使用其稳定 identity；读取点分标识符时将其作为 identity 查询，SHALL NOT 从 dot segments 猜测固定层级。
-- 正文表达规范语义与机制，SHALL NOT 直接搬运编程语言语句、遍历下标、指针或语言级数据结构 API；仅约束本次演进的实现选择、被否决方案与代码组织说明归入 `design.md`，表达机制可使用中性动词与统一缩进。
+| 要说明什么 | 可以怎样表达 |
+|---|---|
+| 跨系统的严密步骤 | 用中性动词、统一缩进和条件分支写结构化伪代码。 |
+| 多个条件交叉决定的结果 | 用决策表代替层层嵌套的条件。步骤和判定并存时，可以与伪代码合用。 |
+| 金额、积分或分段计价 | 用公式和输入输出依赖表表达计算关系，不必逐步描述循环累加。 |
+| 收到外部通知后的响应 | 写成「监听到事件 → 检查前置条件 → 触发动作」。 |
+
+表达业务机制时保留业务语义，去掉编程语言的语法细节。不直接搬用程序语句，不用语言级的类型声明、解析调用、数据结构 API、遍历下标或指针表达机制。仅约束本次演进的实现选择、被否决的方案和代码组织说明写进[设计文档](element:design-document) `design.md`。
+
+### Section: 正文中的标识
+
+无论使用哪种形式，引用语义对象时都用它的稳定 identity。复用其他 Element 的语义时按[正文引用](element:model-structure)书写。Agent 把点分标识符作为 identity 查询，不按点分段猜测固定层级。
+
+### Section: 正文的保留与校验
+
+正文保留原文。Markdown 注释块中的 Section 标题不产生标识，无须解释块内的 HTML 标签。
+
+就正文的形式而言，只有完全为空才无效。只含空白或 HTML 注释算空；段落、列表、表格、代码围栏、非注释的原始 HTML 块和小标题等其余内容都算正文，不要求出现规范关键词。CLI 不因缺少某种结构、子标题或表达形式而判定 Section 无效。伪代码、决策表、公式等供读者与 Agent 理解规范，CLI 不解析或校验这些形式自身的语法。
 
 ### Section: Key Examples
 
-寻址 SHALL 以 Section identity 为准。
+#### 子标题不是独立的修改目标
 
-#### 内部子标题不构成差量目标
-
-Business Logic 中有“超时处理”子标题时，只能以 Business Logic 的 Section identity 寻址，不能单独以该子标题作为 Section 差量目标。
+标题为 `Business Logic` 的 Section 中有“超时处理”子标题。只改超时处理时，Semantic Delta 仍以 `Business Logic` 定位这个 Section，不能以“超时处理”单独定位。

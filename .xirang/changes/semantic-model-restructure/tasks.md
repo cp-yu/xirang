@@ -35,7 +35,7 @@
   - Proposal: 原则和共同规则在用到的地方能读到
   - Design: 名称与措辞
   - Verify: 刷新后的 Agent 工作台与 `.xirang/config.yaml` 和记录确认的措辞逐字一致，除此之外没有其他内容变化，被替换的原句不再出现。
-- [ ] G6: 用户确认的新模型成为当前模型
+- [x] G6: 用户确认的新模型成为当前模型
   - Proposal: 按产品概念组织模型
   - Design: 用 Candidate 交付模型
   - Design: 风险

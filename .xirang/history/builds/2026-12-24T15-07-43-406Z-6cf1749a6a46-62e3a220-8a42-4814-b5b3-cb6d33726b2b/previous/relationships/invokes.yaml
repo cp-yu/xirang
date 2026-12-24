@@ -1,0 +1,28 @@
+relationships:
+  - source: agent
+    kind: invokes
+    target: deterministic-operations
+  - source: archive
+    kind: invokes
+    target: deterministic-operations
+  - source: explore
+    kind: invokes
+    target: decision-record-mechanism
+  - source: explore
+    kind: invokes
+    target: deterministic-operations
+  - source: propose
+    kind: invokes
+    target: decision-record-mechanism
+  - source: propose
+    kind: invokes
+    target: deterministic-operations
+  - source: propose-review
+    kind: invokes
+    target: deterministic-operations
+  - source: semantic-model-build
+    kind: invokes
+    target: decision-record-mechanism
+  - source: snack
+    kind: invokes
+    target: deterministic-operations

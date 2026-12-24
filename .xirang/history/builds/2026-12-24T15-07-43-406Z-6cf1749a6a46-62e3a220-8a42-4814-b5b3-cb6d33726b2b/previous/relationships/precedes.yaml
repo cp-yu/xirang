@@ -1,0 +1,22 @@
+relationships:
+  - source: apply
+    kind: precedes
+    target: review
+  - source: change-formation
+    kind: precedes
+    target: change-implementation
+  - source: change-implementation
+    kind: precedes
+    target: archive
+  - source: explore
+    kind: precedes
+    target: propose
+  - source: propose
+    kind: precedes
+    target: apply
+  - source: review
+    kind: precedes
+    target: optimization
+  - source: snack
+    kind: precedes
+    target: quality

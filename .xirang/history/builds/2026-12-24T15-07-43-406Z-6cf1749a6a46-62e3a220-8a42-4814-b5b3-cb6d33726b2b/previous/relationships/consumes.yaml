@@ -1,0 +1,64 @@
+relationships:
+  - source: apply
+    kind: consumes
+    target: change-plan
+  - source: apply
+    kind: consumes
+    target: semantic-delta
+  - source: archive
+    kind: consumes
+    target: agent-exchange
+  - source: archive
+    kind: consumes
+    target: semantic-delta
+  - source: assignment-commands
+    kind: consumes
+    target: agent-exchange
+  - source: change-formation
+    kind: consumes
+    target: semantic-model
+  - source: change-implementation
+    kind: consumes
+    target: change
+  - source: change-realization
+    kind: consumes
+    target: change
+  - source: check-command
+    kind: consumes
+    target: decision-record
+  - source: design-exploration
+    kind: consumes
+    target: decision-record
+  - source: deterministic-operations
+    kind: consumes
+    target: change
+  - source: deterministic-operations
+    kind: consumes
+    target: decision-record
+  - source: deterministic-operations
+    kind: consumes
+    target: semantic-model
+  - source: neovim
+    kind: consumes
+    target: cli
+  - source: optimization
+    kind: consumes
+    target: agent-exchange
+  - source: optimization
+    kind: consumes
+    target: change
+  - source: propose
+    kind: consumes
+    target: decision-record
+  - source: quality-cli
+    kind: consumes
+    target: agent-exchange
+  - source: review
+    kind: consumes
+    target: agent-exchange
+  - source: review
+    kind: consumes
+    target: change
+  - source: semantic-model-build
+    kind: consumes
+    target: decision-record

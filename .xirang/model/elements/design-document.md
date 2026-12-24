@@ -3,15 +3,21 @@ entity: element-declaration
 identity: design-document
 kind: element
 parent: change-plan
-definition: Design 是以解决方案为中心说明本次改进如何达成、为何可取和如何验证的计划文档，衔接提案与实施，不是讨论流水或决策条目的副本。
+definition: "Design 是 Change Plan 中说明解决方案和验收标准的文档。它把 Proposal 中的改进目标与实施联系起来，说明如何达成改进、方案为何可取、怎样判定成果。具体测试工作属于 Apply。"
 ---
 
 ## Contract
 
-### Section: Design 记录决策与策略
+### Section: 解决方案与取舍
 
-`design.md` SHALL 在 `## Solution` 中说明方案如何达成提案的改进，结合方案表达决定、理由、约束、重要备选的成本与取舍、实际风险和应对，以及适用的迁移安排。按方案用纯文本 identity 指明涉及或依赖的 Element 及其作用，包括重要的不变规范。提案与设计一起须让未参加讨论的读者理解方案并能定位实施依据。
+未参与讨论的读者结合 [Proposal](element:proposal-document) 与 `design.md` 就能理解方案、定位实施依据。
+
+在 `## Solution` 中说明方案如何达成提议的改进。结合方案说明作出的决定、理由和约束，比较重要备选方案的成本与取舍，说明实际风险、应对方式和适用的迁移安排。
+
+按方案用纯文本 identity 指明涉及或依赖的 Element 及其作用，包括重要且保持不变的规范。
 
 ### Section: 验收标准
 
-`## Acceptance Criteria` SHALL 说明每项改进和 Change 整体达成目标的条件、可观察结果、判定方式与必要证据。无实施目标也须说明判定依据。保留用户、项目及方案要求的验证约束；具体测试分析、设计、执行和维护由 Apply 负责。
+`## Acceptance Criteria` 分别说明每项改进和 Change 整体达成改进目标的条件、可观察结果、判定方式与必要证据。即使没有实施目标，也要说明判定依据。
+
+保留用户、项目和方案要求的验证约束。具体测试的分析、设计、执行与维护由 [Apply](element:apply) 负责。

@@ -1,7 +1,0 @@
-relationships:
-  - source: archive
-    kind: produces
-    target: semantic-model
-  - source: workspace
-    kind: produces
-    target: agent-exchange

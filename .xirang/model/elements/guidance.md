@@ -2,171 +2,162 @@
 entity: element-declaration
 identity: guidance
 kind: element
-parent: collaboration-structure
-definition: 工作指导是息壤为 Agent 与 Subagent 履行各自职责提供的知识与行动指引。它按角色、阶段和工作情境组织，使执行者在需要时能从自己的入口取得作出判断和采取行动所需的充分依据。
+parent: project.root
+definition: "工作指导是息壤为 Agent 和 Subagent 履行各自职责提供的知识与行动指引。它按执行者和当前工作组织，使执行者从自己的入口就能取得作判断和采取行动所需的依据。各阶段与 Subagent 的职责决定指导的内容，Agent 工作台把这些内容提供给不同的 Agent 工具。"
 ---
 
 ## Contract
 
-### Section: 内容分工
+### Section: 按执行者和需要的时机组织
 
-工作指导 SHALL 落实 [息壤](element:project.root) 的上下文内容设计原则，按执行者的职责组织知识。阶段与角色 Element 规定执行者应做什么、遵守什么约束；工作指导规定向谁传达什么知识、如何组织、何时取得；[Agent 工作台投影与同步](element:agent-workbench-projection) 负责生成、安装、更新与校验。
+工作指导遵循[上下文内容设计原则](element:context-design-principles)。[Agent 工作台](element:agent-workbench)负责生成、安装、更新和校验。静态的写作与推进指导由 skill 和 reference 按需提供。
 
-- **公共基础**承载各阶段与独立角色共同需要的知识，进入即需要，内容见「公共基础的内容」。
-- **Agent 的公共入口** common 由公共基础与 Agent 部分组成。Agent 部分传达阶段到 skill 的对应表、各阶段用途与定位规则，[Agent](element:agent) 规定的决策、授权与推进规则，按所委派角色的描述提供委派信息和适用项目约束的要求，以及编写受管文档、修改项目配置和编写分解方法时的读取入口。决策、授权与推进规则集中在一节，分为决策、授权、继续与停止三个部分，各回答一个问题，不编为顺序流程。阶段对应表不以示例句列举意图说法。
-- **阶段指导**说明该阶段的职责、动作、输入依据、停止与确认条件及输出交接。公共规则只在公共入口或专项指导中维护，阶段指导只保留触发、本阶段特有的门禁和动作处的必要提醒，如 Build 的替换询问与摘要确认。
-- **角色指导**使 Reviewer、Optimizer 与 Experimenter 在独立上下文中获知自己的职责、权限、委派输入与交付要求。Reviewer 与 Optimizer 取得公共基础，不取得阶段选择及仅供 Agent 使用的规则；Experimenter 从自己的角色指导取得实验设计、执行、证据和范围边界等全部所需规则。角色描述向 Agent 说明委派该角色所需的信息：Reviewer 与 Optimizer 的新委派需要原始项目根、Change 名及委派编号；Reviewer 另可获得按需补充的背景；Optimizer 的新委派只传这三项，接续中断的原委派时另明示恢复。通用指导及 Pi 专属制品均不提示或规定 Pi Reviewer 的后台模式；Pi Optimizer 使用前台调用指导。
-- **专项指导**承载后续步骤、特定条件或多个入口共用的知识。实验路由传达 [Agent](element:agent) 的实验分工与输出处理要求，由 Explore 与 Apply 在需要时取得，不放在 common 中。语义写作、分解方法及其编写、模型读取、实施与证据评价、故障诊断、代码退役、制品写作配置、配置修改、实验路由、Decision Record 机制和质量协作各有唯一来源。
+- 进入就需要的共同知识放在公共基础中。Agent 的公共入口 `xirang-common`（下称 common）还包含只有 Agent 需要的部分。
+- 进入某个阶段就需要、且仅该阶段使用的内容，直接写在相应的 stage skill 正文中，不让 Agent 读完入口再另读一份必读正文。阶段指导说明职责、动作、依据、停止与确认条件、输出和交接。对公共规则只保留读取时机、本阶段特有的限制和行动时必要的提醒，如 Build 中询问是否替换、请用户确认摘要。
+- 后续步骤、特定条件或多个阶段共用的知识写在专项指导中。在需要处说明何时读取，前一步不预读，即使下一步每次必经。规则的长短和详略不决定是否分开。common 不重复列出由阶段、共享内容或专项指导引出的读取入口。
+- 每个阶段和每个 Subagent 都能从自己的入口和它指向的指导取得全部所需内容。转换阶段时明确指明该读什么。执行者不必从其他阶段的写作指导推断自己的职责。
 
-common 只保留进入即需要的内容；已由阶段、共享片段或专项指导触发的读取入口不在 common 重复登记。Reviewer 也会读取的专项指导中，代码退役涉及用户数据处置的授权要求保留在原处。
+同一完整规则只在一处维护。模型写作、分解方法及其编写、模型读取、实施与证据评价、故障诊断、代码退役、写作配置、配置修改、实验分工、Decision Record 和质量协作各有自己的指导。Reviewer 也要读的[代码退役指导](element:evidence-and-diagnosis)中保留处置用户数据的授权要求。
 
-### Section: 公共基础的内容
+### Section: 公共基础
 
-公共基础 SHALL 传达以下知识：
+公共基础以英文陈述四项理念，不用第二人称，不写存储或阶段步骤，也不受 `proseLanguage` 影响：
 
-- **理念**：以英文陈述四项。结构化表达用户意图，其中项目意图由 Semantic Model 表达，演进意图由 Change 表达，使用户用更少注意力理解和决策，Agent 能据此编译产品；[Change](element:change) 的 Plan 约束本次约定、Delta 和当前模型确定目标，两者共同忠实表达确认意图，实质冲突阻塞实施；完整模型在各抽象层级表达关联与适用条件下的保证；Agent 协助用户澄清意图，在 Semantic Model 和每个 Change 中忠实表达意图，在授权范围内落实，并区分项目现状与用户期望。此处不使用第二人称，不承载存储或阶段步骤，不受 proseLanguage 覆盖。
-- **语义依据**：语义对象以 identity 引用。现有实现是项目如何运作的证据，不能授权 Agent 覆盖已确认意图或 Semantic Model。评估既有实现和历史决定时，以当前意图和目标状态判断适用性；仍然适用的确认决定和约束继续有效。传达 [Agent](element:agent) 对已确认表达及详略的授权边界。遇到 [Change Plan](element:change-plan) 引用记录时，说明如何用 `xirang record show <name>.md` 读取，按需用 `--entry <identity>` 选择条目。
-- **Validation 的判断依据**：对模型或 Change，按各自范围核实表达的准确性与完整性，识别遗漏、矛盾和非预期约束；对拟议方案或实际成果，依据适合该对象和判断的证据，评价能否或是否已经在预期使用场景下满足用户的实际需要。
-- **目标与流程**：区分 Proposal 的改进成果和 Tasks 中按需安排的实施工作。说明具体理由后可以调整推荐流程，但必须遵循确认意图、用户授权、角色写入权限、适用门禁与协议格式。
-- **指导复用与大输出**：按「按需取得」复用指导；传达 [Agent](element:agent) 的大输出处理规则。
-- **CLI 结果的使用**：提供命令使用指导的按需入口。日常示例可直接阅读，省略 `--json`，保留 `--history` 等决定信息范围的参数；需要程序处理时可选支持的 JSON 模式，两种呈现的信息一致，使用方式见 [CLI](element:cli)。其他指导按各自任务给出调用，不重复维护完整规则。
-- **配置使用核心**：以 `xirang config project --select context` 读取项目背景，原样遵循其含义、Markdown 与多行内容，不重新解析原始 YAML；缺少 context 不制造要求，查询失败时报告，不伪称成功，也不引入监听。同一项目当前内容未变可复用，自行修改、换项目或上下文丢失后重读。Hook 内容只在其点生效，每个点的位置给出自身的读取指令，CLI 结果携带的 Hook 内容按该点的指导遵循；Hook 内容是内置指导的附加要求，不替代它们。相应英文表述为：“Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.”
+1. 结构化表达[用户意图](element:project.root)：Semantic Model 表达项目意图，Change 表达演进意图，让用户用更少的注意力理解和决策，让 Agent 据此编译产品。
+2. [Change Plan](element:change-plan) 约束本次约定，Semantic Delta 与 current Semantic Model 共同确定 [Expected Semantic Model](element:expected-semantic-model)。Change 的两部分共同忠实表达已确认的意图，实质冲突阻塞实施。
+3. 完整的模型在各个抽象层级表达关联和适用条件下的保证。
+4. Agent 协助用户澄清意图，在 Semantic Model 和每个 Change 中忠实表达意图，在授权范围内落实，区分项目现状与用户期望。
 
-生成的指导中，`xirang config project --select` 查询一律不带 `--json`；`--read decomposition`、`--read correctionReview`、`--read optimizationReview` 与 `--read git.commitGuide` 分别读取所指文件。动态数据分别通过 `config project`、`status` 与 `quality status` 查询。
+公共基础还说明怎样使用这些依据：
 
-### Section: 按需取得
+- 以 identity 引用语义对象。实现是现状的证据，不能据此覆盖已确认意图或模型。评判已有实现和历史决定时，看它们是否符合当前意图和预期结果。仍然适用的已确认决定与约束继续有效。说明 [Agent](element:agent) 在已确认的表达和详略上可以自行决定什么。
+- Change Plan 引用 Decision Record 时，用 `xirang record show <name>.md` 读取，按需用 `--entry <identity>` 选择条目。
+- 说明 [Validation](element:project.root) 的判断依据。对模型和 Change，在各自范围内核实表达是否准确、完整，找出遗漏、矛盾和非预期约束。对方案和实际成果，选择适合对象和判断的证据，评价能否或是否已在预期使用场景下满足用户的实际需要。
+- 区分 Proposal 的改进目标与 Tasks 中按需安排的实施目标。说明具体理由后可以调整推荐的工作流程，但已确认意图、用户授权、角色写入权限、适用的前提条件和协议格式不能因此改变。
+- 说明如何复用指导、按 [Agent 的要求](element:agent)处理大输出，以及如何使用命令结果、共同背景和 Hook。
 
-指导 SHALL 按“何时需要”渐进开放，而不只看“终将读取”。只有进入该阶段即需要、且仅该阶段使用的内容写在阶段指导正文，避免先读入口再为必读正文另读一次。到后续步骤或满足特定条件时才需要的内容由专项指导承载，即使该步骤每次必经也如此，并在该步骤或条件的触发处说明何时读取；处于前一步骤时不读取后续步骤的指导。多个阶段共用的内容保留为专项指导，不并入任何一个阶段。规则长短或是否详细本身不决定拆分，同一完整规则不在两处维护。执行者所需的规则放在执行者实际读取的位置，不要求其翻阅其他阶段的写作指导推断自身职责；执行侧已有的规则不再复制。
+### Section: Agent 的公共入口与委派
 
-| 阶段 | 阶段指导正文 | 按步骤或条件取得的专项指导 |
+common 的 Agent 部分列出各阶段和 Build 的用途、[对应的 stage skill 与定位方法](element:agent-workbench)，不列举用户可能怎样表达意图。[决策、授权和推进规则](element:agent)集中在一节，分为决策、授权、继续与停止三个部分，各回答一个问题，不排成操作步骤。另给出编写受管文档、修改项目配置和[编写分解方法](element:model-authoring)时的读取入口。
+
+common 指引 Agent 按角色描述提供委派信息和适用的项目约束。每份角色指导都让接受委派的 Subagent 在独立上下文中分清自己与委派方 Agent，知道自己的职责、权限、判断标准、委派输入和交付要求。
+
+- [Reviewer](element:reviewer) 与 [Optimizer](element:optimizer) 从[各自的角色文件](element:subagent-generation)取得公共基础，不读取 common，也不通过其他入口取得阶段选择等仅供 Agent 使用的规则。[Experimenter](element:experimenter) 从自己的指导直接取得实验设计、执行、证据和范围边界等所需规则。
+- 角色描述告诉 Agent：新委派 Reviewer 或 Optimizer 时提供原始项目根、Change 名和委派编号。可按需另向 Reviewer 提供背景；新委派 Optimizer 只传这三项，接续中断的原委派则明确说明是恢复。
+- 调用方式随 Agent 工具提供。通用指导和 Pi 专属制品都不提示或规定 Pi Reviewer 的后台模式；Pi Optimizer 的指导使用前台调用。
+
+### Section: 使用命令结果与项目配置
+
+公共基础给出按需读取[命令使用指导](element:shared-references)的入口。其他指导只列当前任务所需的调用。日常示例省略 `--json`，保留 `--history` 等决定信息范围的参数；需要程序处理时可选命令支持的 [JSON 模式](element:results-and-diagnostics)。生成的指导中，`xirang config project --select` 一律不带 `--json`。
+
+普通查询项目配置时，直接遵循 common 的公共基础：用 `xirang config project` 选取当前所需字段的有效值，不重新解析原始 YAML。`--read` 分别读取 `decomposition`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 所指的文件。Change 的制品状态和 Quality 状态分别用 `xirang status` 和 `xirang quality status` 查询。
+
+公共基础指引 Agent、Reviewer 和 Optimizer 用 `xirang config project --select context` 读取[共同背景](element:project-config)，按原意遵循，包括 Markdown 和多行内容。背景的缺失、读取失败、复用与重读按该字段的规则处理。
+
+公共基础对 [Hook](element:extensions) 使用以下表述：
+
+> Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
+
+### Section: 阶段入口与后续读取
+
+| 入口 | skill 正文 | 按步骤或条件取得的指导 |
 |---|---|---|
-| Explore | 入口与边界、以模型为依据、设计循环（Design loop）、已有 Change 的捕获 | 准备输出 Design Summary 时取得总结关口与交接指导；运行或委派实验前取得实验路由指导 |
-| Propose | 读写权限、决策分流、准备和 Change 标识 | 信息不足时取得目标模型读取指导。已有 Change 取得修订指导。新建或复杂修订在准备通过后取得起草指导，完整草稿完成后取得收尾指导。需要返回探索时取得返回探索指导 |
-| Build | 准备：开头说明、设计输入、Guardrails，以及查找记录、检查已有 Candidate、选择探索范围、选择 Subagent 模型、初始化和编写 `build.md` | 编写时取得含模型记法的编写指导；校验与审阅时取得含复制记录到 Candidate 的审阅指导；用户确认后取得提升指导 |
-| Snack | 确定 Change、核对实现与确认目标、结合模型判断影响 | 确定影响范围后取得调和指导，用于调和制品、自检与交接 |
-| Apply | 准备与恢复、基线、实施和整体 Review 的进入条件及流程交接 | 需返回探索时取得返回探索指导。进入实施步骤时取得实施指导，其中包括仅实施循环需要的实施纪律和提前局部审查的条件；使用任务文件时取得任务写作指导。实施或评价实施成果及其证据前按需取得实施与证据判断指导，包括从审查、优化或完成步骤直接恢复时；实验前取得实验路由指导。实际委派时取得审查委派指导，处理评价或自查发现同一保证再次失守时取得发现处置指导，优化时取得优化指导。处理评价和优化后，分别按 `correctionReview` 与 `optimizationReview` 取得复审指导。委派输入与导入操作按需取得 Quality 命令指导。判断完成、总结与交接时取得完成指导 |
-| Archive | 选择 Change 与模式、核对交付缺口和审查情况、取得知情授权、运行归档、按实际成功结果处理提交及报告 | 用户明确要求放弃时取得放弃指导 |
+| [Explore](element:explore) | 入口与权限边界、以模型为依据的设计循环，以及探索已有 Change 时怎样查明需修订的部分、保留仍适用的约束并交接 | 准备输出 Design Summary 时，读取呈现前的检查与交接指导。 |
+| [Propose](element:propose) | 读写权限、决策分流、准备和 Change 标识 | 进入时只读 skill 和所需的公共指导。信息不足时取得如何读取 Expected Semantic Model 的指导。已有 Change 读取修订指导。新建或复杂修订时，准备通过后才读起草指导，完整草稿写成后才读一致性检查与校验指导。准备时因决策缺口停止，两份都不读。 |
+| [Snack](element:snack)（实现先行形成 Change） | 确定 Change、核对实现与已确认的改进目标、结合模型判断影响 | 确定影响范围后，读取调和制品、自查与交接的指导。 |
+| [Apply](element:apply) | 准备与恢复、基线、进入实施和[完整审查](element:review)的条件及步骤间的交接 | 在实施、委派、处理发现、优化和判断完成时分别读取，见下节。 |
+| [Archive](element:archive) | 选择 Change 和模式，按交付需要核对已知缺口和审查情况，取得知情授权，执行归档，按实际成功结果处理提交和报告 | 只取所需的查询结果和归档结果。仅在用户明确要求放弃时读取放弃指导。 |
+| [Semantic Model Build](element:semantic-model-build) | 开头说明、设计输入、约束、查找记录、检查已有 Candidate、选择探索范围和 Subagent 的 LLM、初始化及编写 `build.md` | 编写时读取含模型记法的编写指导。校验、独立审查和请用户审阅时，读取同一份审查指导。用户确认后才读提升指导。续做先判断当前步骤，只读该步所需指导；如需修改 Candidate 的语义，回到编写时才读编写指导。 |
 
-跨阶段的指导按实际触发取得：
+独立进入 Explore 使用完整入口。只有 Propose 或 Apply 需要探索设计问题时，才在发起处读取同一份返回探索指导。选项与影响已清楚时，直接请用户裁决。Explore 和 Apply 在运行或委派实验前，读取说明 [Agent 的实验分工与输出处理](element:agent)的专项指导，不从 common 预读。
 
-- 编写或修订 Change 制品、Record、Candidate 单元或其他受管文档前，取得制品写作配置指导，其中规定 proseLanguage 的适用范围、规范标记与 MODIFIED Section 原标题的保留，以及配置与指导不写入制品，除非它们独立描述目标的预期语义。Propose、Snack、Build 在写作入口保留提醒。
-- 用户请求修改配置时取得配置修改指导，包括授权范围、长期或仅本次、字段选择、内容保留、重读校验与简短报告；此入口不授予只读角色写权限。
-- 撰写提交说明前，Apply、获委派实施改进的 Optimizer 与 Archive 以 `xirang config project --read git.commitGuide` 取得项目指导；隔离与合并配置由 Git 扩展自行读取。
-- Decision Record 机制的指导按动作分为三份：为形成或修订设计开始使用记录时以及 Propose、Build 进入时取得使用指导，包括读取、面向用户的呈现、记录决定与 Summary 门禁；写入或修订记录前取得写入指导，包括确认即记录、条目写入标准和写入协议；选择、绑定记录或把记录编入 Change 或 Candidate 时取得编译指导。Explore 不取得编译指导。把记录原名复制到 Candidate 的规则仅由 Build 的审阅指导承载。
-- 返回探索指导只由 Propose 或 Apply 需要设计探索的触发处取得。
+各入口依据 CLI 报告的状态和可用来源行动。常驻指导不铺陈从空模型开始的分阶段教程，也不要求为判断模型是否为空额外运行检查或加载说明。
 
-**续做。** Build 续做时先判断当前所处阶段，只取得该阶段的指导；审阅发现问题回到编写，等待用户确认前不取得提升指导。Apply 续做从首个尚未完成的适用步骤开始，可直接进入审查、处置、优化或完成判断。Propose 准备阶段因决策缺口停止时，不取得起草或收尾指导。
+### Section: Apply 在各个判断点取得的指导
 
-**可达。** 每个阶段与 Subagent 入口都能从自身的指导及其读取的专项指导到达所需内容，不以其他入口的引用代替。阶段转换处有明确的读取指引。
+委派、取得和导入独立结果、核实、失败处置与恢复，分别遵循[审查](element:review)或[优化](element:optimization)的要求。恢复 [Apply](element:apply) 时，先核实当前的 Change Plan 和 Expected Semantic Model，再从首个尚未完成的适用步骤继续，可以直接进入审查、处置、优化或完成判断。实施或评价实施成果及其证据前，按需取得[实施与证据判断指导](element:evidence-and-diagnosis)，从后续步骤直接恢复也适用。
 
-**复用。** 读取或加载指导的指令，含义为具备其完整当前内容，而不是重读；各入口不重复复用限定。同一执行者在同一项目中可跨阶段复用仍有效且可用的指导；更换执行者、必要正文丢失或指导变化时，重新取得所需内容。Agent 已读不等于 Subagent 已读。复用不取消模型、Record、配置、Git 或 Quality 的适用状态检查；来源或目标变化、相关 drift、状态未知及上下文丢失时重新取得当前依据。补齐公共内容不重新选择阶段，也不预读其他 Hook 点的内容。同一项目同一 Hook 点的指导仍完整可用且未变时可以复用。
+- **实施。** 进入实施步骤即读实施指导，即使无需改代码。其中说明实施、修正、验证、只在实施循环中适用的纪律，以及何时值得提前做局部审查。使用任务文件时读取任务写作指导。
+- **委派。** 实际委派时才读审查委派指导，取得各类审查的委派方法与委派前的自查要求。这里不重复各类审查的进入条件。
+- **处理发现。** 处理意见时读取发现处置指导，了解如何调查整轮发现、处理同因问题与复发、修正及安排复审。自查发现修正后同一要求再次未满足时，在再次编辑前读取其中的复发部分。
+- **优化与复审。** 优化时读取优化委派、结果处置和后续判断指导。处理审查意见后按 `correctionReview` 取得修正后复审指导。优化后按 `optimizationReview` 取得优化后复审指导。
+- **使用 Quality 命令。** 准备委派输入和导入交付时，Agent 按需读取 `quality/cli.md`，取得命令用法、只读模式、审查和优化的委派输入格式。Reviewer 和 Optimizer 分别从自己的制品取得交付格式。命令帮助与 Agent 工作台共用 CLI 实际采用的命令和字段定义。执行时机与结果处置由阶段和角色指导说明。
+- **判断完成。** 判断实施是否完成、总结与交接时取得完成指导。
 
-**缺口。** 缺少必需的 skill 或专项指导时报告为具体阻碍，不在缺少其指导时继续。配置选中的分解或复审指导无效或不可读时，报告具体缺口并停止依赖该项的工作，不以另一份指导代替。读取失败须报告，不伪称已加载；输出被截断时缩小或分批取得缺失内容，不能当作完整证据。
+### Section: 写作、配置与记录的读取入口
 
-常驻指导不分阶段铺陈首建流程，不要求为判别首建额外运行检查或加载专项说明；阶段按 CLI 在当前入口报告的状态与可用来源行动。
+- 编写或修订 Change 制品、Decision Record、Candidate 内容或其他受管文档前，读取 `.xirang/references/configuration/use.md`，取得[写作语言、标记、原题和成稿边界](element:writing)的要求。Propose、Snack 和 Build 在写作入口提醒。
+- 用户要求修改配置时才从 common 转到项目根目录下的 `.xirang/references/configuration/edit.md`。它说明授权范围、长期或仅本次生效、字段选择、内容保留、重读校验和简短报告。该入口不授予只读角色写权限。
+- Apply、受委派实施改进的 Optimizer 和 Archive 在撰写提交说明前，用 `xirang config project --read git.commitGuide` 取得项目指导。隔离与合并配置由 Agent 按 [Git 扩展](element:git-extension)的指导读取。
 
-### Section: 面向用户的内容
+[Decision Record](element:decision-record) 的指导按动作分为三份：
 
-工作指导涉及提问、报告、总结和审阅说明时，SHALL 要求替用户节省注意力：只呈现用户做当前判断所需、且用户尚未得知或已经变化的信息；已告知且未变化的内容不再重复，除非用户要求。此要求约束对用户的呈现，不作为省略独立 Subagent 尚未取得的依据的理由。
+1. 为形成或修订设计开始使用记录时，以及进入 Propose 或 Build 时，取得共用的记录使用指导。它说明读取、向用户呈现、记录决定与呈现 Design Summary 的前提。
+2. 写入或修订前取得写入指导。它说明确认即记录、条目写入标准和写入协议。
+3. 选择、绑定记录，或把记录编入 Change 或 Candidate 时取得编译指导。Explore 不读这份指导。把记录按原名复制到 Candidate 的规则只写在 Build 的审查指导中。
 
-### Section: 语言与表达
+### Section: 每份制品的静态写作指导
 
-工作指导 SHALL 使用英文，以普通大小写或祈使句直接面向当前执行者，不用大写强调词（如 MUST、SHALL、Do NOT）；用词以项目术语表为准。规则本身能说清就不举例，只有省略例子会让规则容易被误解时，才保留必要的例子；不把每个例子或推论都变成独立指令，也不将同一原则在各阶段重复展开。在适用位置表达关键判断与边界，按当前行动和所需依据组织阶段入口。
+按制品提供一致的静态指导，依次为 Definition、Guidance、Template。定义写明用途、在形成 Change 时的作用、内容边界、写入策略及只读校验。缺少必需的边界或写入策略时，加载失败并指出制品与字段。按各制品指定的路径，相对安装包的 `guidance/` 目录取得源文件。找不到时，指出制品和路径，不提供残缺指导。
 
-Subagent 的指导明确区分接受委派的 Subagent 与发起委派的 Agent。
+配置和 `.before` 追加的指导从相应入口取得，不改变定义。能读到指导不表示前置制品已齐备。校验只给出诊断和按需请求的预览，状态只由显式操作写入。
 
-### Section: 代码退役指导
+### Section: 复用与读取失败
 
-代码退役指导 SHALL 以 Change Plan 和 Expected Semantic Model 为依据按职责而非整个文件判断去留。目标明确移除的承诺，其专用实现、入口和回退逻辑随本次 Change 移除；不以迁移未完、未来退出条件或假想消费者保留旧行为。仍承担其他有效承诺的部分保留。内部旧路径无剩余职责且调用证据支持时可在范围内移除。已发布接口在仓库中无调用方，不证明外部无人依赖；当前 Change 已明确授权相应的不兼容变更则按授权执行，无须重复询问，否则先说明影响，由用户决定。Apply 在选择实现前、Reviewer 在审查时取得它的条件为：现有职责全部或部分不再属于其当前实现位置、需要判断旧位置还剩什么。委派前按共享的 Verification 与 Validation 指导自查实际受审工作。旧要求可能仍在差异未显示的位置被陈述：选择新旧要求会导致不同动作的场景，对按旧要求行事或按新要求行事的每个角色或组件，沿其实际入口追踪到它最终加载或运行的全部内容，对齐仍给出旧指令的位置，并验证该场景，而不只验证新路径。核查结论须以决定该场景结果的实际加载或运行内容为依据，未查到的部分作为证据缺口报告。
+指令中的“读取”或“加载”指具备完整的当前内容。同一执行者在同一项目中可跨阶段复用仍有效且完整可用的指导，包括同一挂接点的内容。各入口不重复这项限定。补齐公共内容后继续原阶段，不重新选择或重复加载该阶段，也不预读其他挂接点。
 
-移除功能承诺不授权迁移、覆盖或删除已有用户数据。Change 已明确约定数据处置的对象、范围与结果时按约定实现，无须重复询问；未约定就保持数据不动，只有因此无法实现目标时才提出缺口请用户裁决。
+换执行者、指导变化或所需正文不再完整可用时，重新取得所需内容。仅有“已读”记录不能代替正文。Agent 已读不等于 Subagent 已读。复用不取消对模型、Record、配置、Git 或 Quality 的适用状态检查。来源或目标变化、有相关偏移、状态未知或丢失上下文时，重新取得当前依据。
 
-### Section: 指导效果的评估
+读取失败如实报告。输出截断时缩小范围或分批取回缺失部分，不能当作完整证据。缺少必需的 skill 或专项指导，报告具体阻碍，不继续依赖它的工作。项目选定的分解或复审指导无效或不可读时，同样停止相关工作，不拿其他指导替代。
 
-优化工作指导占用的上下文时，SHALL 先取消无必要调用和读取，再删无用回执与重复内容，再缩小范围，最后选择紧凑表示。相同任务目的和场景比较 stdout/stderr、文件读取及累计开销，未运行 tokenizer 不报告 token 节省；不把同量内容从 CLI 搬到文件当收益。行为比较控制模型和设置，覆盖重复及不同场景，检查产物、加载、暂停、返工、耗时与可得 token；必要语义或确认缺失属于回归。
+### Section: 命令引用与核对
+
+现行用户文档、生成工作指导的模板、Agent 指令、skill、提示词和现行 Element Contract 引用供用户或 Agent 调用的息壤入口时，只使用 `xirang --help` 及各级子命令帮助列出的命令和实际受管的 skill 名称。[补全脚本](element:completion-command)使用的内部协议不属于公开调用入口。
+
+- 项目设置用 `xirang setup`。构建模型用 `xirang-build`，Candidate 的操作用 `xirang candidate` 的 `init`、`status`、`check` 和 `promote`。区分独立的实现评价与提升条件。提升后用 `xirang arch check` 核对 current Semantic Model；报告警告，不因警告单独判定提升后的要求未满足。
+- 说明质量验证与优化时，使用 `xirang quality` 的 `baseline`、`assign`、`open`、`import`、`skip-opt`、`changed-files` 和 `status`。
+- 命令树、帮助、补全、诊断中的后续操作、文档与工作指导按对象使用 `xirang check`、`xirang arch check`、`xirang candidate check`、`xirang record check`、`xirang config check` 或 `xirang extensions check`。校验通过只说明本次覆盖的确定性规则成立。
+
+发现过时引用时，追查生成它的来源。有来源就从那里修正，使重新生成不会带回同一问题；只在保持仓库一致所需时更新生成的副本。
+
+用可重复的核对分别报告现行文档、源模板、生成的 skill、帮助与补全、现行 Element Contract 和历史证据中剩余的过时引用。前五类中不能留有已退役的命令或 skill 入口。`.xirang/changes/archive/**` 和 `.xirang/history/**` 中的历史证据单独列出，保留原样，不从中生成现行指导。归档文件默认按历史证据处理，实际用作当前用户指导的部分按现行指导核对。
+
+### Section: 表达与用户注意力
+
+息壤编写的工作指导使用英文和项目术语表中的规范名，用普通大小写或祈使句直接面向当前执行者，不用大写强调词。按当前行动和所需依据组织入口，在判断发生处说清边界。只有省略示例容易误解时才举例，不把每个示例或推论都写成指令，也不在各阶段重复展开同一原则。
+
+提问、报告、总结和审阅说明只呈现用户当前判断所需、且尚未知道或已有变化的信息。除非用户要求，不重复未变的信息。这不允许省略独立 Subagent 尚未取得的依据。
+
+### Section: 评价指导的效果
+
+减少上下文开销时，依次取消无必要的调用和读取，删去无用回执与重复内容，缩小范围，最后才用更紧凑的表示。
+
+在同一任务目的和场景下比较 stdout、stderr、文件读取与累计开销。把同量内容从 CLI 移到文件不算收益；没有运行分词器，不报告节省了多少 token。
+
+比较行为时保持 LLM 和设置一致，既重复同一场景，也比较不同场景。检查工作成果、加载情况、暂停、返工、耗时与能取得的 token 用量。缺少必要语义或用户确认就是退步。
 
 ### Section: Key Examples
 
-#### 双向入口不循环
+#### 从任一入口开始
 
-只加载 common 后说“进入 Explore”：加载 Explore。直接加载 Explore 且 common 缺失：补读 common 后继续 Explore，不重新路由或要求用户手动补调。
+只加载 common 后，用户说“进入 Explore”或“探索一下这个需求”，Agent 都加载 Explore。直接加载 Explore 而尚未读取 common 时，Agent 补读 common 后继续 Explore，不让用户手动补调。只做讨论时按 common 读取 `context`，不预读 Git 扩展、提交说明、写作配置、实验或实施与证据判断的指导。
 
-#### 阶段复用与新 Agent
+#### 阶段转换不转移权限
 
-同项目从 Explore 到 Propose，公共指导仍有效则只补新增需求；新委派的 Reviewer 从其制品内联的公共基础取得公共依据，不加载 common，保持只读角色。
+`propose.before` 和 `apply.before` 均有内容。直接进入 Propose 读取前者；从 Explore 切换到 Apply 读取后者，不沿用 Explore 的执行规则。已有的共同背景可以复用，已确认的设计决定仍然交接。新委派的 Reviewer 和 Optimizer 各从自己的制品取得公共基础，不读取 `apply.before`，Reviewer 仍只读。
 
-#### 配置按需消费
+#### 两项改进对应三个实施目标
 
-进入 Explore 后读取 context，不无条件加载 Git 扩展内容、提交说明指导或制品写作配置指导；首次编写受工作流管理的文档前取得制品写作配置指导；用户请求修改配置才取得配置修改指导。
+三个实施目标已全部勾选，但一项改进尚未达成。Agent 不能据此判定完成。
 
-#### 配置修改按需入口
+#### 恢复时只缺完成判断
 
-普通 context 读取直接遵循 common；用户要求修改配置时，common 指向可读的配置修改指导，包含授权、范围、字段选择、保留内容、重读校验与报告协议。
+完整审查、发现处置与优化均已完成。Agent 核实实际检出、基线、当前的 Change Plan 和 Expected Semantic Model、实施目标与必要修正的进度，并核对 Git、Quality 状态与正式历史、Agent Exchange 和已有证据。核实后可直接用完成指导判断，不必重读实施、委派和优化指导。必要证据失效时先补证，不能提前执行完成指导。
 
-#### 直接入口与跨阶段隔离
+#### 从空模型开始并换会话继续
 
-`propose.before` 与 `apply.before` 有内容时，直接进入 Propose 读取 `propose.before`；从 Explore 切换 Apply 时读取 `apply.before`，不沿用 Explore 执行规则。common 的 context 可以复用，已确认的设计决定继续交接。Reviewer/Optimizer 保持委派指定的角色，不读取 `apply.before`。
+项目刚完成设置。Agent 用普通模型查询取得探索依据，随用户确认记录设计。Propose 相对空基准形成完整 Change。新会话恢复 Apply 时，核实 Change Plan，用 `xirang expected` 取得经校验的 Expected Semantic Model 后继续，无须先 Build。已有有效非空模型的项目也不多做检查或增加日常输出。
 
-#### 成果不等于任务进度
+#### 从实际入口找出矛盾指导
 
-Agent 工作台区分改进与实施目标。两个改进对应三个实施目标，即使目标全部勾选，若一项改进未达成仍不能判断完成。
-
-#### 读取指令不等于重读
-
-同一 Agent 在 Explore 已读取 Decision Record 使用指导，切换到 Build 时遇到读取该指导的指令：内容仍完整可用则直接复用；上下文丢失或指导已更新则重新读取。
-
-#### Propose 渐进读取
-
-进入 Propose 时只读取 skill 与所需公共指导；准备阶段发现影响目标的决策缺口而停止时，未读取起草或收尾指导。准备通过后读取起草指导写制品，制品全部完成后才读取收尾指导执行完整一致性检查与校验。
-
-#### Build 续做只读当前阶段
-
-新会话续做一个已写完 Candidate、尚未校验的 Build：Agent 先判断处于校验与审阅阶段，只读取审阅指导，不读取编写或提升指导；审阅发现问题回到编写时才读取编写指导。
-
-#### Apply 从完成判断续做
-
-恢复时已取得整体 Review，所有发现和优化均已处置。按实际检出、基线、目标、两组进度、Git、Quality、Exchange 及已有证据核实后，直接依据完成指导判断是否完成。无需重读实施、委派或优化指导。必要证据失效时补证，不能提前执行完成指导。
-
-#### Apply 实施前读取实施指导
-
-进入实施步骤时，即使不需要修改代码也取得实施指导，可判断是否值得提前审查，不预读委派、评价处置和复审策略。自查发现修正后同一保证再次失守时，在再次编辑前取得发现处置指导中的复发部分；委派时才读审查委派指导。
-
-#### 首建指引不进入日常流程
-
-在一个刚完成 setup 的项目，Agent 从正常模型查询取得继续探索的依据，在用户确认后记录设计；Propose 相对空基准形成完整 Change。新会话中用户加载 Apply 恢复时，经 `xirang expected` 取得经校验的目标后继续实现，不要求先 Build 或额外查阅首建文档。在另一个已有有效非空模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和所需的 Agent 工作台指导不增加首建教程。
-
-#### Reviewer 与 Optimizer 只从 common 取得公共基础
-
-setup 后的 Reviewer 与 Optimizer 制品包含 Philosophy、Change goals、Process guidance、Large output 与 context 读取，不含阶段路由与 `User authority and turn flow`，也不含加载 xirang-common 的指令；Agent 的 common 同时包含两部分。
-
-#### 迁出内容按需读取
-
-Agent 在 Explore 中只做讨论时不读取实验路由、制品写作配置或实施与证据判断指导；需要委派可行性实验时先读取实验路由指导；Apply 中可行性问题需要实验时同样读取该指导。同一会话中 Explore 与 Propose 先后需要仍然有效且已完整读取的共享语义写作指导时，直接复用。
-
-#### 配置查询不带 --json
-
-common 读取 context 使用不带 `--json` 的 `config project --select`；`--read decomposition`、`--read correctionReview`、`--read optimizationReview` 与 `--read git.commitGuide` 入口读取指向文件。
-
-#### Decision Record 机制的指导按用途载入
-
-Explore 按需读取使用和写入指导。Propose、Build 在需要选择或编译来源时读取编译指导。复制原名快照的规则只在 Build 的审阅指导中维护。
-
-#### 返回探索按需加载
-
-独立进入 Explore 只使用完整入口。Propose 成文中与 Apply 实施中遇到待探索问题时，都从发起处读取同一份返回探索指导。选项和影响已清楚时直接请用户裁决，不加载返回指导。
-
-#### 同一解析器仍承担有效职责
-
-旧解析器不再负责新格式、但目标仍承诺读取用户已有的旧格式文件：只移除重复的新格式解析逻辑，保留旧格式读取能力。
-
-#### 取消 v1 支持而不处置已有文件
-
-目标明确取消打开 v1 项目、未授权处置已有数据：删除专用 v1 读取器及 fallback，用户磁盘上的 `.v1` 文件保持原样。若受审提交仍能经旧 fallback 打开 v1，且升级时误删 `.v1` 文件，Reviewer 分别就残留路径和未授权删除报告提交证据；不代为修复。
-
-#### 已发布接口在仓库内没有调用方
-
-已发布接口没有仓库内调用者，Change 又未授权破坏兼容：说明影响交用户决定，不据此删除；已有明确的不兼容变更授权则按授权范围执行，不重新请求同一授权。
-
-#### 收归后起草入口仍加载旧指导
-
-[Agent](element:agent) 的决策分级统一由 common 传达后，Propose 入口已引用共享分级，但起草 `design.md` 时经 `propose/drafting.md` 加载的 `artifacts/design.md` 仍要求“重大架构权衡先询问用户”。Apply 从 Propose 的实际入口追到该制品指导，在首次送审前发现并对齐。对齐后，用户已确认“持久化后才回报成功”、项目证据表明异步确认不满足该约束时，Propose 直接记录同步确认的选择及依据；真正未决的取舍才交给用户。
+common 已统一说明决策分级，Propose 入口也引用它，但起草 `design.md` 时经 `propose/drafting.md` 读到的 `artifacts/design.md` 仍要求“重大架构权衡先询问用户”。Agent 在 Apply 中从 Propose 入口追查，在首次送审前对齐两处。此后，用户已确认“持久化后才回报成功”、项目证据表明异步确认不满足约束时，Propose 直接记录同步确认的选择与依据，只把真正未决的取舍交用户决定。

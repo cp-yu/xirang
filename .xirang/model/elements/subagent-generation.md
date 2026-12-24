@@ -2,75 +2,75 @@
 entity: element-declaration
 identity: subagent-generation
 kind: capability
-parent: agent-workbench-projection
-definition: Subagent Generation 是为 Reviewer、Optimizer 与 Experimenter 生成工具原生制品的能力。它负责显式登记、按工具渲染、按角色配置权限、安装更新和保留用户模型设置。它不提供用户阶段入口，也不执行角色接受的任务。
+parent: agent-workbench
+definition: "Subagent 制品是为 Reviewer、Optimizer 和 Experimenter 生成的 Agent 工具原生角色文件。它让各角色在独立上下文中取得职责、权限和交付要求，并保留用户为角色选择的 LLM。生成角色文件与发起委派、执行任务是不同的事情。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 角色文件与独立上下文
 
-Subagent 制品交付 SHALL 为 Reviewer、Optimizer、Experimenter 生成工具原生角色文件，按[工作指导](element:guidance)组装角色内容，维护权限表达、安装路径及用户模型设置。Subagent 不注册为用户工作流，制品生成不执行其委派任务。
+`xirang setup` 和 `xirang update` 随 skill 一起为支持原生 Subagent 的工具生成 `xirang-reviewer`、`xirang-optimizer` 和 `xirang-experimenter`。角色和文件名按这份名单登记，不从目录内容或名称模式推断。安装位置、格式和不支持角色文件时的处理见 [Agent 工作台](element:agent-workbench)。角色不是用户的阶段入口，生成文件不执行委派。
 
-### Section: Business Logic
+各工具按自己的格式提供角色名称、描述与提示词。指令中的文件引用遵循[项目内的路径规则](element:results-and-diagnostics)。三个角色共用一份委派职责说明。即使没有项目术语表，也能从各自的文件辨明自己是接受委派的 Subagent，Agent 是委派方。各角色按[职责边界](element:subagents)行动和反馈，读取本角色的挂接点，按本角色的协议交付。工具专属调用方式不改变字段含义和权限。
 
-共享清单显式登记 `xirang-reviewer`、`xirang-optimizer`、`xirang-experimenter`，不按目录、通配符或正则表达式推断成员。模板包含 `name`、`description`、`prompt`，可带 `tools`、`disallowedTools`、`model`、`mode`、`metadata`、`referenceFiles` 等语义字段，工具适配负责生成专属文件头。Reviewer 与 Optimizer 制品在生成时内联 common 公共基础，作为各自上下文的公共依据，不包含加载 xirang-common 的指令，也不包含仅 Agent 使用的阶段路由与用户权限规则；Experimenter 不内联公共基础，其角色内容直接包含所需规则。
+- Reviewer 和 Optimizer 的文件直接包含与 common 同源的公共基础正文。文件中不含任何加载 `xirang-common` 的指令，包括按路径加载，也不含只供 Agent 使用的阶段选择、用户授权和回合推进规则。更新公共基础时三者同步变化。
+- Experimenter 的文件不含公共基础，直接写出所需的全部规则。
+- 角色描述按[工作指导](element:guidance)说明新委派和接续所需的信息。Reviewer 和 Optimizer 分别取得与审查和优化意见导入要求一致的交付格式。
 
-按 [工具安装位置与格式](element:tool-paths) 为 Claude Code、Pi 和 OpenCode 生成 Markdown，为 Codex 生成 TOML，正确转义 TOML 字符串。安装目录和文件名显式登记。Windows、macOS 和 Linux 上均在项目内对应工具的 `agents/` 子目录定位角色文件。
+### Section: 工具可用性与角色权限
 
-`xirang setup` 和 `xirang update` 通过共享生成流程交付角色及阶段 Skill。模板的 `model` 仅在明确指定且不为 `inherit` 时输出；更新文件时，若用户的模型设置不为 `inherit`，按对应格式解析并将原值注入新生成内容，以重新解析后值相等为准，保留控制字符与美元符号的个数，其余受管内容按模板刷新。受管清理按显式名单及文件归属和受管文件头证据处理，同名不足以证明所有权。
+Reviewer 的文件不设专属工具白名单，不禁止编辑或写入工具，也不设只读沙箱。Claude Code 和 Pi 不写限制性 `tools`，OpenCode 允许 `edit`，Codex 使用与可写 Agent 相同的工作区沙箱。
 
-Reviewer 生成面不设专属工具白名单、Edit/Write 否决或只读沙箱：Claude/Pi 省略限定 tools，OpenCode 允许 edit，Codex 使用与可写 Agent 相同工作区沙箱；工具可写不扩大角色权限，各角色能做什么由 [Subagents](element:subagents) 及相应角色规定。
+工具可用不扩大[Subagent 的权限](element:subagents)。[Reviewer](element:reviewer) 仍按只读职责审查，不能因为能写入就代为修正。
 
-三个角色共用 [Agent 工作台](element:agent-workbench-projection) 中的委派职责片段，各自取得本角色 hook，保留本角色交付协议；角色指导与描述传达的内容由[工作指导](element:guidance)规定。生成器分别投影与导入格式相符的 Review 或 OPT 交付 schema；工具专用调用方式不改变字段含义和权限。
+### Section: 保留角色选用的 LLM
 
-### Section: Edge Cases and Exception Handling
+模板只有明确指定了 `inherit` 以外的值，才在文件中写入 `model`。首次生成未选定 LLM 时省略该字段。更新时按文件格式解析已有设置。已有 `model` 为 `inherit` 时不输出该字段。用户明确选用其他 LLM 时保留其选择，其余受管内容按模板刷新。
 
-没有登记角色安装位置的工具不生成角色制品，但不阻塞 Project Build 的 Candidate 工作。既有设置或模板中的 `model` 为 `inherit` 时不输出此字段；首次生成未指定模型时省略该字段。用户同名非受管文件保留，不因名称匹配被清理或覆盖。跨平台定位不得依赖固定斜杠；角色工具可用不构成角色写入授权。
+保留以重新解析后的值相等为准。控制字符仍是原来的字符，美元符号的个数不变，不把转义写法本身当成值。
 
-有明确受管依据的旧版、仅剩受管头或正文截断的角色制品可恢复。Codex 末尾生成字段写入中断而前置设置可解析时，保留完整设置中的自选模型并恢复正文；前置用户设置损坏时普通和强制更新均拒绝猜测或覆盖该文件。
+### Section: 受管边界与中断恢复
+
+安装和更新按[工作台的同步规则](element:agent-workbench)保护同名非受管文件。清理已登记的角色文件时，核实文件归属和受管文件头等依据。
+
+有明确受管依据的旧版文件、仅剩受管文件头或正文被截断的文件可以恢复。Codex 文件末尾生成的字段写入中断时，若前面的设置可解析，就保留完整设置中的自选 LLM 并恢复正文。前面的用户设置损坏时，普通和强制更新都拒绝猜测或覆盖，文件保持原样。
 
 ### Section: Key Examples
 
-#### 四种工具格式
+#### 新委派和接续同一编号
 
-Claude Code、Pi 和 OpenCode 的三个角色使用 Markdown（`.md`），Codex 使用 TOML（`.toml`）。文件均在项目内对应工具的 `agents/` 目录，Windows 和 POSIX 平台定位同一逻辑目标。
+在四种支持角色文件的工具中，Agent 新委派审查或优化时，原始项目根、Change 名 `demo` 和委派编号已足够。Reviewer 可以另获相关背景，但仍从审查上下文取得审查对象并独立核实。Optimizer 从优化上下文取得授权。
 
-#### 保留用户模型
+原优化委派 7 未交付，Agent 请另一位 Optimizer 接续，明示恢复并说明进展和下一步。接手者沿用 7 核实现场。同样的现场不改变普通新委派的启动条件。
 
-现有 `xirang-reviewer` 的 Markdown 制品含用户指定的 `model`，`xirang update` 保留它；Codex 的 `xirang-reviewer.toml` 中 `model = "gpt-5"` 更新后仍为 `gpt-5`，其余受管内容刷新。
+#### 同时更新 Apply 和两个角色
 
-#### inherit 与首次生成
+所选工具已有受管的 Apply、Reviewer 和 Optimizer。更新后，Agent 在实施、处置发现和优化时都能取得现行指导。整个 Agent 工作台，包括两个角色的入口，都不依赖受管的旧指导。两个角色的交付格式与 CLI 一致，用户为角色选择的 LLM 和同目录未登记的参考文件保持原样。
 
-`model` 的值为 `inherit` 时不保留显式覆盖；首次生成时，若模板未指定模型，输出不含 `model`。
+#### 不同写法表示同一个值
 
-#### 权限与受管边界
+Codex 的 `xirang-reviewer.toml` 使用下列任一种写法，更新后 `model` 都解析为 `gpt-5`：
 
-Reviewer 可用环境工具但指导保持只读；用户创建同名且无受管标记的文件，`xirang setup` 和 `xirang update` 保留原样。
+```toml
+model = 'gpt-5'
+```
 
-#### 工具不支持 Subagent 制品
+```toml
+model = "gpt-\u0035"
+```
 
-当前工具没有登记角色安装位置，不生成角色文件；Build 仍可通过 Candidate 编写、校验、确认与提升完成。
-
-#### 角色制品自带公共基础
-
-四种工具格式生成的 xirang-reviewer 与 xirang-optimizer（含 Codex TOML）都包含公共基础正文且字符串转义正确，不出现加载 xirang-common 或 `../skills/xirang-common/SKILL.md` 的指令；xirang-experimenter 不包含公共基础。
-
-#### 四工具独立委派与接续
-
-在四种工具的新委派入口，Reviewer 与 Optimizer 分别只需原始项目根、demo 和委派编号。Reviewer 可另获与本次审查相关的背景，仍从 Review Context 取得审查对象并独立核实。Optimizer 从 Opt Context 取得授权。Agent 请另一位 Optimizer 接续未交付的 OPT 7，说明进展与下一步，接手者沿用 7 核实现场；相同现场不改变普通首次启动的条件。各角色交付形状与相应导入入口一致。
-
-#### 模型值的八种编码
-
-Codex TOML 的 `model = 'gpt-5'`、`model = "gpt-\u0035"`、`"model" = "gpt-\U00000035"` 以及下列首行以换行结束的多行基本字符串，刷新后均解码为 `gpt-5`：
+```toml
+"model" = "gpt-\U00000035"
+```
 
 ```toml
 model = """
 gpt-5"""
 ```
 
-Codex 的 `model = "vendor/model$$$$preview"` 与 Pi 的 `model: "vendor/model$$$$preview"` 均保留四个美元符；Codex 的 `model = "vendor/model\b\u007f"`、Pi 的 `model: "vendor/model\b\u0000"` 分别保留退格与 DEL、退格与 NUL，不变成字面转义串。
+Codex 的 `model = "vendor/model$$$$preview"` 和 Pi 的 `model: "vendor/model$$$$preview"` 更新后都保留四个美元符号。Codex 的 `model = "vendor/model\b\u007f"` 保留退格和 DEL；Pi 的 `model: "vendor/model\b\u0000"` 保留退格和 NUL。
 
-#### 生成中断与设置损坏
+#### 截断的是生成字段还是用户设置
 
-Codex 受管文件前部模型设置完整，末尾生成字段在部分字段名、起始引号、部分 CRLF 正文或部分结束符处截断，更新恢复正文且保留已有模型，原本没有自选模型时不凭截断内容补出设置。若用户模型的引号本身未闭合，两种更新均失败，文件原样保留。
+Codex 受管文件前面的设置完整，末尾生成的字段在字段名、起始引号、采用 CRLF 的正文或结束符中途截断。更新恢复正文，已有的自选 LLM 不变，原本没有自选 LLM 也不从截断内容中补出设置。若未闭合的是用户 `model` 值的引号，两种更新都失败并保留原文件。

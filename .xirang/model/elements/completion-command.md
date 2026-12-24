@@ -2,366 +2,107 @@
 entity: element-declaration
 identity: completion-command
 kind: capability
-parent: cli
-definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 与 PowerShell 生成/安装/卸载 shell completion 的行为：native shell 行为集成、命令结构、shell 检测、基于运行时命令树的 completion 生成、动态 completion 与错误处理。
+parent: workspace-and-configuration
+definition: "命令补全是息壤为 Zsh、Bash、Fish 和 PowerShell 提供的 `xirang` 输入辅助。补全脚本提供命令、选项和参数建议，在项目中还能按参数的用途查找 Change 和 Element。脚本的生成、安装和卸载由息壤负责，怎样触发、展示和选择建议由各 shell 负责。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 选择 shell 和操作
 
-`xirang completion` SHALL 为 Zsh、Bash、Fish 与 PowerShell 生成、安装及卸载补全。脚本使用各 shell 原生触发、展示、导航和转义方式，不接管用户交互。
+`xirang completion --help` 列出三个子命令：`generate [shell]` 生成脚本，`install [shell]` 安装，`uninstall [shell]` 卸载。三者都可以显式指定 `zsh`、`bash`、`fish` 或 `powershell`。省略时，按以下顺序识别当前 shell：
 
-### Section: Business Logic
+1. `$SHELL` 非空时，依次检查整个路径是否包含 `zsh`、`bash` 或 `fish`，不区分大小写。使用第一个匹配的名称。三个名称都不匹配时，报告不支持该 shell，不再尝试其他依据。
+2. `$SHELL` 未设置或为空时，只要 `$PSModulePath` 非空，就识别为 `powershell`，不限平台。
 
-`generate`、`install`、`uninstall` SHALL 支持指定 shell 或自动检测。未指定时从 SHELL 检测，Windows 可依据 PSModulePath 识别 PowerShell。命令树由运行时反射取得，覆盖当前命令、参数和描述，不暴露退役命令。动态建议区分普通活动 Change、current Semantic Model identity 和归档位置参数；保留 shell 使用的 `__complete` 默认协议。
+shell 名称无法解析，或显式指定、自动检测到的 shell 不受支持时，指出问题并列出支持的 shell。检测到不支持的名称时，保留该名称。无法自动检测时，提示显式指定。以上错误都以 1 退出。
 
-`generate` 默认 stdout 只交付完整脚本，JSON 在 `data.script` 交付。安装与卸载默认无必要结果、无诊断时静默；JSON 服从单对象契约，必要的重新加载指引和显式 `--verbose` 请求的安装详情随结果交付，真实警告和错误按模式提供。不输出成功装饰或重复创建回执，非交互不显示进度。
+`generate` 默认只向 stdout 写入完整脚本，可以直接重定向。JSON 模式返回同一份完整脚本。安装和卸载按[结果与诊断](element:results-and-diagnostics)返回必要的生效指引、警告和错误。安装时显式请求 `--verbose`，还返回安装详情。不附成功装饰或重复的创建回执，无必要结果和诊断时默认静默。
 
-### Section: Edge Cases and Exception Handling
+### Section: 各 shell 的原生补全
 
-显式 shell 不受支持、无法检测、操作权限不足或卸载目标不存在时 SHALL 以 1 退出并指引合法选择或解决方式。缺少配置目录时按安装目标创建。项目外动态查询不输出项目建议，保留静态补全。默认交互卸载未确认则取消；JSON 缺少必要确认时非零退出，不询问、不修改。不以 JSON 模式代替 `--yes`。
+脚本使用各 shell 自己的补全、转义和导航方式，不改变按键行为。
+
+| shell | 触发和展示 | 适用环境 |
+|---|---|---|
+| Zsh | 按一次 Tab 打开交互菜单，用 Tab 或方向键选择。 | 自动支持 Oh My Zsh 的增强菜单样式。 |
+| Bash | 连按两次 Tab，建议以空格分隔或分栏显示。 | 支持 bash-completion v1 和 v2。 |
+| Fish | 按一次 Tab，预览自动建议，使用原生配色和说明对齐方式。 | 按条件提供补全，自动利用 Fish 的内置缓存。 |
+| PowerShell | 按 Tab 在原生补全界面中循环选择。 | 支持 Windows PowerShell 5.1 和 PowerShell Core 7 及以上版本。 |
+
+四种 shell 的命令、选项、动态建议和错误信息一致。可以隔离环境变量和文件系统，在临时目录中分别核对四种 shell 的检测、生成与安装，不改动用户实际的 shell 配置。
+
+### Section: 脚本覆盖的命令和参数
+
+生成或安装时，以当时 `xirang` 实际提供的公开命令为准。脚本覆盖各层命令、位置参数、选项及其说明，保留子命令层级和选项的长短写法。选项限定了取值时，不要求每种脚本都列出全部可选值。隐藏的命令和选项、否定形式的选项、自动添加的 `--help` 和 `--version` 不列入建议。
+
+位置参数按完整命令路径和参数位置提供相应的建议。只有明确指定了用途的位置参数才据此查找项目内容。仅仅接受位置参数，不表示该参数就是 Change 名称或 Element 标识。
+
+### Section: 项目中的动态建议
+
+脚本通过 `__complete` 的默认协议取得动态建议。按[当前项目](element:workspace)查找，结果缓存 2 秒。当前目录不是息壤项目时，`__complete` 静默失败，不给出项目建议。此时只提供脚本内置的命令和选项补全。
+
+| 参数用途 | 建议范围 |
+|---|---|
+| 普通 Change 名称，如 `show`、`check` 和 `status` 的第一个位置参数 | 只列出有 `proposal.md` 的活动 Change，不列归档目录或历史项。 |
+| Element 的 identity，如 `arch impact` 的位置参数 | 从 current Semantic Model 取得，不从 Candidate 或历史推断。补全带 Contract 的 Element 时，只列出 Contract 非空的 Element。 |
+| `archive` 的位置参数 | 所有合法的活动 Change 目录，包括没有 `proposal.md` 的目录，以及交付和放弃两类历史中已稳定完成的项。排除已撤回的归档和保留名 `archive`。使用不带日期的原名，按名称去重，同名时活动 Change 优先。 |
+
+[归档](element:archive)建议还受完成状态限制。只要任一历史位置有同名未完成标记，`archive` 的位置参数就不建议这个名称，带日期的历史补全也不建议它的回执；其他名称不受影响。读取期间发现归档已撤回时，这两处都不回退到同名旧回执。
+
+PowerShell 脚本提供 `Get-XirangChanges`、`Get-XirangArchiveChanges` 和 `Get-XirangContracts`，分别取得普通 Change 名称、归档参数和带 Contract 的 Element 标识。组合建议也使用各自对应的结果。
+
+### Section: 安装、重装与卸载的边界
+
+安装只向所选 shell 登记的路径写入脚本，缺少所需目录时创建并继续安装。重装时，目标脚本内容相同就跳过重写，不同则先备份再更新。两种情况都不询问是否重装。
+
+卸载要有用户确认或显式的 `--yes`。默认交互模式未提供 `--yes` 时先询问，未获确认就取消。JSON 模式下卸载必须提供 `--yes`，缺少时按[交互与授权规则](element:results-and-diagnostics)拒绝。
+
+卸载只移除对应脚本和受管的配置内容，保留用户内容，不按名称模式删除文件。卸载目标不存在时，指出所选 shell 尚未安装补全，提示核对选择，以 1 退出。操作权限不足时，指出权限问题，建议使用合适的权限或其他安装方式，以 1 退出。
+
+### Section: Zsh 的脚本和搜索路径
+
+设置了 `$ZSH` 或存在 `~/.oh-my-zsh/` 目录时，按 Oh My Zsh 安装，否则按标准 Zsh 安装。
+
+- Oh My Zsh：写入 `~/.oh-my-zsh/custom/completions/_xirang`。必要时更新 `~/.zshrc`，使 `~/.oh-my-zsh/custom/completions` 位于 `$fpath` 中。
+- 标准 Zsh：写入 `~/.zsh/completions/_xirang`。在 `~/.zshrc` 中按缺少的内容分别补上 `fpath=(~/.zsh/completions $fpath)` 和 `autoload -Uz compinit && compinit`。
+
+用受管标记维护所需配置。需要使改动生效时，只提示运行 `exec zsh` 或重启终端。用户拒绝卸载时，提示已取消。确认卸载后移除对应的 `_xirang`，按标记移除 `~/.zshrc` 中受管的 `fpath` 改动。
+
+### Section: Bash 的脚本和加载方式
+
+安装时在以下位置检测 bash-completion：
+
+- `/usr/share/bash-completion`
+- `/usr/local/share/bash-completion`
+- `/opt/homebrew/etc/bash_completion.d`
+- `/usr/local/etc/bash_completion.d`
+- `/etc/bash_completion.d`
+
+将脚本写入 `~/.local/share/bash-completion/completions/xirang`，在 `~/.bashrc` 中用 `# Xirang:START` 和 `# Xirang:END` 标出加载该文件的 `source` 内容。未检测到 bash-completion 时，发出警告并建议 `brew install bash-completion@2`。需要使改动生效时，只提示运行 `exec bash` 或重启终端。
+
+确认卸载后，从 bash-completion 的补全目录或 `~/.bash_completion.d/` 移除对应文件，按标记移除 `~/.bashrc` 中受管的加载内容。
+
+### Section: Fish 的补全目录
+
+安装时将脚本写入 `~/.config/fish/completions/xirang.fish`。确认卸载后移除该文件，无需修改 Fish 的配置文件。
+
+### Section: PowerShell 的手动导入
+
+按 `PROFILE` 环境变量或平台默认路径定位脚本目录。只管理 `XirangCompletion.ps1`，安装、重装和卸载都不读取、执行、创建或修改 PowerShell 用户配置，也不依赖本机有可调用的 PowerShell。
+
+安装和重装都提供可按实际路径加载脚本的命令，提示用户自行添加导入。确认卸载后只删除脚本，提示用户从使用它的配置中自行移除导入。文本和 JSON 两种结果都提供所需指引。
 
 ### Section: Key Examples
 
-以下场景 SHALL 按实际输入、操作与可观察结果验收。
+#### 同名的校验命令与 Candidate 子命令
 
-#### Zsh native completion
+为任一支持的 shell 生成脚本，`setup`、`check`、`arch check` 和 `record check` 都在相应层级。输入 `xirang candidate` 后请求补全，得到 `init`、`status`、`check` 和 `promote`。继续补全时，`init` 提供选择起点的选项，`check` 包括 `--json`，`promote` 包括 `--digest`。
 
-- generating Zsh completion scripts
-- use Zsh completion system with `_arguments`, `_describe`, and `compadd`
-- completions SHALL trigger on single TAB (standard Zsh behavior)
-- display as an interactive menu that users navigate with TAB/arrow keys
-- support Oh My Zsh's enhanced menu styling automatically
+#### 同一子命令的两个位置参数
 
-#### Bash native completion
+`xirang quality` 下的 `baseline`、`assign`、`open`、`import`、`skip-opt`、`changed-files` 和 `status` 都有各自的选项。它们的第一个位置参数与顶层 `check` 和 `status` 一样建议普通活动 Change。`quality assign` 的第二个位置参数则按[委派](element:delegation)用途建议 `review` 和 `opt`。
 
-- generating Bash completion scripts
-- use Bash completion with `complete` builtin and `COMPREPLY` array
-- completions SHALL trigger on double TAB (standard Bash behavior)
-- display as space-separated list or column format
-- support both bash-completion v1 and v2 patterns
+#### PowerShell 配置路径含空格
 
-#### Fish native completion
-
-- generating Fish completion scripts
-- use Fish's `complete` command with conditions
-- completions SHALL trigger on single TAB with auto-suggestion preview
-- display with Fish's native coloring and description alignment
-- leverage Fish's built-in caching automatically
-
-#### PowerShell native completion
-
-- generating PowerShell completion scripts
-- use `Register-ArgumentCompleter` with scriptblock
-- completions SHALL trigger on TAB with cycling behavior
-- display with PowerShell's native completion UI
-- support both Windows PowerShell 5.1 and PowerShell Core 7+
-
-#### No custom UX patterns
-
-- implementing completion for any shell
-- do NOT attempt to customize completion trigger behavior
-- do NOT override shell-specific navigation patterns
-- ensure completions feel native to experienced users of that shell
-
-#### Available subcommands
-
-- user executes `xirang completion --help`
-- display available subcommands:
-- `generate [shell]` - Generate completion script for a shell (outputs to stdout)
-- `install [shell]` - Install completion (auto-detects or requires explicit shell)
-- `uninstall [shell]` - Remove completion (auto-detects or requires explicit shell)
-
-#### Detecting Zsh from environment
-
-- no shell is explicitly specified
-- read the `$SHELL` environment variable and extract the shell name
-- validate the shell is one of: `zsh`, `bash`, `fish`, `powershell`
-- throw an error if the shell is not supported
-
-#### Detecting PowerShell from environment
-
-- `$PSModulePath` environment variable is present
-- detect shell as `powershell`
-
-#### Detecting Bash from environment
-
-- `$SHELL` contains `bash` in the path
-- detect shell as `bash`
-- proceed with bash-specific completion logic
-
-#### Unsupported shell detection
-
-- shell path indicates an unsupported shell
-- throw error: "Shell '<name>' is not supported. Supported shells: zsh, bash, fish, powershell"
-
-#### Detecting Fish from environment
-
-- `$SHELL` contains `fish` in the path
-- detect shell as `fish`
-- proceed with fish-specific completion logic
-
-#### 所有 shell 暴露当前 commands
-
-- 为 Zsh、Bash、Fish 或 PowerShell 生成 completion
-- output SHALL 包含 `setup`、`check`、`arch check` 和 `record check` 对应的命令层级
-- SHALL 包含 `candidate` 及其 `init`、`status`、`check`、`promote` subcommands
-- SHALL NOT 包含退役命令名
-- SHALL 包含每个 current command 的 flags 与 descriptions
-
-#### Generated script 保持 shell-native
-
-- 为任一 supported shell 生成 completion
-- SHALL 保持该 shell 的 native completion primitives、escaping 和 interaction behavior
-- SHALL 从 runtime command introspection 获取 command definitions
-
-#### Candidate subcommand completion
-
-- 用户输入 `xirang candidate <TAB>`
-- shell SHALL 建议 `init`、`status`、`check`、`promote`
-- `init` SHALL complete its starting-point options
-- `check` SHALL complete `--json`
-- `promote` SHALL complete `--digest`
-
-#### 普通 Change ID 与 当前 Semantic Model 中的 Element identity
-
-- 普通 Change ID SHALL 仅建议具有 `proposal.md` 的活动 Change，不包含归档目录或历史项
-- Element identity SHALL 来自 current Semantic Model，不从 Candidate 或历史推断
-
-#### 归档参数补全
-
-- `archive` 的位置参数 SHALL 建议合法的活动 Change（包括未编写 `proposal.md` 的活动目录）及交付与放弃历史中的稳定完成项，不建议保留名称 `archive`
-- 建议 SHALL 使用无日期的原 Change 名，去重；同名活动 Change 优先于已完成历史
-- 任一历史位置存在同名未完成标记时，归档参数补全 SHALL 不建议该名称，带日期的历史补全 SHALL 不建议其回执；其他名称不受影响。读取期间发现归档已撤回时，两个补全入口均不回退到同名旧回执
-
-#### Project 外 completion
-
-- 当前目录不是 Xirang project
-- 动态 provider SHALL 返回空 suggestions（`__complete` 静默失败）
-- shell 仅提供脚本内置的 static command 和 flag suggestions
-
-#### Shell-specific generators
-
-- implementing completion generators
-- 为每个 shell 创建 generator class，实现公共 `CompletionGenerator` 接口
-- 所有 generators 消费同一份来自 introspection function 的 `CommandDefinition[]`
-
-#### 命令树运行时反射
-
-- 补全系统需要命令定义
-- 通过运行时反射函数从 Commander.js `Command` 实例反射命令树
-- 通过集中式常量合并 `positionalType` 注解
-- 不存在独立的静态 `COMMAND_REGISTRY` 数组
-
-#### Shell-specific installers
-
-- implementing completion installers
-- create installer classes for each shell: `ZshInstaller`, `BashInstaller`, `FishInstaller`, `PowerShellInstaller`
-- implement a common `CompletionInstaller` interface with methods:
-- `install(script: string): Promise<InstallationResult>` - Installs completion script
-- `uninstall(): Promise<{ success: boolean; message: string; instructions?: string[] }>` - Removes completion
-- each installer handles shell-specific paths, config files, and installation patterns
-
-#### Factory pattern for shell selection
-
-- selecting shell-specific implementation
-- use `CompletionFactory` class with static methods:
-- `createGenerator(shell: SupportedShell): CompletionGenerator`
-- `createInstaller(shell: SupportedShell): CompletionInstaller`
-- factory uses switch statements with TypeScript exhaustiveness checking
-- adding new shell requires updating `SupportedShell` type and factory cases
-
-#### Dynamic completion providers
-
-- implementing dynamic completions
-- create a `CompletionProvider` class that encapsulates project discovery logic
-- implement methods:
-- `getChangeIds(): Promise<string[]>` - Discovers active change IDs
-- `getContractElementIds(): Promise<string[]>` - Discovers Element identities whose Contract is non-empty（经 Element identity 索引）
-- implement caching with 2-second TTL using class properties
-
-#### Type-safe shell detection
-
-- implementing shell detection
-- define a `SupportedShell` type as literal type: `'zsh' | 'bash' | 'fish' | 'powershell'`
-- implement `detectShell()` function in `src/utils/shell-detection.ts`
-- 返回 `{ shell, detected }`；shell 解析或支持性错误由 `CompletionCommand` 层以支持的 shell 列表报出
-
-#### 权限错误
-
-- 安装因文件权限失败
-- 显示指明权限问题的清晰错误
-- 建议使用合适权限或替代安装方式
-- 以 exit code 1 退出
-
-#### 安装 Fish completion
-
-- 用户执行 `xirang completion install fish`
-- 创建 Fish completions 目录（如不存在）并写入 completion
-
-#### 安装 PowerShell completion
-
-- 用户执行 `xirang completion install powershell`
-- 根据 `PROFILE` 环境变量或平台默认路径定位脚本目录。安装和重装提供手动导入指引；配置文件不存在时不创建。
-
-#### 自动检测 shell 安装
-
-- 用户执行 `xirang completion install` 而不指定 shell
-- 使用 shell 检测逻辑检测当前 shell
-- 为检测到的 shell 安装 completion
-
-#### 重复安装与更新
-
-同一 shell 再次安装，目标脚本相同时跳过重写；内容不同时先备份再更新。两种情况都不为重装提示确认，安装不接受 `--yes`。
-
-#### Installing for Oh My Zsh
-
-- 用户执行 `xirang completion install zsh`
-- detect if Oh My Zsh is installed by checking for `$ZSH` environment variable or `~/.oh-my-zsh/` directory
-- create custom completions directory at `~/.oh-my-zsh/custom/completions/` if it doesn't exist
-- write completion script to `~/.oh-my-zsh/custom/completions/_xirang`
-- ensure `~/.oh-my-zsh/custom/completions` is in `$fpath` by updating `~/.zshrc` if needed
-- 仅交付使变更生效所必需的 `exec zsh` 或终端重启提示
-
-#### Installing for standard Zsh
-
-- user executes `xirang completion install zsh` and Oh My Zsh is not detected
-- create completions directory at `~/.zsh/completions/` if it doesn't exist
-- write completion script to `~/.zsh/completions/_xirang`
-- add `fpath=(~/.zsh/completions $fpath)` to `~/.zshrc` if not already present
-- add `autoload -Uz compinit && compinit` to `~/.zshrc` if not already present
-- 仅交付使变更生效所必需的 `exec zsh` 或终端重启提示
-
-#### Installing for Bash with bash-completion
-
-- user executes `xirang completion install bash`
-- detect if bash-completion is installed by checking `/usr/share/bash-completion`、`/usr/local/share/bash-completion`、`/opt/homebrew/etc/bash_completion.d`、`/usr/local/etc/bash_completion.d` 或 `/etc/bash_completion.d`
-- 写入 completion 到 `~/.local/share/bash-completion/completions/xirang`
-- 以 marker（`# Xirang:START`/`# Xirang:END`）在 `~/.bashrc` 中 source 该文件
-- 未检测到 bash-completion 时显示 warning 并建议 `brew install bash-completion@2`
-- 仅交付使变更生效所必需的 `exec bash` 或终端重启提示
-
-#### 未安装时报错
-
-- 尝试卸载未安装的 completion
-- 显示 completion 未安装的错误
-- 以 exit code 1 退出
-
-#### 自动检测 shell 卸载
-
-- 用户执行 `xirang completion uninstall` 而不指定 shell
-- 检测当前 shell 并卸载该 shell 的 completion
-
-#### Uninstalling Zsh completion
-
-- 默认交互模式执行 `xirang completion uninstall zsh`
-- prompt for confirmation before proceeding (unless `--yes` flag provided)
-- if user declines, cancel uninstall and display "Uninstall cancelled."
-- if user confirms, remove `~/.oh-my-zsh/custom/completions/_xirang` if Oh My Zsh is detected
-- remove `~/.zsh/completions/_xirang` if standard Zsh setup is detected
-- remove fpath modifications from `~/.zshrc` using marker-based removal
-- 成功无必要结果和诊断时默认静默
-
-#### Uninstalling Bash completion
-
-- 默认交互模式执行 `xirang completion uninstall bash`
-- prompt for confirmation (unless `--yes` flag provided)
-- if user confirms, remove completion file from bash-completion directory or `~/.bash_completion.d/`
-- remove sourcing lines from `~/.bashrc` using marker-based removal
-- 成功无必要结果和诊断时默认静默
-
-#### Uninstalling Fish completion
-
-- 默认交互模式执行 `xirang completion uninstall fish`
-- prompt for confirmation (unless `--yes` flag provided)
-- if user confirms, remove `~/.config/fish/completions/xirang.fish`
-- 成功无必要结果和诊断时默认静默（无需修改配置文件）
-
-#### Uninstalling PowerShell completion
-
-- 默认交互模式执行 `xirang completion uninstall powershell`
-- prompt for confirmation (unless `--yes` flag provided)
-- 确认后只删除 `XirangCompletion.ps1`，提示用户从使用该脚本的 PowerShell 配置中自行移除导入。
-
-#### Unsupported shell
-
-- user requests completion for unsupported shell
-- display error message listing supported shells
-- exit with code 1
-
-#### Shell not detected
-
-- `xirang completion install` cannot detect current shell
-- display error: "Could not auto-detect shell. Please specify shell explicitly."
-- exit with code 1
-
-#### 缺失 shell 配置目录
-
-- 期望的 shell 配置目录不存在
-- 自动创建该目录，不附普通创建回执
-- 继续安装
-
-#### Generator output verification
-
-- testing completion generators
-- 为每个 shell generator 创建测试套件
-- 验证生成脚本包含该 shell 的预期模式、命令注册与动态 completion 占位符
-
-#### Mock shell environment
-
-- writing tests for shell detection
-- allow overriding `$SHELL` and `$PSModulePath` environment variables
-- use dependency injection for file system operations
-- test detection for all four shells independently
-
-#### Installer simulation
-
-- testing installation logic
-- create test suite for each shell installer
-- use temporary test directories instead of actual home directories
-- verify file creation without modifying real shell configurations
-- test path resolution logic independently
-- mock file system operations to avoid side effects
-
-#### Cross-shell consistency
-
-- testing completion behavior
-- verify all shells support the same commands and flags
-- verify dynamic completions work consistently across shells
-- ensure error messages are consistent across shells
-
-#### 运行时反射取代静态注册表
-
-- `CompletionCommand` 被实例化
-- 构造函数 SHALL 接收 Commander.js `Command` 实例作为参数
-- 在 generate/install 操作中调用运行时反射函数
-- 不 import 或引用静态 command-registry 模块
-
-#### 生成脚本与非交互卸载
-
-`completion generate bash` 默认 stdout 可直接重定向为脚本，JSON 在 data.script 交付同一脚本。TTY 中卸载带 --json 但没有必要的 --yes 时不询问、不删文件，非零退出并给出确认指引；获得授权加 --yes 后才执行。
-
-#### Windows 配置路径
-
-Windows 的 PowerShell 配置路径含空格时，`xirang completion install powershell --verbose --json` 的安装详情与手动导入指引指向同一实际脚本。按指引加载脚本即可启用补全。确认卸载只移除该脚本。
-
-#### PowerShell 用户配置保持原样
-
-配置中含有多行字符串、注释、残缺标记或指向同一脚本的其他导入时，安装、重装和卸载均保留原文件。用户根据提示自行管理导入，即使本机没有可调用的 PowerShell，仍可安装和卸载脚本。
-
-### Section: 脚本与动态建议
-
-每种 shell SHALL 使用专属生成器与安装器，通过统一接口与穷尽的工厂选择实现，注入 Commander.js 的 program 并合并显式登记的参数类型，不维护另一份静态命令表。动态来源按项目发现，使用 2 秒缓存；普通 Change 须有 proposal，归档位置参数还可包含尚无 proposal 的合法活动目录及稳定历史，以无日期名称去重、活动优先，排除保留名、未完成和已撤回项。Element identity 从当前 Semantic Model 读取。
-
-PowerShell 脚本定义并调用 `Get-XirangChanges`、`Get-XirangArchiveChanges` 和 `Get-XirangContracts`，分别取得普通 Change、归档参数和带 Contract 的 Element 标识。组合建议复用相应函数。
-
-### Section: 安装与卸载
-
-安装按平台路径和各 shell 约定写入显式登记的脚本。Bash 和 Zsh 按受管标记维护必要配置。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容，不按名称模式删除用户文件。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
-
-在 Windows、macOS 和 Linux 上，PowerShell 补全只管理 `XirangCompletion.ps1`。安装、重装和卸载不读取、执行、创建或修改 PowerShell 配置，也不依赖本机 PowerShell。安装及重装提供能按实际路径加载脚本的命令，提示用户自行添加导入；确认卸载只移除该脚本，提示用户自行移除相应导入。文本和 JSON 结果均提供所需指引。
-
-### Section: 检测与安装的可验证性
-
-四种 shell 的生成、检测和安装 SHALL 可分别验证，允许隔离环境变量与文件系统，使用临时目录而不修改真实 shell 配置，并能核对跨 shell 的命令、选项、动态建议和错误一致性。
+在 Windows 上运行 `xirang completion install powershell --verbose --json`。即使路径包含空格，安装详情和导入指引仍指向同一实际脚本，按指引加载即可启用补全。即使用户配置中有多行字符串、注释、残缺标记或对同一脚本的其他导入，重装和确认卸载都保留原件；卸载只移除脚本。

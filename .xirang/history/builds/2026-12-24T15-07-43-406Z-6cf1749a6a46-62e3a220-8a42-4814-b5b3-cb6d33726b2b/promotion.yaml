@@ -1,0 +1,8 @@
+schemaVersion: 1
+reviewDigest: 6cf1749a6a46318b2a333713d0ac51e7cd3278044dc723ba0d732e3d5358c2d1
+promotedAt: 2026-12-24T15:07:43.406Z
+previousSemanticModelFingerprint: 999277e2a9e7647b4561f4364120a583be6d816fe7ed6955c8b5d520f9cb5b23
+previous:
+  elements: previous/elements
+  metamodel: previous/metamodel
+  relationships: previous/relationships

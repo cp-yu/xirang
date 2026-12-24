@@ -1,0 +1,19 @@
+relationships:
+  - source: archive
+    kind: produces
+    target: semantic-model
+  - source: change-formation
+    kind: produces
+    target: change
+  - source: decision-record-mechanism
+    kind: produces
+    target: decision-record
+  - source: deterministic-operations
+    kind: produces
+    target: decision-record
+  - source: semantic-model-build
+    kind: produces
+    target: semantic-model
+  - source: workspace-init
+    kind: produces
+    target: agent-exchange

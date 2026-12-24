@@ -2,186 +2,135 @@
 entity: element-declaration
 identity: config-command
 kind: capability
-parent: cli
-definition: Config Command 是息壤配置说明、查询、检查与管理的命令族。它以 config 介绍项目配置、以 project 查询有效数据、以 check 只读诊断可用性和作用范围，并保留全局工具设置的 path、list、get、set、unset、reset、edit。它区分项目配置和全局工具配置，不编写用户意图或重复交付工作流静态提示词。
+parent: project-config
+definition: "项目配置的命令是用户和 Agent 了解可配置内容、查询当前有效值、读取所选指导和校验项目配置的只读入口。查询回答这次工作应使用什么，校验说明配置能否使用、每项值从哪里来、影响哪些工作。修改项目配置和管理全局配置各有自己的入口。"
 ---
 
 ## Contract
 
-### Section: Scope and Non-goals
+### Section: 发现项目配置
 
-Config Command SHALL 提供项目配置说明、查询、只读检查和全局工具配置管理，明确各入口作用域。项目配置修改由用户或经授权的 Agent 完成；全局管理命令不作为项目写入接口。
+`xirang setup` 完成后，按[诊断](element:results-and-diagnostics)返回必要的配置引导，指出项目配置的路径和以下三个入口。`xirang --help` 区分项目配置与[全局配置的管理](element:global-config)，`xirang config --help` 进一步区分各个入口。
 
-### Section: Business Logic
+- `xirang config` 说明这三个入口、项目配置路径、全部支持的字段、用途、默认值、合法值或示例以及作用范围。无需初始化项目就能查看。
+- `xirang config project` 查询当前项目的有效值，或按字段读取指导文件。
+- `xirang config check` 详细校验当前项目的配置，解释结果和处理方法。
 
-`config project --select hooks.semantic-delta.before` SHALL 返回项目该 hook 点的有效原文；config check SHALL 将 `semantic-delta.before` 识别为合法 hook 点。
+三个入口都不创建、修改、恢复或修理项目配置。怎样选择文件、各字段在哪里生效、谁可以修改，见[项目配置](element:project-config)。说明可使用英文，与 YAML 模板依据相同的字段定义。
 
-命令族 SHALL 按项目读取与全局管理的作用域交付数据、诊断和操作结果。
+- 说明和模板分别给出 `correctionReview`、`optimizationReview` 的适用范围与默认路径，说明怎样复制相应的默认文件、修改后用绝对路径或相对项目根目录的路径选用。两项只决定[何时需要独立复审](element:project-config)，不配置协议格式。
+- 说明、注释示例与校验采用同一份[挂接点表](element:extensions)，说明各项只在对应的挂接点生效、空数组不增加要求。各点的时机见配置说明指向的 `.xirang/hooks.md`；Subagent 只取得自身挂接点的内容。
 
-#### 项目入口
+### Section: 查询有效值
 
-无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
+`xirang config project` 按[项目配置](element:project-config)的规则从当前磁盘内容取得有效值。完整查询包含适用的 `schema`、`proseLanguage`、`context`、`decomposition`、`correctionReview`、`optimizationReview`、`architecture`、`extensions`、`hooks`、`git` 和有明确归属的扩展配置。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、correctionReview、optimizationReview、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
+重复使用 `--select <路径>` 可以一次选择多个字段。只返回所选数据，保留原有的嵌套结构，不附静态指导或拼装后的提示词。`context` 和 Hook 的原文、换行与特殊字符在解码后保持不变。
 
-只选核心字段时 SHALL 不读取扩展声明。完整查询和扩展字段选择保留有效的核心字段选择规则，仅将唯一确认的扩展作为扩展值来源，不读取知识正文。选择扩展字段时将点路径首段与该扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
+- 路径以点号分段。`--select hooks` 取得有效的内联映射。选择单个挂接点时，`hooks.` 后面是完整点名，包括其中的点号，如 `hooks.apply.self-review.before`。
+- 何时读取扩展声明，按[字段归属规则](element:project-config)判断。查询扩展值不改变核心字段的选择规则。扩展路径首段须精确匹配完整的声明名；只写名称选择整个扩展，其余各段定位其中的字段。
+- 无法唯一确定归属的扩展值在完整查询中略去，显式选择其路径则按非法选择处理。选择路径非法时以非零退出，诊断以结构化列表给出合法字段路径。
+- 合法可选字段未配置且没有默认值时略去。没有任何字段可返回时，成功返回空映射。
 
-`config project` 的诊断 SHALL 与请求范围对应：只输出影响所选字段的诊断，与所选字段无关的配置问题合并为一条 info 诊断，给出数量并指向 `xirang config check`；完整查询时全部诊断都相关。非法取值回退为默认值时，以 `CONFIG_VALUE_INVALID` warning 指明文件、行、原值与所用默认值，并以 `affects` 指向该字段，stdout 末尾提示该警告影响的字段，使回退值与显式值可区分。完整查询包含 `hooks` 时附一条 info 诊断，说明这里只有项目内联的追加内容，各点的完整有效指导由 `xirang hooks --read <point>` 取得。选择路径非法时，诊断以结构化字段列出合法的字段路径。修复模板路径与给 Agent 的修复提示在一次调用中只出现一次。
+完整查询包含 `hooks` 时，附一条 info，说明这里只含项目内联的追加内容，并指引 Agent 用 `xirang hooks --read <point>` 取得某个挂接点合并后的完整有效指导。
 
-文本以紧凑 YAML-like 表达，JSON 的 `data` 只承载所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
+### Section: 按请求范围报告问题
 
-`config project --read <字段>` SHALL 只支持 decomposition、correctionReview、optimizationReview 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、correctionReview 与 optimizationReview：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
+每次调用按[结果与诊断](element:results-and-diagnostics)提供必要的配置引导。`config project` 和 `config check` 对同一问题使用相同的诊断码，级别按对本次调用的影响确定。
 
-配置说明与模板 SHALL 给出 `correctionReview` 与 `optimizationReview` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
+- 完整查询报告全部配置诊断。选择字段时，逐项报告影响所选数据的诊断，其他配置问题合为一条 info，说明数量并指向 `xirang config check`。
+- 非法值回退到默认值时，查询给出 `CONFIG_VALUE_INVALID` 警告，指出文件、行号、原值、采用的默认值和受影响字段。默认输出还在查询结果末尾标明哪些字段受警告影响，使回退值与显式值可以区分。
+- 每条影响请求数据的项目配置错误和普通加载时相应的警告，都直接要求 Agent 向用户说明并询问如何处理；已有适用决定时按决定处理。CLI 不代为询问，回退或校验结果不代替授权。字段或取值有误时，还指引通过 `xirang config` 核对拼写和支持的值。
+- 格式错误按[格式诊断](element:results-and-diagnostics)报告生效文件和已有的可靠字段或位置。即使项目配置损坏，仍能在当前工作区取得现行模板。
 
-`config check` SHALL 汇总所有可独立检查的问题，包括重复标识及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个指导文件均缺失时报告两个文件。
+### Section: 读取指导文件
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、correctionReview 与 optimizationReview 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与指导文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`xirang config project --read <字段>` 一次只读一项，单独使用，不与 `--select` 或 `--json` 合用。只支持 `decomposition`、`correctionReview`、`optimizationReview` 和 `git.commitGuide`，其他参数值以非零退出并列出支持的字段。
 
-check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`valid` 或 `invalid` 及错误与警告数，以及未采用的配置文件；JSON 的 `data` 含 `file: {path, present, unusedFiles}`、`valid`、`checkable` 与 `fields`，每个字段只在 `fields` 中出现一次，不另附与之重复的有效值映射或与诊断重复的警告列表；文本不使用 YAML 锚点或别名。字段来源 `source` 取 `explicit`、`default`、`absent`、`fallback`、`ignored`，或以 `alias:<旧字段名>` 表示该值来自旧字段名。YAML 无法解析时 `fields` 为空列表且 `checkable` 为 false，不列出伪造的缺失字段。`.xirang/` 存在但缺少项目配置文件时报 `CONFIG_FILE_MISSING`，不暴露底层文件系统错误。同一配置问题在 `config project` 与 `config check` 中使用同一诊断 code，`level` 按对该命令的影响确定。
+对这四个字段，`--select` 只查询路径，不要求所指文件可读。`--read` 读到文件时，先标明来源字段和路径，再给出全文，以 0 退出。
 
-文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时在 `unusedFiles` 中标明 .yml 未采用，不合并。默认请求数据写 stdout，警告/错误写 stderr；JSON 统一交付业务结果与结构化诊断；跨平台定位和判断一致。
+- 分解或任一复审指导的文件不存在或不可读时，以非零退出，指明路径和来源字段，要求 Agent 告知用户、停止依赖该项指导的工作，不改用其他指导。若填写的值不含路径分隔符，另提示这里要填文件路径而非方法名。未配置该字段且默认文件缺失时，提示运行 `xirang update` 恢复。
+- 查询或读取复审指导时，[不兼容的复审字段](element:project-config)引起的诊断关联到对应的现行字段。存在对应的不兼容输入时，读取该项指导失败，不输出默认文件正文。不兼容的名称也不能用作选择或读取参数。
+- `git.commitGuide` 未配置时不输出内容，以 0 退出。文件不存在或不可读时，只发出警告，stdout 为空，仍以 0 退出。
 
-配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。影响所请求数据的项目配置错误和相应加载警告须直接要求 Agent 向用户说明并询问处理方式，已有决定则遵循；字段或取值错误还应指引查阅 `xirang config` 核对拼写和支持值。按授权处理时保护原意、注释、无关值和排版，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
+### Section: 校验范围与结论
 
-#### 全局入口
+`xirang config check` 提供详细文本和 `--json` 两种完整结果，不提供精简或专用筛选模式。Agent 可自行筛选 JSON。校验范围包括：
 
-全局 path/list/get/set/unset/reset/edit SHALL 使用实际 JSON camelCase 键及点路径，帮助明确标注全局作用域。这些命令只作用于全局配置，不提供作用域选项；项目读取使用 project/check 的显式入口。
+- 项目与配置的可用性、YAML 解析和转换、各层字段名、类型、取值及挂接点名称。
+- 有效的分解与复审指导路径所指文件是否存在且可读，以及已配置的 `git.commitGuide` 是否可读。
+- 已启用扩展的名称、目录、`extension.yaml` 和声明中的指导文件。单独校验扩展使用 [`xirang extensions check`](element:extensions)，两条命令各自校验自己的范围。
 
-| 命令 | 行为 |
+完成全部能独立进行的校验，汇总每个问题，包括重复标识及各处引用、每个不可读的声明和指导文件。指出位置、原因和修正建议；未知名称提示可能的拼写错误。不能解析的部分标明无法校验，不推断引用或伪造有效值。
+
+| 条件 | 校验结论 |
 |---|---|
-| path | 返回全局配置绝对路径，退出 0；文本只输出路径，JSON 为 `{path, exists}` |
-| list | 返回全部有效配置，文本为缩进 YAML-like，--json 以 data 返回有效配置 |
-| get <key> | 返回原始标量；对象用 JSON；支持 featureFlags.someFlag 等嵌套路径；不是合法键时报 `CONFIG_KEY_UNKNOWN`，合法但未设置时报 `CONFIG_KEY_UNSET` 并给出默认值，诊断列出合法键 |
-| set <key> <value> | true/false 转布尔，合法整数/浮点转数字，其余为字符串；--string 强制字符串；必要时创建中间对象，写入前校验 |
-| unset <key> | 移除覆盖后采用默认；不存在则保持文件不变并退出 0 |
-| reset | 确认后删除全局文件或重置默认；-y 跳过本次确认 |
-| edit | 默认使用 EDITOR 或 VISUAL 打开全局配置，缺失时以默认值创建，等待 editor 关闭 |
+| 当前目录没有工作区 | 按[项目根目录规则](element:workspace)在配置校验前以 1 退出，只返回诊断，不生成校验报告 |
+| 项目配置缺失或不可读、YAML 解析或转换失败 | 错误。已有 `.xirang/` 但缺少项目配置时，报告 `CONFIG_FILE_MISSING`，不显示底层文件系统错误 |
+| 无扩展归属的普通未知顶层字段、未知嵌套字段（不含明确忽略的键）、未知挂接点、非法值或不兼容输入 | 错误，即使普通读取能回退或保留其他合法值 |
+| 分解或复审指导缺失或不可读、已启用扩展无效或引用不可用 | 错误，逐项指出有问题的引用 |
+| `git.commitGuide` 所指文件缺失或不可读 | 只警告 |
+| [项目配置明确忽略的键](element:project-config) | 逐项警告并建议删除，不计入有效值 |
+| 可选字段缺失 | 说明默认行为或没有附加要求，不视为错误 |
 
-无数据、无诊断的成功写操作 SHALL 退出 0，默认静默，JSON 仅返回成功。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
+有错误时退出 1，没有错误时退出 0，包括只有忽略项警告的情况。校验结论只涉及[配置本身](element:project-config)，不证明 Agent 已执行自然语言要求。
 
-hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及 Subagent 只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
+### Section: 说明校验依据
 
-复审指导的查询和读取 SHALL 将[不兼容旧键](element:project-config-loading)的诊断关联到对应的新键。指定旧键作为选择或读取参数时仍按不支持的字段处理。存在对应旧配置时，读取该项指导失败，不输出默认文件正文。
+先给结论。结果标明所检查文件的实际位置、是否存在、是否有效、能否校验，以及未采用的文件。文本另给出错误数和警告数。两种扩展名同时存在时，明确 `.xirang/config.yml` 未采用。
 
-### Section: Edge Cases and Exception Handling
-
-命令 SHALL 按以下边界给出具体诊断，并保持只读操作及失败写入的文件不变。
-
-| 条件 | 结果 |
-|---|---|
-| 扩展名重复 | check 退出 1 并继续独立检查；project 完整投影省略冲突的扩展值，显式选择无有效归属的扩展路径按非法选择处理；核心字段不受影响 |
-| check 未初始化、配置缺失/不可读、YAML 失败、无扩展归属的普通未知顶层字段、未知嵌套字段/hook 点名、非法值、引用缺失/不可读、已启用扩展无效 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
-| check 发现不兼容历史键 | 退出 1，不自动改写；不要求配置版本；按[项目配置](element:project-config-loading)报告旧复审键对应的新键 |
-| check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
-| 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
-| project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
-| project 的 --read 字段不是 decomposition、correctionReview、optimizationReview 或 git.commitGuide | 非零退出并列出支持的字段 |
-| --read 所指分解或复审文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
-| get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断区分非法键与未设置的合法键并定位键；JSON 返回失败与诊断 |
-| set 未允许的未知键或非法值 | 错误退出 1，不写文件，诊断使用注册表 code 且消息不带 `Error:` 前缀；featureFlags 的值须为布尔 |
-| set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
-| reset 的 JSON 调用缺少确认 | 不等待输入、不写入；指明须经用户同意再带 --yes 重试 |
-| edit 使用 JSON | 在创建配置或启动编辑器前拒绝并提示改用交互入口 |
-| 默认 edit 未配置 EDITOR/VISUAL | 提示设置 editor 并退出 1 |
-| 全局管理请求带 --scope 或 reset 带 --all | 按未知选项退出 1，不执行配置操作 |
-
-检查、查询和说明 SHALL NOT 创建、修改、恢复或修理项目配置。全局 edit 创建全局文件不改变 setup 独占项目配置创建的边界。
+逐字段说明最终有效值、来源以及作用的阶段、制品或操作。区分显式设置、默认、缺失、回退、忽略和由别名取得的值，并指出具体别名。说明忽略了什么、实际回退到什么。每个字段只列一次，不另附重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时，标明不可校验，字段列表为空，不把未能读取的字段列为缺失。
 
 ### Section: Key Examples
 
-#### 非项目目录查看说明
+#### 选择名称中带点号的挂接点
 
-未 setup 的目录运行 config，能看到字段、默认值、范围与三个入口，磁盘不产生项目配置。
+`semantic-delta.before` 的内容为 `["保持完整目标内容"]`，`proposal.before` 的内容为 `["说明动机"]`。校验识别两个合法点。`xirang config project --select hooks.semantic-delta.before` 只返回前一组原文，仍以完整点名标明，不把点名中的点号当作层级。改为 `--select proseLanguage --select hooks.proposal.before` 时，只返回有效语言和后一组原文。修改语言后重查，得到新值。
 
-#### 项目组合查询
+项目还配置了 `explore.before`、`apply.before` 和 `design.before`。单选 `hooks.explore.before` 时只有 Explore 的要求。合用 `--select hooks.apply.before --select hooks.design.before` 时，两个点都保留，不含 Explore 的要求。校验说明每项只在对应的挂接点生效。因此 `design.before` 只约束 `design.md` 的编写。
 
---select proseLanguage --select hooks.proposal.before 只返回有效语言和 proposal 点内容，不返回 semantic-delta 点内容。修改语言后再次查询，返回新值。
+未配置的 `hooks.snack.before` 是合法选择，单选成功，返回空映射。`hooks.reviewer.before` 是合法路径；`hooks.planner.before` 则选择失败，写在项目配置中也会使校验失败。配置中有未知挂接点时，合法的 `apply.after` 仍可单独读取。
 
-#### Semantic Delta 点贯通
+#### 同名字段由扩展名区分
 
-hooks["semantic-delta.before"] 为 ["保持完整目标内容"] 且 hooks["proposal.before"] 为 ["说明动机"] 时，`config project --select hooks.semantic-delta.before --json` 仅在 `data.hooks["semantic-delta.before"]` 返回 ["保持完整目标内容"]；check 不把 semantic-delta.before 判为未知点；`--artifact semantic-delta` 非零退出。
+两个扩展各有 `Demo` 字段。完整查询同时返回 `A.Demo` 的 `quick` 和 `B.Demo` 的 `strict`，单选各得其值。交换启用顺序不改变结果。单选 `git.isolation` 不打开扩展声明，与 `B.Demo` 按任一顺序合选也不会被遮蔽。
 
-#### 有效空查询与拼写错误
+`acme.quality` 作为扩展名不能通过校验。已启用 `acme` 且它的 `quality.mode` 为 `strict` 时，`--select acme.quality.mode` 只返回这个值，并保留原有的嵌套结构。
 
-合法可选字段未配置时返回空映射且退出 0，JSON 的 data 为 {}；拼错选择路径时非零退出并给出具体诊断，不冒充空结果。
+#### 重名、声明不可读与指导缺失并存
 
-#### 项目配置错误交由用户决定
+两个目录都声明 `A`，另有合法的 `B`。完整查询略去 `A`，保留 `B.Demo` 的 `strict`，显式选择 `A.Demo` 以非零退出。再有两个其他扩展的声明不可读、`B` 引用的两个指导文件缺失时，校验同时报告 `A` 的两处引用、两个声明路径和两个指导文件，退出 1，原件不变。
 
-项目配置含非法值时，check 退出 1，错误指明文件、字段、原因并指导 Agent 询问用户如何处理，文件字节不变。用户已经决定后按授权修正并复检。
+#### 路径有效不等于指导可用
 
-#### 独立问题聚合
+`decomposition` 指向不存在的 `docs/method.md` 时，查询仍给出这个路径，读取失败并指明字段和路径。改成 `c4` 后，查询得到 `c4`。若项目根目录中没有这个文件，读取失败，另提示使用指导文件路径。省略该字段时，读取的是默认文件；若默认文件也缺失，则提示 `xirang update`。
 
-git.isolaton 与 hooks["unknown.before"] 同时存在：两项均被定位，check 退出 1，原文件不变。
+同样，`correctionReview: stricter` 对应项目根目录中的 `stricter`，即使文件不存在也能查询到路径，读取和校验才报告不可用。
 
-#### 警告与可选缺失
+项目指定的 `correctionReview` 文件 `docs/review.md` 不存在，默认的优化后复审指导也被删除。校验分别指出两条路径，给出两条 `CONFIG_REFERENCE_UNREADABLE`，退出 1。分别读取两项指导均失败，要求告知用户并停止依赖该项的工作；只有后一项提示恢复默认文件。仍能单独查询分解指导路径。
 
-其他配置合法且含 optimization 时，check 警告列出节点、有效值不包含它、退出 0；未配置 context 不产生背景义务。
+#### 提交说明指导被删除
 
-#### 双扩展名与引用
+`git.commitGuide` 为 `~/.codex/skills/git-commit-reasons/SKILL.md`。当前平台的用户主目录下有这份可读文件时，`--read git.commitGuide` 先标明来源字段和配置中的路径，再给出全文。删除文件后再次读取，stderr 有警告，stdout 为空。去掉这项配置后再读，两者都为空。三次均退出 0。
 
-同时有 .yaml/.yml 时只检查 .yaml，并在首行与 `file.unusedFiles` 列出 .yml 未采用；活动配置引用不存在文件时报具体路径并退出 1，不修改配置。
+#### 回退与无关问题
 
-#### 全局类型与保护
+`git.isolation: maybe` 非法，另有未知字段 `apply.x`。单选 `git.isolation` 时，得到 `ask`，警告标明该字段使用了默认值，并指出受影响的只有这一项。`apply.x` 只计入一条指向 `xirang config check` 的 info。改为单选 `proseLanguage` 时，只有一条说明另有两个配置问题的 info。
 
-set featureFlags.newFlag true 保存布尔并默认成功静默；set someFutureKey 123 默认拒绝，--allow-unknown 可保存数字；该选项不能保存 propose.smartRouting 或 optimization，也不能接受非法 featureFlags 值。
+对同一配置运行 `xirang config check`，结论为无效，`git.isolation` 只列一次，来源标为回退。如果 YAML 本身就无法解析，结果标明无法逐字段校验，不列任何字段。
 
-#### 全局读取与编辑
+#### 未知键不影响语言设置
 
-默认 get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时默认 edit 可创建全局默认文件，不创建项目配置。
+项目配置了 `configVersion: 3` 和 `proseLanguage: 中文`。完整查询保留有效语言，对未知字段 `configVersion` 告警；校验对该字段报错。两条诊断都提示 Agent 主动询问用户尚未决定的处理方式。CLI 自己不交互、不删除该字段。
 
-#### hook 点路径
+#### 忽略项和拼写错误
 
-配置 hooks 的 explore.before、apply.before 与 design.before：--select hooks.explore.before 只返回 Explore 内容；--select hooks.apply.before --select hooks.design.before 同时保留两点，不交付 Explore 内容。合法未配置的 hooks.snack.before 是空查询，hooks.planner.before 为非法选择路径而报错，hooks.reviewer.before 为合法选择路径，check 对非法配置键也报告错误。
+项目配置没有版本号，只有 `optimization` 被忽略，其他配置都合法。校验只对 `optimization` 发出警告并建议删除，有效值不含它，退出 0。再写入 `git.isolaton` 和 `hooks["unknown.before"]`，普通读取仍保留合法的语言设置，校验则分别指出两个未知名称，退出 1。两次校验都不改变文件。
 
-#### 读取提交说明指导
+#### 未知字段的值像指导路径
 
-git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 且文件存在：`config project --read git.commitGuide` 首行输出 `# git.commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md`，随后输出全文，退出 0。文件被删除后：stderr 告警，stdout 为空，退出 0；未配置时 stdout 为空，退出 0。
+项目未启用名为 `reach` 的扩展，配置中有 `reach: docs/custom.md`。这不是框架提供的指导字段，不列入说明、模板和有效配置。`--read reach` 失败并列出支持的字段，`--select reach` 报告非法选择路径。校验按未知字段报错并退出 1，不检查 `docs/custom.md`，不影响独立的复审指导或配置原件。
 
-#### 读取指导文件全文
+#### 补上现行键仍有冲突
 
-decomposition 未配置且默认文件存在：`config project --read decomposition` 首行输出 `# decomposition: .xirang/references/model/decomposition.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。缺省时删除默认分解文件后 `--read decomposition` 非零退出并提示运行 `xirang update`。
-
-#### 扩展名限定同名字段
-
-扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。单选 `git.isolation` 或与 `B.Demo` 以任意顺序一起选择，内置隔离策略均不被遮蔽。
-
-#### 完整扩展名与嵌套字段
-
-声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。
-
-#### 分别读取复审指导
-
-未配置两项覆盖时，`config project --read correctionReview` 首行为 `# correctionReview: .xirang/references/quality/review-after-corrections.md`，随后为该文件全文。`--read optimizationReview` 单独返回 `# optimizationReview: .xirang/references/quality/review-after-optimization.md` 及对应全文。两项分别与 `--select` 或 `--json` 混用均拒绝。
-
-#### 不可读不代用
-
-普通修正指导指定 `docs/review.md` 但不存在，优化后复审默认文件也被删除。`config check` 分别报告两项 `CONFIG_REFERENCE_UNREADABLE` 和路径，退出 1。读取各自指导均非零退出，要求告知用户并停止依赖该项的工作，不代用其他策略；默认文件缺失另提示 `xirang update`。`--select decomposition` 仍返回可用路径。
-
-#### 配置仍使用已撤销的点
-
-项目 `hooks` 同时含 `seal.before` 与 `apply.after`。`config check` 报告前者为未知点并退出 1，保留配置原件；后者仍可按合法点单独读取。
-
-#### 终端上不执行待确认操作
-
-配置了 EDITOR 但全局文件尚不存在时，`config edit --json` 不创建文件、不启动编辑器。已有配置时 `config reset --json` 不读人工输入、不改变文件。两者非零退出且给出原因和下一步。
-
-#### 不支持的指导字段
-
-未启用同名扩展的项目中，`reach` 不出现在框架字段说明、模板或有效配置。`config project --read reach` 与其他不受支持的读取参数一样非零退出，列出支持字段。`--select reach` 按非法选择路径处理。配置中保留 `reach: docs/custom.md` 时，`config check` 按普通未知字段报错并退出 1，不检查该路径指向的文件；配置原件与独立复审指导均不受影响。
-
-#### 独立冲突与读取范围
-
-两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个指导文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个指导文件，配置原件不变。
-
-#### 回退值可见且诊断限于所选字段
-
-配置中 `git.isolation: maybe` 非法，另有与之无关的未知字段 `apply.x`。`config project --select git.isolation` 给出 `isolation: ask`，stderr 为 `CONFIG_VALUE_INVALID` warning 并说明使用默认值 ask，JSON 诊断 `affects` 为 ["git.isolation"]，stdout 末尾提示该警告影响 git.isolation；`apply.x` 只计入一条 info，指向 `xirang config check`。`config project --select proseLanguage` 不输出 git.isolation 的 warning，只有一条指出 2 个其他配置问题的 info。
-
-#### 检查结论前置且不重复
-
-同一配置运行 `config check --json`：`data.valid` 为 false，`git.isolation` 只在 `fields` 中出现一次，`source` 为 `fallback`；不含与 `fields` 重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时 `fields` 为 [] 且 `checkable` 为 false。
-
-#### 旧键不能导致读取默认策略
-
-配置中只有 `optReassessment: rules/opt.md` 时，`config project --read optimizationReview` 非零退出，指明旧键和新键，不输出默认策略；`config check` 报错。即使又写入 `optimizationReview`，旧键仍须处理。以旧名调用 `--select` 或 `--read` 均失败。
+项目只有 `optReassessment: rules/opt.md` 时，`--read optimizationReview` 以非零退出，指明这两个键，不输出默认策略，校验也报错。又写入 `optimizationReview` 并不能消除冲突。用 `optReassessment` 调用 `--select` 或 `--read` 都失败。
