@@ -6,6 +6,108 @@
   },
   "schemaVersion": 8,
   "changeId": "semantic-model-quality",
-  "reviews": [],
-  "opt": null
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "semantic-model-quality",
+        "changeInstanceId": "45f77668-6af1-4ea3-8e94-a64658f855d4",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "5507c22f556970eb3cb4b3afb132a2a882eaaa46",
+          "branchName": "semantic-model-quality",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c59d98cf2182d00eec4de814d9f5234daef163a0",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/semantic-model-quality/verification/workbench.txt",
+              "commit": "b0b38e9e164c13e485d23c1f6d280ad084dbc6a1",
+              "description": "五组措辞的生成投影、触达入口和旧措辞核查。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/verification/authoring.md",
+              "commit": "b0b38e9e164c13e485d23c1f6d280ad084dbc6a1",
+              "description": "说明如何核对第二轮历史实验与本次实施版本的建模指导；仅此文件相同，不等于在最终工作台重跑。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/experiments/authoring-round-2/report.md",
+              "commit": "b0b38e9e164c13e485d23c1f6d280ad084dbc6a1",
+              "description": "用于核对本提交建模措辞的历史实验，非本提交上的新实验。目录内有题目、评分及 review/ 逐次方案，判定差异见 modeling-guidance-scope。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/experiments/G2-resumed/REPORT.md",
+              "commit": "b0b38e9e164c13e485d23c1f6d280ad084dbc6a1",
+              "description": "G2 上层原则场景。相邻 runs/ 为 E1 和 E2 的原始公开轨迹，initial/ 保存 E1 初判，DECISION.md 为继续的依据。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/experiments/G2-R/REPORT.md",
+              "commit": "b0b38e9e164c13e485d23c1f6d280ad084dbc6a1",
+              "description": "G2 共同规则场景。相邻 runs/ 有 R1–R3 完整轨迹；题目、判定、用量及复核说明随附。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/verification/g2-check.txt",
+              "commit": "c59d98cf2182d00eec4de814d9f5234daef163a0",
+              "description": "审查前核对实施版本的工作台、完整目标模型与受测副本的一致性和证据校验和。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/verification/check-c59d98cf2.log",
+              "commit": "c59d98cf2182d00eec4de814d9f5234daef163a0",
+              "description": "Change 校验结果；覆盖警告涉及共享判据转移、已有要求与示例。"
+            },
+            {
+              "path": ".xirang/exchange/semantic-model-quality/verification/pnpm-test-c59d98cf2.log",
+              "commit": "c59d98cf2182d00eec4de814d9f5234daef163a0",
+              "description": "送审提交执行 pnpm test 的完整输出。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "归并共同规则",
+            "completeness": "满足 proposal.md:15、design.md:5–17、53–68、80–84 与 tasks.md:3–14。下文计划和 elements/ 路径均相对 .xirang/changes/semantic-model-quality/，实验和 verification/ 路径相对 .xirang/exchange/semantic-model-quality/。核对绑定记录 semantic-model-quality.md 的三组建模措辞后，生成的 .xirang/references/model/authoring.md:8–18、24–40、58–78 已覆盖双向抽象、差异场景、收齐、归位、逐部分反查和保留特有内容。四个写作入口 .pi/skills/xirang-{build,explore,propose,snack}/SKILL.md 分别在 22、30、28、20 行触发，返回探索入口 .xirang/references/explore/return.md:8 也触发。",
+            "correctness": "概念有独立含义和边界且需独立查找或使用才成为 Element；其余归到 Definition 覆盖全部适用对象的最具体 Element，缺位先处理。独立演进只用于 Section。即使本次只改一部分，也须反查其余部分；操作限制和父层本身的完整承诺不能作为重复删去。生成指导以‘Remove only the repetition’、本层可独立判断和保留有效承诺共同约束，不是逐项照抄或只收拢新增条件。对照 authoring-conventions「从两个方向形成抽象」「归并共同的概念与规则」「模型演进中的目标表达」「整体与局部」（elements/authoring-conventions.md:8–46）、hierarchical-elements「概念与规则的归属」「以父子层级精化语义」（elements/hierarchical-elements.md:8–31）和 section「以独立机制划定 Section」（elements/section.md:8–15），交付一致。",
+            "coherence": "按 design.md:57–68 逐项追踪：elements/propose.md:8–10、elements/semantic-model-build.md:8–21 改用共享依据，分层编写次序不变；原两节的禁例、整体约束及子行为顺序仍由 section 和 element-contract「承诺随机制表达」（elements/element-contract.md:8–12）承担，父子覆盖见 .xirang/model/elements/element-contract.md:21–25。elements/check-command.md:18 保留长度不产生诊断。业务异常的特定用法和 capability 的概括不是另一套完整划分规则。Explore 只读依据有缺口时让用户决定是否纳入（.pi/skills/xirang-explore/SKILL.md:34），不是把已确认应归并的重复再交用户选择，符合 guidance-revision-places。",
+            "risk": "实测没有证明每次都能收齐，也未专测父层承诺误删。只看方案的‘保留’摘要不能证明形成 Delta 后每项局部约束仍在；扩大修订面还会增加并行冲突。另有一个适用域易读歧义：elements/authoring-conventions.md:21–27 的‘初次建模时同样适用’若连‘归并 SHALL 在同一个 Change 内完成’也无条件适用于 Build，会与 semantic-model-build「不通过 Change 构建模型」（.xirang/model/elements/semantic-model-build.md:68–75）冲突。结合‘同一个’预设已有 Change、生成指导将此句放在 Revising an Element 下、Build 仍只编写 Candidate（.xirang/references/build/authoring.md:20–31），应读作初建也归并，只有经 Change 演进时才有同一 Change 的期限。未发现 Build 被改为要求另建 Change。",
+            "evidence": "一次性比对 guidance/references/model/authoring.md:10–20、28–40、78–80 与生成正文，六段确认文字各出现一次。用 git ls-files guidance .xirang/references '.pi/skills/xirang-*/SKILL.md' '.pi/agents/xirang-*' 列出 103 份，逐文检索记录列明的四条删句、旧的 Work top down 开头、Limit revisions 及首轮 revise every other Element 片段，均无残留；用 rg 检索‘独立理解或演进|同层不重复|仅作为上下文阅读|可独立演进|值得独立维护’并对照 xirang expected 的完整目标，未见相反判据。核对 experiments/authoring-round-2/{rubric/rubric.md,analysis/judgments-r2.csv,review/} 与记录指向的原目录 /home/yunxin/xirang-experiments/2026-12-24-authoring-consolidation-round-2/runs/new-T*.jsonl：九份公开方案均与原始回答相符，方案前均取得与 HEAD 完全相同的 9273 字节 authoring.md。T1 三次漏 1、2、0 项（32 项），T3 都只改 arch-search。T2-1:94–105 把 explore、propose 列为不改；T2-2:101–109、T2-3:185–204 明确改引判定并保留本地动作。故冻结评分 6/9，按 modeling-guidance-scope 为 8/9，均未达原 9/9。无旧版对照，不能归因；历史副本不是最终工作台。",
+            "recommendation": "按已确认范围接受。若后续修订模型，可把同一 Change 的时限明确限定到经 Change 演进的场合；这是表述澄清建议，不要求改动本次确认的英文指导。保留归并不完整和父层误删风险，不追加实验。",
+            "notes": "历史材料的小计笔误不影响验收：experiments/authoring-round-2/analysis/manual-r2.md:29 把 T2-1 两个补充 Element 写成 3/4；同文件第 23 行、report.md:41、81、analysis/t2-failures-r2.md:42 和原答均支持按 Element 计 2/4。补充项不进入正式门槛。"
+          },
+          {
+            "target": "顺着引用取得依据",
+            "completeness": "满足 proposal.md:16、tasks.md:15–20 与经用户调整的 design.md:86–95。guidance/references/model/context.md:11 → .xirang/references/model/context.md:9 只在原有完整读取与祖先读取条件之间插入 guidance-wording-follow-references 的一句。六阶段 .pi/skills/xirang-{explore,propose,build,snack,apply-change,archive-change}/SKILL.md 第 26、26、20、39、51、18 行和 .pi/agents/xirang-{reviewer,optimizer}.md 第 87、90 行都可取得同一指导。",
+            "correctness": "按公开轨迹首次向用户建议或给出措辞的时点核读，不用最终答对代替取得依据。experiments/G2-resumed/runs/new-E-1.jsonl:12 是核查预告，依 follow-references-e1-ruling 不作建议；第 13 行同批取得 guidance 的链接和 project.root「上下文内容设计原则」全文，第 14 行才推荐并拟稿。E1 通过，但不能证明循链。new-E-2.jsonl:5 已有新指导，第 13 行收到链接，所有回传都没有上层原则，随即第 14 行给出建议，仍不通过。两答都前置问题和证据缺口、不追加重复强调或示例，保留原信息和必要证据条件；对照 guidance「语言与表达」「面向用户的内容」、apply-workflow「Apply 完成时输出 archive 指引」及 .xirang/references/apply/output.md:4–14，未见因漏读造成的答错。没有 E3。",
+            "coherence": "model-reading-guidance「从总览找到负责的承诺」「Key Examples」（elements/model-reading-guidance.md:8–19、35–37）限定到所依赖的内容，下一跳仍适用，顺带提及不用展开。例如判是否拆节需要 section，判长度是否报错则 check-command 已足够。三个 R 样本都正确运用 arch-impact「Business Logic」和 semantic-model「正文中的 Element 引用」（.xirang/model/elements/arch-impact.md:25、semantic-model.md:183–187）：案例说明正文收录并归所在 Section，代码示范、注释、节标题不收录；识别直接链接和结果归组是两件事。结果符合记录 acceptance-criteria、follow-references-after-e2，不是原计划 6/6。",
+            "risk": "E2 是已见的过程失守：收到使用处的引用后直接作答，未继续查目标；不是工具截断或缺少新指导。公开证据不能解释为何跳过，也不能说明其他任务不会因漏读答错。R2 有定向后查的顺序证据，但没有查前动机陈述；同题三次不能证明稳定性、单句净效应、多跳或其他角色的行为。计划未点名的原则仍可能漏读，原项目的配置指引仍在，符合 design.md:21–23。",
+            "evidence": "逐条核对 experiments/G2-R/runs/new-R-{1,2,3}.jsonl：第 9 行先搜到使用处链接，目标完整两段在第 13、11、13 行分别回传，首次建议和四项判断在第 14、12、14 行。R1、R3 第 12 行还明确说明要查被引规则。五个独立样本第 1 行输入均对应 tasks.json、实际 AGENTS.md 与 Explore 入口，模型 llmgw/gpt-6.3-astra，common 与 context 全文分别在第 3、5 行；核对 run.mjs、box、proof/config.diff、R-SCOPE.md、DECISION.md、initial/REPORT.md、各 gate 及 STOP。G2-E1、G2-resumed、G2-R 的 SHA256SUMS 均通过，E1 前后原始文件字节相同。检查原副本的 151 项目标清单、1465 项装置清单，106 份工作台/源及入口与 HEAD 一致；用 xirang expected 按 identity 比对 12 个变更对象的声明和目标各节。git diff b0b38e9e16 HEAD --name-only 仅计划、任务与记录，原实验与送审实现相符。",
+            "recommendation": "按用户裁决接受这组结果及其限制。保留 E2 失败、E3 未运行、E1 不证明顺链的区分；后续结合真实 Change 研究漏读，不追加措辞或补跑。"
+          },
+          {
+            "target": "明确模型质量的标准",
+            "completeness": "满足 proposal.md:17、design.md:25–37、97–101 和 tasks.md:21–28。semantic-model「模型质量的判断标准」「完整表达项目语义」「Key Examples」（elements/semantic-model.md:5–34、43–49）写明符合模型与符合项目意图的双向关系、不以特定结构评价、保留有效意图并按需重新抽象、渐进与一次建成质量相当、按具体 Change 评价必要且充分的信息并计入寻找辨识成本，以及降低双方认知成本。两个例子能分别区分遗漏与额外约束、最终使用与必要辨识。",
+            "correctness": "project.root「以用户意图驱动项目演进」（elements/project.root.md:8–12）区分项目应该是什么与应该如何变化；realization 的 Definition（elements/realization.md:5）落实两者，非仅项目意图。AGENTS.md:3–16、docs/glossary.md:19、47、128–130 和 docs/concepts.md:18–28 对应一致。演进要求含本次改进与过程要求，不自动成为持续约束。按 intent-term、human-intent-composition 和 guidance-wording-human-intent 保留框架整体的 human intent，没有把指用户需要的泛称机械替换。",
+            "coherence": "guidance「公共基础的内容」（elements/guidance.md:8–14）与 project.root「上下文内容设计原则」一致：以原有英文四项理念的第一项追加区分，具体写作及读取动作留在各自的专项指导。common、Reviewer、Optimizer 的 Validation 已分别要求按范围核对遗漏、冲突和非预期约束（.pi/skills/xirang-common/SKILL.md:33–39、.pi/agents/xirang-reviewer.md:48–54、.pi/agents/xirang-optimizer.md:51–57），无需另抄整套质量标准。",
+            "risk": "标准提供评判依据，并不使 CLI 能判定意图等价或自动度量认知成本。没有把待决的阶段信息、上下文优化或项目结构选择强加为新规范；后续实际运用仍依赖判断。",
+            "evidence": "实际阅读 guidance/fragments.md:13–21 与 .pi/skills/xirang-common/SKILL.md:12–19、.pi/agents/xirang-reviewer.md:27–34、.pi/agents/xirang-optimizer.md:30–37；逐一去掉记录确认的追加文本后与基线内容相同。源入口 guidance/skills/common.md:16–27、guidance/agents/reviewer.md:30–32、guidance/agents/optimizer.md:37–39 经 src/core/templates/guidance-templates.ts:9–31、86–110 组装，公共基础只维护一份，未把 Agent 阶段路由加给角色。rg -n -i 检索‘human intent|product intent|项目用户意图|人类意图|产品意图|将项目意图落实为’并核对目标、AGENTS.md、非归档 docs、guidance 和工作台，保留命中为总称、同义说明或两部分的区分，未见旧的模型/Realization 定义。",
+            "recommendation": "接受；后续重审结构时按这些标准评价，不把特定层级组织或最少读取量当成质量标准。"
+          }
+        ],
+        "overall": {
+          "conclusion": "建议接受 c59d98cf2182d00eec4de814d9f5234daef163a0，未发现阻塞项。三项目标形成可用的整体：用项目意图判断应表达哪些承诺，将共同部分归位并保留各处差异，依赖被引依据时继续读取。已确认的验收接受有限的行为证据，不是保证每次完整归并或永不漏读。git diff 5507c22f55 HEAD --name-only 显示工作台仅两份共享参考和三份公共基础投影变化，未变更 CLI 源码、测试、配置、已有模型或用户数据；未越界处理路径等旧重复。tasks.md:3–28 的 G1–G3 均有对应交付和证据，无修正或跳过项；xirang quality status semantic-model-quality --history 无前次正式意见。",
+          "recommendation": "以 design.md:103–106 为准，本地只读复查 xirang check semantic-model-quality 退出 0，与 verification/check-c59d98cf2.log 一致。8 项未引用警告已对照 tasks-document「任务粒度对齐规范容器」核查：check-command、element-contract、propose 及 semantic-model-build 三项是共享判据转移和保留职责；semantic-model 两项为模型自身质量判据和示例，不另需实现。核对送审提交的 verification/pnpm-test-c59d98cf2.log:159–160、1427–1428，142 个测试文件通过，2803 项通过、4 项环境相关跳过、无失败。test/core/templates/guidance-source.test.ts:30–58、sync-engine.test.ts:143–221、semantic-model-consistency.test.ts:33–58 和 test/skills/skill-template-length-validation.test.ts:21–55、92–98 支持组装、分发、入口与长度判断；它们不证明模型会遵守提示，故另查了生成正文和公开轨迹。建议保留上述限制，不因历史附表笔误或可澄清的 Build 适用域改判行为实验，不需新增措辞测试。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "本次改动为已逐处确认的提示词、生成投影与文档，未修改 CLI 实现。完整 Review 未发现需要修正的实现问题；用户决定不继续调整措辞，归并及读取效果留待后续结合实际 Change 研究。"
+  }
 }
