@@ -10,4 +10,4 @@ Use this default guidance only when the normalized `decomposition` configuration
 3. Express cross-perspective collaboration, dependency, or constraint as typed Relationships. Extend the Metamodel only when genuinely shared semantics cannot be expressed accurately by an existing Kind.
 4. Refine to the point where the model can be understood and decided on; C4's fixed technical levels and any fixed number of levels are not required.
 
-Return the resulting model design and unresolved material decisions to the current workflow.
+Return the resulting model design and unresolved material decisions to the current stage.

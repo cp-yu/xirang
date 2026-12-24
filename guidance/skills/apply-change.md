@@ -29,7 +29,7 @@ Implement the agreed solution and assess the improvements in `proposal.md` again
 
 {{coding-entry}}
 
-For workflow-managed artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
+For Change artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
 
 Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`.
 

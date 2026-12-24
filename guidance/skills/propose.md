@@ -34,7 +34,7 @@ If a new decision arises during drafting, pause only the work that depends on it
 
 {{decomposition-entry}}
 
-## Workflow Stage
+## Stage
 
 | Aspect | Value |
 |--------|-------|
@@ -105,7 +105,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - If the user explicitly requests a new Change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
    - If the user explicitly requests an existing Change, update that Change in place without asking for another ID.
    - If intent is ambiguous and the ID exists, ask whether to update the existing Change or create an independent new Change; in non-interactive mode, fail and request an explicit choice.
-   - Run `xirang status "<name>"` for `workflow`, `formation.applyRequires`, artifact order, output paths, dependencies and `blockers`.
+   - Run `xirang status "<name>"` for `formation.applyRequires`, artifact order, output paths, dependencies and `blockers`.
    - Bind the selected records under the compilation reference.
 
 For a new Change or a complex revision, read `.xirang/references/propose/drafting.md` once preparation passes and `.xirang/references/propose/closing.md` when all artifacts are complete.

@@ -7,7 +7,7 @@ context: |
   Package manager: pnpm
   CLI framework: Commander.js
 
-  编写或修改息壤生成的提示词前，先读 `project.root` 的「上下文内容设计原则」和 `guidance` 的完整 Contract。
+  编写或修改息壤生成的提示词前，先读 `context-design-principles` 和 `guidance` 的完整 Contract。
 
   编写息壤项目自身内容时，模型正文用中文，用词以 `docs/glossary.md` 为准。
   模型中文正文：中英之间加空格；英文专名用单数原形，专名本身为复数的除外；句中只保留专名、标识符与结构 token，其余英文普通词译成中文；提到 CLI 命令时写完整形式并加反引号，如 `xirang arch query`。
@@ -40,10 +40,7 @@ hooks:
   apply.after:
     - 回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。
   semantic-delta.before:
-    - Include scenarios for Windows path handling when dealing with file paths
-    - Requirements involving paths must specify cross-platform behavior
-    - Be explicit about mechanisms, not just outcomes (say HOW, not just WHAT)
-    - If we generate artifacts, specify deletion/modification by explicit list lookup, not pattern matching
+    - For requirements involving file paths, read the shared path rules in `results-and-diagnostics` first. State only what they leave open or what differs, such as which directory a path is relative to.
   tasks.before:
     - For generated workflow prompts, preserve exact-text tests only for protocol tokens, fail-closed gates, prohibited operations, and explicitly retired tokens
     - Do not add persistent tests for explanatory prose, Markdown heading order, or example wording
