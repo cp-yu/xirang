@@ -709,7 +709,8 @@ entries:
       2. 同一规则只写一次，其他地方用链接指过去，只保留各自不同的限制。
       3. 只写用户和 Agent 看得到的结果，适用于全部 Element，把 implementation-description-handling 的标准从 5 个 Element 推广开。例如「用 `lstat` 核实路径边界」改写为「不跟随符号链接」。
       4. 不加入来源中没有的规则。两处来源互相矛盾时，写作者不自行取舍，列出后由用户决定。
-      5. 示例保留，只合并重复的，删去只讲代码结构或测试写法的。
+      5. 只保留能补充规则或消除歧义的示例；只把规则换成情景再说一遍的、重复的，以及只讲代码结构或测试写法的不保留（用户 2026-12-24 看过试写稿后确认，取代原来的“示例保留，只合并重复的”）。
+      6. 直接陈述要求，不用 SHALL 等规范关键词（同日确认）。依据：element-contract「Contract 写明的全部内容都具有约束力，不以规范关键词区分是否构成承诺」。
       用户看三次：
       - 试写完：总则与写作 6 个 Element 与 Explore，定下写法，并决定长 Element 是否拆分。
       - 全部写完并核对后：逐条看删去、放宽、改变意思或互相矛盾的内容，以及新 Element 的 Definition。
@@ -747,6 +748,14 @@ entries:
       1. 更正 Windows 上 3 处输出反斜杠的路径，使其符合 command-path-rule-placement：xirang archive 的归档位置（src/core/archive.ts）、Candidate 目录不是普通目录时的诊断（src/core/candidate/validator.ts）、派出审查时关于 tasks.md 的诊断（src/core/quality/review-tasks.ts）。由读代码发现，没有在 Windows 上运行过。
       2. 逐处核对比较路径时是否考虑文件系统的大小写，不符合的列给用户决定是否在本次修正。
       3. 整体审查早于替换模型。审查时除替换模型以外的目标都已完成；这与 Apply 通常等全部目标完成才做整体审查不同，只适用于本次。
+  - identity: trial-writing-decisions
+    nature: normative
+    decision: accepted
+    content: |
+      用户 2026-12-24 看过 7 个试写的 Element 后回复「都是ok的。」，确认：
+      1. 不用 SHALL、只保留能补充规则的示例，见 model-writing-rules。
+      2. Explore 不再拆分，回答 stage-element-consolidation 留下的问题。其他 Element 精简后若仍超过约 1 万字，再单独请用户决定。写作者曾建议拆成模型依据、方案判断、设计交接三个下级；未采用，因为过去改到这组内容的 28 个 Change 中有 17 个同时改了至少两个，拆开后很可能又要一起改。
+      3. 三处不改变命令行为的处理：new change、list、show、check 写成“命令组以对象命名”的例外；校验通过且没有必须返回的结果时，默认模式可以不输出；来源中的 ponytail ladder 改为直接写要做的检查，即能否省去抽象和依赖，或使用已有的平台能力。
 structure:
   elements:
     - identity: semantic-model
