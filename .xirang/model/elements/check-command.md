@@ -22,7 +22,7 @@ current Semantic Model、Delta、改动投影、校验与交付 SHALL 按同一 
 
 单项与批量中的 Change 校验 SHALL 对同一份成功编译的 Expected Semantic Model 逐份核对本 Change 绑定记录的 `structure`。按 identity 定位 Element、Kind 或有向 Relationship。已声明存在的对象必须存在，只比较明确指定的字段，显式 `parent: null` 也须相符，`removed: true` 要求对象不存在。未提及对象和未指定字段不受记录约束。无绑定时跳过此项。记录不参与合成目标，current Semantic Model 的校验不读取 Change 记录。
 
-Section 的划分以可独立演进的机制为依据。单项与批量校验 SHALL 不因正文长度产生拆分建议或任何诊断；结构和正文规则仍独立适用。
+正文长度不是划分 [Section](element:section) 的依据，单项与批量校验 SHALL 不因它产生拆分建议或任何诊断；结构和正文规则仍独立适用。
 
 ### Section: Edge Cases and Exception Handling
 

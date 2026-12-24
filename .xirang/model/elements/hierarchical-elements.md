@@ -21,7 +21,7 @@ definition: Hierarchical Elements 是从 Project Root 开始、按项目需要�
   - 模型包含一个标记为 root 的 project element 且其他 elements 均可追溯到该 root
   - root validation SHALL 通过
 
-同一组兄弟 SHALL 按一个维度组织。依据部分是否值得独立理解或演进选择精化深度，明确各自的概念边界和对父级的贡献；父级可直接承担其余职责，多项精化可共同实现同一保证。
+同一组兄弟 SHALL 按一个维度组织，明确各自的概念边界和对父级的贡献。是否继续精化，按「概念与规则的归属」判断；父级可直接承担其余职责，多项精化可共同实现同一保证。
 
 ### Section: 联合声明与契约
 
@@ -45,3 +45,11 @@ definition: Hierarchical Elements 是从 Project Root 开始、按项目需要�
 #### 多层精化合法
 
 模型使用正常多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过。`xirang arch outline --all --json` SHALL 按先序返回各 Element 的 `parent` 与 `depth`，由先序位置与 `parent` 确定子元素，不重复列出 `children`，并给出各层 Element 的 Definition；文本以缩进呈现同一嵌套树。
+
+### Section: 概念与规则的归属
+
+概念与规则 SHALL 写在需要它的读者能够找到的位置。Element 可以通过总览中的 Definition 找到，也可以被直接引用；Section 只能通过它所在的 Element 找到。
+
+- 一个概念有自己的含义和边界，并且需要被单独找到或使用时，成为独立的 Element。
+- 其他情况下，写进 Definition 能涵盖其全部适用对象的最具体的 Element 的 Contract。
+- 没有这样的 Element，说明某个 Definition 已经过时，或者缺少一个抽象，先解决这个问题。
