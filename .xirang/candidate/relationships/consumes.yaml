@@ -1,0 +1,37 @@
+relationships:
+  - source: apply
+    kind: consumes
+    target: change-plan
+  - source: apply
+    kind: consumes
+    target: semantic-delta
+  - source: archive
+    kind: consumes
+    target: agent-exchange
+  - source: archive
+    kind: consumes
+    target: semantic-delta
+  - source: change-lifecycle
+    kind: consumes
+    target: semantic-model
+  - source: delegation
+    kind: consumes
+    target: agent-exchange
+  - source: explore
+    kind: consumes
+    target: decision-record
+  - source: optimization
+    kind: consumes
+    target: agent-exchange
+  - source: propose
+    kind: consumes
+    target: decision-record
+  - source: quality-record
+    kind: consumes
+    target: agent-exchange
+  - source: review
+    kind: consumes
+    target: agent-exchange
+  - source: semantic-model-build
+    kind: consumes
+    target: decision-record

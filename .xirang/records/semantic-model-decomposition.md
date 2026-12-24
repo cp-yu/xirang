@@ -756,6 +756,27 @@ entries:
       1. 不用 SHALL、只保留能补充规则的示例，见 model-writing-rules。
       2. Explore 不再拆分，回答 stage-element-consolidation 留下的问题。其他 Element 精简后若仍超过约 1 万字，再单独请用户决定。写作者曾建议拆成模型依据、方案判断、设计交接三个下级；未采用，因为过去改到这组内容的 28 个 Change 中有 17 个同时改了至少两个，拆开后很可能又要一起改。
       3. 三处不改变命令行为的处理：new change、list、show、check 写成“命令组以对象命名”的例外；校验通过且没有必须返回的结果时，默认模式可以不输出；来源中的 ponytail ladder 改为直接写要做的检查，即能否省去抽象和依赖，或使用已有的平台能力。
+  - identity: second-look-decisions
+    nature: normative
+    decision: accepted
+    content: |
+      2026-12-24 用户第二次查看完整的新模型，看过放宽、收紧或改变意思的 13 条、按现有命令改写的 35 条、不保留内容的分类与例子，以及 64 个 Definition 后，回复「可以的」。
+      放宽：
+      - 不再声称 CLI 拒绝用 belongs_to、refines、abstracts 重复表达上下级，只作为写作要求。
+      - 不再识别派生 FQN，按未知标识报错，仍给出相近的标识。
+      - 委派的实验可以附必要摘录，仍不返回完整输出。
+      - Snack 中没有解决的疑问只暂停依赖它的内容；影响改进目标的疑问未解决时不能宣布完成。
+      - 不要求每种 shell 的补全脚本都列出选项的全部可选值。
+      - 用户确认过的措辞写入成稿时可以作必要的衔接调整，意思有实质变化时再次确认；Decision Record 保存原文。
+      收紧或明确：
+      - 「默认必须、只有用户能要求跳过」和「先审后补须用户同意」的对象是完整审查，分组审查从第一轮委派起适用。
+      - Explore 与 Propose 推荐或采用方案前，都判断能否满足实际需要和是否可行，由 change-lifecycle 统一规定。
+      - Explore 中除需要用户实时参与的实验由 Agent 执行外，其他可行性实验一律委派 Experimenter，简短的也一样。
+      - Build 在请用户确认前和提升前各复检一次 Candidate。
+      - 写入文件和所有输出中的项目内路径都用 POSIX 记法。
+      说法改变：project.root 的 Definition 去掉「Realization 将这些意图落实为项目状态」；模型读写不再指定用属性测试验证。
+      来源与现有命令不一致时，写现有命令的行为，不改命令。
+      `apply` 约 10,040 字，不拆分：内容都围绕同一个实施过程，超出很少。这一项由 Agent 提出，用户回复时未反对。
 structure:
   elements:
     - identity: semantic-model
