@@ -220,7 +220,7 @@ export class ArchiveCommand {
     const active = await statIfPresent(changeDir);
     const mode = options.abandon ? 'abandon' : 'default';
     const report = (location: string, alreadyArchived = false, movedRecords: string[] = []) => {
-      const archive = path.relative(projectRoot, location);
+      const archive = path.relative(projectRoot, location).split(path.sep).join('/');
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'CHANGE_ALREADY_ARCHIVED', false);
       if (options.json) resultData({ archive, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
       else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file)].filter(Boolean).join('\n'));

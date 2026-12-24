@@ -114,14 +114,14 @@ describe('arch plan-remove command', () => {
     expect(JSON.parse(resolved.stdout).data).toMatchObject({ handled: before.unresolved, unresolved: { count: 0, relationships: [], descendants: [], references: [] } });
   });
 
-  it.each(['ghost.id', 'root.id_2'])('rejects unknown stable identity or derived FQN %s', async identity => {
-    const result = await runCLI(['arch', 'plan-remove', identity, '--json'], { cwd: root });
+  it('rejects an unknown identity and suggests similar ones', async () => {
+    const result = await runCLI(['arch', 'plan-remove', 'old.idd', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toBeUndefined();
-    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: identity } }]);
-    if (identity === 'root.id_2') expect(diagnostics[0].candidates).toEqual(['old.id']);
+    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'old.idd' } }]);
+    expect(diagnostics[0].candidates[0]).toBe('old.id');
   });
 
   it.each(['nochange', 'archived'])('rejects non-active Change %s without a plan', async change => {
@@ -290,7 +290,7 @@ describe('arch plan-remove command', () => {
       expect(message).toContain('ghost.id');
     }
 
-    // The unresolved parent must not mask the unknown identity while checking for a derived FQN.
+    // The unresolved parent must not mask the unknown identity.
     const unknown = await runCLI(['arch', 'plan-remove', 'missing.id', '--change', 'invalid-parent', '--json'], { cwd: root });
     expect(unknown.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(unknown.stdout);

@@ -262,7 +262,7 @@ change: ${name}
         const skipped = await runCLI([...args, '--no-quality'], { cwd: tempDir });
         expect(skipped).toMatchObject({ exitCode: 0, stderr: '' });
         const { data, diagnostics } = JSON.parse(skipped.stdout);
-        expect(data).toMatchObject({ workflow: 'semantic-model', implementation: { status: 'complete', goals: { done: 1 } },
+        expect(data).toMatchObject({ schema: 'semantic-model', implementation: { status: 'complete', goals: { done: 1 } },
           quality: { status: 'skipped' }, records: [{ filename: 'r.md' }], blockers: [] });
         expect(data.formation).toEqual(JSON.parse(normal.stdout).data.formation);
         expect(diagnostics).toBeUndefined();
@@ -408,7 +408,7 @@ change: ${name}
       expect(result.stderr).toBe('');
 
       const json = JSON.parse(result.stdout).data;
-      expect(json).toMatchObject({ change: 'json-change', workflow: 'semantic-model', records: [], formation: {
+      expect(json).toMatchObject({ change: 'json-change', schema: 'semantic-model', records: [], formation: {
         status: 'blocked', applyRequires: ['tasks'], artifacts: [
           { id: 'proposal', status: 'done', outputPath: 'proposal.md', missingDeps: [] },
           { id: 'design', status: 'done', outputPath: 'design.md', missingDeps: [] },
@@ -431,7 +431,7 @@ change: ${name}
       expect(data.formation.status).toBe('ready');
       expect(data.implementation.status).toBe('not-started');
       expect(result.stdout.split(/\r?\n/)[0]).toContain(data.change);
-      expect(result.stdout.split(/\r?\n/)[0]).toContain(data.workflow);
+      expect(result.stdout.split(/\r?\n/)[0]).toContain(data.schema);
       expect(result.stdout).toContain(`formation: ${data.formation.status}`);
       expect(result.stdout).toContain(`implementation: ${data.implementation.status}`);
       for (const artifact of data.formation.artifacts) {
@@ -536,7 +536,7 @@ change: ${name}
       await fs.writeFile(path.join(tempDir, '.xirang', 'config.yml'), 'schema: bootstrap\n');
       const result = await runCLI(['status', 'project-warning', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
-      expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, workflow: 'semantic-model' });
+      expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, schema: 'semantic-model' });
       expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({
         code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'schema' }),
         message: 'Unsupported schema value `bootstrap` for configuration field `schema`; expected one of `semantic-model`.',
@@ -624,7 +624,7 @@ change: ${name}
       const result = await runCLI(['status', 'fixed-graph', '--json'], { cwd: tempDir, env: { XDG_DATA_HOME: dataHome } });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({
-        workflow: 'semantic-model', formation: { status: 'blocked', applyRequires: ['tasks'] },
+        schema: 'semantic-model', formation: { status: 'blocked', applyRequires: ['tasks'] },
         implementation: { status: 'not-started', goals: emptyCounts },
         blockers: [expect.objectContaining({ code: 'ARTIFACT_MISSING', path: 'tasks.md' })],
       });

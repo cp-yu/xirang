@@ -1760,7 +1760,7 @@ it('returns the abandoned location by exact Change name and leaves implementatio
   const result = await runCLI(['archive', 'demo', '--abandon', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 0, stderr: '' });
   const { archive } = JSON.parse(result.stdout).data;
-  expect(archive).toBe(path.join('.xirang', 'changes', 'archive', 'abandoned', `${new Date().toISOString().slice(0, 10)}-demo`));
+  expect(archive).toBe(path.posix.join('.xirang', 'changes', 'archive', 'abandoned', `${new Date().toISOString().slice(0, 10)}-demo`));
   await expect(fs.readFile(path.join(root, archive, 'elements', 'broken.md'), 'utf8')).resolves.toBe('unparseable delta');
   await expect(fs.readFile(impl, 'utf8')).resolves.toBe('in-progress implementation');
   await expect(fs.stat(source)).rejects.toMatchObject({ code: 'ENOENT' });

@@ -375,7 +375,7 @@ export async function validateCandidateDirectory(
   } catch (error) {
     const issue = error as NodeJS.ErrnoException;
     if (issue.code !== 'CANDIDATE_PATH_INVALID') throw error;
-    return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
+    return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!).split(path.sep).join('/') || '.', issue.message));
   }
   const rootStat = readable ? await fs.lstat(candidateRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
