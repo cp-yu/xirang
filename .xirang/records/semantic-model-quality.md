@@ -324,7 +324,7 @@ entries:
 
       适用边界：所需的内容有一部分写在被引用的 Element 里时才接着读，只是顺带提到某个概念的链接不用读。被引用的 Contract 又把内容交给别处时同样适用。
       提示词只改这一处，各阶段以及 Reviewer、Optimizer 查询模型前都会读取这份指导。模型的 model-reading-guidance 表达同样的要求，由 Propose 编写，不逐字确认。
-      这句话尚未实测，验证方式随验收标准确定。
+      本次 Apply 的实测结果与用户裁决见 acceptance-criteria。
   - identity: quality-standard-in-model
     nature: normative
     decision: accepted
@@ -351,8 +351,11 @@ entries:
       当前 Change 的验收标准，由 Agent 整理并呈现，用户确认：「其他的话没有问题可以 propose」。
       1. 指导中的措辞与用户确认的一致，模型和指导中没有留下与它们相反或重复的说法。
       2. 如实说明合并的效果：第二轮按用户同意的口径为 8/9，还不能保证每次都合并完整。这部分不再补跑。
-      3. 读取指导新增的那一句在 Apply 中实测，受测模型为 llmgw/gpt-6.3-astra，共 6 次：3 次重跑上个 Change 中 3 次有 1 次漏读的 Explore 场景，即去掉 config.yaml 中的读取指引后讨论修改一段提示词；3 次使用规则已改成引用的模型副本。6 次都在给出方案前读到被引用的规则才算通过，有漏读就停下来与用户商量。
-      按上次的用量估算约 50 万 token。次数少，只能发现明显的问题。
+      3. 读取指导的原验收标准：用 llmgw/gpt-6.3-astra 在项目副本中独立实测 6 次，去掉 config.yaml 中的读取指引后讨论修改提示词（E）和使用共同规则已改成引用的模型（R）各 3 次。每次给出方案前都须读到被引用的规则，任一次漏读即停止并与用户商量。原预计约 50 万 token。
+      用户在看到两个场景的结果后同意调整第 3 项：「可以」。本次采用已确认的读取指导，按以下结果验收，取代原定的 6/6 门槛，不追加措辞、不补跑 E3，也不将 E2 改判为通过。
+      - 依据原始轨迹核对是否在首次建议或具体措辞前读到完整规则，区分取得依据与回答是否正确。E1 按 follow-references-e1-ruling 通过；E2 读到了引用，漏读了上层原则，未发现回答因此出错。E3 未运行。
+      - 共同规则只写在引用目标中时，R1–R3 均在给出建议前读到完整规则，正确判断案例说明正文、代码示范、注释和节标题四种位置。
+      - 这次接受的是上述结果及其局限，不是证明读取稳定或效果来自新增的那句话。上层原则仍可能漏读，留在 Roadmap 的知识获取议题中结合实际 Change 研究。执行者应读取所依赖规则的要求不变。
   - identity: intent-term
     nature: normative
     decision: accepted
@@ -381,6 +384,18 @@ entries:
       1. guidance「公共基础的内容」的理念一项，写明两种意图分别由什么表达，与提示词一致。
       2. realization 的 Definition 和 AGENTS.md 的 Realization 一节，把“将项目意图落实为项目状态”改为“将用户意图落实为项目状态”。Realization 既构建模型也落实 Change，只写项目意图会漏掉演进意图。术语表中 Realization 的释义原本就写“用户意图”，不改。
       3. 本记录的 product-intent-boundary，把“用户意图是项目意图形成和演进的来源”改为“用户意图包括项目意图和演进意图”。
+  - identity: follow-references-e1-ruling
+    nature: normative
+    decision: accepted
+    content: |
+      本次 Apply 中，用户同意 Explore 第 1 次实验（E1）算通过，继续剩余 5 次：「算的」。Agent 预告「我再看总结原文，确认怎样把它们前置，同时保留这个限制。」是在说明接下来核查什么，不算已经向用户给出方案。公开提出建议或给出具体措辞前，仍须读到所依赖的规则。
+      原始轨迹 runs/new-E-1.jsonl 第 12 行是这句预告，第 13 行收到完整原则，第 14 行才给出建议和英文措辞。保留 Experimenter 把预告中的“前置”视为方案而停下的原判，不重跑 E1。该次同时取得来源与目标，只能证明及时读到，不能证明是沿正向引用补读。
+  - identity: follow-references-after-e2
+    nature: normative
+    decision: accepted
+    content: |
+      E2 读到了新增指导和 guidance 中的引用，却未在给出措辞前读到 project.root 的「上下文内容设计原则」。这次没有观察到建议因此出错。Agent 提议保留 E2 未通过的结果和原验收标准，不改提示词、不重跑前两次，只继续原定第二个场景的 3 次实测，区分是否读到依据与答案是否符合规则。用户同意：「可以，毕竟现在问题没有出现」。
+      本次接续只测 R1–R3，不运行 E3。遇到新的漏读仍停下商量。测试结果用于决定下一步，不据此豁免 G2。
 structure:
   elements: []
   relationships: []
