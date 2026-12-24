@@ -29,7 +29,7 @@
   - Proposal: 一个概念只用一个名称
   - Proposal: 原则和共同规则在用到的地方能读到
   - Design: 程序与文档
-  - Verify: `xirang status` 的 JSON 返回 `schema`，不再返回 `workflow`，文本输出不变；派生 FQN 按未知标识报错，仍给出相近的标识；`design.md` 所列 3 处输出中的项目内路径使用正斜杠；比较路径时的大小写处理已逐处核对，不符合的已由用户决定；其他命令的输出不变。
+  - Verify: `xirang status` 的 JSON 返回 `schema`，不再返回 `workflow`，文本输出不变；派生 FQN 按未知标识报错，仍给出相近的标识；`design.md` 所列 3 处输出中的项目内路径使用正斜杠；比较路径时的大小写处理已逐处核对，不符合的已由用户决定；`xirang config` 的字段说明不再使用已撤去的名称；其他命令的输出不变。
 - [x] G5: 提示词与项目配置采用已确认的措辞
   - Proposal: 一个概念只用一个名称
   - Proposal: 原则和共同规则在用到的地方能读到

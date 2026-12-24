@@ -20,7 +20,7 @@ CLI 负责使工作环境与配置一致。需要裁决的设计事项由[用户
 
 从安装引导、命令帮助、`xirang config` 和项目的 YAML 都能了解可配置的内容。[项目配置的命令](element:config-command)中，`xirang config project` 返回有效值，`xirang config check` 只读校验并详细说明有效性、取值来源、适用范围和发现的问题。
 
-字段的定义、说明和默认值在安装、查询与实际使用时一致。例如，`architecture.outline.definitionDepth` 是非负整数，决定[模型总览](element:arch-outline)的默认深度。总览的 `--depth` 只覆盖本次调用，不改变项目配置或以后查询到的有效值。
+字段的定义、说明和默认值在安装、查询与实际使用时一致。命令选项只覆盖本次调用，不改变项目配置或以后查询到的有效值。
 
 ### Section: 让工作指导与配置一致
 
@@ -42,7 +42,7 @@ Agent 在需要修改配置时才读取修改指导，不自动保存 LLM 的建
 
 #### 查询与总览采用同一个深度
 
-`architecture.outline.definitionDepth` 设为 4，查询得到 4，总览也默认显示到深度 4。缺少该字段时，两者都用 2。值非法时，普通读取告警并回退到 2，其他合法配置仍可用；`xirang config check` 则报告错误。
+`architecture.outline.definitionDepth` 设为 4，查询得到 4，[模型总览](element:arch-outline)也默认显示到深度 4。缺少该字段或值非法时，两者仍采用同一个值，其他合法配置仍可用；`xirang config check` 则报告错误。
 
 #### 关闭扩展后仍可按阶段取得项目要求
 

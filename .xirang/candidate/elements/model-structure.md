@@ -107,8 +107,6 @@ Element Declaration 和两类 Kind 的顶层 frontmatter 中，框架不认识�
 
 `xirang arch check` 只读校验整个 current Semantic Model。即使只想核对一个 Element 的 Contract，也执行完整校验，诊断用 identity 指明所涉对象。命令不应用 Semantic Delta，不生成持久输出，不写入模型、Contract 或 Change 制品，也不校验任务。完整的 Change 另由 [Change 的校验命令](element:change)检查。
 
-不接受 Semantic Delta 路径或 Change 选择选项。`--delta` 和 `--change` 按未知选项拒绝，不读取所指路径或 Change。无效操作不解释为追加合并。
-
 退出码、输出和诊断遵循[结果与诊断](element:results-and-diagnostics)。通过且没有诊断时默认静默。JSON 模式指出检查的是 current Semantic Model，给出模型是否有效的结论和错误、警告各自的数量。模型校验不通过时仍返回无效结论与计数。
 
 参数、来源、记法或语义错误均使调用失败，诊断保留适用的来源、标识、字段、位置和修正指导。

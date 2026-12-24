@@ -24,13 +24,11 @@ definition: "Relationships 是 Element 之间显式、有方向、以 Kind 区�
 
 ### Section: 关系词汇由项目声明
 
-项目在 Metamodel 中声明可用的 Relationship Kind。适用于同一 Kind 全部实例的共享语义写在该 Kind 的正文中。息壤不提供默认的 Relationship Kind。校验、查询和写作指导都从当前 Metamodel 取得同一套标识、方向、含义、端点限制和合法示例。
+项目在 Metamodel 中声明可用的 Relationship Kind。适用于同一 Kind 全部实例的共享语义写在该 Kind 的正文中。息壤不提供默认的 Relationship Kind。校验、查询和写作都以当前 Metamodel 声明的标识、共享语义和端点限制为准。
 
-[父子层级](element:hierarchical-elements)已经表达的语义不重复写成 Relationship。查询中的 `belongs_to`、`refines` 与 `abstracts` 由层级推得。
+[父子层级](element:hierarchical-elements)已经表达的语义不重复写成 Relationship。
 
-关系写作指导列出项目声明的全部 Relationship Kind，给出的端点规则与校验一致。指导增删关系的 skill 从当前 Metamodel 读取可用的 Relationship Kind 及其共享语义，并说明怎样避免重复表达层级。
-
-生成并纳入版本管理的参考指导与当前 Metamodel 的投影不一致时，一致性检查失败，指出相应的生成文件。
+增删关系时，Agent 按[工作指导](element:guidance)从当前 Metamodel 取得可用的 Relationship Kind 及其共享语义。
 
 ### Section: 校验整张关系图
 

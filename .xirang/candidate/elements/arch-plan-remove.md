@@ -51,7 +51,7 @@ definition: "arch plan-remove 是删除一个 Element 前的只读依赖分析�
 
 #### 未选 Change 与选错 Change
 
-不带 `--change` 查询 `arch-search`，文本说明已处理项未分析，JSON 为 `handled: null`。加 `--change nochange` 而该 Change 不存在时，命令非零退出，报告 `CHANGE_UNKNOWN` 并列出可用的 Change，不输出“需处理 0 项”。
+不带 `--change` 查询 `arch-search`，文本和 JSON 都表明没有分析已处理项，而不是已处理 0 项。加 `--change nochange` 而该 Change 不存在时，命令非零退出，报告 `CHANGE_UNKNOWN` 并列出可用的 Change，不输出“需处理 0 项”。
 
 #### 定位失败时已有来源警告
 

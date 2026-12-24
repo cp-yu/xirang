@@ -104,7 +104,7 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 
 #### 同一点有两种来源
 
-项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出 `git` 的来源标题和隔离指导，再给出 `project hooks` 的标题与「先读实现边界」。JSON 中两段的类别依次为 `extension`、`inline`。`xirang hooks` 为该点列出这两个来源，为 `design.before` 写明只有内置指导。
+项目设置 `extensions: [git]`，在 `hooks` 的 `apply.before` 下写入 `["先读实现边界"]`。`xirang hooks --read apply.before` 先给出 `git` 的来源标题和隔离指导，再给出 `project hooks` 的标题与「先读实现边界」。JSON 分别标明两段来自扩展和项目配置。`xirang hooks` 为该点列出这两个来源，为 `design.before` 写明只有内置指导。
 
 #### 各次自查只取本次指导
 

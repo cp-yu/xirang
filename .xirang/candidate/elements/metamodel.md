@@ -30,7 +30,7 @@ Kind 在 Markdown 文件的 frontmatter 中声明。`entity` 表明是哪一类 
 - `parents` 与 `children` 分别约束允许的父级与子级的 Kind。Kind 本身不限定深度。没有显式约束时，父级的 Kind 不限制子级的 Kind。声明了约束时，父子组合须满足双方各自声明的限制。
 - `sourceKinds` 与 `targetKinds` 分别约束 Relationship 的起点与终点的 Element Kind，校验时按声明执行。
 
-其他字段按[用户元数据](element:model-structure)处理。Element Kind 的 `contractFormat` 不决定 Contract 的格式，不触发专门的校验，也不进入语义投影。
+其他字段按[用户元数据](element:model-structure)处理。
 
 ### Section: 为 Element 选择 Kind
 

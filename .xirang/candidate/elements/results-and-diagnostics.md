@@ -84,7 +84,7 @@ JSON 模式不进入选择、确认、人工输入或编辑器，即使在终端
 
 #### 没有数据的写入
 
-用户保存合法配置，或成功导入审查意见，没有警告。默认模式两条流都为空，JSON 模式的 stdout 只有 `{"success":true}`，两者都以 0 退出，不重复已提交的内容。
+用户保存合法配置，或成功导入审查意见，没有警告。默认模式两条流都为空，JSON 模式只返回成功，两者都以 0 退出，不重复已提交的内容。
 
 #### 有效数据伴随配置警告
 
@@ -120,4 +120,4 @@ Agent 通过 stdin 提交的内容含非法字节。诊断指明来源是 stdin 
 
 #### 校验类命令
 
-`xirang arch check --json` 在有效模型上返回成功和有效的结论，以及检查范围和错误、警告的数量。Change 由 `xirang check demo` 校验；`xirang arch check --change demo` 按未知选项以非零退出。
+`xirang arch check --json` 在有效模型上返回成功和有效的结论，以及检查范围和错误、警告的数量。Change 由 `xirang check demo` 校验。

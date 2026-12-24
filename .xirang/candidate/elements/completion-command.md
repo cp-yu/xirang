@@ -54,7 +54,7 @@ PowerShell 脚本提供 `Get-XirangChanges`、`Get-XirangArchiveChanges` 和 `Ge
 
 ### Section: 安装、重装与卸载的边界
 
-安装只向所选 shell 登记的路径写入脚本，缺少所需目录时创建并继续安装。重装时，目标脚本内容相同就跳过重写，不同则先备份再更新。两种情况都不询问是否重装，`install` 不接受 `--yes`。
+安装只向所选 shell 登记的路径写入脚本，缺少所需目录时创建并继续安装。重装时，目标脚本内容相同就跳过重写，不同则先备份再更新。两种情况都不询问是否重装。
 
 卸载要有用户确认或显式的 `--yes`。默认交互模式未提供 `--yes` 时先询问，未获确认就取消。JSON 模式下卸载必须提供 `--yes`，缺少时按[交互与授权规则](element:results-and-diagnostics)拒绝。
 

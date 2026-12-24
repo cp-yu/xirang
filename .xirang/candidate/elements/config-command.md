@@ -115,9 +115,9 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 
 #### 回退与无关问题
 
-`git.isolation: maybe` 非法，另有未知字段 `apply.x`。单选 `git.isolation` 时，得到 `ask`，警告标明该字段使用了默认值，JSON 诊断的 `affects` 为 `["git.isolation"]`。`apply.x` 只计入一条指向 `xirang config check` 的 info。改为单选 `proseLanguage` 时，只有一条说明另有两个配置问题的 info。
+`git.isolation: maybe` 非法，另有未知字段 `apply.x`。单选 `git.isolation` 时，得到 `ask`，警告标明该字段使用了默认值，并指出受影响的只有这一项。`apply.x` 只计入一条指向 `xirang config check` 的 info。改为单选 `proseLanguage` 时，只有一条说明另有两个配置问题的 info。
 
-对同一配置运行 `xirang config check --json`，`data.valid` 为 `false`，`git.isolation` 在 `fields` 中只有一项，来源为 `fallback`。如果 YAML 本身就无法解析，`checkable` 为 `false`，`fields` 为 `[]`。
+对同一配置运行 `xirang config check`，结论为无效，`git.isolation` 只列一次，来源标为回退。如果 YAML 本身就无法解析，结果标明无法逐字段校验，不列任何字段。
 
 #### 未知键不影响语言设置
 

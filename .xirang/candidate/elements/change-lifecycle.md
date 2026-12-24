@@ -71,7 +71,7 @@ Apply 不将 Delta 应用于 current Semantic Model，也不归档 Change。实�
 
 制品状态只报告输出是否存在、路径、标记等信息，不嵌入制品文件正文。实际状态由磁盘上的输出决定，不由模板、静态定义或配置代替。
 
-要查看目标语义，用 [`xirang expected`](element:expected-semantic-model)；要取得当前有效配置，用 [`xirang config project`](element:config-command)。制品写作所需的定义、指导和模板由[工作指导](element:guidance)按需提供。CLI 不提供汇集全部上下文的命令。
+要查看目标语义，用 [`xirang expected`](element:expected-semantic-model)；要取得当前有效配置，用 [`xirang config project`](element:config-command)。制品写作所需的定义、指导和模板由[工作指导](element:guidance)按需提供。
 
 ### Section: 制品的依赖与齐备条件
 
@@ -130,7 +130,7 @@ G1 完成且有子项跳过，G2 待办；R1 完成，R2 整项合法跳过。�
 
 #### 修正与历史意见并存
 
-G1、G2 已完成，R1 未勾选。实施进度为 `in-progress`，文本和 JSON 都明确列出 1 项待办修正 R1。
+G1、G2 已完成，R1 未勾选。实施进度为 `in-progress`，文本和 JSON 都明确列出 1 项待办的必要修正 R1。
 
 另一份 Change 的制品齐备，G1 至 G3 均已完成，R1 待办。同一提交上有两份针对实施目标的评价，没有整体评价。查询为 `ready`，仍列出 R1 和两份已导入的评价。完成 R1 及必要的复审后，仍为 `ready`，仍无整体评价。导入对修正后提交的整体评价后，制品状态不变，各份评价分别显示实际受审提交。
 

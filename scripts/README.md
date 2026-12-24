@@ -49,7 +49,7 @@ The root README covers everyday test commands. This section covers what the runn
 | `agent-workbench` | Templates, skills, prompts and UI |
 | `cli-and-utilities` | CLI entry and output, completion and shared utilities |
 
-- **Assignment.** Each default test file belongs to exactly one group, chosen by its main responsibility, and one tier. An unassigned, missing or doubly assigned file fails the run, so a new file cannot be skipped unnoticed.
+- **Assignment.** Each default test file belongs to exactly one group, chosen by its main responsibility, and one tier. An unassigned, missing or doubly assigned file fails the run, so a new file cannot be skipped unnoticed. A file at the same path relative to the project root has the same assignment on Windows, macOS and Linux.
 - **Tiers.** Put pure logic and light file access in `light`. Put tests that start extra CLI, Git or Vitest processes, install packages or write many files in `heavy`. The tiers never run at the same time.
 - **Selection.** Selecting several groups runs their union once per file. An unknown group, or a selection that matches no file or test name, fails. A tier with no selected files is skipped.
 - **Preparation.** When a selected file uses the built CLI or repair templates, the runner type-checks, compiles and prepares the templates before the first test. A failure stops the run; older output is never used instead.
@@ -58,7 +58,7 @@ The root README covers everyday test commands. This section covers what the runn
 
 During development, run the groups your change affects, including those covering shared contracts. Run the full suite once on the complete change.
 
-To claim that the suite got faster, compare full runs from the starting commit and the new commit in isolated, identical conditions. Measure wall time from command start to exit, including preparation. Report versions, environment, changes in scope and skipped tests, and consider memory across the process tree, CPU and file system contention, stability and coverage. If the difference cannot be told apart from environment or run-to-run variation, the evidence is insufficient.
+To claim that the suite got faster, compare full runs from the starting commit and the new commit in isolated, identical conditions. Measure wall time from command start to exit, including preparation. Report versions, environment, changes in scope and skipped tests, and consider memory across the process tree, CPU and file system contention, stability and coverage. If the difference cannot be told apart from environment or run-to-run variation, the evidence is insufficient. Do not claim a speedup if necessary checks were weakened or moved outside the measured time.
 
 ## Delivery environments
 

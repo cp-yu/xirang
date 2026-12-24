@@ -798,6 +798,13 @@ entries:
       - 模型中的这句话保持不变，它表达应当达到的结果；尚未做到的地方写进 design.md。
       理由：这 3 处出错时用户不会察觉，每处只需加一道检查。其余大多误报错误或显示不准，要改约 20 个文件，还要换一种判断是否同一目录的方法，应当在 macOS 和 Windows 上实际验证。放进以模型为主的 Change 会增加审查负担，结果也难以确认。
       未选：本次全部修完；本次都不修。
+  - identity: group-review-handling
+    nature: normative
+    decision: pending
+    content: |
+      三组审查（1–3 号意见，受审提交 b5c215f86）提出的问题经核实都成立。依据已采纳的决定可以直接修正的已经改完。下面两项由 Agent 判断，等用户答复：
+      1. `xirang config` 对两个字段的说明改用现行名称：`schema` 的作用范围由「artifact workflow」改为「Semantic Model and Change artifacts」，`git.isolation` 的「Select whether Change Implementation uses…」改为「Select whether Apply uses…」。已经修改，并在 design.md 和 G4 的验证要求中写明。新项目配置里的注释随之变化，已有配置不改写，字段取值和行为不变。理由：一个概念只用一个名称这项改进包括命令输出。
+      2. 提升 Candidate 失败时，会把 Candidate 文件和目录的权限改成固定值（文件 0644、目录 0755），不恢复原来的权限；有硬链接时会影响链接到的文件。这是原有行为，不是本次引入，文件内容不受影响。建议本次不改，记入 Roadmap。
 structure:
   elements:
     - identity: semantic-model

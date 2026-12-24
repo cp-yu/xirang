@@ -91,7 +91,7 @@ Markdown 识别出的 HTML 块整体保留。不解释标签含义，也不把 `
 任一来源失败，整体校验失败；其余可解析的内容仍可用于查明问题。Change 校验的错误、警告和提示（`info`）都指向来源文件和能可靠确定的结构化位置，无法确定的位置按[结果与诊断](element:results-and-diagnostics)处理。错误还给出适用的修正指引，包括期望结构、示例标题和命令。缺少必需的 Section 时给出最小骨架并指向共享的写作指导。
 
 - 操作前提不满足时，指出操作类型、identity 和来源位置。重复新增 Section 时建议改用 `MODIFIED`；修改不存在的 Section 时指出标题并建议 `ADDED`；宿主不存在时说明无法修改；删除不存在的 Section 也报错。
-- 遇到 `## RENAMED Sections`，报 `DELTA_OPERATION_UNSUPPORTED`，提示先移除原标题再新增。使用原始 LikeC4 `extend` 追加合并时，报告不支持这种 Delta 记法。[工作指导](element:guidance)按 identity 说明上述单元记法。
+- 遇到 `## RENAMED Sections`，报 `DELTA_OPERATION_UNSUPPORTED`，提示先移除原标题再新增。[工作指导](element:guidance)按 identity 说明上述单元记法。
 - 引用未知 Element 时，指出语义错误和引用方的实际来源路径。引用所在的 Declaration、Section 或 Relationship 来自 Delta 时指出 Delta 路径，沿用 current Semantic Model 时指出 current Semantic Model 的路径。不修改 current Semantic Model。
 - 字段不合法时指出对象的 identity、字段和位置。没有 `operation` 却写了 Declaration 字段时，说明要修改则加 `operation: MODIFIED`，否则删掉该字段。其他情况下列出可用字段。Element 单元的修复示例在新增时展示完整内容，其余情形展示怎样修改已有 Element。
 

@@ -90,7 +90,7 @@ Candidate 可以没有记录快照，或只有一份 `records/<原始文件名>`
 
 #### 齐全、缺件和没有活动工作区
 
-活动工作区文件齐全，`xirang candidate status --json` 标明 `complete` 和 `validation: not-run`。删去 `candidate.yaml` 后再查，结果为 `incomplete` 并列出该文件。没有活动工作区时，状态查询成功，但校验只报 `CANDIDATE_MISSING`。
+活动工作区文件齐全，`xirang candidate status` 标明文件齐全、尚未执行校验。删去 `candidate.yaml` 后再查，结果为不齐全并列出该文件。没有活动工作区时，状态查询成功，但校验只报 `CANDIDATE_MISSING`。
 
 #### 改变快照与改变比较基准
 

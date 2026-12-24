@@ -76,7 +76,7 @@ Agent 按[模型读取](element:model-reading)选择能回答当前问题的最�
 
 #### 空 Delta 和无效 Delta
 
-Change 只有 `.delta-noop` 时，文本给出 `No change entries.`，JSON 的 `data.objects` 为空列表，所有计数均为零，两种模式都成功。
+Change 只有 `.delta-noop` 时，两种模式都成功，明确没有改动，对象列表为空，所有计数均为零。
 
 Delta 同时新增和移除同一类别、同一 identity 的对象时，命令非零退出，默认模式的 stdout 为空，stderr 报告冲突；JSON 模式只报告失败和诊断，不含模型数据。
 
@@ -86,9 +86,9 @@ Change 修改 `arch-search` 的 `definition`，新增 `test-entity` 和它的两
 
 #### 只改一个 Section 的一行
 
-一个 Element 有 15 个 Section，只改了其中一个的一行。索引标明该 Element 为 `MODIFIED`，文本中 `declaration: unchanged`，只列出一个带 `~` 的 Section 标题，没有父级改动信息，`parentChanges` 为 0。
+一个 Element 有 15 个 Section，只改了其中一个的一行。索引标明该 Element 已修改而声明未改动，只列出一个标为修改的 Section 标题，没有父级改动信息，父级改动数为 0。
 
-按 identity 读取时，15 个 Section 都有全文。文本中只有改动的那一行以 `-` 和 `+` 成对出现，其余行只出现一次。`--all --json` 仍列出 15 个 Section，其中 14 个标为 `included: false` 且没有正文，修改的那个有预期全文和改动前的原文。
+按 identity 读取时，15 个 Section 都有全文。文本中只有改动的那一行以 `-` 和 `+` 成对出现，其余行只出现一次。`--all --json` 仍列出 15 个 Section，其中 14 个标明未包含正文，修改的那个有预期全文和改动前的原文。
 
 #### 只改末尾的空格
 
@@ -100,7 +100,7 @@ Change 修改 `arch-search` 的 `definition`，新增 `test-entity` 和它的两
 
 #### 层级位置和改动计数
 
-在 `store` 下新增 `inventory`，把 `billing` 从 `store` 改挂到 `accounts`，再从 `tools` 下移除 `report`，其余归属不变。索引为三者分别列出新父级、原父级和新父级、原父级，`parentChanges` 为 3。
+在 `store` 下新增 `inventory`，把 `billing` 从 `store` 改挂到 `accounts`，再从 `tools` 下移除 `report`，其余归属不变。索引为三者分别列出新父级、原父级和新父级、原父级，父级改动数为 3。
 
 读取 `store` 时，子级列表中 `inventory` 标为新归入，`billing` 标为已移出，文本分别用 `(+)` 和 `(-)` 表示。其余子级标为归属未变。未改变的子级不进入改动清单。
 

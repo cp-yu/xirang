@@ -43,11 +43,11 @@ definition: "arch search 是从 current Semantic Model 中按字面查找 Elemen
 
 #### 一个 Element 命中多个字段
 
-一个 Element 的 identity 精确匹配，187 字符的 Definition 中部和一个 Section 的标题也命中。结果只列这个 Element 一次，identity 只列一条精确命中，另列 Definition 和标题的子串命中。Definition 只显示命中附近的内容，这一处标明 `field: definition`、`match: substring`、`truncated: true`、`totalChars: 187`。标题命中不表示检索过正文。
+一个 Element 的 identity 精确匹配，187 字符的 Definition 中部和一个 Section 的标题也命中。结果只列这个 Element 一次，identity 只列一条精确命中，另列 Definition 和标题的子串命中。Definition 只显示命中附近的内容，这一处标明是子串命中、片段经过截取，原文长 187 字符。标题命中不表示检索过正文。
 
 #### 限制返回数
 
-共匹配 5 个 Element，指定 `--limit 2`，得到完整排序中的前两项。文本说明 `2 of 5 shown`，JSON 同样给出总数 5、返回数和上限 2，并标明已截断。这与某一处命中只显示片段分别判断。
+共匹配 5 个 Element，指定 `--limit 2`，得到完整排序中的前两项。文本和 JSON 都给出总数 5、返回数和上限 2，标明结果已截断。这与某一处命中只显示片段分别判断。
 
 #### 只有根的 Kind
 

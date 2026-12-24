@@ -12,7 +12,7 @@ definition: "arch outline 是 current Semantic Model 的层级总览。它把每
 
 `xirang arch outline [identity]` 从指定的 Element 开始，省略 identity 时从 Project Root 开始。起点深度为 0，向下每层加 1。指定分支与查看全局采用相同的呈现方式和深度规则：
 
-- 默认显示到[项目配置](element:project-config)中 `architecture.outline.definitionDepth` 的有效值，缺省为 2，即包括起点在内的三层。配置值非法时按普通读取规则告警，回退到 2。
+- 默认显示到[项目配置](element:project-config)中 `architecture.outline.definitionDepth` 的有效值，默认值和非法值的处理也按该处的规定。
 - `--depth <n>` 只覆盖本次调用。只接受非负整数；0 只显示起点，仍给出隐藏的后代数。值非法时调用失败，说明合法取值，不回退。
 - `--all` 显示起点和全部后代。与 `--depth` 一起使用时调用失败，说明二者只能选一。
 
@@ -45,7 +45,7 @@ definition: "arch outline 是 current Semantic Model 的层级总览。它把每
 
 #### 分支规模不同于全局规模
 
-模型有 128 个 Element，最深 7 层。按默认深度 2 查看总览，只显示深度 0、1、2 的节点和 Definition。某分支还有 65 个后代未显示，文本标 `(+65)`，JSON 中该节点的 `hiddenDescendants` 为 65。
+模型有 128 个 Element，最深 7 层。按默认深度 2 查看总览，只显示深度 0、1、2 的节点和 Definition。某分支还有 65 个后代未显示，文本和 JSON 都在该节点标明隐藏了 65 个后代。
 
 指定该分支的 identity 再查，分支起点深度为 0，又能看到它下面两层。分支总数只计它和全部后代，全局 Element 数仍是 128。
 

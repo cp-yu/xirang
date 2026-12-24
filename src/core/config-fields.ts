@@ -12,7 +12,7 @@ export interface ProjectConfigField {
 }
 
 export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
-  { path: 'schema', description: 'Select the format of the Semantic Model and Change artifacts.', scope: 'artifact workflow', example: 'semantic-model' },
+  { path: 'schema', description: 'Select the format of the Semantic Model and Change artifacts.', scope: 'Semantic Model and Change artifacts', example: 'semantic-model' },
   { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, identities, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
   { path: 'docLanguage', description: 'Read alias used only when `proseLanguage` is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
   { path: 'decomposition', description: 'Path to decomposition guidance, absolute or relative to the project root directory.', scope: 'structural work', reference: true },
@@ -20,7 +20,7 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'optimizationReview', description: 'Absolute guidance path or path relative to the project root directory. Copy `.xirang/references/quality/review-after-optimization.md` to customize when retained improvements need independent Follow-up Review.', scope: 'after Optimization', example: 'docs/opt review.md', reference: true },
   { path: 'context', description: 'Project background, preserved verbatim; maximum 50 KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
   { path: 'architecture.outline.definitionDepth', description: 'Set how many levels below the starting Element `xirang arch outline` displays with complete Definitions. Use `--depth` or `--all` to override it for one invocation.', scope: 'arch outline' },
-  { path: 'git.isolation', description: 'Select whether Change Implementation uses the current checkout or an isolated checkout.', scope: 'Git extension' },
+  { path: 'git.isolation', description: 'Select whether Apply uses the current checkout or an isolated checkout.', scope: 'Git extension' },
   { path: 'git.commitGuide', description: 'Optional path to commit message guidance, relative to the project root directory, relative to the home directory (`~/`), or absolute.', scope: 'commit messages', reference: true, example: 'docs/commit-guide.md' },
   { path: 'git.merge.strategy', description: 'Select how Archive merges an isolated implementation checkout.', scope: 'Archive' },
   { path: 'git.branch.deleteAfterArchive', description: 'Select whether Archive deletes the completed Change branch.', scope: 'Archive' },

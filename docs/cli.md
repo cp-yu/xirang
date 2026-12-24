@@ -320,7 +320,7 @@ External tools can read the model before and after a Change and write small edit
 
 `xirang show <change> --editor --json` returns `change`, `title`, `valid`, `sources` and `plans`. It does not write files. `--editor` requires `--json`.
 
-- `sources` has one item per Semantic Delta file, with `path`, `entries`, `before` and `after`. `before` and `after` hold the complete text of the matching model file, including unchanged content. For an added object `before` is empty; for a removed object `after` is empty. A Relationship file shows every Relationship of that Kind.
+- `sources` has one item per Semantic Delta file, with `path`, `entries`, `before` and `after`. `before` and `after` hold the complete text of the matching model file, including unchanged content. `before` is empty only when the model has no such file yet, and `after` only when the file is removed. Adding a Section to an existing Element still shows the whole file on both sides. A Relationship file shows every Relationship of that Kind.
 - `entries` gives the `entity`, `operation` and `identity` of each change. Relationships use `source`, `kind` and `target` instead of `identity`.
 - `plans` contains the `proposal.md`, `design.md` and `tasks.md` files that exist.
 
@@ -329,7 +329,7 @@ External tools can read the model before and after a Change and write small edit
 - Only the `definition` field and Contract Sections are written back. A changed Section becomes `MODIFIED`, a new one `ADDED` and a deleted one `REMOVED`. A renamed Section becomes a removal and an addition.
 - Other edits are ignored and listed in `ignored` as `{scope, name, reason}`. `scope` is `field` for a Declaration field and `source` for an edit to a file that does not hold an Element. In text mode, only ignored edits are printed.
 - `changed` reports whether the Delta file was rewritten. It is `false` when the text contains no supported change.
-- The command compiles and checks the whole Change before replacing the Delta file. If the input, a check or the write fails, the file is left as it was. The current Semantic Model is never changed.
+- The command compiles and checks the whole Change before replacing the Delta file. The recompiled result must also reproduce the submitted `definition` and Sections, including Section order, so an edit that only reorders existing Sections is rejected. If the input, a check or the write fails, the file is left as it was. The current Semantic Model is never changed.
 - There is no version check. The last successful write wins.
 
 ---

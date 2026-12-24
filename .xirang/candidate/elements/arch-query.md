@@ -29,7 +29,7 @@ definition: "arch query 是按稳定 identity 读取 current Semantic Model 中�
 
 #### 要求、存在与本次返回是三件事
 
-某 Kind 要求 Contract，另有用户元数据 `contractFormat: business-specification`。一个 Element 已写 4 个 Section。省略 `--contract` 时，文本与 JSON 都表明要求且已有 Contract、共 4 个 Section、本次未返回正文，不显示这个元数据字段。同一 Kind 的另一个 Element 尚未编写 Contract，查询时仍标明要求 Contract，但 `present: false`、`sectionCount: 0`。
+某 Kind 要求 Contract，另有用户元数据 `owner: docs-team`。一个 Element 已写 4 个 Section。省略 `--contract` 时，文本与 JSON 都表明要求且已有 Contract、共 4 个 Section、本次未返回正文，不显示这个元数据字段。同一 Kind 的另一个 Element 尚未编写 Contract，查询时仍标明要求 Contract，但尚不存在，Section 数为 0。
 
 #### 批量查询不向相邻的 Element 扩展
 

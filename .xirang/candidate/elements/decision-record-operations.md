@@ -127,7 +127,7 @@ CLI 校验格式和可确定的关系，不代替用户确认设计，不推断�
 
 #### 绑定信息与条目数
 
-`r.md` 绑定 C，有 2 条已采纳、1 条待定。`s.md` 未绑定。`record list --json` 中，`r.md` 的绑定是 `binding: {state: "bound", change: "C"}`，计数是 `entries: {accepted: 2, excluded: 0, pending: 1}`。`s.md` 的绑定是 `binding: {state: "unbound"}`，不含 Change 名。
+`r.md` 绑定 C，有 2 条已采纳、1 条待定。`s.md` 未绑定。`record list` 列出 `r.md` 绑定 C，已采纳 2 条、已排除 0 条、待定 1 条；`s.md` 标为未绑定，不含 Change 名。
 
 #### 局部更新保留其他确认
 
@@ -135,9 +135,9 @@ CLI 校验格式和可确定的关系，不代替用户确认设计，不推断�
 
 #### 追加决定不清除模型变化提示
 
-在模型 M1 记录 A，未提交的模型修改形成 M2。即使 `HEAD` 没变，`xirang record status r.md` 也返回 `modelChanged: true`。只追加 B 后仍为真。其余检查通过时，`xirang record check r.md` 成功。
+在模型 M1 记录 A，未提交的模型修改形成 M2。即使 `HEAD` 没变，`xirang record status r.md` 也报告模型已变化。只追加 B 后仍报告已变化。其余检查通过时，`xirang record check r.md` 成功。
 
-复核后执行 `xirang record update r.md --refresh-baseline`，变化为假，A、B 和绑定不变。此后只提交无关代码也不产生模型变化。
+复核后执行 `xirang record update r.md --refresh-baseline`，不再报告变化，A、B 和绑定不变。此后只提交无关代码也不产生模型变化。
 
 #### 补丁和基准同时生效
 

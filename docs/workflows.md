@@ -41,7 +41,7 @@ xirang-explore ──► xirang-propose ──► xirang-apply-change ──► 
 
 Use this when the design needs investigation. Standalone Explore presents a Design Summary in the conversation; a return to Explore from Propose or Apply focuses on resolving the question and its consequences. Once resolved, continue the authorized work without requiring a new Design Summary.
 
-### Project Build
+### Semantic Model Build
 
 ```text
 xirang-build ─► Candidate checks and independent Review ─► user confirmation ─► xirang candidate promote
