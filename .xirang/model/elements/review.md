@@ -3,7 +3,7 @@ entity: element-declaration
 identity: review
 kind: element
 parent: apply
-definition: "Review（审查）是 Apply 中对已提交工作及其证据的独立评价。它既判断各项改进及其共同效果能否满足用户需要，也查明实现是否符合约定、还有哪些风险和证据缺口。Reviewer 提供独立意见，Agent 组织审查、处理发现，并判断已有结论在后续改动后是否仍然成立。"
+definition: Review（审查）是 Apply 中对已提交工作及其证据的独立评价。它既判断各项改进及其共同效果能否满足用户需要，也查明实现是否符合约定、还有哪些风险和证据缺口。Reviewer 提供独立意见，Agent 组织审查、处理发现，并判断已有结论在后续改动后是否仍然成立。
 ---
 
 ## Contract
@@ -35,7 +35,7 @@ Agent 依据用户授权、项目指导和实际证据选择范围、组织自�
 
 ### Section: 每次委派前的自查与取证
 
-每次委派审查前，Agent 依照[审查委派指导](element:guidance)，完成 [Apply 规定的自查、修正和受审提交上的测试](element:apply)，核实所需测试全部通过。根据适用要求、风险和已有证据决定核查范围与深度。符合项目约定的核查范围时，可以复用仍适用的客观证据。
+每次委派审查前，Agent 依照[自查指导和审查委派指导](element:guidance)，完成 [Apply 规定的自查、修正和受审提交上的测试](element:apply)，核实所需测试全部通过。根据适用要求、风险和已有证据决定核查范围与深度。符合项目约定的核查范围时，可以复用仍适用的客观证据。
 
 Reviewer 无法从仓库取得或复现的证据，存入本次 [Exchange](element:agent-exchange)，按[审查委派的证据规则](element:delegation)登记，已知缺口另列。
 
