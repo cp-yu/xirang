@@ -21,7 +21,7 @@
   - Contract: `extensions` / Section "挂接点的时机与送达位置"
   - Contract: `extensions` / Section "Key Examples"
   - Verify: 按 Acceptance Criteria 的“送审前的自查着眼于整体”核对两个入口和挂接点的新位置；确认项目已有的 `apply.self-review.before` 内容无须修改就能取得，审查委派指导不再包含自查要求和这条读取指令。
-- [ ] G3: 再次修正、自查和恢复时能从过程记录接续
+- [x] G3: 再次修正、自查和恢复时能从过程记录接续
   - Proposal: 修正过程可以接续
   - Design: 修正的过程记录
   - Contract: `apply` / Section "安排和跟踪实施目标与修正"

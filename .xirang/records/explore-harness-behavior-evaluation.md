@@ -74,7 +74,8 @@ entries:
     decision: accepted
     content: |
       用户确认每个 Change 在 Exchange 中保存一份 `apply-notes.md`，记录原故障和复现方式、原因所在的机制、验证过的情况及其结果、证据文件和对应提交，以及尚未验证的部分。
-      修复本身就是实施目标时，写在它的 `G<n>` 下，不另列修正。其余只有列入 Required Corrections 的修正才写，按 `R<n>` 对应。
+      修复本身就是实施目标时，写在它的 `G<n>` 下，不另列修正。当场修正并核实的简单问题不写，其余修正都写在相关的 `G<n>` 或 `R<n>` 下。
+      用户在 Apply 中确认这一范围，取代原来的“只有列入 Required Corrections 的修正才写”。原因是对照中新指导的四次运行都没有列入 Required Corrections，却都写了记录，其中一份帮助新会话说清了上次为什么漏。
       以下几点随方案说明，用户未提出异议：再次修正、自查和恢复会话时先读；它只供 Agent 自己使用，Reviewer 仍依据原始证据独立判断；不事先列条件清单，因为 `review-convergence` 已删除类似的 Guarantee 清单，理由是很可能不完备，还会把注意力引向过细的地方。
   - identity: correction-guidance-text
     nature: normative
@@ -94,7 +95,7 @@ entries:
       - Same mechanism: other conditions and interactions that exercise it produce the required outcomes.
       - Existing behavior: whatever relies on the changed code still works as required.
 
-      **Keep its history.** Unless fixing the failure is itself an implementation goal, list the correction under Required Corrections in `tasks.md` when it needs ongoing attention, spans steps or may carry over to another session. Under its `G<n>` or `R<n>` in `apply-notes.md` in this Change's Exchange, record the original failure and how to reproduce it, the mechanism at fault, the cases verified with their results, evidence files and commit, and what remains unverified.
+      **Keep its history.** Unless fixing the failure is itself an implementation goal, list the correction under Required Corrections in `tasks.md` when it needs ongoing attention, spans steps or may carry over to another session. Unless it was a simple problem fixed and verified on the spot, record the correction in `apply-notes.md` in this Change's Exchange, under the related `G<n>` or `R<n>`: the original failure and how to reproduce it, the mechanism at fault, the cases verified with their results, evidence files and commit, and what remains unverified.
 
       ## When the same requirement is unmet again
 
