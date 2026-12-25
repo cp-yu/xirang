@@ -22,7 +22,7 @@
 - [x] G4: 关闭 Roadmap 中的对应条目
   - Design: Roadmap
   - Verify: 在原始检出的 `.roadmap/roadmap.org` 中确认条目已关闭，并注明实际范围还包括代码修正和提前检查。
-- [ ] G5: `extensions` 没写成列表或含非法项时，开工读取挂接点失败
+- [x] G5: `extensions` 没写成列表或含非法项时，开工读取挂接点失败
   - Proposal: 阶段开始时报告会让工作停下的配置问题
   - Design: 阶段开始时检查
   - Contract: `extensions` / Section "读取与预览指导"

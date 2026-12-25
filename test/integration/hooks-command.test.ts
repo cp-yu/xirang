@@ -358,6 +358,20 @@ it.each([
   expect(other.diagnostics.some((issue: { code: string }) => issue.code === 'EXTENSION_MANIFEST_INVALID')).toBe(!named);
 });
 
+it.each([
+  [[{ path: 'one' }], 'extensions.0'], [['git', 3], 'extensions.1'], [[''], 'extensions.0'], ['./one', 'extensions'], [null, 'extensions'],
+])('does not start work without an extension that an invalid list value would have enabled: %j', async (extensions, ref) => {
+  await installGitExtension(root);
+  await declare('one', 'Valid');
+  await installDefaultGuidance();
+  await fs.writeFile(config, stringify({ extensions, hooks: { 'explore.before': ['inline'] } }));
+  const issue = (level: string) => expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level, scope: expect.objectContaining({ ref }) });
+  const blocked = await json(1, 'hooks', '--read', 'explore.before');
+  expect(blocked).not.toHaveProperty('data');
+  expect(blocked.diagnostics).toEqual([issue('error')]);
+  expect((await json(0, 'hooks', '--read', 'archive.before')).diagnostics).toEqual([issue('warning')]);
+});
+
 it('reports an invalid extensions entry that may have dropped the owner of a selected field', async () => {
   await declare('one', 'Valid');
   await configure([{ path: 'one' }], { Valid: { setting: true } });

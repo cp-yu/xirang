@@ -587,9 +587,10 @@ function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof rea
   const { config, path, issues } = snapshot;
   if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces);
   const { incompatible } = inspectConfigValues(snapshot, discovery);
-  // A dropped guidance path or unrepresentable value has no fallback, so the work that needs it must fail.
+  // Work must not proceed without requested guidance or extensions, or with a value that cannot be read.
+  const requested: readonly unknown[] = [...GUIDANCE_FIELDS, 'extensions'];
   const stops = (issue: ConfigIssue) => incompatible.has(issue) || issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' ||
-    (issue.code === 'CONFIG_VALUE_INVALID' && GUIDANCE_FIELDS.some(field => field === issue.field));
+    (issue.code === 'CONFIG_VALUE_INVALID' && requested.includes(issue.parts?.[0]));
   const missing = unreadableReferences(projectRoot, GUIDANCE_FIELDS, config).map(issue => {
     const field = issue.field as typeof GUIDANCE_FIELDS[number];
     const restore = config?.[field] === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field] ? ' Run `xirang update` to restore the default file.' : '';
