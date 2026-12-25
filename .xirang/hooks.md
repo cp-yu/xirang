@@ -37,6 +37,7 @@ Workflow delivery (points can be previewed at any time):
 - experimenter.before applies whenever an Experimenter accepts an assignment.
 
 Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.
+Reading a point fails when a configuration problem would stop later work; `archive.before`, `archive.after` and `build.after` check only what they need.
 
 Project configuration:
 ```yaml

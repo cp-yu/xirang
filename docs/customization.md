@@ -52,6 +52,8 @@ xirang hooks --read proposal.before
 
 The relevant skill and `.xirang/references/artifacts/<id>.md` provide static guidance. The CLI returns current values and diagnostics, not a combined writing prompt.
 
+Each stage and Subagent reads its hook point before starting work. That read fails, listing the problems, when something would stop the work later, such as a missing extension guidance file or review guidance file, even one for a later step. Fix them and read again; `xirang config check` reports the whole configuration.
+
 For Archive's Git follow-up, `xirang config project --select git --json` returns the effective merge and branch-retention policies even without project configuration. The defaults are `no-ff` and `deleteAfterArchive: false`; explicit valid settings override them. Set `git.commitGuide` to provide project-specific commit guidance.
 
 ## See Also

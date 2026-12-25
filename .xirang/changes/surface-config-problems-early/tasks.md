@@ -14,7 +14,7 @@
   - Contract: `extensions` / Section "Key Examples"
   - Contract: `project-config` / Section "分解与复审指导"
   - Verify: 按验收标准“阶段开始时检查”逐项核对失败、修复后重试、仍只警告的情形和归档路径，并确认配置完好时输出不变。
-- [ ] G3: 用户文档说明新的判断标准、检查范围和处理方法
+- [x] G3: 用户文档说明新的判断标准、检查范围和处理方法
   - Proposal: 说清哪些问题影响所选字段
   - Proposal: 阶段开始时报告会让工作停下的配置问题
   - Design: 阶段开始时检查

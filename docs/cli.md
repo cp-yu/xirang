@@ -499,9 +499,11 @@ Propose and Snack use the same artifact dependencies: proposal → design → Se
 
 ### `xirang config`
 
-Run `xirang config` for configuration documentation. `config project --select <key>` shows effective values and flags fallback values with `affects`. Unrelated issues are summarized separately. `config check` shows validity, unused files and field sources; an unreadable configuration is not checkable.
+Run `xirang config` for configuration documentation. `config project --select <key>` shows effective values and flags fallback values with `affects`. An issue affects a selected field only when it omits, replaces or changes the returned value; other issues are summarized separately. `config check` shows validity, unused files and field sources; an unreadable configuration is not checkable.
 
-`hooks` lists when each point applies, its consumer, delivery and additions. `hooks --read <point> --json` returns ordered `sections` by source; invalid guidance fails the read. `extensions check` reports all detected extension problems together.
+`hooks` lists when each point applies, its consumer, delivery and additions. `hooks --read <point> --json` returns ordered `sections` by source. `extensions check` reports all detected extension problems together.
+
+Reading a point checks, before the work starts, for problems that would stop it later: invalid extension declarations, any missing or unreadable guidance declared by an enabled extension, unrepresentable extension values, and the decomposition and review guidance files. Any of these fails the read without returning guidance; resolve them before continuing. Run `xirang update` to restore a missing default guidance file. Other invalid values and unknown fields only warn, as does a missing `git.commitGuide` file when it is read. `archive.before`, `archive.after` and `build.after` check only the configuration file, extension declarations and their own guidance.
 
 The management subcommands below operate on global Xirang configuration. Read the selected project guidance independently with `xirang config project --read decomposition`, `xirang config project --read correctionReview` (corrections) or `xirang config project --read optimizationReview` (retained improvements). Each selection replaces only its own default. Replace the retired project keys `reassessment` and `optReassessment` respectively and update paths as needed. A retired key blocks its policy even if the new key is also present. Run `xirang config check` to diagnose invalid or unreadable paths.
 
