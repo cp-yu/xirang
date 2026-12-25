@@ -3,7 +3,7 @@ entity: element-declaration
 identity: results-and-diagnostics
 kind: element
 parent: context-design-principles
-definition: "结果与诊断是所有 `xirang` 命令向 Agent 和用户返回结果、错误、警告与后续指引时共同遵循的要求，包括怎样判断调用成功、怎样标明不完整、怎样说明问题，以及何时可以询问用户。各命令返回什么内容，由它所操作的对象规定。"
+definition: 结果与诊断是所有 `xirang` 命令向 Agent 和用户返回结果、错误、警告与后续指引时共同遵循的要求，包括怎样判断调用成功、怎样标明不完整、怎样说明问题，以及何时可以询问用户。各命令返回什么内容，由它所操作的对象规定。
 ---
 
 ## Contract
@@ -78,7 +78,7 @@ JSON 模式不进入选择、确认、人工输入或编辑器，即使在终端
 
 ### Section: 路径
 
-命令接受的同一路径在 Windows、macOS 和 Linux 上定位到同一文件；比较路径时考虑文件系统是否区分大小写。项目内的路径以相对项目根的 POSIX 记法写入文件和输出，绝对路径按所在平台的写法输出。
+命令接受的同一路径在 Windows、macOS 和 Linux 上定位到同一文件。命令按文件名查找时区分大小写；交付新增模型单元、新建或改名 Decision Record 时，只差大小写的文件名视为重名。项目内的路径以相对项目根的 POSIX 记法写入文件和输出，绝对路径按所在平台的写法输出。
 
 ### Section: Key Examples
 
