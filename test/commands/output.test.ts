@@ -556,7 +556,7 @@ it('rejects a new owner of the exact path of a removed current Semantic Model un
     'elements/remove.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: old-id\n---\n',
   });
   await expect(prepareChangeSync(root, 'path-reuse')).rejects.toThrow(
-    /collision:.*element-declaration old-id.*element-declaration new-id.*elements\/new-id\.md/);
+    /element-declaration old-id.*element-declaration new-id.*both resolve to `\.xirang\/model\/elements\/new-id\.md`/);
   await expect(readModelTree(model)).resolves.toEqual(before);
   expect((await fs.readdir(path.join(source, 'elements'))).sort()).toEqual(['add.md', 'remove.md']);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -576,7 +576,7 @@ it.each([true, false])('rejects reusing a Relationship container for a foreign K
     + (remove ? '  - operation: REMOVED\n    source: root\n    kind: old\n    target: child\n' : '');
   const source = await writeChangeDelta(root, 'relationship-reuse', { [location]: delta });
   await expect(prepareChangeSync(root, 'relationship-reuse')).rejects.toThrow(
-    /collision:.*root -\[old\]-> child.*child -\[new\]-> root.*relationships\/new\.yaml/);
+    /root -\[old\]-> child.*child -\[new\]-> root.*both resolve to `\.xirang\/model\/relationships\/new\.yaml`/);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, location), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });

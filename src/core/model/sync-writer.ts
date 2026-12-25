@@ -1,3 +1,5 @@
+import { cliLiteral } from '../../utils/cli-text.js';
+import { CliError } from '../../utils/diagnostic-registry.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
 import { visibleFilename } from './paths.js';
@@ -8,15 +10,26 @@ import {
   serializeRelationshipContainer,
   serializeRelationshipKindUnit,
 } from './serializer.js';
+import { MODEL_PATH_PREFIX } from './transaction.js';
 import type { EntityType, Relationship, SemanticModel } from './types.js';
 
 function containerKind(relativePath: string): string {
   return relativePath.split('/').pop()!.replace(/\.[^.]*$/, '');
 }
 
+const unitPath = (file: string): string => cliLiteral(`${MODEL_PATH_PREFIX}/${file}`);
+
+function pathConflict(reason: string): CliError {
+  return new CliError('MODEL_PATH_CONFLICT', `Cannot deliver because ${reason}.`);
+}
+
+function sameTarget(first: string, second: string, file: string): CliError {
+  return pathConflict(`${first} and ${second} both resolve to ${unitPath(file)}`);
+}
+
 function describeRelationships(items: readonly Relationship[]): string {
   const owners = new Set(items.map(({ source, kind, target }) => `${source} -[${kind}]-> ${target}`));
-  return owners.size > 0 ? `relationships ${[...owners].sort().join(', ')}` : 'empty relationship container';
+  return owners.size > 0 ? cliLiteral(`relationships ${[...owners].sort().join(', ')}`) : 'an empty Relationship container';
 }
 
 /**
@@ -36,13 +49,13 @@ export function writeMinimal(
     new Map(items.map(item => {
       const identity = identify(item);
       const source = previous.index.moduleOf(declared, identity);
-      if (source) originalOwners.set(source.path, `${declared} ${identity}`);
+      if (source) originalOwners.set(source.path, cliLiteral(`${declared} ${identity}`));
       return [identity, item];
     }));
   const claim = (path: string, owner: string): void => {
     const previousOwner = claimed.get(path);
     if (previousOwner !== undefined && previousOwner !== owner) {
-      throw new Error(`Sync target path collision: ${previousOwner} and ${owner} both resolve to ${path}`);
+      throw sameTarget(previousOwner, owner, path);
     }
     claimed.set(path, owner);
   };
@@ -51,7 +64,7 @@ export function writeMinimal(
     const module = previous.index.moduleOf(declared, identity);
     const original = module ? current.get(module.path) : undefined;
     const target = module?.path ?? defaultPath;
-    claim(target, `${declared} ${identity}`);
+    claim(target, cliLiteral(`${declared} ${identity}`));
     if (original && equalSemanticEntity(declared, before, next)) files.set(target, original);
     else files.set(target, Buffer.from(serialize(next), 'utf8'));
   };
@@ -89,7 +102,7 @@ export function writeMinimal(
       const beforeKinds = new Set(before.map(item => item.kind));
       const foreign = items.filter(item => !beforeKinds.has(item.kind));
       if (foreign.length > 0) {
-        throw new Error(`Sync target path collision: ${describeRelationships(before)} and ${describeRelationships(foreign)} both resolve to ${file}`);
+        throw sameTarget(describeRelationships(before), describeRelationships(foreign), file);
       }
     }
     const next = serializeRelationshipContainer(kind, items);
@@ -102,7 +115,7 @@ export function writeMinimal(
   for (const [target, owner] of claimed) {
     const original = originalOwners.get(target);
     if (original !== undefined && original !== owner) {
-      throw new Error(`Sync target path collision: ${original} and ${owner} both resolve to ${target}`);
+      throw sameTarget(original, owner, target);
     }
   }
 
@@ -116,7 +129,7 @@ export function writeMinimal(
     // A new name is refused at its first match, so one spelling can stand for all existing ones.
     if (other === undefined) spellings.set(key, target);
     else if (!current.has(other) || !current.has(target)) {
-      throw new Error(`Sync target path collision: ${owners.get(other)} at ${other} and ${owner} at ${target}`);
+      throw pathConflict(`${owners.get(other)} at ${unitPath(other)} and ${owner} at ${unitPath(target)} differ only in case`);
     }
   }
 

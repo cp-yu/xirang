@@ -870,7 +870,10 @@ git:
       await fs.writeFile(path.join(source, 'metamodel', 'capability.md'), '---\noperation: ADDED\n' + elementKindUnit({ identity: 'capability' }).slice(4));
       await fs.writeFile(path.join(source, 'elements', 'one.md'), deltaElementUnit({ identity: 'Foo', parent: 'first-root' }, 'ADDED'));
       await fs.writeFile(path.join(source, 'elements', 'two.md'), deltaElementUnit({ identity: 'foo', parent: 'first-root' }, 'ADDED'));
-      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/collision.*Foo.*foo/i);
+      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toMatchObject({
+        code: 'MODEL_PATH_CONFLICT', message: expect.stringMatching(
+          /(?=.*`\.xirang\/model\/elements\/Foo\.md`)(?=.*`\.xirang\/model\/elements\/foo\.md`).*differ only in case/),
+      });
       await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -925,7 +928,8 @@ git:
         'elements/two.md': added('foo'),
       });
       const before = (await fs.readdir(modelDir)).sort();
-      await expect(archiveCommand.execute('case-paths', { yes: true })).rejects.toThrow(/collision.*Foo.*foo/i);
+      await expect(archiveCommand.execute('case-paths', { yes: true })).rejects.toThrow(
+        /(?=.*`\.xirang\/model\/elements\/Foo\.md`)(?=.*`\.xirang\/model\/elements\/foo\.md`).*differ only in case/);
       expect((await fs.readdir(modelDir)).sort()).toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -944,7 +948,7 @@ git:
 
       // The pair already there does not let a new third spelling in.
       await writeChangeDelta(tempDir, 'third-spelling', { 'elements/three.md': deltaElementUnit({ identity: 'FOO' }, 'ADDED') });
-      await expect(archiveCommand.execute('third-spelling', { yes: true })).rejects.toThrow(/collision.*FOO\.md/);
+      await expect(archiveCommand.execute('third-spelling', { yes: true })).rejects.toThrow(/FOO\.md`.*differ only in case/);
     });
 
     it.each([false, true])('names both owners of an alias to an existing current Semantic Model unit (remove existing=%s)', async removeExisting => {
@@ -958,7 +962,7 @@ git:
         [unit]: delta, ...(removeExisting ? { 'elements/old.md': removed } : {}),
       });
       await expect(archiveCommand.execute('existing-alias', { yes: true })).rejects.toThrow(
-        /collision: (?=.*element-declaration EXISTING\.ID at elements\/EXISTING\.ID\.md)(?=.*element-declaration existing\.id at elements\/existing\.id\.md)/,
+        /(?=.*`element-declaration EXISTING\.ID` at `\.xirang\/model\/elements\/EXISTING\.ID\.md`)(?=.*`element-declaration existing\.id` at `\.xirang\/model\/elements\/existing\.id\.md`)/,
       );
       await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
@@ -977,7 +981,7 @@ git:
       const delta = 'relationships:\n  - operation: ADDED\n    source: existing.id\n    kind: OWNED\n    target: root\n';
       const source = await writeChangeDelta(tempDir, 'relationship-alias', { 'relationships/new.yaml': delta });
       await expect(archiveCommand.execute('relationship-alias', { yes: true })).rejects.toThrow(
-        /collision:(?=.*root -\[first\]-> existing\.id at relationships\/owned\.yaml)(?=.*existing\.id -\[OWNED\]-> root at relationships\/OWNED\.yaml)/,
+        /(?=.*`relationships root -\[first\]-> existing\.id` at `\.xirang\/model\/relationships\/owned\.yaml`)(?=.*`relationships existing\.id -\[OWNED\]-> root` at `\.xirang\/model\/relationships\/OWNED\.yaml`)/,
       );
       await expect(fs.readFile(current, 'utf8')).resolves.toBe(before);
       await expect(fs.readFile(path.join(source, 'relationships/new.yaml'), 'utf8')).resolves.toBe(delta);
