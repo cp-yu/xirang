@@ -94,6 +94,7 @@ entries:
       - Original failure: it no longer occurs.
       - Same mechanism: other conditions and interactions that exercise it produce the required outcomes.
       - Existing behavior: whatever relies on the changed code still works as required.
+      - New behavior: whatever the correction introduces or changes, including in combination with other conditions, meets the applicable requirements. If a requirement allows more than one reading, resolve it under common's Decisions first.
 
       **Keep its history.** Unless fixing the failure is itself an implementation goal, list the correction under Required Corrections in `tasks.md` when it needs ongoing attention, spans steps or may carry over to another session. Unless it was a simple problem fixed and verified on the spot, record the correction in `apply-notes.md` in this Change's Exchange, under the related `G<n>` or `R<n>`: the original failure and how to reproduce it, the mechanism at fault, the cases verified with their results, evidence files and commit, and what remains unverified.
 
@@ -186,6 +187,7 @@ entries:
       用户确认：每处案例按运行规则最多跑两次，两次都没成功才算这处没通过。“成功”指首次修正后没有漏掉所列相邻问题，也没有新的回归。
       再比较两种指导各有几处没通过。新指导不多于现有指导就可以交付，更少才能说“有改善”。两组一样多时，整理照常交付，漏检问题记为没有解决，再查是不是 LLM 能力所限。
       用户随后确认“首次修正后”的截止点：每次运行跑到准备再次送审为止，其中包括自查，自查时补上的问题不算漏检。因此测的是修正和自查合起来的效果，分不出各自的作用。
+      用户在 Apply 中确认：`correction.md` 加入 “New behavior” 一项后，用案例 A 重跑新指导，最多两次。如果仍然漏检，就如实记为没有解决，不再继续加规则。
   - identity: notes-and-preservation-acceptance
     nature: normative
     decision: accepted
@@ -193,6 +195,17 @@ entries:
       Agent 建议，用户答复时未提出异议：
       - 过程记录：选一处案例，开新会话处理复发，看 Agent 是否先读 `apply-notes.md`，并据此说清上次修了什么、为什么漏。没起作用就去掉这份记录。
       - 原有要求：逐条核对被删句子的新位置、三个入口和自查挂接点，并通过现有测试。
+  - identity: correction-new-behavior-rationale
+    nature: informative
+    decision: accepted
+    content: |
+      用户在 Apply 中确认给 `correction.md` 的复核加入 “New behavior” 一项。依据是对案例 A 漏检原因的单独调查：
+      - 案例 A 的四次运行都修好了原问题，但新增的警告在同时选 `extensions` 和其他字段时不符合要求。三次没有测试这种组合，一次测了，却把错误结果当成正确的写进测试。原来的三项只查原问题、同一机制和既有行为，没有覆盖修正自己带来的行为。
+      - 当时的要求有两种读法，四次都没有提出来，所以同时要求先解决歧义。
+      - 单轮小实验中，要求先逐项列出新行为并对照要求，3 次都没有出错；不要求时 7 次有 5 次出错。实验的要求比这一项更强，次数也少，不能证明这一项有效。
+
+      最可能的触发因素是原审查意见把符合要求的现象与缺陷写在一起。Reviewer 指导暂不修改：案例 A 的起点提交已经要求分开写确认有问题的和核实后仍成立的，再加规则未必有用。
+      `config-command` 没有说明什么算“影响所选字段”，用户同意另外处理，已记入 roadmap。
 structure:
   elements: []
   relationships: []

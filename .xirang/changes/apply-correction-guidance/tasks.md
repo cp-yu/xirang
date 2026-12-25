@@ -26,7 +26,7 @@
   - Design: 修正的过程记录
   - Contract: `apply` / Section "安排和跟踪实施目标与修正"
   - Verify: 按 Acceptance Criteria 的“修正过程可以接续”开新会话处理一次复发，判断记录是否起作用；确认 `tasks.md` 的格式和 CLI 行为没有变化。
-- [x] G4: 用历史案例判断新指导能否交付、有没有改善
+- [ ] G4: 用历史案例判断新指导能否交付、有没有改善
   - Proposal: 首次修正就覆盖同一机制
   - Design: 取舍与风险
   - Verify: 按 Acceptance Criteria 的“首次修正就覆盖同一机制”先重放案例，再运行对照并判断结果；保留每次运行的证据，如实报告漏检是否减少。

@@ -12,6 +12,7 @@
 - Original failure: it no longer occurs.
 - Same mechanism: other conditions and interactions that exercise it produce the required outcomes.
 - Existing behavior: whatever relies on the changed code still works as required.
+- New behavior: whatever the correction introduces or changes, including in combination with other conditions, meets the applicable requirements. If a requirement allows more than one reading, resolve it under common's Decisions first.
 
 **Keep its history.** Unless fixing the failure is itself an implementation goal, list the correction under Required Corrections in `tasks.md` when it needs ongoing attention, spans steps or may carry over to another session. Unless it was a simple problem fixed and verified on the spot, record the correction in `apply-notes.md` in this Change's Exchange, under the related `G<n>` or `R<n>`: the original failure and how to reproduce it, the mechanism at fault, the cases verified with their results, evidence files and commit, and what remains unverified.
 
