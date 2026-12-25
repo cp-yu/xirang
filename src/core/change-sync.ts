@@ -24,7 +24,6 @@ export interface PreparedChangeSync {
   semanticModelFingerprint: string;
   targetFingerprint: string;
   targetModelFingerprint: string;
-  verifyPaths: () => Promise<void>;
   deltaFingerprint: string;
   partitions: PartitionCounts;
   manifest: PreparedSyncManifestEntry[];
@@ -88,8 +87,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   if (!notation.valid) {
     throw new CliError('DELTA_INVALID', notation.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'));
   }
-  let verifyPaths!: () => Promise<void>;
-  const after = await writeMinimal(modelRoot(projectRoot), base, compiled.target, units, check => { verifyPaths = check; });
+  const after = await writeMinimal(modelRoot(projectRoot), base, compiled.target, units);
   const targetModelFingerprint = semanticModelFingerprint(compiled.target);
   verifyTargetModel(after, targetModelFingerprint);
   const manifest = buildManifest(units, after).map(entry => ({ ...entry, path: `${MODEL_PATH_PREFIX}/${entry.path}` }));
@@ -97,7 +95,6 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
     semanticModelFingerprint: archiveSnapshotFingerprint(before),
     targetFingerprint: archiveSnapshotFingerprint(after),
     targetModelFingerprint,
-    verifyPaths,
     deltaFingerprint: archiveSnapshotFingerprint(deltaSnapshot),
     partitions: countPartitions(manifest),
     manifest,
@@ -123,7 +120,6 @@ export async function applyPreparedChangeSync(
 ): Promise<{ partitions: PartitionCounts; files: string[]; cleanupWarnings: string[] }> {
   const cleanupWarnings = await applySemanticTreeManifest(projectRoot, prepared.semanticModelFingerprint, prepared.manifest, {
     filesystem: options.filesystem,
-    preWrite: prepared.verifyPaths,
     postWrite: async () => {
       const installed = await readModelTree(modelRoot(projectRoot));
       if (archiveSnapshotFingerprint(installed) !== prepared.targetFingerprint) {

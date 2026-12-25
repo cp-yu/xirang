@@ -865,6 +865,16 @@ git:
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
 
+    it('names case-only new units in a first delivery that has no model directory yet', async () => {
+      const { modelDir, source } = await prepareFirstChange();
+      await fs.writeFile(path.join(source, 'metamodel', 'capability.md'), '---\noperation: ADDED\n' + elementKindUnit({ identity: 'capability' }).slice(4));
+      await fs.writeFile(path.join(source, 'elements', 'one.md'), deltaElementUnit({ identity: 'Foo', parent: 'first-root' }, 'ADDED'));
+      await fs.writeFile(path.join(source, 'elements', 'two.md'), deltaElementUnit({ identity: 'foo', parent: 'first-root' }, 'ADDED'));
+      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/collision.*Foo.*foo/i);
+      await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(fs.access(source)).resolves.toBeUndefined();
+    });
+
     it('rolls back a failed first delivery to absence', async () => {
       const { modelDir, source } = await prepareFirstChange();
       const command = new ArchiveCommand({ rename: async () => {
@@ -907,57 +917,30 @@ git:
       expect(await fs.readFile(partition, 'utf8')).toBe('not a directory');
     });
 
-    it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
+    it('rejects new units whose filenames differ only in case', async () => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
-      const insensitive = await fs.access(path.join(modelDir, 'ROOT.md')).then(() => true, () => false);
       const added = (identity: string) => deltaElementUnit({ identity }, 'ADDED');
       const source = await writeChangeDelta(tempDir, 'case-paths', {
         'elements/one.md': added('Foo'),
         'elements/two.md': added('foo'),
       });
       const before = (await fs.readdir(modelDir)).sort();
-      const lstat = fs.lstat;
-      const folded = simulate ? vi.spyOn(fs, 'lstat').mockImplementation(async (file, options) => {
-        if (path.dirname(String(file)) === modelDir) {
-          const name = (await fs.readdir(modelDir)).find(entry => entry.toLowerCase() === path.basename(String(file)).toLowerCase());
-          if (name !== undefined) return lstat(path.join(modelDir, name), options);
-        }
-        return lstat(file, options);
-      }) : undefined;
-      try {
-        const deliver = archiveCommand.execute('case-paths', { yes: true });
-        if (insensitive || simulate) {
-          await expect(deliver).rejects.toThrow(/collision.*Foo.*foo/i);
-          expect((await fs.readdir(modelDir)).sort()).toEqual(before);
-          await expect(fs.access(source)).resolves.toBeUndefined();
-        } else {
-          await deliver;
-          await expect(fs.readFile(path.join(modelDir, 'Foo.md'), 'utf8')).resolves.toContain('identity: Foo');
-          await expect(fs.readFile(path.join(modelDir, 'foo.md'), 'utf8')).resolves.toContain('identity: foo');
-        }
-      } finally { folded?.mockRestore(); }
+      await expect(archiveCommand.execute('case-paths', { yes: true })).rejects.toThrow(/collision.*Foo.*foo/i);
+      expect((await fs.readdir(modelDir)).sort()).toEqual(before);
+      await expect(fs.access(source)).resolves.toBeUndefined();
     });
 
-    it('delivers an explicit no-op without probing unchanged case-distinct current Semantic Model paths', async ({ skip }) => {
+    it('delivers a change to one of two existing units whose filenames differ only in case', async ({ skip }) => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
       if (await fs.access(path.join(modelDir, 'ROOT.md')).then(() => true, () => false)) return skip('current Semantic Model directory is case-insensitive');
       await fs.writeFile(path.join(modelDir, 'Foo.md'), elementUnit({ identity: 'Foo' }));
       await fs.writeFile(path.join(modelDir, 'foo.md'), elementUnit({ identity: 'foo' }));
-      const before = await readSyncModelTree(tempDir);
-      const source = await writeChangeDelta(tempDir, 'readonly-noop', { '.delta-noop': '' });
-      const mkdtemp = fs.mkdtemp;
-      const denyWrite = vi.spyOn(fs, 'mkdtemp').mockImplementation(async (prefix, options) => {
-        if (path.dirname(String(prefix)) === modelDir) throw Object.assign(new Error('read-only current Semantic Model directory'), { code: 'EACCES' });
-        return mkdtemp(prefix, options);
+      await writeChangeDelta(tempDir, 'existing-pair', {
+        'elements/one.md': deltaElementUnit({ identity: 'Foo', definition: 'Changed definition' }, 'MODIFIED'),
       });
-      try {
-        await archiveCommand.execute('readonly-noop', { yes: true });
-      } finally { denyWrite.mockRestore(); }
-      await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
-      const history = path.join(path.dirname(source), 'archive');
-      const archived = (await fs.readdir(history)).find(entry => entry.endsWith('-readonly-noop'))!;
-      await expect(fs.readFile(path.join(history, archived, '.delta-noop'), 'utf8')).resolves.toBe('');
-      await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
+      await archiveCommand.execute('existing-pair', { yes: true });
+      await expect(fs.readFile(path.join(modelDir, 'Foo.md'), 'utf8')).resolves.toContain('Changed definition');
+      await expect(fs.readFile(path.join(modelDir, 'foo.md'), 'utf8')).resolves.toContain('identity: foo');
     });
 
     it.each([false, true])('names both owners of an alias to an existing current Semantic Model unit (remove existing=%s)', async removeExisting => {
@@ -970,25 +953,9 @@ git:
       const source = await writeChangeDelta(tempDir, 'existing-alias', {
         [unit]: delta, ...(removeExisting ? { 'elements/old.md': removed } : {}),
       });
-      const lstat = fs.lstat;
-      const folded = vi.spyOn(fs, 'lstat').mockImplementation(async (file, options) => {
-        if (path.dirname(String(file)) === modelDir) {
-          const name = (await fs.readdir(modelDir)).find(entry => entry.toLowerCase() === path.basename(String(file)).toLowerCase());
-          if (name !== undefined) return lstat(path.join(modelDir, name), options);
-        }
-        return lstat(file, options);
-      });
-      const read = fs.readFile;
-      const readAliased = vi.spyOn(fs, 'readFile').mockImplementation((file, options) =>
-        read(String(file) === path.join(modelDir, 'EXISTING.ID.md') ? current : file, options));
-      try {
-        await expect(archiveCommand.execute('existing-alias', { yes: true })).rejects.toThrow(
-          /collision: (?=.*element-declaration EXISTING\.ID at elements\/EXISTING\.ID\.md)(?=.*element-declaration existing\.id at elements\/existing\.id\.md)/,
-        );
-      } finally {
-        readAliased.mockRestore();
-        folded.mockRestore();
-      }
+      await expect(archiveCommand.execute('existing-alias', { yes: true })).rejects.toThrow(
+        /collision: (?=.*element-declaration EXISTING\.ID at elements\/EXISTING\.ID\.md)(?=.*element-declaration existing\.id at elements\/existing\.id\.md)/,
+      );
       await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       if (removeExisting) await expect(fs.readFile(path.join(source, 'elements/old.md'), 'utf8')).resolves.toBe(removed);
@@ -1005,19 +972,9 @@ git:
       await fs.writeFile(current, before);
       const delta = 'relationships:\n  - operation: ADDED\n    source: existing.id\n    kind: OWNED\n    target: root\n';
       const source = await writeChangeDelta(tempDir, 'relationship-alias', { 'relationships/new.yaml': delta });
-      const lstat = fs.lstat;
-      const folded = vi.spyOn(fs, 'lstat').mockImplementation(async (file, options) => {
-        if (path.dirname(String(file)) === directory) {
-          const name = (await fs.readdir(directory)).find(entry => entry.toLowerCase() === path.basename(String(file)).toLowerCase());
-          if (name !== undefined) return lstat(path.join(directory, name), options);
-        }
-        return lstat(file, options);
-      });
-      try {
-        await expect(archiveCommand.execute('relationship-alias', { yes: true })).rejects.toThrow(
-          /collision:(?=.*root -\[first\]-> existing\.id at relationships\/owned\.yaml)(?=.*existing\.id -\[OWNED\]-> root at relationships\/OWNED\.yaml)/,
-        );
-      } finally { folded.mockRestore(); }
+      await expect(archiveCommand.execute('relationship-alias', { yes: true })).rejects.toThrow(
+        /collision:(?=.*root -\[first\]-> existing\.id at relationships\/owned\.yaml)(?=.*existing\.id -\[OWNED\]-> root at relationships\/OWNED\.yaml)/,
+      );
       await expect(fs.readFile(current, 'utf8')).resolves.toBe(before);
       await expect(fs.readFile(path.join(source, 'relationships/new.yaml'), 'utf8')).resolves.toBe(delta);
     });
@@ -1785,24 +1742,6 @@ git:
       expect(console.error).toHaveBeenCalledWith('Archive cancelled.');
       // Verify change was not archived
       await expect(fs.access(changeDir)).resolves.not.toThrow();
-    });
-
-    it('does not probe current Semantic Model case sensitivity before confirmation', async () => {
-      const name = 'no-probe-before-confirmation';
-      const source = await writeChangeDelta(tempDir, name, {
-        'elements/one.md': deltaElementUnit({ identity: 'Foo' }, 'ADDED'),
-        'elements/two.md': deltaElementUnit({ identity: 'foo' }, 'ADDED'),
-      });
-      await fs.writeFile(path.join(source, 'tasks.md'), '## Goals\n- [ ] G1: Pending\n');
-      const { confirm } = await import('@inquirer/prompts');
-      vi.mocked(confirm).mockResolvedValueOnce(false);
-      const createTemporary = vi.spyOn(fs, 'mkdtemp');
-      try {
-        await archiveCommand.execute(name);
-        expect(confirm).toHaveBeenCalledOnce();
-        expect(createTemporary).not.toHaveBeenCalled();
-      } finally { createTemporary.mockRestore(); }
-      await expect(fs.access(source)).resolves.toBeUndefined();
     });
 
     it('keeps the model and active Change when confirmation changes the Delta', async () => {

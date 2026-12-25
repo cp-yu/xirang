@@ -37,7 +37,6 @@ interface StagedModelUnit {
 
 export interface SemanticTreeTransactionOptions {
   filesystem?: Partial<SyncTransactionFileSystem>;
-  preWrite?: () => Promise<void>;
   postWrite?: () => Promise<void>;
 }
 
@@ -318,7 +317,6 @@ export async function applySemanticTreeManifest(
   if (currentFingerprint !== semanticModelFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
   }
-  await options.preWrite?.();
   await assertManifestPreimages(projectRoot, manifest, filesystem);
 
   const staged: StagedModelUnit[] = [];

@@ -1,0 +1,24 @@
+## Goals
+
+- [x] G1: 交付写入时只差大小写按重名拒绝，不再做大小写探测
+  - Proposal: 写入时只差大小写按重名处理
+  - Proposal: 首次交付不再因大小写探测失败
+  - Proposal: 路径规则与实现一致
+  - Design: 交付写入
+  - Contract: `results-and-diagnostics` / Section "路径"
+  - Contract: `semantic-delta-application` / Section "写入前复查基准与路径"
+  - Verify: 按验收标准核对首次交付、已有模型新增和改名、原有成对单元各情形；拒绝时指出两个对象和路径，模型与活动 Change 不变。
+- [x] G2: Decision Record 的新建与改名拒绝与另一记录只差大小写的名称
+  - Proposal: 写入时只差大小写按重名处理
+  - Design: Decision Record 的新建与改名
+  - Contract: `results-and-diagnostics` / Section "路径"
+  - Contract: `decision-record-operations` / Section "绑定、改名与丢弃"
+  - Verify: 按验收标准核对新建、改名到另一记录、只改自身大小写和读取；拒绝时原件不变。
+- [x] G3: PowerShell 补全脚本与 `PROFILE` 只差大小写时拒绝安装和卸载，不再做探测
+  - Proposal: 写入时只差大小写按重名处理
+  - Design: PowerShell 补全安装
+  - Contract: `completion-command` / Section "PowerShell 的手动导入"
+  - Verify: 核对只差大小写与名称不同两种情形的安装、卸载结果，用户配置不被创建或修改，不产生探测目录。
+- [x] G4: Roadmap 中比较路径的条目按本次结果收掉
+  - Design: Roadmap
+  - Verify: 在原始检出的 `.roadmap/roadmap.org` 中确认条目已关闭并说明其余问题不再处理，核对报告仍保留。

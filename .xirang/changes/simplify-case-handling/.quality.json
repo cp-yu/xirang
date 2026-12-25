@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "bf4daef97e99056e95481017b52795a41ae7c3d2",
+    "branchName": "simplify-case-handling",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "simplify-case-handling",
+  "reviews": [],
+  "opt": null
+}

@@ -66,8 +66,16 @@ function workspaceError(code: RecordWorkspaceErrorCode, message: string, details
   throw new RecordWorkspaceError(code, message, details);
 }
 
-function recordAlreadyExists(filename: string): never {
-  workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`, { filename });
+function recordAlreadyExists(filename: string, existing: string): never {
+  const as = existing === filename ? '' : ` as ${cliLiteral(existing)}`;
+  workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists${as}.`, { filename });
+}
+
+/** A new name must not differ only in case from another entry, whatever the filesystem does. */
+async function assertNameFree(root: string, filename: string, except?: string): Promise<void> {
+  const wanted = filename.toLowerCase();
+  const existing = (await fs.readdir(root)).find(name => name !== except && name.toLowerCase() === wanted);
+  if (existing !== undefined) recordAlreadyExists(filename, existing);
 }
 
 async function lstat(target: string): Promise<Awaited<ReturnType<typeof fs.lstat>> | undefined> {
@@ -323,7 +331,7 @@ export async function createRecord(
     const payload = normalizeRecordPayload(input);
     assertRecordStructure(payload.structure, context.model);
     const absolutePath = assertContainedPath(recordsRoot, path.join(recordsRoot, filename));
-    if (await lstat(absolutePath)) recordAlreadyExists(filename);
+    await assertNameFree(recordsRoot, filename);
     const document: DecisionRecordDocument = {
       metadata: await captureMetadata(projectRoot, context), payload,
     };
@@ -367,12 +375,8 @@ export async function renameRecord(
     const current = await showRecord(projectRoot, currentFilename);
     if (filename === currentFilename) return current;
     const root = path.dirname(current.absolutePath);
-    const target = path.join(root, filename);
-    const aliased = !!await lstat(target);
-    if (aliased && (filename.toLowerCase() !== currentFilename.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
-      recordAlreadyExists(filename);
-    }
-    await fs.rename(current.absolutePath, target);
+    await assertNameFree(root, filename, currentFilename);
+    await fs.rename(current.absolutePath, path.join(root, filename));
     return showRecord(projectRoot, filename);
   });
 }

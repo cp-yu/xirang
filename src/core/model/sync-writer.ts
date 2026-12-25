@@ -1,5 +1,3 @@
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
 import { visibleFilename } from './paths.js';
@@ -11,33 +9,6 @@ import {
   serializeRelationshipKindUnit,
 } from './serializer.js';
 import type { EntityType, Relationship, SemanticModel } from './types.js';
-
-/** Probe the common parent only on an ambiguous path, including case-sensitive directories on Windows. */
-async function pathsAlias(root: string, left: string, right: string): Promise<boolean> {
-  const parts = left.split('/');
-  const other = right.split('/');
-  let directory = path.join(root, ...parts.slice(0, parts.findIndex((part, index) => part !== other[index])));
-  let probe: string;
-  for (;;) {
-    try {
-      probe = await fs.mkdtemp(path.join(directory, '.xirang-case-'));
-      break;
-    } catch (error) {
-      const parent = path.dirname(directory);
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || directory === root || parent === directory) throw error;
-      directory = parent;
-    }
-  }
-  try {
-    await fs.lstat(path.join(directory, path.basename(probe).replace('.xirang-', '.XIRANG-')));
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-    throw error;
-  } finally {
-    await fs.rmdir(probe);
-  }
-}
 
 function containerKind(relativePath: string): string {
   return relativePath.split('/').pop()!.replace(/\.[^.]*$/, '');
@@ -57,7 +28,6 @@ export async function writeMinimal(
   previous: ParsedModel,
   expected: SemanticModel,
   snapshot?: Map<string, Buffer>,
-  deferPathCheck?: (check: () => Promise<void>) => void,
 ): Promise<Map<string, Buffer>> {
   const current = snapshot ?? await readModelTree(root);
   const files = new Map<string, Buffer>();
@@ -138,25 +108,20 @@ export async function writeMinimal(
     }
   }
 
-  const checkPaths = async () => {
-    const owners = new Map([...originalOwners, ...claimed]);
-    const caseGroups = new Map<string, string[]>();
-    for (const [target, owner] of owners) {
-      const key = target.toLowerCase();
-      const aliases = caseGroups.get(key) ?? [];
-      for (const other of aliases) {
-        // Paths present in the same snapshot are already distinct. With no new install,
-        // there is no unresolved alias and no reason to probe a Semantic Model directory.
-        if (!(files.has(target) && !current.has(target)) && !(files.has(other) && !current.has(other))) continue;
-        if (await pathsAlias(root, other, target)) {
-          throw new Error(`Sync target path collision: ${owners.get(other)} at ${other} and ${owner} at ${target}`);
-        }
-      }
-      caseGroups.set(key, [...aliases, target]);
+  // A new filename must not differ only in case from another unit's, whatever the filesystem does.
+  // Units already side by side in the current tree are left alone.
+  const owners = new Map([...originalOwners, ...claimed]);
+  const isNew = (target: string): boolean => files.has(target) && !current.has(target);
+  const caseGroups = new Map<string, string[]>();
+  for (const [target, owner] of owners) {
+    const key = target.toLowerCase();
+    const group = caseGroups.get(key) ?? [];
+    const other = group.find(item => isNew(item) || isNew(target));
+    if (other !== undefined) {
+      throw new Error(`Sync target path collision: ${owners.get(other)} at ${other} and ${owner} at ${target}`);
     }
-  };
-  if (deferPathCheck) deferPathCheck(checkPaths);
-  else await checkPaths();
+    caseGroups.set(key, [...group, target]);
+  }
 
   return new Map([...files].sort(([left], [right]) => compareUtf8Bytes(left, right)));
 }
