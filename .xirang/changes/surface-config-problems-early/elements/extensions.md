@@ -14,7 +14,7 @@ identity: extensions
 读取时按以下规则处理：
 
 - 未登记的名称以非零退出，`HOOK_POINT_UNKNOWN` 列出可供程序读取的全部有效挂接点。
-- 以后会让工作停下的配置问题，在读取时就报错，不等用到有问题的内容。除项目配置[不可解析或含不兼容输入](element:project-config)外，还校验所有启用扩展的声明、它们声明的全部指导文件和配置值，以及[分解与复审指导](element:project-config)。其他非法值和未知字段按普通读取的规则警告，不妨碍读取。
+- 以后会让工作停下的配置问题，在读取时就报错，不等用到有问题的内容。除项目配置[不可解析或含不兼容输入](element:project-config)外，还校验所有启用扩展的声明、它们声明的全部指导文件和配置值，以及[分解与复审指导](element:project-config)。[`extensions`](element:project-config) 没写成列表或某项不是非空字符串时，要启用的扩展无法加载，同样按读取失败处理。其他非法值和未知字段按普通读取的规则警告，不妨碍读取。
 - 归档和提升 Candidate 时工作已经完成，不因用不到的指导受阻。读取 `archive.before`、`archive.after` 和 `build.after` 时，只校验项目配置能否使用、所有启用扩展的声明和本点引用的指导文件。
 - 校验失败以非零退出，不返回部分指导，项目内联内容也不例外。一次列出能独立查出的全部问题，要求 Agent 告知用户，解决前不继续相应的工作。扩展的声明或指导文件有问题时，`HOOK_EXTENSION_INVALID` 指出实际出错的扩展、文件、挂接点和原因，不把其他点的问题归咎于所请求的点。配置值和分解、复审指导的问题使用与[配置校验](element:config-command)相同的诊断码；默认指导文件缺失时，提示运行 `xirang update` 恢复。
 - 校验通过时，先按 `extensions` 顺序拼接各扩展在该点的指导，再追加项目 `hooks` 的内联内容。每段前标明来源，即扩展名或项目内联的 `hooks`。
@@ -51,6 +51,8 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 #### 在 Explore 开始时发现后续阶段的问题
 
 启用的扩展为 `apply.before` 声明的指导文件不存在，项目的 `correctionReview` 指向不存在的 `docs/review.md`。读取 `explore.before` 即以非零退出，不返回任何指导，同时指出两个文件。`experimenter.before` 也读取失败。恢复两个文件后，读取成功。
+
+`extensions` 写成 `[git, {path: ./demo}]` 或 `./demo` 时，读取 `explore.before` 失败，读取 `archive.before` 只警告。
 
 只有 `git.isolation: maybe` 和未知字段时，读取 `explore.before` 警告并返回指导。`git.commitGuide` 所指的文件不存在时，读取不受影响。
 

@@ -53,7 +53,7 @@ entries:
       - decomposition、correctionReview、optimizationReview 所指文件缺失或不可读，包括未配置时的默认文件。
       - 扩展的配置值无法表示，如 .inf。
       保持不变：
-      - 非法值、未知字段、项目 hooks 中的未知挂接点，仍在阶段开始时警告并要求询问用户，不停下。程序能用默认值或略去该项继续。
+      - 非法值、未知字段、项目 hooks 中的未知挂接点，仍在阶段开始时警告并要求询问用户，不停下。程序能用默认值或略去该项继续。例外见 invalid-guidance-path 与 invalid-extensions-stops。
       - git.commitGuide 所指文件缺失仍只在读取时警告，按常规写法继续。
       - xirang archive 和 xirang candidate promote 自带的检查不扩大：到那一步工作已经做完，不该被无关的文件缺失拦住。
       已向用户说明的代价：即使这次用不到某份指导，它缺失时也要先修好才能开工。
@@ -82,6 +82,14 @@ entries:
       这一项由 Agent 在 Propose 提出，用户审阅后答复「可以apply了」确认。
       依据：用户同意「归档和提升 Candidate 不加这些检查：到那一步工作已经做完，不该被无关的文件缺失拦住」。archive.before 也由 xirang hooks --read 读取，若做完整检查，归档仍会被拦住。
       其余挂接点按 fail-at-stage-start 和 stage-start-other-problems 检查。
+  - identity: invalid-extensions-stops
+    nature: normative
+    decision: accepted
+    content: |
+      extensions 没写成列表，或某项不是非空字符串时，阶段一开始就报错停下；归档和提升 Candidate 仍只警告。
+      用户看过实测结果和建议后答复：「需要修改的」。
+      实测例子：[git, {path: ./v}] 与 ./v 原先只警告并继续，扩展的要求没有送达。
+      依据：用户明明想启用扩展，工作却在缺少它要求的情况下继续；扩展目录不存在时本来就会停工。
 structure:
   elements: []
   relationships: []
