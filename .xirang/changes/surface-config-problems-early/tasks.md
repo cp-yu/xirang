@@ -22,3 +22,13 @@
 - [x] G4: 关闭 Roadmap 中的对应条目
   - Design: Roadmap
   - Verify: 在原始检出的 `.roadmap/roadmap.org` 中确认条目已关闭，并注明实际范围还包括代码修正和提前检查。
+
+## Required Corrections
+
+- [x] R1: `extensions` 中的非法项丢掉了扩展时，查询该扩展的字段不再把这一项算作“不影响所选字段”
+  - Proposal: 说清哪些问题影响所选字段
+  - Contract: `config-command` / Section "按请求范围报告问题"
+  - Verify: 选这类扩展字段时逐条报告该非法项；只选无关字段时仍合为一条 info。
+- [x] R2: 配置无法解析时，开工读取同样要求解决前不继续
+  - Contract: `extensions` / Section "读取与预览指导"
+  - Verify: 错误事实、定位和修复信息与其他命令一致，开工读取另带停工要求。

@@ -156,6 +156,13 @@ it('stops work at its start on problems that would stop it later, except where t
     data: { sections: [{ source: 'project hooks', content: 'inline' }] },
     diagnostics: [issue('CONFIG_VALUE_INVALID', 'git.isolation', 'warning')],
   });
+
+  // An unreadable file is reported alone, still asking to stop the work.
+  await fs.writeFile(config, 'extensions: [one\n');
+  await fs.rm(path.join(dir, 'missing.md'));
+  expect((await json(1, 'hooks', '--read', 'explore.before')).diagnostics).toEqual([
+    expect.objectContaining({ code: 'CONFIG_UNREADABLE', suggestion: expect.stringContaining('Do not continue') }),
+  ]);
 });
 
 it('identifies the invalid point in another hook declaration without delivering partial content', async () => {
@@ -249,7 +256,10 @@ it('uses one located project configuration error in check, hook reads, and other
   for (const args of [['config', 'project'], ['extensions', 'check'], ['hooks'], ['hooks', '--read', 'apply.before']]) {
     const result = await json(1, ...args);
     expect(result).not.toHaveProperty('data');
-    expect(result.diagnostics).toEqual(check.diagnostics);
+    // Same fact, location and repair everywhere; only a work point also asks to stop.
+    const [shared] = check.diagnostics;
+    expect(result.diagnostics).toEqual([args.includes('--read')
+      ? { ...shared, suggestion: expect.stringContaining('Do not continue') } : shared]);
   }
 });
 
@@ -346,6 +356,18 @@ it.each([
   // A name that can be read and differs does not explain another field.
   const other = await json(1, 'config', 'project', '--select', 'Missing.setting');
   expect(other.diagnostics.some((issue: { code: string }) => issue.code === 'EXTENSION_MANIFEST_INVALID')).toBe(!named);
+});
+
+it('reports an invalid extensions entry that may have dropped the owner of a selected field', async () => {
+  await declare('one', 'Valid');
+  await configure([{ path: 'one' }], { Valid: { setting: true } });
+  const result = await json(1, 'config', 'project', '--select', 'Valid.setting');
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_VALUE_INVALID',
+    scope: expect.objectContaining({ ref: 'extensions.0' }) }));
+  expect(result.diagnostics.map((issue: { code: string }) => issue.code)).not.toContain('CONFIG_ISSUES_OMITTED');
+  // With no extension field selected, the same entry leaves the selected data unaffected.
+  expect((await json(0, 'config', 'project', '--select', 'context')).diagnostics)
+    .toEqual([expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })]);
 });
 
 it('rejects non-representable extension values while preserving independent selections', async () => {
