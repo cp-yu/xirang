@@ -65,7 +65,96 @@
           "recommendation": "可以通过。建议补改名到原有成对记录的测试；诊断问题本次修正或转 Optimization；措辞仅在用户希望时修订。另供 Agent 按发布惯例决定：发布流程使用 changesets（.github/workflows/release-prepare.yml），本 Change 有 BREAKING 行为但未加 .changeset 条目，docs/cli.md 的 Record 与 PowerShell 段落也未提新的拒绝条件；本 Change 的制品没有要求这两项。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 3,
+        "change": "simplify-case-handling",
+        "changeInstanceId": "599cbdfc-e856-4e31-b16e-0f083f708d3f",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "bf4daef97e99056e95481017b52795a41ae7c3d2",
+          "branchName": "simplify-case-handling",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "14718da2db6e5fa6046e506753461c942aef4586",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "reviewKind": "follow-up",
+          "subject": "Changes made after the full Review: 2fc4da890 and the Optimization commits 0143aa6e1 and 14718da2d",
+          "basis": "2fc4da890 addresses the recording-rename test gap and the PowerShell refusal message. The two Optimization commits change the delivery writer that produces the stored Semantic Model files, so check that its behavior is preserved and that earlier conclusions still hold."
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "没有发现行为回归，全面审查对三个改进目标的结论仍然成立。原先两处问题已处理，其中 PowerShell 拒绝信息在内容上解决了，但新写法不符合 CLI 的消息约定（低风险，见第 2 点）。\n\n1. 改名覆盖的测试缺口：已解决。test/core/record/workspace.test.ts:93-102 预置 A.md、a.md 后要求 `rename A.md a.md` 被拒绝，在不区分大小写的文件系统上跳过。在项目外副本重做当时的变异（只差大小写的改名跳过检查），该用例失败，record 相关 170 项中仅此一项失败；生产代码 src/core/record/workspace.ts 自 c08d756bb 未改。\n\n2. PowerShell 拒绝信息：内容已补齐，形式有偏差。src/core/completions/installers/powershell-installer.ts:37-40 现在给出两个完整路径、同名规则和处理办法，安装与卸载、相对路径的 PROFILE 均实测拒绝。约定要求见 docs/cli-conventions.md「错误消息」和「字面值引用」（results-and-diagnostics「默认输出与 JSON」「语言与命名」引用该文档）：`message` 只用一句话，处理建议写进 `suggestion`，路径与配置键加反引号。实际输出是把两句话（含「Point PROFILE at a file with another name.」）整个套进第 83、100 行原有的 `Cannot … (…)` 代码引文，`PROFILE` 和两个路径都没有单独引用，JSON 中没有 `suggestion`；路径含空格时难以分辨起止。外层套引文是既有写法，原先用于包裹系统错误；多句、建议入 `message` 是本次修正带来的。另外两个路径完全相同时，仍以「只差大小写算同一文件」解释，原因不够贴切。不影响拒绝行为与用户数据。\n\n3. 优化提交对交付写入的行为：保持不变。0143aa6e1 只改签名与取数方式，生产调用原本就传入同一份快照（src/core/change-sync.ts:90，`units` 与 `base` 同出自 `readCurrentBaseline`）。14718da2d 每个键只记一个写法（src/core/model/sync-writer.ts:109-121）：同一分区内现有路径总是先于新路径进入比对，所以只记首个写法时，拒绝条件以及报出的两个对象和路径与原实现一致。以 c08d756bb 与 14718da2d 两份构建对 18 万组随机输入（含大小写变体、嵌套目录、空关系容器、点号开头的 identity）做差分，输出路径、字节和错误文本零差异；另按「仅当两个路径都已在当前树中才容许」独立核对，未见漏拒或误拒。向 HEAD 构建注入一处变异后差分立即报差异，说明该比对能发现偏差。在不含原项目链接的两份临时项目中分别用两个版本实际交付本 Change，写出的模型目录逐字节一致。该结论以 `previous` 解析自传入的 `current` 为前提，唯一生产调用方满足。\n\n4. 测试改动：sync-writer 撞名用例删去「磁盘未变」断言是合理的，函数不再读写磁盘，交付层撞名不写入仍由 test/core/archive.test.ts 覆盖。新增的第三种写法断言（archive.test.ts:945-947）在「不检查新目标」的变异下失败；把原有成对也拒绝的变异同样被发现。\n\n5. 此前结论与遗留项：撞名在 CLI 中报 `INTERNAL_ERROR`、路径相对模型根（机制早于本 Change），残留空关系容器阻止分两次改关系 Kind 的大小写，模型「路径」句子的两种读法，以及未加 .changeset 与 docs/cli.md 说明，这些本次均未改动，原判断不变。\n\n证据：项目外副本上 14718da2d 的 `pnpm test` 退出码 0（112 个文件 1514 通过、2 跳过；29 个文件 1291 通过、2 跳过），`tsc --noEmit`、`pnpm lint` 通过，`xirang check simplify-case-handling` 退出码 0。仅在 Linux 上验证（已接受的缺口）。",
+          "recommendation": "可以通过，无阻塞项。建议把 PowerShell 的拒绝信息改成一句、路径与 `PROFILE` 加反引号、处理办法放进 `suggestion`，并避免再套一层引文；这需要让安装器结果能带 `suggestion`，是否现在做由 Agent 决定。两个优化提交建议保留，无需为此追加测试或复查。",
+          "subject": "复审全面审查（c08d756bb）之后的改动：2fc4da890（改名覆盖的回归用例、PowerShell 拒绝信息）以及优化提交 0143aa6e1、14718da2d（交付写入）。受审提交 14718da2d。"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "context": {
+          "assignmentId": 2,
+          "change": "simplify-case-handling",
+          "changeInstanceId": "599cbdfc-e856-4e31-b16e-0f083f708d3f",
+          "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "baseline": {
+            "baseCommit": "bf4daef97e99056e95481017b52795a41ae7c3d2",
+            "branchName": "simplify-case-handling",
+            "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+          },
+          "commit": "2fc4da890b5cb85bd15cbdcf7a7523af92370487",
+          "role": "opt",
+          "assignment": {
+            "readOnly": false
+          }
+        },
+        "opinion": {
+          "changes": [
+            {
+              "commit": "0143aa6e1b0ce9e3d5613b143ef55c31eccc8760",
+              "improvement": "writeMinimal 改为同步函数，当前模型树作为必传参数；删除 root、可缺省快照和兜底读取，测试调用随之调整。",
+              "benefit": "大小写探测删除后，目标树计算不再访问文件系统，接口与此一致；生产调用不再传无用的目录，也不会再读到与 previous 不一致的另一份树。",
+              "files": [
+                "src/core/model/sync-writer.ts",
+                "src/core/change-sync.ts",
+                "test/core/model/sync-writer.test.ts",
+                "test/core/model/kernel-e2e.test.ts"
+              ],
+              "impact": "内部接口变化，唯一生产调用方为 prepareChangeSync，输出字节、顺序和错误内容不变。撞名用例原有的“磁盘未变”断言随函数不再接触磁盘而删除；交付层不写入由 archive 用例覆盖。"
+            },
+            {
+              "commit": "14718da2db6e5fa6046e506753461c942aef4586",
+              "improvement": "只差大小写的撞名判断改为每个键记一个写法，直接按当前树区分新旧；补一个“已有成对单元时再新增第三种写法仍拒绝”的断言。",
+              "benefit": "去掉为逐对探测留下的路径列表、数组复制和 isNew 闭包。收益较小；代价是正确性依赖“新名称在首次同键时即被拒绝”，已在代码注释写明。",
+              "files": [
+                "src/core/model/sync-writer.ts",
+                "test/core/archive.test.ts"
+              ],
+              "impact": "拒绝条件、报出的两个对象与路径、原有成对单元照常交付均不变。"
+            }
+          ],
+          "verification": "最终提交 14718da2d 上：pnpm build、pnpm test（两批分别为 112 个文件 1514 项通过、2 项跳过，29 个文件 1291 项通过、2 项跳过）、npx tsc --noEmit -p tsconfig.json、pnpm lint 均通过。基线上相关 12 个测试文件 282 项通过。撞名判断做过一次变异检查：去掉对新目标的判断后，新增断言失败；恢复后通过。仅在 Linux 上验证。",
+          "recommendation": "两项均为本次删除探测后的小幅收尾，建议保留；不需要进一步优化。record/workspace.ts 与 PowerShell 安装器的实现已足够直接，不建议改动。",
+          "attempts": [
+            "把单一调用的 recordAlreadyExists 并入 assertNameFree：测试通过，但只挪动几行，收益不足，已撤销，未提交。"
+          ],
+          "unresolved": [
+            "仓库状态（与本次改动无关）：git commit 提示 .git/gc.log 存在、松散对象过多，自动清理已停止；未执行 prune。"
+          ]
+        },
+        "resultCommit": "14718da2db6e5fa6046e506753461c942aef4586"
+      }
+    ]
+  }
 }
