@@ -3,7 +3,7 @@
 
 **Analyze before editing.** Reproduce the failure where possible. Use root cause analysis to find the mechanism that departs from the requirement, and impact analysis to find what else relies on it: other entry points, conditions and their interactions, and existing behavior. Set the scope and depth by risk and available evidence. If the cause remains unclear, read `.xirang/references/debugging/diagnosis.md`.
 
-**Correct the cause** where it originates. Fix confirmed failures with a common cause together.
+**Correct the cause** where it originates, following `.xirang/references/apply/implementation.md`. Fix confirmed failures with a common cause together.
 
 **Verify the correction**, selecting cases by risk:
 

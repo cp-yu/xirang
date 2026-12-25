@@ -87,7 +87,7 @@ entries:
 
       **Analyze before editing.** Reproduce the failure where possible. Use root cause analysis to find the mechanism that departs from the requirement, and impact analysis to find what else relies on it: other entry points, conditions and their interactions, and existing behavior. Set the scope and depth by risk and available evidence. If the cause remains unclear, read `.xirang/references/debugging/diagnosis.md`.
 
-      **Correct the cause** where it originates. Fix confirmed failures with a common cause together.
+      **Correct the cause** where it originates, following `.xirang/references/apply/implementation.md`. Fix confirmed failures with a common cause together.
 
       **Verify the correction**, selecting cases by risk:
 
@@ -128,7 +128,7 @@ entries:
 
       # Self-review
 
-      Assess the work in scope as a whole, using the Verification and Validation guidance. Use `xirang quality changed-files "<name>"` to locate cumulative changes, and any `apply-notes.md` in this Change's Exchange to recall earlier corrections and what they left unverified.
+      Assess the work in scope as a whole, using the Verification and Validation guidance. Use `xirang quality changed-files "<name>"` to locate cumulative changes, and any `apply-notes.md` in this Change's Exchange to recall earlier corrections and what they left unverified; these notes do not replace evidence.
 
       Focus on what verifying each goal separately cannot show:
 
@@ -207,6 +207,13 @@ entries:
 
       最可能的触发因素是原审查意见把符合要求的现象与缺陷写在一起。Reviewer 指导暂不修改：案例 A 的起点提交已经要求分开写确认有问题的和核实后仍成立的，再加规则未必有用。
       后续从“怎样让 Agent 判断对”入手，已补进 roadmap 中的「验证 Apply 能否更早发现同一机制的组合缺陷」。`config-command` 没有说明什么算“影响所选字段”，用户同意另外处理，也已记入 roadmap。
+  - identity: review-1-guidance-additions
+    nature: informative
+    decision: accepted
+    content: |
+      完整审查后，用户确认在两份新指导中各补一处：
+      - `correction.md` 指回实施指导。原来处置意见时按 `implementation.md` 修正、核实和提交，整理后漏了这条指引。恢复后直接从处置意见或自查开始的 Agent，可能读不到只写在其中的代码退役、实验和从实际使用方取证的要求。处置意见和自查都进入 `correction.md`，因此只补这一处。对照中的运行都读了实施指导，没有实际漏读。
+      - `self-review.md` 说明过程记录不代替证据。模型已有这项规定，指导没有告诉 Agent；案例 A 有四份记录把错误行为写成了正确结果。它能否减少误判没有验证。
 structure:
   elements: []
   relationships: []

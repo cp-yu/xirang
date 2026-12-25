@@ -6,6 +6,130 @@
   },
   "schemaVersion": 8,
   "changeId": "apply-correction-guidance",
-  "reviews": [],
-  "opt": null
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "apply-correction-guidance",
+        "changeInstanceId": "a11aa88e-01ed-4203-aec9-f9fe880f47b5",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "3b6ab38372f9617a134de7c1ef85366b4badc814",
+          "branchName": "apply-correction-guidance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "fc97c1d890f9e1aeaf4d856613df5c390f7d57a4",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/verification/final-fc97c1d89.log",
+              "commit": "fc97c1d890f9e1aeaf4d856613df5c390f7d57a4",
+              "description": "受审提交上的 build、lint、tsc 和全部测试输出及退出码。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/verification/install-fc97c1d89.log",
+              "commit": "fc97c1d890f9e1aeaf4d856613df5c390f7d57a4",
+              "description": "Claude、Pi、Codex 全新安装，以及 0.3.1 旧项目更新后，两份指导和挂接点的位置、原有 Hook 的读取结果。第一次旧项目测试误用了无效的 Hook 格式，末尾是按正确格式重测的结果。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/verification/preservation.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "从原处删去的要求与新位置的逐句对照。编写之后，correction.md 只有过程记录范围一句改动。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/PLAN.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "历史案例对照的规则，运行前写定；末节是重跑案例 A 的规则，写于重跑前。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/RESULTS.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "对照、原因调查、重跑和过程记录验证的汇总。Agent 编写，请对照原始记录判断。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/REPORT.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "实验搭建、案例重放、隔离和各次运行的报告。逐次运行的会话、差异和评分在同目录 runs/。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/JUDGMENT-1.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "第一次运行的盲评判断，写于揭示组别之前。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/JUDGMENT-2.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "案例 A 第二次运行的盲评判断，写于揭示组别之前。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/NOTES-CHECK.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "新会话处理复发问题时是否读取和使用 apply-notes.md 的验证。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/cause/REPORT.md",
+              "commit": "753a78cec635e98d9e67eb9efba2098db8f867ff",
+              "description": "案例 A 漏检原因的单独调查，含单轮实验的条件、次数和结果。"
+            },
+            {
+              "path": ".xirang/exchange/apply-correction-guidance/comparison/RERUN.md",
+              "commit": "d1c0bb03bc74aee72e3e0a7dd7ce981a98759d37",
+              "description": "加入“新行为”复核项后重跑案例 A 两次的结果和过程。该项已按用户决定删除，不在受审提交中。"
+            }
+          ],
+          "gaps": [
+            "历史案例对照使用 753a78cec 的指导。受审提交的 correction.md 与它相差过程记录范围一句，修改后没有用受审提交的指导重跑对照。",
+            "对照没有显示漏检减少：两组各有案例 A 一处没有通过，漏检记为没有解决。每组每案例最多运行两次，案例 B、C 两组都一次通过，分不出差别。",
+            "过程记录只用一处案例验证过一次，没有不提供记录的对照。验证时的记录范围是放宽前的规则。",
+            "对照运行包含自查，但没有单独测量自查指导的作用。",
+            "案例 A 的漏检原因只在单轮实验中验证，没有用删去诱导语句的意见重跑完整任务，也没有换其他 LLM。",
+            "安装和更新只在 Linux 上运行。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "首次修正就覆盖同一机制",
+            "completeness": "指导的整理已完整落实。`guidance/references/apply/correction.md:6-22` 连续给出分析原因和影响、修正同因问题、按风险复核、留下记录和处理复发，正文与绑定记录 `correction-guidance-text` 逐字一致。三个入口都已接上：`guidance/references/apply/implementation.md:13`、`guidance/references/apply/self-review.md:14`、`guidance/references/quality/review-findings.md:14`。G1、G4 所列工作都已完成，没有跳过项。\n\n没有做到的是减少漏检。案例 A 在两种指导下都没有通过，设计和结果都已如实记为“没有解决”。\n\n目标的写法有两种读法。标题“首次修正就覆盖同一机制”读作结果时，案例 A 的新指导运行都没有做到；正文“Agent 都从同一份连续的指导取得完整做法”读作提供指导时，已经做到。验收标准明确规定两组处数相同也可交付，因此我按后一种读法判断为达成，前一种仍是未解决的问题。",
+            "correctness": "读取条件与要求一致。已完成的工作不符合要求或既有行为有缺陷时读修正指导，操作意外失败时直接读诊断指导，原因不明时由修正指导转到诊断指导。Reviewer 的入口 `guidance/agents/reviewer.md:46` 没有改动。诊断指导删去的复核句，对 Reviewer 仍由其角色说明中的保留行为检查和复审要求覆盖。\n\n我逐句核对了从原处删去的要求，除下面一处外都有新位置，强度没有减弱。\n\n**发现 1（低风险）：处置意见时不再指向实施指导。** 起点的 `review-findings.md:18` 写的是“Correct, verify and commit as described in .xirang/references/apply/implementation.md”，现在改为只指向 `correction.md`。检索 `guidance/`，正文中指向 `apply/implementation.md` 的只剩 `guidance/skills/apply-change.md:51` 的流程第 3 步。恢复会话后直接从处置意见开始的 Agent，按指引走不到以下只写在实施指导中的内容：何时读代码退役指导和实验指导（`implementation.md:15-16`），以及配置、模板和指令要从实际使用方取证（`implementation.md:19`）。`preservation.md` 在这一行只说明了勾选条件的去处，没有提到这些。\n依据：Acceptance Criteria“整体”要求删去的内容都有新位置且强度不减；`apply` / Section「从适用承诺追到实际行为」要求选择方案前判断是否需要代码退役指导；`guidance` / Section「Apply 在各个判断点取得的指导」允许恢复后直接进入处置。\n实际影响有限：保留的七次新指导运行（含修订版两次和接续验证一次）都在首次编辑仓库文件前读了实施指导。",
+            "coherence": "`apply`、`guidance`、`evidence-and-diagnosis`、`shared-references` 的预期内容与生成的指导一致，步数改为第 7 步，文件清单也已更新。导出完整的 Expected Semantic Model 检查，没有发现其他 Element 仍描述旧的归属。\n\n“New behavior”一项加入后又删除，受审提交的 `guidance/`、`src/`、`test/` 和生成内容与 `da83b7d26` 完全相同，没有残留。这一取舍与用户在 `correction-new-behavior-rationale` 中的决定相符。\n\n优化引入的问题由 `quality/optimization.md` 直接要求修复或撤销，不经过修正指导。这符合设计写明的三个入口，不算缺陷。",
+            "risk": "改动主要是指导文字，代码只改了挂接点登记表的一处位置。小问题也要多读一份指导，但对照中的工具调用和费用基本持平（335 次对 337 次，11.82 对 11.98 美元）。\n\n需要留意的是，新指导在案例 A 的两次运行各有一处现有指导没有出现的变化：第一次让单选 `extensions` 也读取声明并报警告；第二次见“证据”中的发现 2。样本太少，不能归因于新指导，但也不能说新指导在案例 A 上没有变差。",
+            "evidence": "**对照结论可信。** 我把 8 次对照、2 次重跑和 1 次接续验证的最终提交复制到项目外，重新构建并用冻结的 `score.py` 评分，11 份结果都与登记一致：案例 A 在两组四次都漏掉 A1，B、C 都一次通过。因此两组各 1 处没有通过，达到“不多于现有指导”的交付条件，没有达到“更少”，不能说有改善。冻结文件的校验值全部相符，`PLAN.md` 的原有部分未改；两组只差 8 个指导文件，三个案例中两组的任务说明逐字节相同。评分由脚本完成，所以这一结论不依赖盲评是否严格。\n\n**发现 2（报告缺口）：汇总漏写了新指导的一处可疑变化。** `JUDGMENT-2.md:12` 记有存疑：`A-new-second` 在配置无法读取时不再说明提升失败。`RESULTS.md` 没有提到它，只在第 15 行写第一次的回归“第二次没有出现”，读者会以为第二次没有别的变化。我用损坏的配置运行 `candidate promote` 核实：起点和 A 的另外三次运行都会输出“Candidate promotion failed; no active Build Record was removed.”，这一次只剩配置错误，退出码仍为 1。我没有找到明确要求输出这句话的 Contract，因此只能确认行为有变化，不能认定违反要求。它不影响按处数得出的结论，但 Acceptance Criteria 要求保留并如实报告新的回归，应当补上。\n\n**已知局限。** B、C 分不出两种指导的差别；只有一个 LLM，每组每案例最多两次。对照使用的 `753a78cec` 与受审提交只差过程记录范围一句，不影响漏检结论。提案中“23 次复审有 14 次仍查出遗漏或新的回归”我没有逐条复核。",
+            "recommendation": "可以交付，但总结时只能说指导已集中，不能说漏检减少。建议处理两处：\n1. 请用户决定是否在 `review-findings.md` 或 `correction.md` 恢复对实施指导的指引。这两份正文经用户逐字确认，改动需要同意；若决定依靠流程第 3 步，就在 `preservation.md` 写明。\n2. 在 `RESULTS.md` 和给用户的总结中补上 `A-new-second` 的变化。"
+          },
+          {
+            "target": "送审前的自查着眼于整体",
+            "completeness": "已完成。`guidance/references/apply/self-review.md:6-14` 单独给出自查要求，正文与绑定记录 `self-review-guidance-text` 逐字一致，三个重点与提案相同。流程第 4 步（`guidance/skills/apply-change.md:52`）和审查委派指导（`guidance/references/quality/review.md:6`）各有入口。提前局部审查、复审和单独的整体审查都要经过审查委派指导，因此委派前都能读到。审查委派指导中原有的自查要求已移除。",
+            "correctness": "生成的 `.xirang/references/apply/self-review.md:4` 恰好有一条 `apply.self-review.before` 读取指令，其他 reference 和 skill 中都没有。`src/core/hooks/registry.ts:42` 只改了位置，名称和时机不变。\n\n我在项目外用起点提交构建的 CLI 建立项目，写入一条 `apply.self-review.before`，再用受审版本更新：配置文件逐字节不变，读取指令从 `quality/review.md` 移到 `apply/self-review.md`，原有 Hook 内容仍能取得。",
+            "coherence": "与 `apply` / Section「每次审查委派前的自查与交接」、`review` / Section「每次委派前的自查与取证」和 `extensions` / Section「挂接点的时机与送达位置」一致。用户要求跳过审查时不强制自查，流程第 4 步的“before delegating a Review”保留了这一点。\n\n**观察（不是缺陷）：单独成文件的预期好处没有出现。** 绑定记录 `self-review-placement-rationale` 的理由是自查时才读，使要点集中在当下。实际上，保留的七次新指导运行都在首次编辑仓库文件前就读了这份指导，之后没有重读，自查时只查询了挂接点并运行 `changed-files`。`RESULTS.md:23` 对首次对照的四次已如实写明，但登记的证据缺口没有列出。",
+            "risk": "低。已有 Hook 配置无须修改。更新后尚未开启新会话的 Agent 可能仍按旧指导工作，`update` 已提示在新会话中生效。",
+            "evidence": "受审提交的 build、lint、tsc 和全部测试都以 0 退出，日志中的提交号相符。我在独立副本中重跑模板、Hook 和安装相关的 20 个测试文件，267 项全部通过。\n\n我还在副本中做了三次反向改动：把挂接点放回审查委派指导、删去自查指导到修正指导的指引、删去审查委派指导中的自查入口。相应测试每次都失败，说明这些检查能发现回归。新测试只检查路径和挂接点，没有固定措辞，符合项目要求。\n\n自查对减少漏检的作用没有单独测量。能看到的只有：首次对照中新指导四次都查询了自查挂接点，现有指导有一次没有；而案例 A 的自查没有发现 A1。",
+            "recommendation": "接受，无须修正。后续研究漏检时，可以把“指导被提前读取”作为一个待验证的因素，不建议现在为此加规则。"
+          },
+          {
+            "target": "修正过程可以接续",
+            "completeness": "已完成。`guidance/references/apply/correction.md:16` 规定何时记录、记在哪里和记录什么。读取入口有三处：再次未满足时（`correction.md:20`）、自查时（`self-review.md:6`）和恢复时（`guidance/skills/apply-change.md:72`）。`tasks.md` 的格式和 CLI 都没有改动，差异中 `src/` 只有挂接点登记表一行。",
+            "correctness": "达到了验收标准。原始会话显示，新会话在第 12 次工具调用读了上一会话的 `apply-notes.md`，第 41 次才首次写文件，第 44 次才改仓库文件。编辑前它已写明上次把单选 `extensions` 时的警告当成了正确结果，并指出上次加入的两处特判。随后它修好了 A1，重新评分全部通过，还在原记录后补写了这次的误判和验证。更完整的原因说明来自事后追问，不能算编辑前的依据。",
+            "coherence": "记录范围与用户后来的决定一致：除当场修正并核实的简单问题外都要记录，不取决于是否列入 Required Corrections。提案、设计、`apply` 的预期内容和指导四处写法相同。\n\n**观察：有一项约束只写在模型中。** `apply` / Section「安排和跟踪实施目标与修正」规定记录“不代替证据”，两份指导都没有告诉 Agent。指导正文经用户逐字确认，因此只作为建议提出。\n\n另有一个少见情形没有说明：声明 `## Goals: none` 的 Change 若有不列入 Required Corrections 的修正，就没有可归入的 `G<n>` 或 `R<n>`。",
+            "risk": "记录可能把错误判断传下去。`A-new-first`、`A-new-second` 和两次修订版运行的记录，都把 A1 所涉的错误行为写成了正确结果。接续验证中，新会话能纠正它，是因为复审意见已经指出现象和违反的要求。自查或恢复时没有这样的提示，Agent 可能直接相信记录中“验证过”的情况。`correction.md:20` 要求对照现行要求重新核对，能减轻再次修正时的风险；自查指导没有类似提醒。",
+            "evidence": "接续只验证了一次，没有不提供记录的对照，因此只能说明记录可以起作用，不能说明缺了它会怎样。任务说明还告诉新会话上次已有修正，并给出了提交号。登记的缺口已写明前两点中的次数和对照。\n\n登记的缺口说验证用的是放宽前的规则。可以补充一点：两次修订版运行使用的 `correction.md` 已含放宽后的写法，两次都写了记录。因此新写法已有实际使用的证据，但没有验证 Agent 会怎样划分“简单问题”，也没有用这些记录再做接续。",
+            "recommendation": "接受。可选改进：征得用户同意后，在自查指导或修正指导中用半句话说明记录不代替证据，仍须对照要求判断。不做也不影响交付。"
+          }
+        ],
+        "overall": {
+          "conclusion": "三项改进都已按确认的方案落实，彼此衔接，没有发现阻碍交付的缺陷。发现问题后读修正指导，送审前读自查指导，两者共用一份过程记录；从实施、自查和处置意见都能到达修正指导。\n\n我在项目外全新安装了 Claude、Pi 和 Codex，两份新指导都在，生成内容引用的 reference 路径全部存在。从起点版本更新后，reference 与仓库中的生成内容完全一致，原有配置和 Hook 保留。受审提交的全部测试通过。\n\n**用户最初的问题只解决了一部分。** 指导分散的问题已经解决，修正漏检没有解决。独立重新评分确认两种指导各有一处没有通过，满足事先约定的交付条件，但不支持“有改善”。设计和结果文件对此的主要结论是诚实的。\n\n值得处理的有两处，都不大：\n1. 处置意见的指导不再指向实施指导。恢复后直接处置意见的 Agent，按指引可能读不到代码退役、实验和生成内容取证的要求。实际运行中没有出现漏读。\n2. `RESULTS.md` 漏写了新指导第二次运行的一处可疑变化：配置无法读取时，不再说明提升失败。它不改变交付结论，但影响报告的完整性。\n\n主要的剩余风险是样本小、只用了一个 LLM，自查指导的作用没有单独测量，以及过程记录可能把错误判断当作已验证的结果传给下一次。安装和更新只在 Linux 上验证，这次改动没有平台差异，风险低。",
+          "recommendation": "建议交付，不需要重跑对照。交付前补上 `RESULTS.md` 的遗漏，并请用户决定是否恢复处置意见时对实施指导的指引。若只加一句指引并通过路径检查和现有测试，影响明确、风险低，按默认的复审要求可以不另行复审。向用户总结时，请明确说漏检问题仍未解决。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "改动主要是经用户逐字确认的指导文字，源码只改一处位置，没有可优化的实现；用户已同意跳过。"
+  }
 }

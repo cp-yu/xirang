@@ -39,6 +39,10 @@ describe('apply change workflow template', () => {
     expect(projectReferenceRoutes(workflowReference(getApplyChangeSkillTemplate(), source))).toContain('.xirang/references/apply/correction.md');
   });
 
+  it('routes corrections back to the implementation reference', () => {
+    expect(projectReferenceRoutes(workflowReference(getApplyChangeSkillTemplate(), 'apply/correction'))).toContain('.xirang/references/apply/implementation.md');
+  });
+
   it('routes to self-review from the stage flow and from every Review delegation', () => {
     const apply = getApplyChangeSkillTemplate();
     for (const text of [apply.instructions, workflowReference(apply, 'quality/review')]) {
