@@ -109,16 +109,15 @@ export function writeMinimal(
   // A new filename must not differ only in case from another unit's, whatever the filesystem does.
   // Units already side by side in the current tree are left alone.
   const owners = new Map([...originalOwners, ...claimed]);
-  const isNew = (target: string): boolean => files.has(target) && !current.has(target);
-  const caseGroups = new Map<string, string[]>();
+  const spellings = new Map<string, string>();
   for (const [target, owner] of owners) {
     const key = target.toLowerCase();
-    const group = caseGroups.get(key) ?? [];
-    const other = group.find(item => isNew(item) || isNew(target));
-    if (other !== undefined) {
+    const other = spellings.get(key);
+    // A new name is refused at its first match, so one spelling can stand for all existing ones.
+    if (other === undefined) spellings.set(key, target);
+    else if (!current.has(other) || !current.has(target)) {
       throw new Error(`Sync target path collision: ${owners.get(other)} at ${other} and ${owner} at ${target}`);
     }
-    caseGroups.set(key, [...group, target]);
   }
 
   return new Map([...files].sort(([left], [right]) => compareUtf8Bytes(left, right)));

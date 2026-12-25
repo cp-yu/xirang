@@ -941,6 +941,10 @@ git:
       await archiveCommand.execute('existing-pair', { yes: true });
       await expect(fs.readFile(path.join(modelDir, 'Foo.md'), 'utf8')).resolves.toContain('Changed definition');
       await expect(fs.readFile(path.join(modelDir, 'foo.md'), 'utf8')).resolves.toContain('identity: foo');
+
+      // The pair already there does not let a new third spelling in.
+      await writeChangeDelta(tempDir, 'third-spelling', { 'elements/three.md': deltaElementUnit({ identity: 'FOO' }, 'ADDED') });
+      await expect(archiveCommand.execute('third-spelling', { yes: true })).rejects.toThrow(/collision.*FOO\.md/);
     });
 
     it.each([false, true])('names both owners of an alias to an existing current Semantic Model unit (remove existing=%s)', async removeExisting => {
