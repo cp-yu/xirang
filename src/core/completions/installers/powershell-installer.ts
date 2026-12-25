@@ -34,8 +34,10 @@ export class PowerShellInstaller {
   private scriptPath(): string {
     const target = this.getInstallationPath();
     // Names differing only in case count as one file: never write or remove the user's profile.
-    if (path.resolve(this.getProfilePath()).toLowerCase() === target.toLowerCase()) {
-      throw new Error('The PowerShell profile and completion script paths conflict');
+    const profile = path.resolve(this.getProfilePath());
+    if (profile.toLowerCase() === target.toLowerCase()) {
+      throw new Error(`The PowerShell profile ${profile} conflicts with the completion script ${target}: `
+        + 'names differing only in case count as the same file. Point PROFILE at a file with another name.');
     }
     return target;
   }

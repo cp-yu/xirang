@@ -90,6 +90,17 @@ describe('record workspace', () => {
     await expect(showRecord(root, 'Scope.md')).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
   });
 
+  it('refuses to recase a Record onto an existing one of an older pair', async ({ skip }) => {
+    const root = await workspace();
+    await createRecord(root, 'A.md', payload('upper'), context);
+    const records = path.join(root, '.xirang', 'records');
+    const upper = await fs.readFile(path.join(records, 'A.md'));
+    if (await fs.access(path.join(records, 'a.md')).then(() => true, () => false)) return skip('records directory is case-insensitive');
+    await fs.writeFile(path.join(records, 'a.md'), upper);
+    await expect(renameRecord(root, 'A.md', 'a.md')).rejects.toMatchObject({ code: 'RECORD_ALREADY_EXISTS' });
+    expect((await fs.readdir(records)).sort()).toEqual(['A.md', 'a.md']);
+  });
+
   it('keeps legacy Record titles through update without implying drift after a model title is removed', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());

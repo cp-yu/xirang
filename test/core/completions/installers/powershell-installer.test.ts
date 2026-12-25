@@ -196,7 +196,9 @@ describe('PowerShellInstaller', () => {
     it('refuses a profile that differs from the script only in case', async () => {
       const profile = process.env.PROFILE = path.join(testHomeDir, 'xirangcompletion.ps1');
       const target = path.join(testHomeDir, 'XirangCompletion.ps1');
-      expect((await installer.install('# new')).success).toBe(false);
+      const refused = await installer.install('# new');
+      expect(refused.success).toBe(false);
+      for (const file of [profile, target]) expect(refused.message).toContain(file);
       expect(await fs.readdir(testHomeDir)).toEqual([]);
 
       await fs.writeFile(target, '# script');
