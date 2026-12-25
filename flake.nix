@@ -38,6 +38,7 @@
                 ./scripts
                 ./test
                 ./LICENSE
+                ./THIRD_PARTY_NOTICES
                 ./package.json
                 ./pnpm-lock.yaml
                 ./tsconfig.json

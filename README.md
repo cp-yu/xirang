@@ -146,4 +146,3 @@ include built-artifact consumers in the preparation list. Direct `pnpm exec vite
 Xirang is available under the [MIT + No Capture License (MITNC-1.1)](LICENSE).
 This is a source-available license, not an OSI-approved open source license.
 It permits commercial use by parties not excluded under Section 2.
-The original OpenSpec portions retain their MIT license, included in the same file.

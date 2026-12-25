@@ -35,6 +35,7 @@
     "bin",
     "definitions",
     "guidance",
+    "THIRD_PARTY_NOTICES",
     "scripts/postinstall.js",
     "!dist/**/*.test.js",
     "!dist/**/__tests__",

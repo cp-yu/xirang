@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- **许可变更**：Xirang 从本版起采用 MIT + No Capture（MITNC-1.1）。未被第 2 节排除的使用者仍可商用。上游 OpenSpec 原有部分保留 MIT 许可，完整条款见发布包中的 `LICENSE`。
+- **许可变更**：Xirang 从本版起采用 MIT + No Capture（MITNC-1.1）。未被第 2 节排除的使用者仍可商用。完整条款见发布包中的 `LICENSE`，第三方许可声明见 `THIRD_PARTY_NOTICES`。
 - **BREAKING**：移除 `xirang view` 和模型呈现字段。校验命令由 `validate` 改为 `check`，例如全量校验使用 `xirang check --all`。委派操作统一到 `xirang quality`。升级后请运行 `xirang update` 刷新工作指导，并按新命令调整脚本。
 - **BREAKING**：Element Contract 改用 `## Contract` 和非空 Section，示例作为普通正文编写。Semantic Delta 的 `MODIFIED` 只修改显式写出的字段，删除可选字段请写 `null`。
 - **BREAKING**：Decision Record 改用文件名标识和 v5 格式。请用 `xirang record repair` 检查并修复仍在使用的 v4 文件，复核决策后再显式刷新模型基准。Quality 升至 v8，不读取 v7；进行中的 v7 工作请先用匹配的旧版 CLI 和指导完成。
