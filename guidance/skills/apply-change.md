@@ -1,7 +1,7 @@
 ---
 name: xirang-apply-change
 description: Implementing an Xirang Change.
-license: MIT
+license: LicenseRef-MITNC-1.1
 compatibility: Requires xirang CLI.
 metadata:
   author: xirang

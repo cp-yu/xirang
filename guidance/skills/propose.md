@@ -2,7 +2,7 @@
 name: xirang-propose
 description: "Create or revise a complete Change from a sufficiently established design.
   Resolve gaps and review the result before implementation."
-license: MIT
+license: LicenseRef-MITNC-1.1
 compatibility: Requires xirang CLI.
 metadata:
   author: xirang

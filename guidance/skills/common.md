@@ -3,7 +3,7 @@ name: xirang-common
 description: Shared Xirang foundation and entry point. Load before any Xirang
   stage; use natural-language intent to select and load a stage skill. Reuse
   current guidance across stages.
-license: MIT
+license: LicenseRef-MITNC-1.1
 compatibility: Requires Xirang CLI and the installed Xirang stage skills.
 metadata:
   author: xirang

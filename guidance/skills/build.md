@@ -1,7 +1,7 @@
 ---
 name: xirang-build
 description: Build or rebuild the project Xirang Semantic Model as one reviewed Candidate.
-license: MIT
+license: LicenseRef-MITNC-1.1
 compatibility: Requires xirang CLI with candidate commands.
 metadata:
   author: xirang

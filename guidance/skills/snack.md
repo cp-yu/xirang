@@ -1,7 +1,7 @@
 ---
 name: xirang-snack
 description: Create or update a Change from an existing implementation.
-license: MIT
+license: LicenseRef-MITNC-1.1
 compatibility: Requires xirang CLI.
 metadata:
   author: xirang

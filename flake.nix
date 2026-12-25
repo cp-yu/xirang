@@ -37,6 +37,7 @@
                 ./schemas
                 ./scripts
                 ./test
+                ./LICENSE
                 ./package.json
                 ./pnpm-lock.yaml
                 ./tsconfig.json
@@ -74,7 +75,12 @@
             meta = with pkgs.lib; {
               description = "AI-native system for spec-driven development";
               homepage = "https://github.com/cp-yu/xirang";
-              license = licenses.mit;
+              license = {
+                shortName = "MITNC-1.1";
+                fullName = "MIT + No Capture License";
+                url = "https://github.com/the-shop/mitnc/blob/v1.1/LICENSE";
+                free = false;
+              };
               maintainers = [ ];
               mainProgram = "xirang";
             };

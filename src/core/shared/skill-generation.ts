@@ -83,7 +83,7 @@ export function generateSkillContent(
   return `---
 name: ${escapeYamlString(template.name)}
 description: ${escapeYamlString(template.description)}
-license: ${escapeYamlString(template.license || 'MIT')}
+license: ${escapeYamlString(template.license || 'LicenseRef-MITNC-1.1')}
 compatibility: ${escapeYamlString(template.compatibility || 'Requires xirang CLI.')}
 metadata:
   author: ${escapeYamlString(template.metadata?.author || 'xirang')}

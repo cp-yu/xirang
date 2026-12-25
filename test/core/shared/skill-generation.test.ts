@@ -153,7 +153,7 @@ describe('skill-generation', () => {
 
       const content = generateSkillContent(template, '0.24.0');
 
-      expect(content).toContain('license: "MIT"');
+      expect(content).toContain('license: "LicenseRef-MITNC-1.1"');
       expect(content).toContain('compatibility: "Requires xirang CLI."');
       expect(content).toContain('author: "xirang"');
       expect(content).toContain('version: "1.0"');

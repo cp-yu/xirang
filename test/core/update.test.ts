@@ -336,7 +336,7 @@ Old instructions content
       );
       expect(readSkillFrontmatter(updatedSkill)).toMatchObject({
         name: 'xirang-explore',
-        license: 'MIT',
+        license: 'LicenseRef-MITNC-1.1',
       });
       expect(updatedSkill).not.toContain('Old instructions content');
 
