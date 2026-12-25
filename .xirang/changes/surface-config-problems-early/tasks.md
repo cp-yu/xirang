@@ -6,7 +6,7 @@
   - Contract: `config-command` / Section "按请求范围报告问题"
   - Contract: `config-command` / Section "Key Examples"
   - Verify: 按验收标准“影响所选字段”逐项核对默认输出与 JSON，并确认完整查询和 `xirang config check` 仍列出全部问题。
-- [ ] G2: 读取挂接点时一次报告以后会让工作停下的配置问题，归档和提升 Candidate 的检查范围不变
+- [x] G2: 读取挂接点时一次报告以后会让工作停下的配置问题，归档和提升 Candidate 的检查范围不变
   - Proposal: 阶段开始时报告会让工作停下的配置问题
   - Design: 阶段开始时检查
   - Contract: `extensions` / Section "读取与预览指导"

@@ -121,7 +121,7 @@ export const diagnosticRegistry = {
   GLOBAL_CONFIG_WARNING: warning,
   CHECKOUT_HEAD_CHANGED: { ...error, suggestion: 'Return to the assigned commit, or ask the Agent to create a new assignment at the current `HEAD`.' },
   HOOK_SCOPE_PROJECT_ONLY: info,
-  HOOK_EXTENSION_INVALID: { ...error, suggestion: 'Inform the user; hook guidance is not delivered until the extension is repaired.' },
+  HOOK_EXTENSION_INVALID: { ...error, suggestion: 'Inform the user; hook guidance is not delivered until the extension is repaired. Do not continue this work until then.' },
   HOOK_POINT_UNKNOWN: error,
   CONFIG_FIELD_RETIRED: warning,
   TASKS_GOALS_INCOMPLETE: { ...warning, suggestion: 'Check the reported tasks against the authorized scope of delivery.' },

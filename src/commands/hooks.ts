@@ -28,6 +28,10 @@ export function registerHooksCommand(program: Command) {
       if (read !== undefined) {
         try {
           const hooks = await loadHooks(process.cwd(), read);
+          if (!hooks.valid) {
+            setExitCode(1);
+            return;
+          }
           const sections = hooks.sections.get(read) ?? [];
           if (json) resultData({ point: read, delivery: hookPoints.find(p => p.name === read)!.delivery, sections });
           else if (sections.length) console.log(renderHook(sections));

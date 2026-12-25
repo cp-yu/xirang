@@ -3,11 +3,11 @@ import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from '
 import { discoverExtensions, extensionDiagnostic, extensionPositions, type ExtensionProblem } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
-import { readFileSync } from 'fs';
+import { accessSync, constants, readFileSync, statSync } from 'fs';
 import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
-import { projectConfigPath } from './project-config-path.js';
+import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
 import { hookNames } from './hooks/registry.js';
 import {
   GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey,
@@ -555,12 +555,57 @@ export function readProjectConfig(projectRoot: string, options: { requireCompati
   return runtimeConfig(readProjectConfigFile(projectRoot), options.requireCompatibleRules);
 }
 
-/** Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields. */
-export function readHookConfig(projectRoot: string) {
+/** Referenced guidance files that cannot be read. */
+export function unreadableReferences(projectRoot: string, fields: readonly string[], values: unknown) {
+  return fields.flatMap((field): ConfigIssue[] => {
+    const value = configValue(values, field);
+    if (typeof value !== 'string') return [];
+    const target = resolveConfigReference(projectRoot, field, value);
+    try {
+      accessSync(target, constants.R_OK);
+      if (!statSync(target).isFile()) throw new Error('not a readable file');
+      return [];
+    } catch (error) {
+      return [{ level: field === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field,
+        message: `Cannot read ${cliLiteral(field)} at ${cliLiteral(target)} (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
+        suggestion: 'Correct the reference or make the configured guidance readable.' }];
+    }
+  });
+}
+
+/** Report configuration issues before work starts, and return whether any of them would stop it later. */
+function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof readProjectConfigFile>,
+  discovery?: ReturnType<typeof discoverExtensions>) {
+  const { config, path, issues } = snapshot;
+  if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces);
+  const { incompatible } = inspectConfigValues(snapshot, discovery);
+  // A dropped guidance path or unrepresentable value has no fallback, so the work that needs it must fail.
+  const stops = (issue: ConfigIssue) => incompatible.has(issue) || issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' ||
+    (issue.code === 'CONFIG_VALUE_INVALID' && GUIDANCE_FIELDS.some(field => field === issue.field));
+  const missing = unreadableReferences(projectRoot, GUIDANCE_FIELDS, config).map(issue => {
+    const field = issue.field as typeof GUIDANCE_FIELDS[number];
+    const restore = config?.[field] === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field] ? ' Run `xirang update` to restore the default file.' : '';
+    return { ...issue, suggestion: issue.suggestion + restore };
+  });
+  const blockers = [...issues.filter(stops), ...missing].map(issue => (
+    { ...issue, suggestion: [issue.suggestion, 'Do not continue this work until it is resolved.'].filter(Boolean).join(' ') }));
+  reportConfigIssues(issues.filter(issue => !stops(issue)), { path, config, level: () => 'warning', runtime: true });
+  reportConfigIssues(blockers, { path, config, level: () => 'error' });
+  return blockers.length > 0;
+}
+
+/**
+ * Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields.
+ * With `preflight`, problems that would stop later work are reported too and mark the configuration as blocked.
+ */
+export function readHookConfig(projectRoot: string, preflight = false) {
   const snapshot = readProjectConfigFile(projectRoot);
-  const discovery = snapshot.config && discoverExtensions(projectRoot, snapshot.config);
-  const config = runtimeConfig(snapshot, true, discovery ?? undefined);
-  return { config, discovery: discovery ?? discoverExtensions(projectRoot, config) };
+  const discovered = snapshot.config ? discoverExtensions(projectRoot, snapshot.config) : undefined;
+  // A missing or unusable file takes the ordinary path: there is nothing further to check.
+  const checkAhead = preflight && !!snapshot.config;
+  const blocked = checkAhead && reportWorkBlockers(projectRoot, snapshot, discovered);
+  const config = checkAhead ? snapshot.config : runtimeConfig(snapshot, true, discovered);
+  return { config, discovery: discovered ?? discoverExtensions(projectRoot, config), blocked };
 }
 
 function runtimeConfig(snapshot: ReturnType<typeof readProjectConfigFile>, requireCompatibleRules = false,
