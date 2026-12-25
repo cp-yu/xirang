@@ -19,6 +19,6 @@
   - Proposal: 阶段开始时报告会让工作停下的配置问题
   - Design: 阶段开始时检查
   - Verify: 对照 Contract 和实际 CLI 输出核对 CLI 文档与生成的挂接点说明，没有“只检查所请求挂接点”的过时说法。
-- [ ] G4: 关闭 Roadmap 中的对应条目
+- [x] G4: 关闭 Roadmap 中的对应条目
   - Design: Roadmap
   - Verify: 在原始检出的 `.roadmap/roadmap.org` 中确认条目已关闭，并注明实际范围还包括代码修正和提前检查。
