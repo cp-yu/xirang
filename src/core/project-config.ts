@@ -2,6 +2,7 @@ import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
 import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { discoverExtensions, extensionDiagnostic, extensionPositions, type ExtensionProblem } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
+import { stopWork } from '../utils/diagnostic-registry.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { accessSync, constants, readFileSync, statSync } from 'fs';
 import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
@@ -527,16 +528,16 @@ export function loadProjectConfig(projectRoot: string, options: {
     if (path[0] === 'extensions') path.splice(1);
     if (path[0] === 'hooks') path.splice(2);
     const field = path.join('.');
-    // A dropped or replaced `extensions` entry may be why a selected extension field has no owner.
-    if (path[0] === 'extensions' && issue.code === 'CONFIG_VALUE_INVALID' && unexplained.length) return [field];
     const rejectedExtension = issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE';
     if (!select.length) return rejectedExtension ? path.slice(0, 1) : field ? [field] : [];
-    return [...new Set(select.flatMap(key => {
+    const overlapping = [...new Set(select.flatMap(key => {
       const selected = key.startsWith('hooks.') ? ['hooks', key.slice(6)] : key.split('.');
       const overlap = pathsOverlap(path, selected);
       // Report a specific child when a parent selection contained it, or the requested child of a malformed parent.
       return overlap ? [rejectedExtension || path.length < selected.length ? key : field] : [];
     }))];
+    // A dropped or replaced `extensions` entry may also be why a selected extension field has no owner.
+    return field === 'extensions' && issue.code === 'CONFIG_VALUE_INVALID' ? [...overlapping, ...unexplained] : overlapping;
   };
   const rejectedSelections = new Set(select.length ? issues.filter(issue =>
     issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
@@ -557,10 +558,6 @@ export function readProjectConfig(projectRoot: string, options: { requireCompati
   return runtimeConfig(readProjectConfigFile(projectRoot), options.requireCompatibleRules);
 }
 
-function withStopWork(issue: ConfigIssue): ConfigIssue {
-  return { ...issue, suggestion: [issue.suggestion, stopWork].filter(Boolean).join(' ') };
-}
-
 /** Referenced guidance files that cannot be read. */
 export function unreadableReferences(projectRoot: string, fields: readonly string[], values: unknown) {
   return fields.flatMap((field): ConfigIssue[] => {
@@ -579,8 +576,6 @@ export function unreadableReferences(projectRoot: string, fields: readonly strin
   });
 }
 
-const stopWork = 'Do not continue this work until it is resolved.';
-
 /** Report configuration issues before work starts, and return whether any of them would stop it later. */
 function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof readProjectConfigFile>,
   discovery?: ReturnType<typeof discoverExtensions>) {
@@ -596,9 +591,10 @@ function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof rea
     const restore = config?.[field] === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field] ? ' Run `xirang update` to restore the default file.' : '';
     return { ...issue, suggestion: issue.suggestion + restore };
   });
-  const blockers = [...issues.filter(stops), ...missing].map(withStopWork);
+  const blockers = [...issues.filter(stops), ...missing].map(issue => (
+    { ...issue, suggestion: [issue.suggestion, stopWork].filter(Boolean).join(' ') }));
   reportConfigIssues(issues.filter(issue => !stops(issue)), { path, config, level: () => 'warning', runtime: true });
-  reportConfigIssues(blockers, { path, config, level: () => 'error' });
+  reportConfigIssues(blockers, { path, config: null, level: () => 'error' });
   return blockers.length > 0;
 }
 
@@ -610,7 +606,6 @@ export function readHookConfig(projectRoot: string, preflight = false) {
   const snapshot = readProjectConfigFile(projectRoot);
   const discovered = snapshot.config ? discoverExtensions(projectRoot, snapshot.config) : undefined;
   // A missing or unusable file takes the ordinary path: there is nothing further to check.
-  if (preflight && !snapshot.config) snapshot.issues = snapshot.issues.map(withStopWork);
   const checkAhead = preflight && !!snapshot.config;
   const blocked = checkAhead && reportWorkBlockers(projectRoot, snapshot, discovered);
   const config = checkAhead ? snapshot.config : runtimeConfig(snapshot, true, discovered);

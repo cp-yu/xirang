@@ -4,6 +4,8 @@ import { discoverExtensions, extensionDiagnostic, isBuiltInExtension, isExtensio
 import { finishingPoints, hookNames, hookPoints } from './registry.js';
 import { readHookConfig, type ProjectConfig } from '../project-config.js';
 import { addGuidance, reportDiagnostic } from '../../utils/output.js';
+import { ArtifactError, type LocatedIssue } from '../artifact-repair.js';
+import { stopWork } from '../../utils/diagnostic-registry.js';
 import { cliLiteral } from '../../utils/cli-text.js';
 
 export interface HookSection { source: string; kind: 'extension' | 'inline'; content: string }
@@ -68,13 +70,20 @@ export async function scanHooks(root: string, only?: string, supplied?: HookConf
   return { extensions, sections, namespaces, conflicts, problems, checked, valid: !blocked && !problems.some(isExtensionError) };
 }
 
+/** A configuration that cannot be read at all fails every hook read, so those errors ask to stop as well. */
+function askToStop(cause: unknown): never {
+  if (!(cause instanceof ArtifactError)) throw cause;
+  throw new ArtifactError(cause.message, cause.issues.map((issue: LocatedIssue & { level?: string; suggestion?: string }) =>
+    issue.level === 'error' ? { ...issue, suggestion: [issue.suggestion, stopWork].filter(Boolean).join(' ') } : issue), cause.summary);
+}
+
 /**
  * Load a hook point, or all points. No partial guidance is delivered: extension errors throw, and configuration
  * blockers, already reported, leave `valid` false.
  */
 export async function loadHooks(root: string, only?: string, config?: HookConfig) {
   if (only !== undefined && !hookNames.includes(only)) throw new HookPointError(only);
-  const scan = await scanHooks(root, only, config, only !== undefined && !finishingPoints.has(only));
+  const scan = await scanHooks(root, only, config, only !== undefined && !finishingPoints.has(only)).catch(askToStop);
   for (const warning of scan.problems.filter(problem => !isExtensionError(problem))) reportDiagnostic(extensionDiagnostic(warning));
   const errors = scan.problems.filter(isExtensionError);
   if (errors.length) throw new HookExtensionError(errors);

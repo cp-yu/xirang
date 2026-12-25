@@ -5,6 +5,7 @@ const warning: Rule = { level: 'warning' };
 const info: Rule = { level: 'info' };
 const cleanup: Rule = { level: 'warning', suggestion: 'Keep the operation result. Check ownership and active writers before cleaning up leftover paths.' };
 export const askConfig = 'Ask the user how to resolve this configuration issue unless they have already decided.';
+export const stopWork = 'Do not continue this work until it is resolved.';
 
 /** Default impact and remedy. Callers may refine either for the current operation. */
 export const diagnosticRegistry = {

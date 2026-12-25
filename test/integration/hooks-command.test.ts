@@ -157,12 +157,18 @@ it('stops work at its start on problems that would stop it later, except where t
     diagnostics: [issue('CONFIG_VALUE_INVALID', 'git.isolation', 'warning')],
   });
 
-  // An unreadable file is reported alone, still asking to stop the work.
-  await fs.writeFile(config, 'extensions: [one\n');
+  // An unusable file is reported alone, and every hook read still asks to stop the work.
   await fs.rm(path.join(dir, 'missing.md'));
-  expect((await json(1, 'hooks', '--read', 'explore.before')).diagnostics).toEqual([
-    expect.objectContaining({ code: 'CONFIG_UNREADABLE', suggestion: expect.stringContaining('Do not continue') }),
-  ]);
+  await installGitExtension(root);
+  for (const [source, code] of [['extensions: [one\n', 'CONFIG_UNREADABLE'], ['# empty\n', 'CONFIG_VALUE_INVALID'],
+    ['reassessment: rules.md\n', 'CONFIG_KEY_UNKNOWN']]) {
+    await fs.writeFile(config, source);
+    for (const point of ['explore.before', 'archive.before']) {
+      expect((await json(1, 'hooks', '--read', point)).diagnostics).toEqual([
+        expect.objectContaining({ code, level: 'error', suggestion: expect.stringContaining('Do not continue') }),
+      ]);
+    }
+  }
 });
 
 it('identifies the invalid point in another hook declaration without delivering partial content', async () => {
@@ -340,6 +346,9 @@ it.each([
   ['name: [\n', false],
   ['name: "Valid\nhooks: {}\n', false],
   ['name: Valid\nname: Other\nhooks: {}\n', false],
+  ['name: Valid\nhooks:\n  apply.before: a.md\n  apply.before: b.md\n', true],
+  ['hooks: {a: x, a: y}\nname: Valid\n', true],
+  ['name: Valid\nhooks: *nope\n', true],
 ])('reports the declaration that keeps a selected extension field unavailable: %j', async (manifest, named) => {
   const dir = await declare('one', 'Valid');
   await fs.writeFile(path.join(dir, 'extension.yaml'), manifest);
@@ -377,7 +386,7 @@ it('reports an invalid extensions entry that may have dropped the owner of a sel
   await configure([{ path: 'one' }], { Valid: { setting: true } });
   const result = await json(1, 'config', 'project', '--select', 'Valid.setting');
   expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_VALUE_INVALID',
-    scope: expect.objectContaining({ ref: 'extensions.0' }) }));
+    scope: expect.objectContaining({ ref: 'extensions.0' }), affects: ['Valid.setting'] }));
   expect(result.diagnostics.map((issue: { code: string }) => issue.code)).not.toContain('CONFIG_ISSUES_OMITTED');
   // With no extension field selected, the same entry leaves the selected data unaffected.
   expect((await json(0, 'config', 'project', '--select', 'context')).diagnostics)
