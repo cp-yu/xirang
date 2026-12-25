@@ -1,6 +1,6 @@
 import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
 import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
-import { discoverExtensions, extensionDiagnostic, extensionPositions } from './hooks/manifest.js';
+import { discoverExtensions, extensionDiagnostic, extensionPositions, type ExtensionProblem } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { readFileSync } from 'fs';
@@ -497,7 +497,28 @@ export function loadProjectConfig(projectRoot: string, options: {
   const discovery = includeExtensionValues && config ? discoverExtensions(projectRoot, config) : undefined;
   if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces, select);
   const { incompatible } = inspectConfigValues(snapshot, discovery);
-  const reportable = snapshot.present || reportMissing ? issues : [];
+  // An extension problem affects a selection only when it leaves a selected extension field without its owner.
+  const unowned = discovery ? select.filter(key => isExtensionConfigKey(key) && !discovery.namespaces.has(key.split('.')[0])) : [];
+  const nameOf = (problem: ExtensionProblem) => problem.extension ?? problem.declaredName;
+  const declares = (name: string, key: string) => key === name || key.startsWith(name + '.');
+  const causes = new Map<string, string>();
+  for (const key of unowned) {
+    const problem = discovery!.errors.find(item => nameOf(item) && declares(nameOf(item)!, key));
+    if (problem) causes.set(key, problem.code);
+  }
+  const unexplained = unowned.filter(key => !causes.has(key));
+  const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
+  const selectedProblems = !select.length ? extensionProblems : (discovery?.errors ?? []).flatMap(problem => {
+    const name = nameOf(problem);
+    if (name) return unowned.some(key => declares(name, key)) ? [problem] : [];
+    if (!unexplained.length) return [];
+    return [{ ...problem,
+      message: `${problem.message} It may be why ${unexplained.map(cliLiteral).join(', ')} cannot be selected; no extension name can be read from it.` }];
+  });
+  // A field whose declaration is known to be broken is reported through that problem, not also as unknown.
+  const claimed = new Set([...causes.keys()].map(key => key.split('.')[0]));
+  const reportable = !snapshot.present && !reportMissing ? [] : issues.filter(issue =>
+    !(issue.code === 'CONFIG_KEY_UNKNOWN' && issue.parts?.length === 1 && claimed.has(String(issue.parts[0]))));
   const affectedFields = (issue: ConfigIssue) => {
     const alias = issue.field === 'docLanguage' && configValue(raw, 'proseLanguage') === undefined;
     const path = alias ? ['proseLanguage'] : issue.parts?.map(String) ?? [];
@@ -518,10 +539,6 @@ export function loadProjectConfig(projectRoot: string, options: {
   const rejectedSelections = new Set(select.length ? issues.filter(issue =>
     issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
   const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.level : 'warning';
-  const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
-  // `extensions` selects the configured references, not the health of every manifest we happened to read.
-  const selectedProblems = extensionProblems.filter(problem => !select.length ||
-    (problem.extension && isExtensionConfigKey(problem.extension) && select.some(key => key.split('.')[0] === problem.extension)));
   reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json,
     omitted: extensionProblems.length - selectedProblems.length });
   for (const problem of selectedProblems) {
@@ -531,7 +548,7 @@ export function loadProjectConfig(projectRoot: string, options: {
     reportDiagnostic({ ...extensionDiagnostic(problem), level: 'warning', ...(omittedValue && { affects: [name] }) }, json);
   }
   return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0),
-    rejectedSelection: rejectedSelections.size > 0, conflicts: discovery?.conflicts };
+    rejectedSelection: rejectedSelections.size > 0, causes };
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {

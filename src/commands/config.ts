@@ -94,7 +94,7 @@ export function registerConfigCommand(program: Command): void {
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;
-      const { config, present, incompatible, rejectedSelection, conflicts } = loadProjectConfig(process.cwd(), {
+      const { config, present, incompatible, rejectedSelection, causes } = loadProjectConfig(process.cwd(), {
         includeExtensionValues: includeExtensions, json: options.json, select, affects: !options.read,
       });
       if ((present && !config) || rejectedSelection || (options.read && incompatible)) {
@@ -146,8 +146,7 @@ export function registerConfigCommand(program: Command): void {
           }
           if (!projectSelections.has(key)) {
             const candidates = [...projectSelections, ...Object.keys(extensionFields)];
-            const cause = isExtensionConfigKey(key) && !Object.hasOwn(extensionFields, namespace) && conflicts?.has(namespace) ? 'EXTENSION_IDENTITY_CONFLICT' : undefined;
-            reportDiagnostic({ code: 'CONFIG_SELECTION_INVALID', scope: { kind: 'config-field', ref: key }, candidates, cause,
+            reportDiagnostic({ code: 'CONFIG_SELECTION_INVALID', scope: { kind: 'config-field', ref: key }, candidates, cause: causes.get(key),
               message: `Invalid effective configuration field ${cliLiteral(key)}; expected one of ${candidates.map(cliLiteral).join(', ')}.` });
             setExitCode(1);
             return;

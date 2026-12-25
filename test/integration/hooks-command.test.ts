@@ -188,7 +188,9 @@ it('delivers manifest YAML warnings through diagnostics without suppressing vali
     expect(await json(0, ...args)).toMatchObject({ diagnostics: [expected], data: { valid: true } });
   }
   expect(await json(0, 'config', 'project')).toMatchObject({ data: { Demo: { setting: true } }, diagnostics: expect.arrayContaining([expected]) });
-  expect(await json(0, 'config', 'project', '--select', 'Demo.setting')).toMatchObject({ data: { Demo: { setting: true } }, diagnostics: [expected] });
+  // The value is returned unchanged, so the warning does not affect the selection.
+  expect(await json(0, 'config', 'project', '--select', 'Demo.setting')).toMatchObject({ data: { Demo: { setting: true } },
+    diagnostics: [expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })] });
   expect(await json(0, 'config', 'project', '--select', 'extensions')).toEqual({ success: true, data: { extensions: ['one'] } });
 });
 
@@ -258,9 +260,9 @@ it('keeps the enabled list separate from manifest health when selecting extensio
   await configure(extensions, values);
   const select = (...keys: string[]) => json(0, 'config', 'project', ...keys.flatMap(key => ['--select', key]));
   const single = await select('Valid.setting');
+  expect(single.data).toEqual({ Valid: values.Valid });
   expect(single.diagnostics).toEqual([
-    expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', message: expect.stringMatching(/^2\b/) }),
-    expect.objectContaining({ code: 'EXTENSION_MANIFEST_WARNING', scope: expect.objectContaining({ ref: 'Valid' }) }),
+    expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', message: expect.stringMatching(/^3\b/) }),
   ]);
   for (const keys of [['extensions', 'Valid.setting'], ['Valid.setting', 'extensions']]) {
     const mixed = await select(...keys);
@@ -278,6 +280,30 @@ it('keeps the enabled list separate from manifest health when selecting extensio
   expect(malformed.diagnostics).toEqual([
     expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', affects: ['extensions'] }), ...single.diagnostics,
   ]);
+});
+
+it.each([
+  ['name: Valid\nhooks: 3\n', true],
+  ['name: Valid\nhooks: [\n', true],
+  ['name: [\n', false],
+  ['name: "Valid\nhooks: {}\n', false],
+  ['name: Valid\nname: Other\nhooks: {}\n', false],
+])('reports the declaration that keeps a selected extension field unavailable: %j', async (manifest, named) => {
+  const dir = await declare('one', 'Valid');
+  await fs.writeFile(path.join(dir, 'extension.yaml'), manifest);
+  await configure(['one'], { Valid: { setting: true } });
+  const result = await json(1, 'config', 'project', '--select', 'Valid.setting');
+  const find = (code: string) => result.diagnostics.find((issue: { code: string }) => issue.code === code);
+  const problem = find('EXTENSION_MANIFEST_INVALID');
+  expect(problem.scope.file).toBe(path.join(dir, 'extension.yaml'));
+  expect(problem.message.includes('may be why')).toBe(!named);
+  expect(find('CONFIG_SELECTION_INVALID').cause).toBe(named ? 'EXTENSION_MANIFEST_INVALID' : undefined);
+  expect(!!find('CONFIG_KEY_UNKNOWN')).toBe(!named);
+  expect(find('CONFIG_ISSUES_OMITTED')).toBeUndefined();
+
+  // A name that can be read and differs does not explain another field.
+  const other = await json(1, 'config', 'project', '--select', 'Missing.setting');
+  expect(other.diagnostics.some((issue: { code: string }) => issue.code === 'EXTENSION_MANIFEST_INVALID')).toBe(!named);
 });
 
 it('rejects non-representable extension values while preserving independent selections', async () => {
