@@ -1,0 +1,62 @@
+{
+  "baseline": {
+    "baseCommit": "26a583ff2db8316a48f9c01a3b8f5d827dc48e7c",
+    "branchName": "surface-config-problems-early",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "surface-config-problems-early",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "surface-config-problems-early",
+        "changeInstanceId": "60152664-7975-4aa8-8379-f822425332f6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "26a583ff2db8316a48f9c01a3b8f5d827dc48e7c",
+          "branchName": "surface-config-problems-early",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "5882b1d58b016d233d5a5de3afed06c65da0ce42",
+        "role": "review",
+        "assignment": {
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "说清哪些问题影响所选字段",
+            "completeness": "主体已完成。定义写入 `config-command` 目标内容和 `docs/cli.md:502`；声明损坏时指向声明文件、声明仅有警告时并入 info、R1（非法的 `extensions` 项丢掉所选扩展字段时逐条报告）均已实现。缺口是扩展名明明可读却被当作读不出的情形，见正确性。G4 的条目已标记 DONE 并注明实际范围，但归档文件同时发生了授权外的字节改写，见备注和总体结论。",
+            "correctness": "实测符合验收表的部分：只选 `extensions` 时返回完整列表且不逐条警告；与正常扩展字段混选时其他扩展问题合为一条 info；损坏且名称可读时选择失败的 `cause` 指向该声明，且不再另报未知字段；`name: [` 这类读不出名称时说明它可能是原因；声明仅有 YAML 警告时返回值并只给 info；`context: !foo hello` 仍逐条警告；完整查询与 `xirang config check` 列出全部问题。\n\n缺陷：`src/core/hooks/manifest.ts:83-87` 的 `intact` 只要遇到任何 `DUPLICATE_KEY` 就丢弃名称。声明为 `name: Valid` 且 `hooks` 下重复写了 `apply.before`（或重复写了 `hooks` 键）时，选 `Valid.setting` 得到 `It may be why ... no extension name can be read from it`，`CONFIG_SELECTION_INVALID` 没有 `cause`，`Valid` 另报一条 `CONFIG_KEY_UNKNOWN`；选无关的 `Other.setting` 时，这个声明仍逐条报告为可能原因，而按设计名称不同应计入 info。同一机制还有 `hooks: *nope`（未定义的别名，`document.toJS()` 在第 96 行抛错时未带 `declaredName`）。期望行为见 `config-command`「按请求范围报告问题」第 3 条、Key Examples「启用列表与扩展是否完好」和 design「判断问题是否影响所选字段」：只有连扩展名都读不出时才说它可能是原因，名称可读时按名称判断。可行修法：只在顶层 `name` 本身重复时放弃名称，其他重复键仍按错误位置判断；`toJS` 抛错时也带上名称。",
+            "coherence": "与记录中的 `affects-definition`、`definition-placement`、`code-alignment`、`unknown-tag-on-selected-field` 一致。轻微不齐：非法 `extensions` 项丢掉扩展时，警告的 `affects` 写的是未被选择的 `extensions`，而不是受影响的所选字段；这时选择失败没有 `cause`，该扩展的配置键还另报未知字段（`src/core/project-config.ts:519-532`）。R1 的验收条件本身已满足。",
+            "risk": "低。只改变按字段查询时的诊断分流，返回数据、完整查询、`config check`、`--read` 不变。重复键是手工编辑 `extension.yaml` 时常见的错误，后果是诊断给出不实陈述并多报问题，不损坏数据。",
+            "evidence": "从 HEAD 重新构建的副本与当前 `dist/` 无差异；上述情形均在临时项目中从 CLI 实测。全量测试与 `eslint src/` 在副本中通过。现有参数化用例（`test/integration/hooks-command.test.ts:337-358`）只覆盖重复的 `name`，没有覆盖其他位置的重复键，因此该缺陷能通过现有验证。",
+            "recommendation": "修正名称判定，并补一个 `hooks` 内重复键的用例。其余可接受。",
+            "notes": "G4 数据问题（详见总体结论）：`.roadmap/roadmap.org_archive` 中原有的 14368 个非 UTF-8 字节现在全部变成了 U+FFFD。"
+          },
+          {
+            "target": "阶段开始时报告会让工作停下的配置问题",
+            "completeness": "主体已完成：开工读取检查所有启用扩展的声明、全部指导文件与配置值、三份分解与复审指导、非法指导路径和非法 `extensions`；`archive.before`、`archive.after`、`build.after` 保持原范围；R2、G5、文档和 `.xirang/hooks.md` 生成文本已更新。缺口是部分读取失败路径没有停工要求。",
+            "correctness": "实测通过：配置完好时全部 23 个挂接点的文本与 JSON 输出与基线提交的构建一致（临时项目与本仓库）；删掉三份默认指导后一次列出三条并提示 `xirang update`，执行后读取成功；多类问题一次全部列出；`extensions` 的各种非法写法在 `explore.before` 失败、在 `archive.before` 只警告；缺分解指导且有非法值时 `xirang archive --abandon` 仍成功。\n\n缺陷（停工要求缺失）：(a) 配置能解析但不是映射时（空文件、内容全部注释掉、列表、标量），`explore.before`、`reviewer.before` 等任何点读取失败，建议文字中没有停工要求。原因是 `src/core/project-config.ts:613` 只给当时已有的 `snapshot.issues` 追加，而 `must be a YAML mapping` 这一项要到第 616 行进入 `runtimeConfig`（620-631）后才产生。(b) `archive.before`、`archive.after`、`build.after` 上 YAML 无法解析或含 `reassessment` 时也没有停工要求，而同一点的 `HOOK_EXTENSION_INVALID` 带有。依据是 `extensions`「读取与预览指导」：“校验失败以非零退出……要求 Agent 告知用户，解决前不继续相应的工作”。R2 的验收写的是“开工读取另带停工要求”：若按契约理解为所有读取失败，(a)(b) 都不符合；若只限开工读取，则 (a) 不符合、(b) 可接受。两种读法下 (a) 都应修。两种情形都仍以非零退出且不返回指导。",
+            "coherence": "与记录中的 `fail-at-stage-start`、`stage-start-other-problems`、`invalid-guidance-path`、`archive-points-keep-scope`、`invalid-extensions-stops` 一致，扩展问题沿用 `HOOK_EXTENSION_INVALID`，配置问题沿用 `config check` 的诊断码。文档小缺口：`docs/cli.md:506` 的失败清单漏了配置无法解析和不兼容字段；其中 `Other invalid values and unknown fields only warn` 对 `reassessment` 等退役键不成立（它们以 `CONFIG_KEY_UNKNOWN` 报告并使读取失败）。另外，非开工读取的 `xirang hooks` 列表现在也带 `Do not continue this work until then`（`src/utils/diagnostic-registry.ts:124`），只是措辞影响。阻断 `extensions` 非法值时消息仍写 `using default ['git']`。",
+            "risk": "行为收紧属于 proposal 已声明并经用户接受的 BREAKING。指导文件未纳入 Git 时新工作树读取失败，design 已说明。仓库有用 `.changeset/` 记录 BREAKING 的做法，本 Change 未添加；这不是本次的承诺，建议考虑。\n\n范围外、建议单独处理：缺少 `.xirang/config.yaml` 时开工读取成功，而 `xirang config project --read correctionReview` 等即使默认文件存在也失败。基线构建同样如此，不是本次引入，但它正是开工检查发现不了、到复审时才停下的情况。",
+            "evidence": "上述结果来自与 HEAD 一致的构建在临时项目中的实测；全量测试（含新增用例）与 `eslint src/` 通过。没有用例断言非映射配置和归档类挂接点的停工要求，所以缺陷能通过现有验证。`archive.after` 指导缺失时归档在写入前失败由现有用例覆盖；缺三份指导时的非放弃归档和 `candidate promote` 未实跑，依据是二者共用的 `readOutputHook` 不做开工检查以及挂接点读取用例。",
+            "recommendation": "让非映射配置的读取失败也带停工要求并补断言；归档类挂接点是否同样追加按上述读法确认，建议凡读取失败都追加。顺带补正 `docs/cli.md` 的清单。"
+          }
+        ],
+        "overall": {
+          "conclusion": "两项改进的主体成立，彼此一致：判断标准有了明确定义，复审指导缺失等问题能在阶段开始时一次报出，归档与提升没有被无关文件拦住，完好配置的输出不变。需要处理三件事。\n\n一、用户数据（优先）：`.roadmap/roadmap.org_archive` 现在的内容，恰好等于写入前副本 `.roadmap/roadmap.org_archive.bak`（与 `/tmp/roadmap.org_archive.before` 逐字节相同）按 UTF-8 替换方式解码再编码，外加 G4 的两行说明。写入前有 14368 个非 UTF-8 字节（14362 个 0xBF、6 个 0xB7，分布在第 963 至 1819 行之间），现在全部是 U+FFFD，文件从 181600 字节变为 210532 字节；“原本只含一个非 UTF-8 字节”与事实不符。这些行的中文在写入前已经损坏，新增损失是原始字节本身，但超出了“只加说明”的范围。机制可以确定是整文件有损往返；是哪一次写入造成的无法从文件确定（文件最后修改时间为 01:57:36，而 `/tmp/r1.py` 的插入方式是保字节的）。\n\n二、扩展名可读时仍被当作读不出（目标一）。\n\n三、部分读取失败没有停工要求（目标二）。\n\n后两项是局部缺陷，不涉及返回数据或写入。未发现两项改进之间的冲突。",
+          "recommendation": "暂不按完成处理。先告知用户归档文件的改写：确认 01:57 之后没有别的编辑，从 `.bak` 按字节恢复并重新插入那两行，核对后再清理 `/tmp` 副本（本次审查未改动它们）。再修正两处代码缺陷并补用例，之后做一次针对性的复审即可。缺少项目配置时 `--read` 失败、缺少 changeset 两项交给优化或另行安排。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "改动集中且规模小，整体审查未指出实现质量方面的优化机会，预期收益不抵额外投入。"
+  }
+}

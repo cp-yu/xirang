@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readFileSync, realpathSync } from 'node:fs';
-import { parseDocument } from 'yaml';
+import { isMap, isNode, parseDocument } from 'yaml';
 import { z } from 'zod';
 import { sourceLocation } from '../artifact-repair.js';
 import { askConfig } from '../../utils/diagnostic-registry.js';
@@ -23,6 +23,8 @@ export interface ExtensionProblem {
   message: string;
   /** Declared extension name, when the declaration could be read. */
   extension?: string;
+  /** Name read from an invalid declaration. It owns nothing, but identifies what the declaration was for. */
+  declaredName?: string;
   /** Configured reference, used when no name is known. */
   ref?: string;
   file?: string;
@@ -78,24 +80,34 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
   const source = readFileSync(file, 'utf8');
   const document = parseDocument(source, { prettyErrors: false, logLevel: 'silent' });
   const name = document.get('name');
+  // Recovery from a syntax error can return a garbled name. Trust it only when `name` is written once and every
+  // such error follows its whole value; a duplicate key elsewhere leaves parsing intact.
+  const entries = isMap(document.contents) ? document.contents.items.filter(item => String(item.key) === 'name') : [];
+  const nameEnd = entries.length === 1 && isNode(entries[0].value) ? entries[0].value.range?.[1] : undefined;
+  const intact = nameEnd !== undefined && document.errors.every(error => error.code === 'DUPLICATE_KEY' || error.pos[0] > nameEnd);
+  const declaredName = intact && typeof name === 'string' ? name.trim() || undefined : undefined;
   for (const warning of document.warnings) {
     warn({ code: 'EXTENSION_MANIFEST_WARNING', message: warning.message, file,
       extension: typeof name === 'string' ? name.trim() : undefined, location: sourceLocation(source, warning.pos[0]) });
   }
-  if (document.errors.length) {
-    const error = document.errors[0];
-    throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
+  try {
+    if (document.errors.length) {
+      const error = document.errors[0];
+      throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
+    }
+    const manifest = schema.parse(document.toJS());
+    const builtInGit = isBuiltInExtension(root, directory);
+    if (builtInGit && manifest.name !== 'git') {
+      throw new IdentityConflict(`The built-in extension name must be \`git\`, not ${cliLiteral(manifest.name)}.`, manifest.name);
+    }
+    if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
+      throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
+    }
+    if (manifest.name.includes('.')) throw new Error(`Extension name ${cliLiteral(manifest.name)} must not contain a dot.`);
+    return manifest;
+  } catch (cause) {
+    throw Object.assign(cause as Error, { declaredName });
   }
-  const manifest = schema.parse(document.toJS());
-  const builtInGit = isBuiltInExtension(root, directory);
-  if (builtInGit && manifest.name !== 'git') {
-    throw new IdentityConflict(`The built-in extension name must be \`git\`, not ${cliLiteral(manifest.name)}.`, manifest.name);
-  }
-  if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
-    throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
-  }
-  if (manifest.name.includes('.')) throw new Error(`Extension name ${cliLiteral(manifest.name)} must not contain a dot.`);
-  return manifest;
 }
 
 /** Whether a directory is the built-in Git extension, however it is referenced. */
@@ -129,12 +141,12 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       if (owner) owner.push(position);
       else owners.set(manifest.name, [position]);
     } catch (cause) {
-      const error = cause as Error & { location?: ExtensionProblem['location'] };
+      const error = cause as Error & { location?: ExtensionProblem['location']; declaredName?: string };
       errors.push({
         code: cause instanceof IdentityConflict ? 'EXTENSION_IDENTITY_CONFLICT' : 'EXTENSION_MANIFEST_INVALID',
         message: cause instanceof IdentityConflict ? cause.message
           : `Cannot read the manifest at ${cliLiteral(file)} for extension ${cliLiteral(ref)} (${cliLiteral(error.message)}).`,
-        ref, file, location: error.location,
+        ref, file, location: error.location, declaredName: error.declaredName,
         ...(cause instanceof IdentityConflict && { extension: cause.extension }),
       });
     } finally {

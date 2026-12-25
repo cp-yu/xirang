@@ -1,13 +1,14 @@
 import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
 import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
-import { discoverExtensions, extensionDiagnostic, extensionPositions } from './hooks/manifest.js';
+import { discoverExtensions, extensionDiagnostic, extensionPositions, type ExtensionProblem } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
+import { stopWork } from '../utils/diagnostic-registry.js';
 import { cliLiteral } from '../utils/cli-text.js';
-import { readFileSync } from 'fs';
+import { accessSync, constants, readFileSync, statSync } from 'fs';
 import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
-import { projectConfigPath } from './project-config-path.js';
+import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
 import { hookNames } from './hooks/registry.js';
 import {
   GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey,
@@ -497,7 +498,28 @@ export function loadProjectConfig(projectRoot: string, options: {
   const discovery = includeExtensionValues && config ? discoverExtensions(projectRoot, config) : undefined;
   if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces, select);
   const { incompatible } = inspectConfigValues(snapshot, discovery);
-  const reportable = snapshot.present || reportMissing ? issues : [];
+  // An extension problem affects a selection only when it leaves a selected extension field without its owner.
+  const unowned = discovery ? select.filter(key => isExtensionConfigKey(key) && !discovery.namespaces.has(key.split('.')[0])) : [];
+  const nameOf = (problem: ExtensionProblem) => problem.extension ?? problem.declaredName;
+  const declares = (name: string, key: string) => key === name || key.startsWith(name + '.');
+  const causes = new Map<string, string>();
+  for (const key of unowned) {
+    const problem = discovery!.errors.find(item => nameOf(item) && declares(nameOf(item)!, key));
+    if (problem) causes.set(key, problem.code);
+  }
+  const unexplained = unowned.filter(key => !causes.has(key));
+  const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
+  const selectedProblems = !select.length ? extensionProblems : (discovery?.errors ?? []).flatMap(problem => {
+    const name = nameOf(problem);
+    if (name) return unowned.some(key => declares(name, key)) ? [problem] : [];
+    if (!unexplained.length) return [];
+    return [{ ...problem,
+      message: `${problem.message} It may be why ${unexplained.map(cliLiteral).join(', ')} cannot be selected; no extension name can be read from it.` }];
+  });
+  // A field whose declaration is known to be broken is reported through that problem, not also as unknown.
+  const claimed = new Set([...causes.keys()].map(key => key.split('.')[0]));
+  const reportable = !snapshot.present && !reportMissing ? [] : issues.filter(issue =>
+    !(issue.code === 'CONFIG_KEY_UNKNOWN' && issue.parts?.length === 1 && claimed.has(String(issue.parts[0]))));
   const affectedFields = (issue: ConfigIssue) => {
     const alias = issue.field === 'docLanguage' && configValue(raw, 'proseLanguage') === undefined;
     const path = alias ? ['proseLanguage'] : issue.parts?.map(String) ?? [];
@@ -508,20 +530,18 @@ export function loadProjectConfig(projectRoot: string, options: {
     const field = path.join('.');
     const rejectedExtension = issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE';
     if (!select.length) return rejectedExtension ? path.slice(0, 1) : field ? [field] : [];
-    return [...new Set(select.flatMap(key => {
+    const overlapping = [...new Set(select.flatMap(key => {
       const selected = key.startsWith('hooks.') ? ['hooks', key.slice(6)] : key.split('.');
       const overlap = pathsOverlap(path, selected);
       // Report a specific child when a parent selection contained it, or the requested child of a malformed parent.
       return overlap ? [rejectedExtension || path.length < selected.length ? key : field] : [];
     }))];
+    // A dropped or replaced `extensions` entry may also be why a selected extension field has no owner.
+    return field === 'extensions' && issue.code === 'CONFIG_VALUE_INVALID' ? [...overlapping, ...unexplained] : overlapping;
   };
   const rejectedSelections = new Set(select.length ? issues.filter(issue =>
     issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
   const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.level : 'warning';
-  const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
-  // `extensions` selects the configured references, not the health of every manifest we happened to read.
-  const selectedProblems = extensionProblems.filter(problem => !select.length ||
-    (problem.extension && isExtensionConfigKey(problem.extension) && select.some(key => key.split('.')[0] === problem.extension)));
   reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json,
     omitted: extensionProblems.length - selectedProblems.length });
   for (const problem of selectedProblems) {
@@ -531,19 +551,65 @@ export function loadProjectConfig(projectRoot: string, options: {
     reportDiagnostic({ ...extensionDiagnostic(problem), level: 'warning', ...(omittedValue && { affects: [name] }) }, json);
   }
   return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0),
-    rejectedSelection: rejectedSelections.size > 0, conflicts: discovery?.conflicts };
+    rejectedSelection: rejectedSelections.size > 0, causes };
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {
   return runtimeConfig(readProjectConfigFile(projectRoot), options.requireCompatibleRules);
 }
 
-/** Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields. */
-export function readHookConfig(projectRoot: string) {
+/** Referenced guidance files that cannot be read. */
+export function unreadableReferences(projectRoot: string, fields: readonly string[], values: unknown) {
+  return fields.flatMap((field): ConfigIssue[] => {
+    const value = configValue(values, field);
+    if (typeof value !== 'string') return [];
+    const target = resolveConfigReference(projectRoot, field, value);
+    try {
+      accessSync(target, constants.R_OK);
+      if (!statSync(target).isFile()) throw new Error('not a readable file');
+      return [];
+    } catch (error) {
+      return [{ level: field === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field,
+        message: `Cannot read ${cliLiteral(field)} at ${cliLiteral(target)} (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
+        suggestion: 'Correct the reference or make the configured guidance readable.' }];
+    }
+  });
+}
+
+/** Report configuration issues before work starts, and return whether any of them would stop it later. */
+function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof readProjectConfigFile>,
+  discovery?: ReturnType<typeof discoverExtensions>) {
+  const { config, path, issues } = snapshot;
+  if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces);
+  const { incompatible } = inspectConfigValues(snapshot, discovery);
+  // Work must not proceed without requested guidance or extensions, or with a value that cannot be read.
+  const requested: readonly unknown[] = [...GUIDANCE_FIELDS, 'extensions'];
+  const stops = (issue: ConfigIssue) => incompatible.has(issue) || issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' ||
+    (issue.code === 'CONFIG_VALUE_INVALID' && requested.includes(issue.parts?.[0]));
+  const missing = unreadableReferences(projectRoot, GUIDANCE_FIELDS, config).map(issue => {
+    const field = issue.field as typeof GUIDANCE_FIELDS[number];
+    const restore = config?.[field] === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field] ? ' Run `xirang update` to restore the default file.' : '';
+    return { ...issue, suggestion: issue.suggestion + restore };
+  });
+  const blockers = [...issues.filter(stops), ...missing].map(issue => (
+    { ...issue, suggestion: [issue.suggestion, stopWork].filter(Boolean).join(' ') }));
+  reportConfigIssues(issues.filter(issue => !stops(issue)), { path, config, level: () => 'warning', runtime: true });
+  reportConfigIssues(blockers, { path, config: null, level: () => 'error' });
+  return blockers.length > 0;
+}
+
+/**
+ * Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields.
+ * With `preflight`, problems that would stop later work are reported too and mark the configuration as blocked.
+ */
+export function readHookConfig(projectRoot: string, preflight = false) {
   const snapshot = readProjectConfigFile(projectRoot);
-  const discovery = snapshot.config && discoverExtensions(projectRoot, snapshot.config);
-  const config = runtimeConfig(snapshot, true, discovery ?? undefined);
-  return { config, discovery: discovery ?? discoverExtensions(projectRoot, config) };
+  const discovered = snapshot.config ? discoverExtensions(projectRoot, snapshot.config) : undefined;
+  // A missing or unusable file takes the ordinary path: there is nothing further to check.
+  const checkAhead = preflight && !!snapshot.config;
+  const blocked = checkAhead && reportWorkBlockers(projectRoot, snapshot, discovered);
+  const config = checkAhead ? snapshot.config : runtimeConfig(snapshot, true, discovered);
+  return { config, discovery: discovered ?? discoverExtensions(projectRoot, config), blocked };
 }
 
 function runtimeConfig(snapshot: ReturnType<typeof readProjectConfigFile>, requireCompatibleRules = false,

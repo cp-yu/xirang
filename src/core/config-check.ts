@@ -1,12 +1,9 @@
-import fs from 'node:fs';
-import { cliLiteral } from '../utils/cli-text.js';
 import { checkExtensions } from './hooks/load.js';
 import { isExtensionError } from './hooks/manifest.js';
-import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile } from './project-config.js';
+import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile, unreadableReferences } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
 import { allowedConfigValues, PROJECT_CONFIG_FIELDS, type ProjectConfigField } from './config-fields.js';
 import { configValue, fieldDefault } from './project-config-schema.js';
-import { resolveConfigReference } from './project-config-path.js';
 
 type FieldSource = 'explicit' | 'default' | 'absent' | 'fallback' | 'ignored' | 'alias:docLanguage';
 type CheckedField = Omit<ProjectConfigField, 'reference'> & {
@@ -49,17 +46,7 @@ export async function checkProjectConfig(projectRoot: string) {
         allowedValues: undefined, value: (effective as unknown as Record<string, unknown>)[key], source: ignored ? 'ignored' : 'explicit' });
     }
   }
-  for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
-    const value = configValue(effective, field.path);
-    if (typeof value !== 'string') continue;
-    const target = resolveConfigReference(projectRoot, field.path, value);
-    try {
-      fs.accessSync(target, fs.constants.R_OK);
-      if (!fs.statSync(target).isFile()) throw new Error('not a readable file');
-    } catch (error) {
-      issues.push({ level: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `Cannot read ${cliLiteral(field.path)} at ${cliLiteral(target)} (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, suggestion: 'Correct the reference or make the configured guidance readable.' });
-    }
-  }
+  issues.push(...unreadableReferences(projectRoot, PROJECT_CONFIG_FIELDS.filter(field => field.reference).map(field => field.path), effective));
   const problems = workspace?.problems ?? [];
   const unique = [...new Map(issues.map(issue => [JSON.stringify([issue.code, issue.repair?.field ?? issue.field, issue.line, issue.message]), issue])).values()];
   const extensionErrors = problems.filter(isExtensionError).length;

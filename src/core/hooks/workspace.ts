@@ -41,7 +41,8 @@ export async function syncHookDocumentation(root: string) {
     '- Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Completion: apply.after when implementation is complete.',
     '- Archive: archive.before → archive.after on new archive. Build: build.before → build.after on promotion.',
     '- experimenter.before applies whenever an Experimenter accepts an assignment.', '',
-    'Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.', '',
+    'Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.',
+    'Reading a point fails when a configuration problem would stop later work; `archive.before`, `archive.after` and `build.after` check only what they need.', '',
     'Project configuration:', '```yaml', 'extensions: [git, ./my-extension]', 'hooks:', '  explore.before: ["Read the project brief."]', '```', '',
     'Extension manifest (extension.yaml):', '```yaml', 'name: my-extension', 'hooks:', '  explore.before: brief.md', '```', '',
     ''].join('\n');

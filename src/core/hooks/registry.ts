@@ -49,6 +49,8 @@ export const hookPoints = [
   read('experimenter.before', 'Experimenter assignment accepted', { file: 'agents/experimenter.md', position: 'after', anchor: '## Inputs and authority' }),
 ];
 export const hookNames = hookPoints.map(point => point.name);
+/** The work is already done at these points, so guidance it no longer needs must not block them. */
+export const finishingPoints: ReadonlySet<string> = new Set(['archive.before', 'archive.after', 'build.after']);
 
 export function insertHookInstructions(file: string, body: string): string {
   const lines = body.split(/\r?\n/);

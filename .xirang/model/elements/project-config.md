@@ -3,7 +3,7 @@ entity: element-declaration
 identity: project-config
 kind: capability
 parent: workspace-and-configuration
-definition: "项目配置是一个项目的共同背景、操作策略和在指定环节生效的工作要求。它为 CLI、Agent 与 Subagent 提供一致的有效值，规定每项设置适用于什么工作，以及用户和 Agent 怎样维护这些设置。项目的长期产品要求属于 Semantic Model，用户环境中的工具设置属于全局配置。"
+definition: 项目配置是一个项目的共同背景、操作策略和在指定环节生效的工作要求。它为 CLI、Agent 与 Subagent 提供一致的有效值，规定每项设置适用于什么工作，以及用户和 Agent 怎样维护这些设置。项目的长期产品要求属于 Semantic Model，用户环境中的工具设置属于全局配置。
 ---
 
 ## Contract
@@ -59,7 +59,7 @@ Agent 从 common 取得公共基础，Reviewer 和 Optimizer 从各自制品取�
 
 ### Section: 启用扩展与确定字段归属
 
-`extensions` 按顺序列出启用的[扩展](element:extensions)。每项是非空字符串，填写内置扩展名，或以绝对路径、相对项目根目录的路径指向扩展目录。不是列表时告警并略去该字段；列表成员不是字符串或为空串时，只告警并略去该项。
+`extensions` 按顺序列出启用的[扩展](element:extensions)。每项是非空字符串，填写内置扩展名，或以绝对路径、相对项目根目录的路径指向扩展目录。不是列表时告警并略去该字段；列表成员不是字符串或为空串时，只告警并略去该项。工作开始时[读取挂接点](element:extensions)则按读取失败处理。
 
 普通加载、只查询核心字段和 `update` 对项目配置的校验都只读项目配置，扩展损坏不妨碍核心查询。查询时，框架预先定义的 `git` 字段也按核心字段处理。
 
@@ -99,7 +99,7 @@ Agent 从 common 取得公共基础，Reviewer 和 Optimizer 从各自制品取�
 
 每项只接受非空的指导文件路径，不接受内联正文。绝对路径包括 Windows 盘符路径。相对路径以项目根目录为基准，遵循[路径规则](element:results-and-diagnostics)。不含路径分隔符的值也按相对路径定位，不按方法名查找。非字符串、空串，或相对路径含反斜杠或 `..` 路径段时，普通读取告警并略去该项，不用默认文件顶替。
 
-普通加载原样提供路径，不检查文件是否存在，也不解释正文。[读取指导和校验配置](element:config-command)时才检查所指文件是否存在且可读。
+普通加载原样提供路径，不检查文件是否存在，也不解释正文。[读取指导和校验配置](element:config-command)时检查所指文件是否存在且可读。工作开始时[读取挂接点](element:extensions)也作这项检查，路径不合法、文件缺失或不可读都按读取失败处理。
 
 Agent 在对应决策点读取并执行各自的复审指导。项目可以单独要求所有修正或所有保留的优化都接受独立复审。这些选择不改变委派、交付或导入协议，也不由 CLI 裁决是否复审。
 

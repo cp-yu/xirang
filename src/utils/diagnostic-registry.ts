@@ -5,6 +5,7 @@ const warning: Rule = { level: 'warning' };
 const info: Rule = { level: 'info' };
 const cleanup: Rule = { level: 'warning', suggestion: 'Keep the operation result. Check ownership and active writers before cleaning up leftover paths.' };
 export const askConfig = 'Ask the user how to resolve this configuration issue unless they have already decided.';
+export const stopWork = 'Do not continue this work until it is resolved.';
 
 /** Default impact and remedy. Callers may refine either for the current operation. */
 export const diagnosticRegistry = {
@@ -121,7 +122,7 @@ export const diagnosticRegistry = {
   GLOBAL_CONFIG_WARNING: warning,
   CHECKOUT_HEAD_CHANGED: { ...error, suggestion: 'Return to the assigned commit, or ask the Agent to create a new assignment at the current `HEAD`.' },
   HOOK_SCOPE_PROJECT_ONLY: info,
-  HOOK_EXTENSION_INVALID: { ...error, suggestion: 'Inform the user; hook guidance is not delivered until the extension is repaired.' },
+  HOOK_EXTENSION_INVALID: { ...error, suggestion: 'Inform the user; hook guidance is not delivered until the extension is repaired. Do not continue this work until then.' },
   HOOK_POINT_UNKNOWN: error,
   CONFIG_FIELD_RETIRED: warning,
   TASKS_GOALS_INCOMPLETE: { ...warning, suggestion: 'Check the reported tasks against the authorized scope of delivery.' },
