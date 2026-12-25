@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "26a583ff2db8316a48f9c01a3b8f5d827dc48e7c",
+    "branchName": "surface-config-problems-early",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "surface-config-problems-early",
+  "reviews": [],
+  "opt": null
+}

@@ -1,0 +1,24 @@
+## Goals
+
+- [ ] G1: 按字段查询配置时，诊断与“影响所选字段”的定义一致
+  - Proposal: 说清哪些问题影响所选字段
+  - Design: 判断问题是否影响所选字段
+  - Contract: `config-command` / Section "按请求范围报告问题"
+  - Contract: `config-command` / Section "Key Examples"
+  - Verify: 按验收标准“影响所选字段”逐项核对默认输出与 JSON，并确认完整查询和 `xirang config check` 仍列出全部问题。
+- [ ] G2: 读取挂接点时一次报告以后会让工作停下的配置问题，归档和提升 Candidate 的检查范围不变
+  - Proposal: 阶段开始时报告会让工作停下的配置问题
+  - Design: 阶段开始时检查
+  - Contract: `extensions` / Section "读取与预览指导"
+  - Contract: `extensions` / Section "校验扩展"
+  - Contract: `extensions` / Section "Key Examples"
+  - Contract: `project-config` / Section "分解与复审指导"
+  - Verify: 按验收标准“阶段开始时检查”逐项核对失败、修复后重试、仍只警告的情形和归档路径，并确认配置完好时输出不变。
+- [ ] G3: 用户文档说明新的判断标准、检查范围和处理方法
+  - Proposal: 说清哪些问题影响所选字段
+  - Proposal: 阶段开始时报告会让工作停下的配置问题
+  - Design: 阶段开始时检查
+  - Verify: 对照 Contract 和实际 CLI 输出核对 CLI 文档与生成的挂接点说明，没有“只检查所请求挂接点”的过时说法。
+- [ ] G4: 关闭 Roadmap 中的对应条目
+  - Design: Roadmap
+  - Verify: 在原始检出的 `.roadmap/roadmap.org` 中确认条目已关闭，并注明实际范围还包括代码修正和提前检查。
