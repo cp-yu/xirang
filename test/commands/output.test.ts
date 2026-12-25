@@ -328,7 +328,7 @@ it.each([false, true])('keeps noninteractive bulk validation silent (valid Chang
   expect(await runCLI(['check', '--changes'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 });
 it('returns the existing archive location on retries in either mode', async () => {
-  const archive = path.join('.xirang', 'changes', 'archive', '2026-01-01-demo');
+  const archive = path.posix.join('.xirang', 'changes', 'archive', '2026-01-01-demo');
   await fs.mkdir(path.join(root, archive), { recursive: true });
   for (const json of [[], ['--json']]) {
     const result = await runCLI(['archive', 'demo', ...json], { cwd: root });

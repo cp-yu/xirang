@@ -25,7 +25,7 @@ describe('architecture outline', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-outline-'));
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-outline-')));
     await writeProjectModel(root, {
       elementKinds: [
         { identity: 'project', contract: 'required', root: true, children: ['area'], body: 'Project kind definition.' },

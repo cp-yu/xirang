@@ -10,7 +10,7 @@ describe('top-level show command', () => {
   let changesDir: string;
 
   beforeEach(async () => {
-    testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-show-'));
+    testDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-show-')));
     changesDir = path.join(testDir, '.xirang', 'changes');
     await fs.mkdir(changesDir, { recursive: true });
     await writeProjectModel(testDir, minimalModel());

@@ -12,7 +12,7 @@ import { runCLI } from '../helpers/run-cli.js';
 let root: string;
 const run = (...args: string[]) => runCLI(['expected', 'demo', ...args], { cwd: root });
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-expected-'));
+  root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xr-expected-')));
   const item = { identity: 'item', sections: '## Contract\n\n### Section: Behavior\n\nSHALL retain context.\nOld detail.\n\n### Section: Stable\n\nSHALL keep this promise.' };
   await writeProjectModel(root, minimalModel({ elements: [item], relationshipKinds: [{ identity: 'item' }] }));
   await writeChangeDelta(root, 'demo', { 'elements/changed.md': deltaElementUnit({ ...item, sections: '## MODIFIED Sections\n\n### Section: Behavior\n\nSHALL retain context.\nNew detail.' }) });
@@ -335,7 +335,7 @@ it('exports the complete target outside the project and reports its absolute pat
     [path.posix.join('elements', 'extra.md')]: deltaElementUnit({ identity: '.extra' }, 'ADDED'),
   });
   const directory = path.join(await fs.realpath(outside), 'missing', 'snapshot');
-  const result = await run('--export', path.relative(await fs.realpath(root), directory), '--json');
+  const result = await run('--export', path.relative(root, directory), '--json');
   expect(result.exitCode, result.stdout).toBe(0);
   expect(JSON.parse(result.stdout).data).toEqual({ change: 'demo', directory });
   const read = (...parts: string[]) => fs.readFile(path.join(directory, ...parts), 'utf8');

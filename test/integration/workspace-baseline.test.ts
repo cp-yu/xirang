@@ -889,7 +889,7 @@ it('names the unresolved Contract reference of the committed tasks when delegati
   job.child.stdin!.end(JSON.stringify(full));
   const body = JSON.parse(await job.catch((error: { stdout: string }) => error.stdout) as string);
   expect(body.success).toBe(false);
-  expect(body.diagnostics).toEqual([expect.objectContaining({ code: 'TASKS_CONTRACT_UNRESOLVED', scope: expect.objectContaining({ file: tasks, line: 3 }) })]);
+  expect(body.diagnostics).toEqual([expect.objectContaining({ code: 'TASKS_CONTRACT_UNRESOLVED', scope: expect.objectContaining({ file: gitPath(tasks), line: 3 }) })]);
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
 });
 
