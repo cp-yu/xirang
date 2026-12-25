@@ -39,7 +39,7 @@ export const hookPoints = [
   read('propose.after', 'Closing status reported', reference('propose/closing', 'end')),
   stage('snack'), read('snack.after', 'Before the closing summary', reference('snack/reconcile', 'before', '## Output Hints')),
   stage('apply', 'apply-change'),
-  read('apply.self-review.before', 'Before checks for any Review assignment', reference('quality/review', 'after', '# Delegating a Review')),
+  read('apply.self-review.before', 'Before checks for any Review assignment', reference('apply/self-review', 'after', '# Self-review')),
   read('reviewer.before', 'Reviewer assignment accepted', { file: 'agents/reviewer.md', position: 'after', anchor: '{{common-foundation}}' }),
   read('opt.before', 'Entering Opt', reference('quality/optimization', 'after', '# Optimization')),
   read('optimizer.before', 'Optimizer assignment accepted', { file: 'agents/optimizer.md', position: 'after', anchor: '{{common-foundation}}' }),
