@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 发现问题后，Agent 从一份连续的指导取得完整的修正做法
+- [x] G1: 发现问题后，Agent 从一份连续的指导取得完整的修正做法
   - Proposal: 首次修正就覆盖同一机制
   - Design: 一个动作读一份指导
   - Design: 什么时候读取
@@ -11,7 +11,7 @@
   - Contract: `evidence-and-diagnosis` / Section "何时读取故障诊断与代码退役指导"
   - Contract: `shared-references` / Section "内置文件的位置和清单"
   - Verify: 按 Acceptance Criteria 的“整体”核对删去的要求都有新位置且强度不减、三个入口都能到达修正指导、新安装和更新后的项目都有两份新指导；确认 Reviewer 读取诊断指导的条件不变。
-- [ ] G2: 每次送审前的自查都使用单独的指导
+- [x] G2: 每次送审前的自查都使用单独的指导
   - Proposal: 送审前的自查着眼于整体
   - Design: 一个动作读一份指导
   - Design: 什么时候读取
