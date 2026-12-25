@@ -1,7 +1,7 @@
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
 import { visibleFilename } from './paths.js';
-import { isMarkdownUnit, readModelTree, type ParsedModel } from './parser.js';
+import { isMarkdownUnit, type ParsedModel } from './parser.js';
 import {
   serializeElementKindUnit,
   serializeElementUnit,
@@ -23,13 +23,11 @@ function describeRelationships(items: readonly Relationship[]): string {
  * Computes the complete target tree for `expected`, reusing the original bytes of every unit the
  * delta did not affect. Paths, comments and ordering of untouched units therefore stay identical.
  */
-export async function writeMinimal(
-  root: string,
+export function writeMinimal(
+  current: ReadonlyMap<string, Buffer>,
   previous: ParsedModel,
   expected: SemanticModel,
-  snapshot?: Map<string, Buffer>,
-): Promise<Map<string, Buffer>> {
-  const current = snapshot ?? await readModelTree(root);
+): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   // Two different units must never claim one target path; overwrite would silently drop one of them.
   const claimed = new Map<string, string>();

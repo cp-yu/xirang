@@ -156,7 +156,7 @@ describe('kernel pipeline end to end', () => {
     expect(validateSemanticModel(applied.expected)).toEqual([]);
 
     const before = await readModelTree(root);
-    const tree = await writeMinimal(root, previous, applied.expected);
+    const tree = writeMinimal(before, previous, applied.expected);
     const rewritten = [...new Set([...before.keys(), ...tree.keys()])].sort()
       .filter(file => !(before.get(file)?.equals(tree.get(file) ?? Buffer.alloc(0)) ?? false));
     expect(rewritten).toEqual(['elements/cap.a.md', 'elements/cap.c.md', 'relationships/invokes.yaml']);
@@ -175,8 +175,9 @@ describe('kernel pipeline end to end', () => {
     expect(capA.sections.map(item => item.name)).toEqual(['First', 'Third']);
 
     // Re-applying nothing rewrites nothing.
-    const stable = await writeMinimal(root, reparsed, reparsed.model);
-    for (const [file, bytes] of await readModelTree(root)) expect(stable.get(file)!.equals(bytes)).toBe(true);
+    const installed = await readModelTree(root);
+    const stable = writeMinimal(installed, reparsed, reparsed.model);
+    for (const [file, bytes] of installed) expect(stable.get(file)!.equals(bytes)).toBe(true);
   });
 
   it('treats cross-unit collection order and file placement as non-semantic', async () => {

@@ -87,7 +87,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   if (!notation.valid) {
     throw new CliError('DELTA_INVALID', notation.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'));
   }
-  const after = await writeMinimal(modelRoot(projectRoot), base, compiled.target, units);
+  const after = writeMinimal(units, base, compiled.target);
   const targetModelFingerprint = semanticModelFingerprint(compiled.target);
   verifyTargetModel(after, targetModelFingerprint);
   const manifest = buildManifest(units, after).map(entry => ({ ...entry, path: `${MODEL_PATH_PREFIX}/${entry.path}` }));
