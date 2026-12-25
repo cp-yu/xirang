@@ -3,7 +3,7 @@ entity: element-declaration
 identity: shared-references
 kind: capability
 parent: agent-workbench
-definition: "共享 Reference 是项目内各 Agent 工具按需读取的专项指导文件。它让不同入口共用同一份内容，也让项目可以另选自己的方法或模板。文件按工作主题分组，公共基础与阶段入口由 skill 提供。"
+definition: 共享 Reference 是项目内各 Agent 工具按需读取的专项指导文件。它让不同入口共用同一份内容，也让项目可以另选自己的方法或模板。文件按工作主题分组，公共基础与阶段入口由 skill 提供。
 ---
 
 ## Contract
@@ -23,7 +23,7 @@ definition: "共享 Reference 是项目内各 Agent 工具按需读取的专项�
 | `propose/` | `drafting.md`、`closing.md`、`revision.md` |
 | `build/` | `authoring.md`、`review.md`、`promotion.md` |
 | `snack/` | `reconcile.md` |
-| `apply/` | `implementation.md`、`output.md` |
+| `apply/` | `implementation.md`、`correction.md`、`self-review.md`、`output.md` |
 | `quality/` | `review.md`、`review-findings.md`、`review-after-corrections.md`、`review-after-optimization.md`、`optimization.md`、`cli.md` |
 | `debugging/` | `diagnosis.md` |
 | `implementation/` | `coding.md`、`code-retirement.md` |

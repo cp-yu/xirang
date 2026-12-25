@@ -16,7 +16,7 @@ propose.after | Closing status reported | .xirang/references/propose/closing.md
 snack.before | Stage selected, before work begins | xirang-snack skill
 snack.after | Before the closing summary | .xirang/references/snack/reconcile.md
 apply.before | Stage selected, before work begins | xirang-apply-change skill
-apply.self-review.before | Before checks for any Review assignment | .xirang/references/quality/review.md
+apply.self-review.before | Before checks for any Review assignment | .xirang/references/apply/self-review.md
 reviewer.before | Reviewer assignment accepted | xirang-reviewer Subagent
 opt.before | Entering Opt | .xirang/references/quality/optimization.md
 optimizer.before | Optimizer assignment accepted | xirang-optimizer Subagent

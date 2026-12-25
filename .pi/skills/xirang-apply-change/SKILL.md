@@ -35,14 +35,15 @@ Reassess affected goals, implementation, verification evidence and independent o
 1. Preparation — follow Preparation below, including Resume.
 2. Baseline — run `xirang quality baseline "<name>"`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice.
 3. Implementation — read .xirang/references/apply/implementation.md; when working from tasks.md, read .xirang/references/artifacts/tasks.md.
-4. Review — Unless the user explicitly asks to skip it, request a full Review once all improvements are implemented and every implementation goal and Required Correction is complete or explicitly skipped by the user.
+4. Self-review — before delegating a Review, read `.xirang/references/apply/self-review.md`.
+5. Review — Unless the user explicitly asks to skip it, request a full Review once all improvements are implemented and every implementation goal and Required Correction is complete or explicitly skipped by the user.
 
    If required evidence is temporarily unavailable, proceeding with a full Review despite that gap and any resulting pending work requires the user's explicit approval.
 
    Follow `.xirang/references/quality/review.md` to delegate Reviews and `.xirang/references/quality/review-findings.md` to handle findings.
 
-5. Optimization — read .xirang/references/quality/optimization.md.
-6. Completion — read .xirang/references/apply/output.md.
+6. Optimization — read .xirang/references/quality/optimization.md.
+7. Completion — read .xirang/references/apply/output.md.
 
 ## Preparation
 
@@ -54,4 +55,4 @@ Reassess affected goals, implementation, verification evidence and independent o
 
 ### Resume
 
-Check the baseline in the active checkout. Use `tasks.md`, Git, `xirang quality status "<name>"` and the Change's Exchange to determine where the work stands and resume from the first unfinished step.
+Check the baseline in the active checkout. Use `tasks.md`, Git, `xirang quality status "<name>"` and the Change's Exchange, including any `apply-notes.md`, to determine where the work stands and resume from the first unfinished step.

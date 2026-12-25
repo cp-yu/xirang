@@ -6,7 +6,7 @@ import { getApplyChangeSkillTemplate } from '../../../src/core/templates/workflo
 
 describe('apply change workflow template', () => {
   it.each([
-    ['quality/review', 'apply.self-review.before'],
+    ['apply/self-review', 'apply.self-review.before'],
     ['quality/optimization', 'opt.before'],
     ['apply/output', 'apply.after'],
   ])('projects the hook once in %s', (reference, hook) => {
@@ -31,11 +31,22 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('provides shared coding guidance at Apply entry and routes recurring issues', () => {
+  it('provides shared coding guidance at Apply entry', () => {
+    expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/implementation/coding.md');
+  });
+
+  it.each(['apply/implementation', 'apply/self-review', 'quality/review-findings'])('routes failures found in %s to the correction reference', source => {
+    expect(projectReferenceRoutes(workflowReference(getApplyChangeSkillTemplate(), source))).toContain('.xirang/references/apply/correction.md');
+  });
+
+  it('routes corrections back to the implementation reference', () => {
+    expect(projectReferenceRoutes(workflowReference(getApplyChangeSkillTemplate(), 'apply/correction'))).toContain('.xirang/references/apply/implementation.md');
+  });
+
+  it('routes to self-review from the stage flow and from every Review delegation', () => {
     const apply = getApplyChangeSkillTemplate();
-    expect(projectReferenceRoutes(apply.instructions)).toContain('.xirang/references/implementation/coding.md');
-    for (const source of ['quality/review', 'apply/implementation']) {
-      expect(projectReferenceRoutes(workflowReference(apply, source))).toContain('.xirang/references/quality/review-findings.md');
+    for (const text of [apply.instructions, workflowReference(apply, 'quality/review')]) {
+      expect(projectReferenceRoutes(text)).toContain('.xirang/references/apply/self-review.md');
     }
   });
 

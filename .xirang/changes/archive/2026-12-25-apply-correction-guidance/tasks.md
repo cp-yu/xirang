@@ -1,0 +1,32 @@
+## Goals
+
+- [x] G1: 发现问题后，Agent 从一份连续的指导取得完整的修正做法
+  - Proposal: 首次修正就覆盖同一机制
+  - Design: 一个动作读一份指导
+  - Design: 什么时候读取
+  - Contract: `apply` / Section "选择实现与验证方法"
+  - Contract: `apply` / Section "同一问题再次出现时怎样处理"
+  - Contract: `guidance` / Section "阶段入口与后续读取"
+  - Contract: `guidance` / Section "Apply 在各个判断点取得的指导"
+  - Contract: `evidence-and-diagnosis` / Section "何时读取故障诊断与代码退役指导"
+  - Contract: `shared-references` / Section "内置文件的位置和清单"
+  - Verify: 按 Acceptance Criteria 的“整体”核对删去的要求都有新位置且强度不减、三个入口都能到达修正指导、新安装和更新后的项目都有两份新指导；确认 Reviewer 读取诊断指导的条件不变。
+- [x] G2: 每次送审前的自查都使用单独的指导
+  - Proposal: 送审前的自查着眼于整体
+  - Design: 一个动作读一份指导
+  - Design: 什么时候读取
+  - Contract: `apply` / Section "实施范围与授权"
+  - Contract: `apply` / Section "每次审查委派前的自查与交接"
+  - Contract: `review` / Section "每次委派前的自查与取证"
+  - Contract: `extensions` / Section "挂接点的时机与送达位置"
+  - Contract: `extensions` / Section "Key Examples"
+  - Verify: 按 Acceptance Criteria 的“送审前的自查着眼于整体”核对两个入口和挂接点的新位置；确认项目已有的 `apply.self-review.before` 内容无须修改就能取得，审查委派指导不再包含自查要求和这条读取指令。
+- [x] G3: 再次修正、自查和恢复时能从过程记录接续
+  - Proposal: 修正过程可以接续
+  - Design: 修正的过程记录
+  - Contract: `apply` / Section "安排和跟踪实施目标与修正"
+  - Verify: 按 Acceptance Criteria 的“修正过程可以接续”开新会话处理一次复发，判断记录是否起作用；确认 `tasks.md` 的格式和 CLI 行为没有变化。
+- [x] G4: 用历史案例判断新指导能否交付、有没有改善
+  - Proposal: 首次修正就覆盖同一机制
+  - Design: 取舍与风险
+  - Verify: 按 Acceptance Criteria 的“首次修正就覆盖同一机制”先重放案例，再运行对照并判断结果；保留每次运行的证据，如实报告漏检是否减少。

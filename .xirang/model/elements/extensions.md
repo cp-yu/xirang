@@ -3,7 +3,7 @@ entity: element-declaration
 identity: extensions
 kind: capability
 parent: guidance
-definition: "扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工作指导的能力。内置扩展、项目扩展与项目直接写入的指导共用一套挂接点和送达规则。这里规定如何声明、启用、合并、查询和校验扩展，具体追加什么由各扩展和项目决定。"
+definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工作指导的能力。内置扩展、项目扩展与项目直接写入的指导共用一套挂接点和送达规则。这里规定如何声明、启用、合并、查询和校验扩展，具体追加什么由各扩展和项目决定。
 ---
 
 ## Contract
@@ -48,7 +48,7 @@ definition: "扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加�
 | `explore`、`propose`、`build`、`snack`、`apply`、`archive` 各自的 `.before` | 已选定相应工作，尚未开始 | 各自的 skill 入口 |
 | `explore.self-review.before` | 即将为 Design Summary 做自查 | `explore/summary.md` 的 “Before a ready Summary:” 之前 |
 | `propose.self-review.before` | 即将做完整的一致性检查 | `propose/closing.md` 的收尾检查开头 |
-| `apply.self-review.before` | 每次委派审查前即将自查，包括提前局部审查、完整审查中的逐项评价和整体审查，以及复审 | `quality/review.md` 标题后、自查前 |
+| `apply.self-review.before` | 每次委派审查前即将自查，包括提前局部审查、完整审查中的逐项评价和整体审查，以及复审 | `apply/self-review.md` 标题后 |
 | `opt.before` | 进入优化步骤 | `quality/optimization.md` 的 `# Optimization` 标题后 |
 | `reviewer`、`optimizer`、`experimenter` 各自的 `.before` | 相应的 Subagent 已接受委派 | 各自的角色说明入口 |
 | `proposal`、`design`、`tasks`、`semantic-delta` 各自的 `.before` | 即将编写相应制品 | 该制品的 reference |
@@ -110,7 +110,7 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 
 项目要求 Explore 自查时委派 Subagent 做一项检查，Propose 自查时检查项目特有的约束，Apply 送审前由 `exploratory-tester` 从用户入口做端到端探索，或执行完整的类型检查和 lint。这些要求不成为其他阶段的入口条件。
 
-提前局部审查、分组审查、单独的整体审查，以及修正或优化后的复审，每次委派的自查前都在 `quality/review.md` 中读取 `apply.self-review.before`。进入优化步骤时读取 `opt.before`，只有接受委派的 Optimizer 按角色说明读取并遵循 `optimizer.before`。
+提前局部审查、分组审查、单独的整体审查，以及修正或优化后的复审，每次委派的自查前都在 `apply/self-review.md` 中读取 `apply.self-review.before`。进入优化步骤时读取 `opt.before`，只有接受委派的 Optimizer 按角色说明读取并遵循 `optimizer.before`。
 
 #### 已勾选全部实施目标
 
