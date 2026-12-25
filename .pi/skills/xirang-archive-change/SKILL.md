@@ -1,12 +1,12 @@
 ---
 name: "xirang-archive-change"
 description: "Deliver or abandon an Xirang Change. Use when the user wants to deliver a change or explicitly abandon it without applying its Delta."
-license: "MIT"
+license: "LicenseRef-MITNC-1.1"
 compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.1"
+  generatedBy: "0.3.2"
 ---
 
 Deliver or abandon an Xirang Change.

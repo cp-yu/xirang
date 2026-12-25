@@ -1,12 +1,12 @@
 ---
 name: "xirang-propose"
 description: "Create or revise a complete Change from a sufficiently established design. Resolve gaps and review the result before implementation."
-license: "MIT"
+license: "LicenseRef-MITNC-1.1"
 compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.1"
+  generatedBy: "0.3.2"
 ---
 
 Form or revise a complete Change from confirmed design, whether it comes from the conversation, a design document or Explore. Turn that design into the Semantic Delta and Change Plan without inventing material decisions.

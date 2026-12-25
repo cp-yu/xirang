@@ -1,12 +1,12 @@
 ---
 name: "xirang-snack"
 description: "Create or update a Change from an existing implementation."
-license: "MIT"
+license: "LicenseRef-MITNC-1.1"
 compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.1"
+  generatedBy: "0.3.2"
 ---
 
 Reconcile the Change Plan and Semantic Delta with the user's intent, the current Semantic Model, and the implementation evidence. Limit writes to these artifacts in the selected Change. Leave implementation and Record binding to their respective roles.

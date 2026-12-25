@@ -1,12 +1,12 @@
 ---
 name: "xirang-apply-change"
 description: "Implementing an Xirang Change."
-license: "MIT"
+license: "LicenseRef-MITNC-1.1"
 compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.1"
+  generatedBy: "0.3.2"
 ---
 
 Implement the agreed solution and assess the improvements in `proposal.md` against the requirements and the user's intent. You are responsible for test analysis, design, implementation, execution and maintenance.
