@@ -1,4 +1,4 @@
-import { constants, promises as fs, statSync } from 'node:fs';
+import { constants, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cliLiteral } from '../../../utils/cli-text.js';
@@ -13,28 +13,6 @@ function importCommand(scriptPath: string): string {
     return `if ([IO.File]::Exists(${literal})) { . ([scriptblock]::Create([IO.File]::ReadAllText(${literal}))) }`;
   }
   return `if (Test-Path -LiteralPath ${literal} -PathType Leaf) { . ${literal} }`;
-}
-
-async function conflictsWithProfile(profile: string, target: string, installing: boolean): Promise<boolean> {
-  if (profile === target) return true;
-  if (profile.toLowerCase() !== target.toLowerCase()) return false;
-
-  // Case sensitivity belongs to the directory, not the OS. Check metadata only.
-  const a = statSync(profile, { bigint: true, throwIfNoEntry: false });
-  const b = statSync(target, { bigint: true, throwIfNoEntry: false });
-  if (a && b) return a.dev === b.dev && a.ino === b.ino;
-  if (a || b || !installing) return false;
-
-  // Neither name exists yet. Probe a temporary sibling, never the profile itself.
-  const dir = path.dirname(target);
-  await fs.mkdir(dir, { recursive: true });
-  const probe = await fs.mkdtemp(path.join(dir, '.xirang-case-'));
-  try {
-    const other = path.basename(probe).replace('.xirang-', '.XIRANG-');
-    return !!statSync(path.join(dir, other), { throwIfNoEntry: false });
-  } finally {
-    await fs.rmdir(probe);
-  }
 }
 
 /** Manage only the script. The user chooses which PowerShell profiles load it. */
@@ -53,10 +31,12 @@ export class PowerShellInstaller {
     return path.resolve(path.dirname(this.getProfilePath()), 'XirangCompletion.ps1');
   }
 
-  private async scriptPath(operation: 'install' | 'uninstall'): Promise<string> {
+  private scriptPath(): string {
     const target = this.getInstallationPath();
-    if (await conflictsWithProfile(path.resolve(this.getProfilePath()), target, operation === 'install')) {
-      throw new Error('The PowerShell profile and completion script paths conflict');
+    // Names differing only in case count as one file: never write or remove the user's profile.
+    const profile = path.resolve(this.getProfilePath());
+    if (profile.toLowerCase() === target.toLowerCase()) {
+      throw new Error(`PowerShell profile ${profile} and completion script ${target} have the same name, ignoring case`);
     }
     return target;
   }
@@ -75,7 +55,7 @@ export class PowerShellInstaller {
 
   async install(script: string): Promise<InstallationResult> {
     try {
-      const installedPath = await this.scriptPath('install');
+      const installedPath = this.scriptPath();
       const instructions = [
         'Run this command now or add it once to your PowerShell profile (`$PROFILE`) for future sessions:',
         importCommand(installedPath),
@@ -105,7 +85,7 @@ export class PowerShellInstaller {
 
   async uninstall() {
     try {
-      const target = await this.scriptPath('uninstall');
+      const target = this.scriptPath();
       await fs.unlink(target);
       return {
         success: true,

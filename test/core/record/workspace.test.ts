@@ -79,6 +79,28 @@ describe('record workspace', () => {
     await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
   });
 
+  it('treats a name differing only in case from another Record as taken, but lets a Record be recased', async () => {
+    const root = await workspace();
+    await createRecord(root, 'Scope.md', payload(), context);
+    await createRecord(root, 'other.md', payload(), context);
+    await expect(createRecord(root, 'scope.md', payload(), context)).rejects.toMatchObject({ code: 'RECORD_ALREADY_EXISTS', message: expect.stringContaining('Scope.md') });
+    await expect(renameRecord(root, 'other.md', 'SCOPE.md')).rejects.toMatchObject({ code: 'RECORD_ALREADY_EXISTS' });
+    await renameRecord(root, 'Scope.md', 'scope.md');
+    expect((await fs.readdir(path.join(root, '.xirang', 'records'))).sort()).toEqual(['other.md', 'scope.md']);
+    await expect(showRecord(root, 'Scope.md')).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
+  });
+
+  it('refuses to recase a Record onto an existing one of an older pair', async ({ skip }) => {
+    const root = await workspace();
+    await createRecord(root, 'A.md', payload('upper'), context);
+    const records = path.join(root, '.xirang', 'records');
+    const upper = await fs.readFile(path.join(records, 'A.md'));
+    if (await fs.access(path.join(records, 'a.md')).then(() => true, () => false)) return skip('records directory is case-insensitive');
+    await fs.writeFile(path.join(records, 'a.md'), upper);
+    await expect(renameRecord(root, 'A.md', 'a.md')).rejects.toMatchObject({ code: 'RECORD_ALREADY_EXISTS' });
+    expect((await fs.readdir(records)).sort()).toEqual(['A.md', 'a.md']);
+  });
+
   it('keeps legacy Record titles through update without implying drift after a model title is removed', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());

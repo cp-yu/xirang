@@ -61,7 +61,7 @@ describe('writeMinimal', () => {
     });
 
     const before = await readModelTree(root);
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(before, previous, applied.expected);
     expect(changedPaths(before, after)).toEqual(['elements/cap.a.md']);
     expect(after.get('elements/cap.a.md')!.toString('utf8')).toContain(
       'definition: "A changed, complete definition.\\n\\nIts second paragraph remains intact."',
@@ -82,7 +82,7 @@ describe('writeMinimal', () => {
     expect(applied.diagnostics).toEqual([]);
     expect(applied.expected).toEqual(previous.model);
     const before = await readModelTree(root);
-    expect(changedPaths(before, await writeMinimal(root, previous, applied.expected, before))).toEqual([]);
+    expect(changedPaths(before, writeMinimal(before, previous, applied.expected))).toEqual([]);
   });
 
   it('keeps a hand-formatted untouched unit byte-for-byte', async () => {
@@ -91,10 +91,10 @@ describe('writeMinimal', () => {
     const applied = applySemanticDelta(previous.model, {
       entries: [{ operation: 'REMOVED', entity: 'element-declaration', identity: 'cap.a' }],
     });
-    const after = await writeMinimal(root, previous, applied.expected);
+    const before = await readModelTree(root);
+    const after = writeMinimal(before, previous, applied.expected);
 
     expect(after.get('elements/hand-written.md')!.toString('utf8')).toBe(HAND_WRITTEN);
-    const before = await readModelTree(root);
     expect(changedPaths(before, after)).toEqual(['elements/cap.a.md']);
   });
 
@@ -107,7 +107,7 @@ describe('writeMinimal', () => {
     });
 
     const before = await readModelTree(root);
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(before, previous, applied.expected);
     expect(changedPaths(before, after)).toEqual(['relationships/invokes.yaml']);
     expect(after.get('relationships/invokes.yaml')!.toString('utf8')).toBe([
       'relationships:',
@@ -128,7 +128,7 @@ describe('writeMinimal', () => {
         target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Capability A definition.' },
       }],
     });
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(await readModelTree(root), previous, applied.expected);
     expect(after.has('elements/nested/moved.md')).toBe(true);
     expect([...after.keys()].filter(key => key.startsWith('elements/') && key.includes('cap.a'))).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe('writeMinimal', () => {
         target: { identity: 'cap.c', kind: 'capability', parent: 'root', definition: 'Capability C definition.' },
       }],
     });
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(await readModelTree(root), previous, applied.expected);
     expect(after.has('elements/cap.c.md')).toBe(true);
   });
 
@@ -159,7 +159,7 @@ describe('writeMinimal', () => {
         target: { name: 'New rule', body: 'SHALL hold.' },
       }],
     });
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(await readModelTree(root), previous, applied.expected);
     const reparsed = parseSemanticModelFiles([...after].map(([key, value]) => [key, value.toString('utf8')] as const));
     expect(reparsed.diagnostics).toEqual([]);
     expect(reparsed.model.elements.find(item => item.declaration.identity === 'cap.a')!.sections)
@@ -183,7 +183,7 @@ describe('writeMinimal', () => {
       }],
     });
     const before = await readModelTree(root);
-    const after = await writeMinimal(root, previous, applied.expected);
+    const after = writeMinimal(before, previous, applied.expected);
 
     expect(after.has('elements/implementation.md')).toBe(true);
     expect(after.has('metamodel/implementation.md')).toBe(true);
@@ -210,19 +210,11 @@ describe('writeMinimal', () => {
       }],
     });
     const before = await readModelTree(root);
-    const snapshot = (tree: Map<string, Buffer>) =>
-      [...tree].map(([file, bytes]) => [file, bytes.toString('utf8')]).sort((left, right) => left[0].localeCompare(right[0]));
+    const write = () => writeMinimal(before, previous, applied.expected);
 
-    const failure = await writeMinimal(root, previous, applied.expected).then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toContain('elements/x.md');
-    expect((failure as Error).message).toContain('element-declaration x');
-    expect((failure as Error).message).toContain('element-kind x');
-    expect(snapshot(await readModelTree(root))).toEqual(snapshot(before));
+    expect(write).toThrow('elements/x.md');
+    expect(write).toThrow('element-declaration x');
+    expect(write).toThrow('element-kind x');
   });
 });
 
