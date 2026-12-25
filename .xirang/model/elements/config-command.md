@@ -3,7 +3,7 @@ entity: element-declaration
 identity: config-command
 kind: capability
 parent: project-config
-definition: "项目配置的命令是用户和 Agent 了解可配置内容、查询当前有效值、读取所选指导和校验项目配置的只读入口。查询回答这次工作应使用什么，校验说明配置能否使用、每项值从哪里来、影响哪些工作。修改项目配置和管理全局配置各有自己的入口。"
+definition: 项目配置的命令是用户和 Agent 了解可配置内容、查询当前有效值、读取所选指导和校验项目配置的只读入口。查询回答这次工作应使用什么，校验说明配置能否使用、每项值从哪里来、影响哪些工作。修改项目配置和管理全局配置各有自己的入口。
 ---
 
 ## Contract
@@ -39,6 +39,8 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 每次调用按[结果与诊断](element:results-and-diagnostics)提供必要的配置引导。`config project` 和 `config check` 对同一问题使用相同的诊断码，级别按对本次调用的影响确定。
 
 - 完整查询报告全部配置诊断。选择字段时，逐项报告影响所选数据的诊断，其他配置问题合为一条 info，说明数量并指向 `xirang config check`。
+- 某个问题使所选字段的返回值被省略、回退或改变，才算影响该字段。`extensions` 的值是启用列表，列表中的扩展声明损坏或重名并不改变它。
+- 扩展的声明损坏，导致所选的扩展字段查询失败时，指出读不了的声明文件。声明中连扩展名都读不出时，说明它可能是原因，不断言有关或无关。
 - 非法值回退到默认值时，查询给出 `CONFIG_VALUE_INVALID` 警告，指出文件、行号、原值、采用的默认值和受影响字段。默认输出还在查询结果末尾标明哪些字段受警告影响，使回退值与显式值可以区分。
 - 每条影响请求数据的项目配置错误和普通加载时相应的警告，都直接要求 Agent 向用户说明并询问如何处理；已有适用决定时按决定处理。CLI 不代为询问，回退或校验结果不代替授权。字段或取值有误时，还指引通过 `xirang config` 核对拼写和支持的值。
 - 格式错误按[格式诊断](element:results-and-diagnostics)报告生效文件和已有的可靠字段或位置。即使项目配置损坏，仍能在当前工作区取得现行模板。
@@ -96,6 +98,14 @@ definition: "项目配置的命令是用户和 Agent 了解可配置内容、查
 两个扩展各有 `Demo` 字段。完整查询同时返回 `A.Demo` 的 `quick` 和 `B.Demo` 的 `strict`，单选各得其值。交换启用顺序不改变结果。单选 `git.isolation` 不打开扩展声明，与 `B.Demo` 按任一顺序合选也不会被遮蔽。
 
 `acme.quality` 作为扩展名不能通过校验。已启用 `acme` 且它的 `quality.mode` 为 `strict` 时，`--select acme.quality.mode` 只返回这个值，并保留原有的嵌套结构。
+
+#### 启用列表与扩展是否完好
+
+项目启用 `Valid`、两个重名的扩展和一个声明损坏的扩展，`Valid.setting` 为 `strict`。`--select extensions --select Valid.setting` 返回完整的启用列表和 `strict`，重名与损坏合为一条 info。只选 `extensions` 时，同样返回完整列表，不逐条警告。
+
+`Valid` 的声明只有 YAML 标签警告时，单选 `Valid.setting` 仍得到 `strict`，这条警告计入 info。声明改为 `hooks: 3` 而仍能读出名称时，单选 `Valid.setting` 失败，诊断指出该声明是原因。声明损坏到读不出名称时，查询同样失败，诊断指出该文件并说明它可能是原因。
+
+`context: !foo hello` 的标签无法识别，单选 `context` 得到 `hello`。返回值丢掉了标签，因此逐条警告。
 
 #### 重名、声明不可读与指导缺失并存
 
