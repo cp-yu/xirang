@@ -34,7 +34,8 @@
               fileset = lib.fileset.unions [
                 ./src
                 ./bin
-                ./schemas
+                ./definitions
+                ./guidance
                 ./scripts
                 ./test
                 ./LICENSE
