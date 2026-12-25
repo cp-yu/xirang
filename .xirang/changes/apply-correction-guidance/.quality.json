@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "3b6ab38372f9617a134de7c1ef85366b4badc814",
+    "branchName": "apply-correction-guidance",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "apply-correction-guidance",
+  "reviews": [],
+  "opt": null
+}
