@@ -81,24 +81,6 @@ async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap
   }
 }
 
-async function setCandidateWritable(root: string): Promise<void> {
-  if (!await exists(root)) return;
-  const stat = await fs.lstat(root);
-  await fs.chmod(root, stat.isDirectory() ? 0o755 : 0o644);
-  if (!stat.isDirectory()) return;
-  for (const entry of await fs.readdir(root)) await setCandidateWritable(path.join(root, entry));
-}
-
-async function setCandidateReadOnly(root: string): Promise<void> {
-  const stat = await fs.lstat(root);
-  if (stat.isDirectory()) {
-    for (const entry of await fs.readdir(root)) await setCandidateReadOnly(path.join(root, entry));
-    await fs.chmod(root, 0o555);
-  } else {
-    await fs.chmod(root, 0o444);
-  }
-}
-
 async function preserveRecoveredCandidate(
   projectRoot: string,
   stagingRoot: string,
@@ -110,7 +92,6 @@ async function preserveRecoveredCandidate(
   if (await exists(target)) {
     throw new Error(`Candidate recovery destination ${cliLiteral(target)} already exists.`);
   }
-  await setCandidateWritable(source);
   await fs.rename(source, target);
 }
 
@@ -126,7 +107,6 @@ async function restoreFrozenCandidate(
     await preserveRecoveredCandidate(projectRoot, stagingRoot, source);
     return;
   }
-  await setCandidateWritable(source);
   await fs.rename(source, activeCandidate);
 }
 
@@ -138,7 +118,6 @@ async function writePromotionMarker(stagingRoot: string, marker: CandidatePromot
 }
 
 async function cleanupPromotion(stagingRoot: string): Promise<void> {
-  await setCandidateWritable(path.join(stagingRoot, 'candidate'));
   // Retire recovery before recursive deletion can remove the committed journal.
   await fs.rm(path.join(stagingRoot, CANDIDATE_PROMOTION_MARKER), { force: true });
   await fs.rm(stagingRoot, { recursive: true, force: true });
@@ -262,7 +241,6 @@ async function promoteReviewedCandidate(
       reviewDigest: suppliedDigest,
     });
     await fs.rename(activeCandidate, frozenCandidate);
-    await setCandidateReadOnly(frozenCandidate);
     const frozen = await validateCandidateDirectory(projectRoot, frozenCandidate);
     requireReviewedCandidate(frozen, suppliedDigest, 'Candidate validation failed after snapshot');
 

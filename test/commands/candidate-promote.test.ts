@@ -299,7 +299,6 @@ describe('Candidate promotion', () => {
             && source.includes('.candidate-promotion-')
             && !source.includes('.backup-')) {
             const build = path.join(path.dirname(source), 'candidate', file);
-            await fs.chmod(build, 0o644);
             await fs.writeFile(build, modified);
           }
         },
@@ -419,8 +418,6 @@ describe('Candidate promotion', () => {
       if (state === 'marker-only') {
         await fs.unlink(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL));
         await fs.rm(frozen, { recursive: true });
-      } else {
-        await fs.chmod(frozen, 0o555);
       }
     }
     await recoverPendingCandidatePromotions(root);
@@ -452,6 +449,28 @@ describe('Candidate promotion', () => {
     expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
     expect(await readCurrentModelTree(root)).toEqual(before);
     expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds'))).toEqual([]);
+  });
+
+  it.skipIf(process.platform === 'win32').each([false, true])('leaves Candidate permissions unchanged (promotion fails: %s)', async fail => {
+    const build = path.join(candidate, 'build.md');
+    const elements = path.join(candidate, 'elements');
+    const linked = path.join(root, 'linked-build.md');
+    await fs.link(build, linked);
+    await fs.chmod(build, 0o600);
+    await fs.chmod(elements, 0o700);
+    const mode = async (target: string) => (await fs.stat(target)).mode & 0o777;
+    const { reviewDigest } = await validateCandidate(root);
+    const promotion = promoteCandidate(root, reviewDigest!, fail ? {
+      transactionFilesystem: { rename: async () => { throw new Error('stop installation'); } },
+    } : {});
+    if (fail) {
+      await expect(promotion).rejects.toThrow('stop installation');
+      expect(await mode(build)).toBe(0o600);
+      expect(await mode(elements)).toBe(0o700);
+    } else {
+      await promotion;
+    }
+    expect(await mode(linked)).toBe(0o600);
   });
 
   it('preserves recovered Candidate when an active Candidate already exists', async () => {
