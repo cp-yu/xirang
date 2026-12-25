@@ -55,5 +55,8 @@
       }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "改动集中且规模小，整体审查未指出实现质量方面的优化机会，预期收益不抵额外投入。"
+  }
 }
