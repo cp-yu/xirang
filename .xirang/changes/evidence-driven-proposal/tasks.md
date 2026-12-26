@@ -19,8 +19,9 @@
   - Design: 怎样求证
   - Contract: `explore` / Section "用实验解决可行性疑问"
   - Contract: `agent` / Section "委派与处理反馈"
+  - Contract: `experimenter` / Section "设计并执行最小实验"
   - Contract: `guidance` / Section "阶段入口与后续读取"
-  - Verify: 从 Explore、Propose 和 Apply 各自的入口沿指导到达实验指导，确认方法与分工只在这一处维护，模型和指导中不再有“实验一律委派”及同义说法，需要用户在场的实验仍由 Agent 自己执行。
+  - Verify: 从 Explore、Propose 和 Apply 各自的入口沿指导到达实验指导，确认方法与分工的源文字各只维护一份，Experimenter 从自己的提示词取得方法，模型和指导中不再有“实验一律委派”及同义说法，需要用户在场的实验仍由 Agent 自己执行。
 - [x] G3: 需要用户做的事在 Propose 问清，Apply 先完成不受影响的工作再逐个询问
   - Proposal: Apply 少打断用户
   - Design: 询问的时机
@@ -34,3 +35,11 @@
   - Contract: `review` / Section "需要用户裁决时怎样推进"
   - Contract: `review` / Section "Key Examples"
   - Verify: 按 Acceptance Criteria 的“Apply 少打断用户”确认新建和修订 Change 的收尾检查都包含需要用户做的事项，Apply 的指导先完成不受影响的工作再逐个询问；确认暂停依赖该决定的工作、一次只问一个问题和 Git 隔离方式的询问都没有改变。
+
+## Required Corrections
+
+- [x] R1: 补齐完整审查指出的指导缺口
+  - Design: 同一个判断标准
+  - Design: 怎样求证
+  - Design: 询问的时机
+  - Verify: 四处文字与记录条目逐字一致，生成后也一致；Delta 的每条规则在指导中都有对应；没有列出的指导内容保持不变。

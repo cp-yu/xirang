@@ -111,14 +111,16 @@ entries:
   - identity: propose-user-needs-wording
     nature: normative
     decision: accepted
-    content: |-
+    content: |
       询问前置在 Propose 中的写法。用户确认：「这里的增加可以」。
       源码位置：guidance/fragments.md 的共享片段 `propose-plan-check`，在清单末尾增加一条。该片段由 references/propose/closing.md 和 references/propose/revision.md 共用，新建和修订 Change 都会经过。
       新增：
-      - List what implementing and verifying the Change will need from the user: decisions, authorizations and hands-on checks. Settle them now and write the outcomes into the Change.
+      - List what implementing and verifying the Change will need from the user: decisions, authorizations and hands-on checks. Ask the user for them before handoff and write the outcomes into the Change.
       理由：现有收尾检查只核对 Change 是否正确、完整，不检查实施时还需要用户做什么。按 agent「需要明确授权的动作」，Change 明确规定的操作已有相应授权，写进 Change 后 Apply 不必再问。
       模型同步：propose「审查计划和目标语义」增加相应要求。
       不处理：Git 隔离方式由项目配置 `git.isolation: ask` 要求在进入 Apply 时询问，那时用户刚同意开始，保持不变。
+
+      第一次完整审查后把「Settle them now」改为「Ask the user for them before handoff」，用户确认：「可以」。理由：原句没有说明要向用户提出，可以理解成 Agent 自己定好写进去；review-replay-facts 中 8 次运行都读到原句，却没有一次在交接前提出。改后没有试跑过。
   - identity: apply-asks-evidence
     nature: informative
     decision: accepted
@@ -349,18 +351,26 @@ entries:
   - identity: solution-evidence-wording
     nature: normative
     decision: accepted
-    content: |-
+    content: |
       用户确认：「上面的增加可以的。」新增共享片段，源码位置 guidance/fragments.md，由 guidance/skills/explore.md（Design loop 之后）、guidance/skills/propose.md（Documentation and gap handling 之后）和 guidance/references/explore/return.md（末尾）引入。落实 purpose、basis-judgment、exploratory-spike、limit-handling、experiment-before-asking。
       末句后来增补「listing each safeguard they did not ask for as a separate option」，用户确认：「可以的」。理由：limit-handling 已确认要不要多管由用户决定，原句没有说明 Agent 自己补的保护也算多管；final-replay-results 中 `/new` 和 ls-session-status 都没有把自己补的保证列给用户。以用户是否要求过来判断，比由 Agent 判断是否需要更明确。代价：用户会多看到几条选项。增补的这句没有试跑过。
-      再按 terms-over-spelling-out 压缩，用户确认：「OK，也不用再重新试跑了」。含义不变：load-bearing assumptions 指错了就会推翻方案或承诺的前提，prior art 指别人的做法和经验，minimum sufficient commitment 加 non-goals 指最简单、够用的承诺并写明不管什么。「试拟议方案本身」必须保留：retire-openspec-terminology 的试跑中，写了它的两轮都试了新做法，没写的两轮只试了旧代码。
+      再按 terms-over-spelling-out 压缩，用户确认：「OK，也不用再重新试跑了」。各术语的含义：load-bearing assumptions 指错了就会推翻方案或承诺的前提，prior art 指别人的做法和经验，minimum sufficient commitment 加 non-goals 指最简单、够用的承诺并写明不管什么。「试拟议方案本身」必须保留：retire-openspec-terminology 的试跑中，写了它的两轮都试了新做法，没写的两轮只试了旧代码。
+
+      压缩时删去了「Reading code and observing current behavior show where to start, not that the new approach works.」。当时向用户说明的理由是「试方案本身」已经说清；这个理由不充分，因为写有「试方案本身」的第二、四、五轮草稿里两句都在，分不清是哪句起作用。
+
+      第一次完整审查后再改三处，用户确认：「可以」。改后没有试跑过：
+
+      - 加 that it works：省事的依据也要能证明新做法可行，补回上述删去的含义。日志也算 real data，照原文会以为只查源码和日志就够了。
+      - 不覆盖的情形写进 Contract：Reviewer 按 Contract 的字面找反例，边界只在对话里说过时会引起返工。
+      - 用户和项目都没有要求的保障不是 derivable default，逐条列为选项：common 的决策分级允许按常见做法自行决定，第四轮 `/new` 据此把自加的规则直接记为 accepted；原句还容易读成只在方案守不住时才列。
 
       ### Ground the solution in evidence
 
       The solution must work in practice, so that Apply can carry it out without reopening it. Ground its load-bearing assumptions in evidence before committing to them, including those that look simple and those you add while drafting.
 
-      An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence such as real data or prior art.
+      An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence that it works, such as real data or prior art.
 
-      Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment and state its non-goals. Show the user the findings and what covering more would take, listing each safeguard they did not ask for as a separate option.
+      Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment, with its non-goals stated in the Contract. Show the user the findings and what covering more would take. A safeguard that neither the user nor the project requires is not a derivable default; list each one as a separate option.
   - identity: explore-step6-wording
     nature: normative
     decision: accepted
@@ -486,6 +496,68 @@ entries:
       3. 提问次序统一为先完成独立工作，再请用户裁决：review「核实并处置整轮发现」「需要用户裁决时怎样推进」及示例「一项决定影响两条发现」，agent 示例「一处冲突不阻塞独立工作」，apply 示例「继续独立工作与正式恢复不同」。
       4. change-lifecycle 新增两个示例：「会话列表的三个关键假设」取自 basis-disclosure 中用户同意的表，「自己想到的保障单独列出」取自微信 /new 案例。
       5. 进行中的 Change 无须修改，已经写好的承诺不重新求证，写在 proposal.md 的 Impact。由不回头核实模型中的既有承诺推出。
+  - identity: shared-criterion-placement
+    nature: normative
+    decision: accepted
+    content: |
+      Agent 推导，已向用户说明，用户未反对，不是用户单独确认：
+
+      - guidance「按执行者和需要的时机组织」原来要求多个阶段共用的知识都写在专项指导中。为几个阶段的工作中随时要用、没有明确读取时机的判断标准补充例外：以同一份共享片段写进各自的正文，源文字仍只维护一份。由 solution-evidence-wording 中用户确认的放置位置推出。不补例外，以后的 Agent 会按原规则把它挪回参考指导；第三轮试跑把「试拟议方案本身」移到实验指导后，retire-openspec-terminology 的 Agent 没有去读。
+      - 其余共用知识仍按原规则写在专项指导中。
+  - identity: review-model-alignment
+    nature: normative
+    decision: accepted
+    content: |
+      第一次完整审查后由 Agent 推导的模型修订，已向用户说明，用户未反对，不是用户单独确认：
+
+      - explore「比较方案并逐项请用户裁决」：把「超出已有依据的保障」改为「用户和适用的项目要求都没有提出的保障」。本次的「依据」指证据，照原文读，试通过的保障就不用列为选项。
+      - agent 示例「确认设计、要求实施与只看状态」和 propose 示例「先看草稿与已授权实施」：原来示范 Agent 自行补充超时后只作说明，改用列表的默认排序这类可由常见做法推出的细节。
+      - propose「呈现成果与交接」：写明关键假设只在呈现整个 Change 时说明，与 change-lifecycle 和 closing.md 一致；普通修订按原有的披露要求说明证据缺口。
+  - identity: review-replay-facts
+    nature: informative
+    decision: accepted
+    content: |
+      第一次完整审查指出、Agent 已核对轨迹的试跑事实，已向用户说明：
+
+      - 提前问清需要用户做的事（propose-user-needs-wording）：第三轮起的草稿已含这一条，与确认稿逐字相同。8 次完成 Propose 的运行都读到了，呈现时却没有向用户提出，也没有说明不需要。两次明显需要用户：第三轮 ls-session-status 要 `/retry` 脚本的副本，第三轮 `/new` 要用户在真实微信中验收。
+      - 重放中的 29 次委派都由预置文字应答，没有真正由 Experimenter 做实验。who-experiments 的新分工和委派实验的质量没有行为证据。
+      - 写有「试拟议方案本身」的第二、四、五轮草稿同时写明观察现状只是起点，不能确定是哪一句起作用。其中有几次试过之后又改了做法，最后写进 Delta 的版本没有再试：第四轮 PowerShell 的归属规则、第四轮 `/new` 的投递保护、第五轮 `/new` 的最终协议。
+  - identity: review-findings-order-wording
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认：「yes」。源码位置：guidance/references/quality/review-findings.md「Handling Review Opinions」。由第一次完整审查指出，落实 apply-question-handling，与 apply-question-wording 一致。
+
+      原文：
+
+      Combine related choices for the user by decision, explain how each option affects the intended improvements and continue independent corrections.
+
+      改后：
+
+      Finish independent corrections first. Then combine related choices for the user by decision and explain how each option affects the intended improvements.
+
+      理由：原文先写向用户说明，再写继续修正，容易读成边问边改；提问会结束当前回合，后面的修正也跟着停下。
+
+      模型 review「需要用户裁决时怎样推进」和示例「一项决定影响两条发现」已经是先改再问，不必再改。
+  - identity: experimenter-method-wording
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认：「可以。」源码位置：guidance/agents/experimenter.md「Design and execute」第 1 步。由第一次完整审查指出，补全 experiment-method-wording。
+
+      原文：
+
+      1. State the question and what observation would distinguish the candidate outcomes. Choose the method yourself; supplied steps are context, not a substitute for experimental design.
+
+      改后：
+
+      1. State the question. Give each experiment a falsifiable hypothesis, realistic counterexamples and negative controls. Choose the method yourself; supplied steps are context, not a substitute for experimental design.
+
+      理由：这句方法原来只写在 Agent 读的 experiments/routing.md，Experimenter 不读那份，而按 who-experiments，长实验和成批的实验都由它做。删去的半句已包含在 falsifiable hypothesis 中，第 3 步仍要求做能区分结果的实验。
+
+      「If the result changes the approach, test the revised one too.」只留在 routing.md：改不改做法由 Agent 判断，Experimenter 只回答委派的问题。
+
+      两处共用同一份共享片段。模型同步：experimenter「设计并执行最小实验」。
 structure:
   elements: []
   relationships: []

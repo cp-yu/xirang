@@ -4,6 +4,7 @@ import { getApplyChangeSkillTemplate, getExploreSkillTemplate, getXirangProposeS
 import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { collectSharedReferenceFiles } from '../../../src/core/templates/sync-engine.js';
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
+import { getExperimenterSubagentTemplate } from '../../../src/core/templates/workflows/experimenter.js';
 
 describe('explore template integration', () => {
   const explore = getExploreSkillTemplate();
@@ -63,6 +64,8 @@ describe('explore template integration', () => {
     ['the Propose skill', 'solution-evidence', propose.instructions],
     ['the return to Explore', 'solution-evidence', propose.referenceDependencies?.find(file => file.path === 'references/explore/return.md')?.content ?? ''],
     ['the Design Summary', 'assumption-disclosure', summary],
+    ['the experiment guidance', 'experiment-method', explore.referenceDependencies?.find(file => file.path === 'references/experiments/routing.md')?.content ?? ''],
+    ['the Experimenter', 'experiment-method', getExperimenterSubagentTemplate().prompt],
   ] as const)('expands %s with one copy of %s', (_surface, name, body) => {
     expect(body.split(guidancePlaceholders[name]().body)).toHaveLength(2);
   });

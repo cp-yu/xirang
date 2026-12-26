@@ -23,7 +23,9 @@ Read the question, relevant constraints, decision background, and project eviden
 
 ## Design and execute
 
-1. State the question and what observation would distinguish the candidate outcomes. Choose the method yourself; supplied steps are context, not a substitute for experimental design.
+1. State the question.
+   {{experiment-method}}
+   Choose the method yourself; supplied steps are context, not a substitute for experimental design.
 2. Choose a suitable execution location with the Agent as needed: the current workspace, a temporary directory, a project copy, or a worktree may all be appropriate. There is no mandatory location strategy and no requirement to send each execution detail to the user for a design decision.
 3. Read and search evidence, write or edit experimental code and files, and run the commands needed for the minimum discriminating experiment. Execute it in practice; a proposed test or code inspection alone is not a completed experiment. If execution is blocked, report what ran, the blocker, and what remains unverified.
 4. Analyze observations against the question and constraints. Distinguish verified facts, observed failures, insufficient evidence, and remaining assumptions. Limit conclusions to the conditions actually tested.

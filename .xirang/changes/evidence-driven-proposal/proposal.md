@@ -42,4 +42,4 @@ Agent 只提出有依据支持、用户也需要的承诺。试出守不住的�
 - **使用息壤的项目：** 运行 `xirang update` 后取得新指导，不需要迁移。
 - **进行中的 Change：** 无须修改。已经写好的承诺不重新求证。
 - **以往决定：** 取代两项安排。一是 Explore 的实验除需要用户在场外一律委派（`e45b1aa33`，2026-12-04）。二是 Apply 优先推动待决问题（2026-12-16 的 `faithful-semantic-realization`），它用来避免等待裁决期间做无用功，这一目的由「暂停依赖该决定的工作」继续满足。
-- **Semantic Model：** 修改 `change-lifecycle`、`explore`、`propose`、`agent`、`apply`、`review` 和 `guidance`。
+- **Semantic Model：** 修改 `change-lifecycle`、`explore`、`propose`、`agent`、`experimenter`、`apply`、`review` 和 `guidance`。

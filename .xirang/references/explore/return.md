@@ -26,6 +26,6 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
 
 The solution must work in practice, so that Apply can carry it out without reopening it. Ground its load-bearing assumptions in evidence before committing to them, including those that look simple and those you add while drafting.
 
-An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence such as real data or prior art.
+An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence that it works, such as real data or prior art.
 
-Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment and state its non-goals. Show the user the findings and what covering more would take, listing each safeguard they did not ask for as a separate option.
+Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment, with its non-goals stated in the Contract. Show the user the findings and what covering more would take. A safeguard that neither the user nor the project requires is not a derivable default; list each one as a separate option.
