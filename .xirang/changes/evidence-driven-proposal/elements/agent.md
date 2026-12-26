@@ -23,7 +23,7 @@ Agent 核实反馈，判断价值、归属和后续行动，安排相应责任�
 
 #### 确认设计、要求实施与只看状态
 
-只授权 Explore 时，用户说「设计没问题」，Agent 不进入 Propose。Agent 为查规则读取 `xirang-apply-change`，也不改变阶段。用户随后说「实施」，Agent 可以先经 Propose 形成就绪的 Change，再进入 Apply。仍须说明自行补充的默认超时的依据和位置、非阻塞警告，扩大范围的决定仍请用户裁决。
+只授权 Explore 时，用户说「设计没问题」，Agent 不进入 Propose。Agent 为查规则读取 `xirang-apply-change`，也不改变阶段。用户随后说「实施」，Agent 可以先经 Propose 形成就绪的 Change，再进入 Apply。仍须说明自行补充的列表默认排序的依据和位置、非阻塞警告，扩大范围的决定仍请用户裁决。
 
 Change 已就绪时，用户直接调用 `xirang-apply-change` 并给出 Change 名，或明确说「进入 Apply，设计没问题」，入口核对通过后就开始实施，直至实施完成总结。若同时或之后说「先看看状态」，就只读检查并报告，不按原计划继续实施。未授权归档时，实施完成后提示 `xirang-archive-change` 和 Change 名，不执行归档。在 Snack 中提出跳过完整审查直接交付的选项，用户未选择时也不归档。
 

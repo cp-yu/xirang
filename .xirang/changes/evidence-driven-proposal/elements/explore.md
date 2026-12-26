@@ -31,7 +31,7 @@ Agent 先核实问题是否成立，再独立判断是否值得改、改到什�
 
 ### Section: 比较方案并逐项请用户裁决
 
-主动找出会影响问题定义、方案选择或结果判断的缺口，先解决后续选择所依赖的术语分歧。按 [Agent 的决策分级](element:agent)处理，超出已有依据的保障按 [Change Lifecycle 的要求](element:change-lifecycle)列为选项，交[用户决定](element:project.root)。提问时说明当前理解和疑点，不用固定问卷。
+主动找出会影响问题定义、方案选择或结果判断的缺口，先解决后续选择所依赖的术语分歧。按 [Agent 的决策分级](element:agent)处理，用户和适用的项目要求都没有提出的保障按 [Change Lifecycle 的要求](element:change-lifecycle)列为选项，交[用户决定](element:project.root)。提问时说明当前理解和疑点，不用固定问卷。
 
 一次只问一个问题，等回答后再问下一个。有明确选项时列出选项让用户选择。逐项比较方案，说明可观察的后果，给出推荐和理由。
 

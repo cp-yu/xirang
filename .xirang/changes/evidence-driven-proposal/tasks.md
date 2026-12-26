@@ -11,6 +11,7 @@
   - Contract: `explore` / Section "比较方案并逐项请用户裁决"
   - Contract: `explore` / Section "独立探索的 Design Summary"
   - Contract: `propose` / Section "呈现成果与交接"
+  - Contract: `propose` / Section "Key Examples"
   - Contract: `guidance` / Section "按执行者和需要的时机组织"
   - Verify: 按 Acceptance Criteria 的“方案有依据才写进模型”和“承诺只到依据和需要所及”阅读生成后的指导，确认判断标准在三个入口各出现一次、与记录条目逐字一致，两处呈现都列出关键假设；确认 Build 和 Snack 的指导没有增加这些要求。
 - [x] G2: 实验指导说明方法与分工，Propose 发现需要实验时返回 Explore 完成
