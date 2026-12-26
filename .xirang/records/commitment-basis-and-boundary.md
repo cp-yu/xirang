@@ -1,6 +1,6 @@
 ---
-change: evidence-driven-proposal
 entity: decision-record
+change: evidence-driven-proposal
 semanticModelFingerprint: a0ed84cb26629f0b8552c988e5a74cd583bcb7ed1d7dd018fb5ab69d921d99ab
 baseCommit: 9d1d67dfbcc7585f14cb5efe724273aa60e1c522
 ---
@@ -475,6 +475,17 @@ entries:
       7. 效果不作为本次验收条件。以后沿用同一统计口径观察：2026-12-01 起 35 个有实施的 Change 中 25 个在动工后改过 Delta，共 58 次。
       8. 在运行中的产品里观察或实验，仍按现有授权规则，不因此放宽。
       自查发现：explore「比较方案并逐项请用户裁决」早已规定「超出已有依据的保障作为选项交用户决定」，指导中没有写出；solution-evidence-wording 末句补上了这一条。
+  - identity: propose-additions
+    nature: normative
+    decision: accepted
+    content: |
+      Agent 推导，随 Propose 成果呈现，用户未反对（「可以 apply 了 newbranch」），不是用户逐条确认：
+
+      1. change-lifecycle「判断拟议方案能否满足需要、是否可行」：求证的代价明显不相称时，也把承诺收窄到已有依据支持的范围，并说明尚不清楚的部分。用户先前确认的只有实验做不了时收窄承诺；这一条由 Agent 补上，否则代价再高也得先试。
+      2. 同一处：用户和适用的项目要求都没有提出的保障，不当作可推导的默认值。agent 的决策分级允许按常见做法自行决定，不写明就会与 solution-evidence-wording 的末句矛盾。
+      3. 提问次序统一为先完成独立工作，再请用户裁决：review「核实并处置整轮发现」「需要用户裁决时怎样推进」及示例「一项决定影响两条发现」，agent 示例「一处冲突不阻塞独立工作」，apply 示例「继续独立工作与正式恢复不同」。
+      4. change-lifecycle 新增两个示例：「会话列表的三个关键假设」取自 basis-disclosure 中用户同意的表，「自己想到的保障单独列出」取自微信 /new 案例。
+      5. 进行中的 Change 无须修改，已经写好的承诺不重新求证，写在 proposal.md 的 Impact。由不回头核实模型中的既有承诺推出。
 structure:
   elements: []
   relationships: []
