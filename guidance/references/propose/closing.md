@@ -19,6 +19,9 @@ Review the entire Change.
 
     Explain what would change and why, including the semantic impact of structural changes. Identify any details you inferred, their basis and where they appear in the Change. If you made no additions of your own, say so briefly the first time.
 
+    {{assumption-disclosure}}
+    Skip points already covered in a Design Summary.
+
     Summarize the artifacts created or updated and the CLI results, including errors and warnings. Explain any risks and applicability decisions that affect the user's judgment.
 
     State separately whether the Change is ready for `xirang-apply-change`. Support your assessment with concise findings from the semantic and dependency checks, citing relevant artifact locations. Identify any unresolved issues and remaining evidence gaps.

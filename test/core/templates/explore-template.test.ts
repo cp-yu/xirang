@@ -1,11 +1,14 @@
 import { phaseReferenceMentions, projectReferenceRoutes, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 import { getApplyChangeSkillTemplate, getExploreSkillTemplate, getXirangProposeSkillTemplate } from '../../../src/core/templates/skill-templates.js';
+import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { collectSharedReferenceFiles } from '../../../src/core/templates/sync-engine.js';
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
+import { getExperimenterSubagentTemplate } from '../../../src/core/templates/workflows/experimenter.js';
 
 describe('explore template integration', () => {
   const explore = getExploreSkillTemplate();
+  const propose = getXirangProposeSkillTemplate();
   const common = getCommonSkillTemplate();
   const summary = workflowReference(explore, 'explore/summary');
 
@@ -54,6 +57,17 @@ describe('explore template integration', () => {
     const available = references.map(file => `.xirang/references/${file.fileName}`);
     for (const route of projectReferenceRoutes(returned!.content)) expect(available).toContain(route);
     expect(available).not.toContain('.xirang/references/explore/summary.md');
+  });
+
+  it.each([
+    ['the Explore skill', 'solution-evidence', explore.instructions],
+    ['the Propose skill', 'solution-evidence', propose.instructions],
+    ['the return to Explore', 'solution-evidence', propose.referenceDependencies?.find(file => file.path === 'references/explore/return.md')?.content ?? ''],
+    ['the Design Summary', 'assumption-disclosure', summary],
+    ['the experiment guidance', 'experiment-method', explore.referenceDependencies?.find(file => file.path === 'references/experiments/routing.md')?.content ?? ''],
+    ['the Experimenter', 'experiment-method', getExperimenterSubagentTemplate().prompt],
+  ] as const)('expands %s with one copy of %s', (_surface, name, body) => {
+    expect(body.split(guidancePlaceholders[name]().body)).toHaveLength(2);
   });
 
   it('does not reintroduce retired delegation, protocol tokens or model paths', () => {

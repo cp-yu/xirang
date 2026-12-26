@@ -13,6 +13,7 @@ Base the review on all applicable sources of confirmed intent. Apply the shared 
 - Check whether the Expected Semantic Model accurately expresses the confirmed intent at every relevant level of abstraction, including in unchanged content. When a concept is retired, renamed or redefined, use `xirang expected "<name>" --export <directory>` to check the complete model for content that no longer holds.
 - Can the solution in `design.md` achieve each improvement? Would the acceptance criteria reveal failures in the individual or combined results? Check that required evidence is accounted for.
 - Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. Check skipped work separately against the recorded decisions.
+- List what implementing and verifying the Change will need from the user: decisions, authorizations and hands-on checks. Ask the user for them before handoff and write the outcomes into the Change.
 
 - Assess whether the proposed solution meets the acceptance criteria under relevant boundary conditions, competing events and failures.
 - Apply the draft review risk check to the whole Change. Check that the solution addresses the identified risks.
@@ -23,6 +24,9 @@ Base the review on all applicable sources of confirmed intent. Apply the shared 
 11. Finish with `xirang status "<name>"`. Present the complete Change and your findings together.
 
     Explain what would change and why, including the semantic impact of structural changes. Identify any details you inferred, their basis and where they appear in the Change. If you made no additions of your own, say so briefly the first time.
+
+    List the load-bearing assumptions with the evidence for each, what remains untested or uncovered, and any decision the user needs to make. If there are none, say so in one sentence.
+    Skip points already covered in a Design Summary.
 
     Summarize the artifacts created or updated and the CLI results, including errors and warnings. Explain any risks and applicability decisions that affect the user's judgment.
 

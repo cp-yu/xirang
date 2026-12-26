@@ -18,6 +18,14 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
   The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
 
   Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
-- Verify facts and feasibility. When evidence cannot settle a necessary feasibility question, read `.xirang/references/experiments/routing.md` before running or delegating the smallest distinguishing experiment. Delegate to `xirang-experimenter` unless live user participation is required. An experiment does not authorize a design.
+- Verify facts and feasibility. Ground the solution in evidence, as described below. Before running or delegating an experiment, read `.xirang/references/experiments/routing.md`. An experiment does not authorize a design.
 - Use common’s decision tiers. When the evidence or design changes, reassess the value and scope of the Change and identify which decisions are affected.
 - Follow `.xirang/references/records/use.md` for relevant Records and `.xirang/references/records/write.md` to record confirmations immediately unless exempt. Apply the shared Record handoff gate before returning, even without a Summary. Return any required Change revision to Propose.
+
+### Ground the solution in evidence
+
+The solution must work in practice, so that Apply can carry it out without reopening it. Ground its load-bearing assumptions in evidence before committing to them, including those that look simple and those you add while drafting.
+
+An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence that it works, such as real data or prior art.
+
+Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment, with its non-goals stated in the Contract. Show the user the findings and what covering more would take. A safeguard that neither the user nor the project requires is not a derivable default; list each one as a separate option.

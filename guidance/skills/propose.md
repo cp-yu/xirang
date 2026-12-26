@@ -72,6 +72,10 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 
+{{solution-evidence}}
+
+When you find in Propose that an experiment is needed, return to Explore by reading `.xirang/references/explore/return.md`, complete it there, then resume Propose.
+
 ## Stage handoff
 
 - If the options and consequences are clear, ask the user to decide directly.

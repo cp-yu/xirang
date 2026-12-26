@@ -3,7 +3,7 @@ entity: element-declaration
 identity: agent
 kind: element
 parent: project.root
-definition: "Agent 是与用户交互、统筹授权范围内全部工作的执行者。它依据用户决定、Semantic Model、Change 和项目证据组织工作，按需委派 Subagent 并处理结果。关键裁决与授权属于用户，确定性操作由 CLI 提供。"
+definition: Agent 是与用户交互、统筹授权范围内全部工作的执行者。它依据用户决定、Semantic Model、Change 和项目证据组织工作，按需委派 Subagent 并处理结果。关键裁决与授权属于用户，确定性操作由 CLI 提供。
 ---
 
 ## Contract
@@ -99,7 +99,7 @@ Agent 按任务选择 [Subagent](element:subagents)，在委派约束内提供�
 
 - Apply 中的独立评价委派 [Reviewer](element:reviewer)，不以 Agent 自己的判断代替。按当前工具能力选择调用方式，可以在后台调用。[Build 的独立语义审查](element:semantic-model-build)另用只读通用 Subagent。
 - 可选的只读检查或行为保持改进委派 [Optimizer](element:optimizer)。
-- 需要用户实时参与的实验，如需用户告知何时先点登录按钮，由 Agent 自行执行。无论输出多少，都写入文件，只读取和报告所需摘要。其他需要反复尝试或会产生大量输出的实验委派 Experimenter，按[实验交付要求](element:experimenter)取回可复核的结果。
+- 需要用户实时参与的实验，如需用户告知何时先点登录按钮，由 Agent 自行执行。无论输出多少，都写入文件，只读取和报告所需摘要。其他实验中，长实验（包括需要反复尝试或会产生大量输出的）和成批的短实验委派 Experimenter，按[实验交付要求](element:experimenter)取回可复核的结果；单个短实验由 Agent 视情况自行执行或委派。
 
 Agent 核实反馈，判断价值、归属和后续行动，安排相应责任方处理。独立评价的结论不代替 Agent 的处置决定。是否已取得整轮有效意见，按[审查](element:review)要求判断。
 
@@ -131,7 +131,7 @@ Agent 核实反馈，判断价值、归属和后续行动，安排相应责任�
 
 #### 确认设计、要求实施与只看状态
 
-只授权 Explore 时，用户说「设计没问题」，Agent 不进入 Propose。Agent 为查规则读取 `xirang-apply-change`，也不改变阶段。用户随后说「实施」，Agent 可以先经 Propose 形成就绪的 Change，再进入 Apply。仍须说明自行补充的默认超时的依据和位置、非阻塞警告，扩大范围的决定仍请用户裁决。
+只授权 Explore 时，用户说「设计没问题」，Agent 不进入 Propose。Agent 为查规则读取 `xirang-apply-change`，也不改变阶段。用户随后说「实施」，Agent 可以先经 Propose 形成就绪的 Change，再进入 Apply。仍须说明自行补充的列表默认排序的依据和位置、非阻塞警告，扩大范围的决定仍请用户裁决。
 
 Change 已就绪时，用户直接调用 `xirang-apply-change` 并给出 Change 名，或明确说「进入 Apply，设计没问题」，入口核对通过后就开始实施，直至实施完成总结。若同时或之后说「先看看状态」，就只读检查并报告，不按原计划继续实施。未授权归档时，实施完成后提示 `xirang-archive-change` 和 Change 名，不执行归档。在 Snack 中提出跳过完整审查直接交付的选项，用户未选择时也不归档。
 
@@ -167,7 +167,7 @@ Agent 据此提出选项，第一次提问就说明读取超时不表示失败�
 
 #### 一处冲突不阻塞独立工作
 
-Agent 在 Apply 中处理导出缺陷时，发现两条承诺冲突。查实影响后，请用户裁决取舍，转入 Propose 修订设计。独立的导入修正仍可继续。返回时复核整个 Change，就绪后恢复相关实施。
+Agent 在 Apply 中处理导出缺陷时，发现两条承诺冲突。查实影响后，先完成独立的导入修正，再请用户裁决取舍，转入 Propose 修订设计。返回时复核整个 Change，就绪后恢复相关实施。
 
 实施目标 G1 的查询条件未变，G2 改了导出字段，G3 依赖这个字段。原有证据仍能证明 G1 时沿用其结果；修订 G2 的实现，重新验证受影响的导出和 G3 的读取。
 

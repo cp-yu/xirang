@@ -67,6 +67,16 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 
+### Ground the solution in evidence
+
+The solution must work in practice, so that Apply can carry it out without reopening it. Ground its load-bearing assumptions in evidence before committing to them, including those that look simple and those you add while drafting.
+
+An approach already proven in the project needs no further evidence. Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence that it works, such as real data or prior art.
+
+Commit only to what the evidence supports and the user needs. Where the approach falls short, recommend the minimum sufficient commitment, with its non-goals stated in the Contract. Show the user the findings and what covering more would take. A safeguard that neither the user nor the project requires is not a derivable default; list each one as a separate option.
+
+When you find in Propose that an experiment is needed, return to Explore by reading `.xirang/references/explore/return.md`, complete it there, then resume Propose.
+
 ## Stage handoff
 
 - If the options and consequences are clear, ask the user to decide directly.

@@ -9,7 +9,7 @@ Distinguish what was reported, what you confirmed and what remains open. Compare
 
 Resolve any mismatch between the implementation and the agreed scope or requirements under common's Decisions: correct the implementation or have Propose revise the Change.
 
-Combine related choices for the user by decision, explain how each option affects the intended improvements and continue independent corrections. Have Propose capture confirmed scope and interpretation decisions. For a mistaken finding preserve the opinion and explain your contrary evidence. Route implementation-quality opportunities to Optimization.
+Finish independent corrections first. Then combine related choices for the user by decision and explain how each option affects the intended improvements. Have Propose capture confirmed scope and interpretation decisions. For a mistaken finding preserve the opinion and explain your contrary evidence. Route implementation-quality opportunities to Optimization.
 
 Correct confirmed failures as described in `.xirang/references/apply/correction.md`, then commit. Obtain any missing evidence required by the Verification and Validation guidance; report other gaps as unverified.
 

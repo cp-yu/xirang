@@ -3,7 +3,7 @@ entity: element-declaration
 identity: propose
 kind: element
 parent: change-lifecycle
-definition: "Propose 是依据已确认的设计形成或修订完整 Change 的阶段。它把本次演进的约定与项目长期遵守的要求分别写入 Change Plan 和 Semantic Delta，并审查两者能否共同表达和落实用户意图。从尚未实施的意图创建 Change，以及对已有 Change 作设计性修订，都属于 Propose。设计探索属于 Explore，从已有实现形成 Change 属于 Snack（实现先行形成 Change）。"
+definition: Propose 是依据已确认的设计形成或修订完整 Change 的阶段。它把本次演进的约定与项目长期遵守的要求分别写入 Change Plan 和 Semantic Delta，并审查两者能否共同表达和落实用户意图。从尚未实施的意图创建 Change，以及对已有 Change 作设计性修订，都属于 Propose。设计探索属于 Explore，从已有实现形成 Change 属于 Snack（实现先行形成 Change）。
 ---
 
 ## Contract
@@ -92,6 +92,7 @@ Propose Review 以全部适用的确认依据为准。在适用的审查范围�
 1. Plan 是否准确、完整地描述约定的改进及落实方式？Expected Semantic Model 是否在各相关抽象层级忠实、完整地表达意图？核实仍生效的未改动内容。概念退役、改名或重新定义时，在完整的 Expected Semantic Model 中查找已不成立的内容，不限于本次修改的 Element 或 Section。
 2. 方案能否实现每项改进？验收标准与证据能否揭示单项及组合的失败？是否遗漏必要工作？即使声明 `## Goals: none` 也要检查。
 3. 依据[任务的要求](element:tasks-document)，核对每个未跳过的实施目标的引用和 `Verify:` 是否符合实际要完成的工作。单独核对跳过决定、剩余证据，以及整个 Element 被移除时相应工作是否仍有实施目标覆盖。历史引用只供追溯，不能算作已经落实。
+4. 实施和验证还需要用户做什么？列出所需的决定、授权和亲自核对的事项，在交接前问清，把结果写进 Change。
 
 最终校验前，按 [Decision Record 的交接条件](element:decision-record)核对每份适用记录的完整最新内容和全部确认依据。没有记录时也须满足交接条件。按实际输入和结果判断覆盖是否充分，给出未覆盖条目的标识，补齐遗漏。
 
@@ -123,6 +124,7 @@ CLI 校验结构，Agent 判断语义。文件之间一致、对应位置存在�
 完成审查和校验后，Agent 主动呈现结果，普通修订也一样。新建或复杂修订时，先用 `xirang status <name>` 核实状态。根据审查范围，在同一次呈现中说明：
 
 - 实际改进和原因、创建或更新的制品、全部结构变化及其理由和语义影响。区分组织调整与改变或取消承诺。
+- 呈现整个 Change 时，按 [Change Lifecycle 的要求](element:change-lifecycle)说明方案的关键假设及其依据。Design Summary 中已说明的不再重复。
 - 审查发现、CLI 的实际结果、错误、警告和剩余缺口。
 - 是否就绪。依据语义与依赖检查的具体发现和制品位置，指出未决问题和所缺证据，说明能否进入 Apply。不能只看制品数量或校验结果。
 
@@ -206,7 +208,7 @@ Build 复制了记录快照，用户确认前活动来源发生变化。Contract
 
 #### 先看草稿与已授权实施
 
-用户要求先看一处草稿，Agent 就先展示这一处。自行补充超时边界时，指出补了什么、依据及位置。已确认条目判定不适用时，指出条目和理由，不逐条复述已落实的事项。看过草稿不代替最后按适用范围进行的 Propose Review 与成果呈现。
+用户要求先看一处草稿，Agent 就先展示这一处。自行补充列表的默认排序时，指出补了什么、依据及位置。已确认条目判定不适用时，指出条目和理由，不逐条复述已落实的事项。看过草稿不代替最后按适用范围进行的 Propose Review 与成果呈现。
 
 用户在 Explore 中说“实施”并同意经过 Propose 和 Apply，或在审阅后说“开始实现”。整个 Change 就绪，说明补充、依据、位置和警告后即继续 Apply。若仍有需要扩大范围才能弥补的缺口，先请用户裁决。
 

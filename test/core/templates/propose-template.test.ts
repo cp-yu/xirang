@@ -25,6 +25,7 @@ describe('Propose Review', () => {
   it.each([
     ['propose/closing', 'propose-plan-check'],
     ['propose/closing', 'propose-validation-outcome'],
+    ['propose/closing', 'assumption-disclosure'],
     ['propose/revision', 'propose-plan-check'],
     ['propose/revision', 'propose-validation-outcome'],
     ['propose/revision', 'propose-disclosure'],

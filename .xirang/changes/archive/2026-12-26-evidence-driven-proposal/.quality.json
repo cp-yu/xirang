@@ -1,0 +1,102 @@
+{
+  "baseline": {
+    "baseCommit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+    "branchName": "evidence-driven-proposal",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "evidence-driven-proposal",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "evidence-driven-proposal",
+        "changeInstanceId": "f7a34af4-b256-4933-b2de-692c6ece15c4",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+          "branchName": "evidence-driven-proposal",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c1867cea4fd65a25171280fbd1581775d160c6dc",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/evidence-driven-proposal/replays/REPORT-round5.md",
+              "commit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+              "description": "Round 5 of the historical-case replays: ls-session-status, WeChat /new, PinPane redaction (new and then-current guidance). One run per case. The draft guidance is under replays/input/round5, overlaid on this commit; it is the longer wording that preceded the final text."
+            },
+            {
+              "path": ".xirang/exchange/evidence-driven-proposal/replays/REPORT-round4.md",
+              "commit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+              "description": "Round 4 replays (draft under replays/input/round4). One run per case."
+            },
+            {
+              "path": ".xirang/exchange/evidence-driven-proposal/replays/REPORT-round3.md",
+              "commit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+              "description": "Round 3 replays (draft under replays/input/round3), the round in which \"try the approach itself\" was moved into the experiment reference. One run per case."
+            },
+            {
+              "path": ".xirang/exchange/evidence-driven-proposal/replays/REPORT-round2.md",
+              "commit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+              "description": "Round 2 replays (draft under replays/input/round2). One run per case."
+            },
+            {
+              "path": ".xirang/exchange/evidence-driven-proposal/replays/REPORT.md",
+              "commit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+              "description": "Round 1 replays of then-current and first-draft guidance. Conversation traces of every round are under replays/runs/<case>/trace.jsonl."
+            }
+          ],
+          "gaps": [
+            "The final prompt wording was not replayed. Replays used the longer drafts; the user decided against further replays (record entry no-further-replays).",
+            "The instruction to list each safeguard the user did not ask for as a separate option was never replayed.",
+            "There is no evidence yet that rework decreases. proposal.md excludes this from the delivery conditions."
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "方案有依据才写进模型",
+            "completeness": "约定的文字都已落实。Explore skill、Propose skill 和返回 Explore 的指导各有一份 `Ground the solution in evidence`（`.pi/skills/xirang-explore/SKILL.md:65`、`.pi/skills/xirang-propose/SKILL.md:70`、`.xirang/references/explore/return.md:25`）。Explore 第 1 步要求先在运行中的产品或真实数据里观察（同一 skill 第 54 行）。Propose 发现需要实验时返回 Explore（`SKILL.md:78`）。实验指导同时写明方法与分工（`.xirang/references/experiments/routing.md:4-6`）。我用脚本比对了全部 `-wording` 条目，源文件和生成文件都逐字一致，被替换的原文也已消失。\n\n有两处没有做全：\n- 「用更低代价的依据」这条路没有写明依据要证明什么（发现 2）。\n- 实验方法没有到达受委派的 Experimenter（发现 4）。",
+            "correctness": "从三个入口都能到达实验指导：Explore 直接引用；Propose 经 `explore/return.md:21`；Apply 经 `apply/implementation.md:13`。「再短也要委派」及同义说法在 `guidance/`、`.pi/`、`.xirang/references/` 和完整的 Expected Semantic Model 中都已检索不到。需要用户在场的实验仍由 Agent 自己执行。\n\n**发现 2（中，措辞修订建议，兼证据缺口）：定稿删掉了针对根本原因的那句话。**\n- 要求：提案本目标写明「依据要能证明拟议的做法本身成立」；`change-lifecycle` / Section「判断拟议方案能否满足需要、是否可行」写明「依据须能证明拟议的做法本身成立」。\n- 实际：`guidance/fragments.md:83` 是 `Otherwise, run an exploratory spike on the proposed approach itself, or use cheaper evidence such as real data or prior art.` 后半句没有这个条件。`ls-session-status` 当时查的正是源码和日志，而日志也可以算 real data，所以原来的失误仍能照这句话发生。\n- 历史案例重放用过的五轮草稿，都在 skill 正文里明说读代码或观察现状不够，例如第 4、5 轮的 `Reading code and observing current behavior show where to start, not that the new approach works.` 定稿没有任何同义说法（在上述 skill 和 reference 中检索 reading code、current behavior、where to start 等，无结果）。\n- 记录条目 `solution-evidence-wording` 称压缩后「含义不变」，`design.md:79` 也只说改成了专业术语，都没有提到删了这句。\n- 实现与用户确认稿逐字一致，因此不是实现偏差。是否补回由用户决定。可以只改几个词，如 `or use cheaper evidence that shows the same, such as real data or prior art`。",
+            "coherence": "与 Change Plan 和目标模型总体一致。Build 和 Snack 的指导没有增加这些要求。\n\n**发现 4（低至中，已证实的不一致）：Experimenter 从自己的指导里拿不到新的实验方法。**\n- 要求：`explore` / Section「用实验解决可行性疑问」规定「每项实验都有可以被推翻的假设」，并用反例和阴性对照检验，做法改变后再试；`guidance` / Section「Agent 的公共入口与委派」规定 Experimenter「从自己的指导直接取得实验设计……所需规则」。\n- 实际：方法只写在 Agent 读的 `experiments/routing.md`。`guidance/agents/experimenter.md:26` 只要求说明什么观察能区分结果，并说 Agent 给的步骤只是背景；`guidance/skills/explore.md:71` 又让 Agent 把设计留给 Experimenter。按新分工，长实验和成批实验恰好都交给它。\n- 影响有限：重放中 Agent 有时会在委派说明里写上反例和会改变结论的结果，如 `runs/D-round5` L28、`runs/E-round5` L19（本意见中的 `runs/`、`REPORT*.md` 都相对 `.xirang/exchange/evidence-driven-proposal/replays/`，`L` 是 `trace.jsonl` 的行号）。\n- 建议：把方法那句做成共享片段，同时放进 Experimenter 的提示词；或在实验指导中写明委派时要一并交代。\n\n**发现 8（低，需要告知用户）：** 提交 `c1867cea4` 在用户同意实施之后，给 `guidance` / Section「按执行者和需要的时机组织」加了一条组织规则的例外。记录 `agreed-scope` 对 `guidance` 只写了实验指导的描述，`propose-additions` 也没有这一条。它能从用户确认的放置位置推出，与已有共享片段的做法一致，我认为内容合理。仓库里看不到用户知情的依据，若还没有说过，应在总结中告诉用户。",
+            "risk": "文字改动没有平台差异，回归风险低。主要风险是效果达不到预期：Agent 仍可能把源码和日志当作足够的依据。代价是 Explore 用时和 token 增加，提案已说明。定稿文字下，简单 Change 是否仍然轻，没有验证；只有重放的第 1 至 3 轮用早期草稿试过删除遥测的案例，都没有多做产品实验。",
+            "evidence": "**可信的部分。** 我在项目外的副本中构建并运行 `pnpm test`，2,825 项通过、4 项跳过。对新增的持久测试做了 6 种破坏（删除、重复、取消登记片段），每种都被发现，且测试不锁定措辞。`xirang update --force` 不产生差异。在 Linux 上用基线版本安装 Claude、Pi、Codex、Cursor 和 Gemini 再更新，结果与全新安装完全相同，变化只有计划中的文件，引用的 reference 路径都存在。`xirang check` 通过；在副本中试归档后，模型与 Expected Semantic Model 一致。\n\n**重放能说明的。** 轨迹证实了设计关于返回 Explore 的说法：把那句话单独写出的五次运行，都先读了 `explore/return.md`；并入已有转回条目的两次，进入 Propose 后都没有读。\n\n**重放不能说明的。**\n- `design.md:77` 把效果归于「试拟议的做法本身」。但第 2、4、5 轮同时都有「观察现状只是起点」那句，分不清是哪一句起作用，而定稿只留了前一句。\n- 其中有几次试的不是最后写进 Delta 的做法：第 4 轮 PowerShell 的最终归属规则、第 4 轮 `/new` 的投递保护、第 5 轮 `/new` 的最终协议都没有试（`REPORT-round4.md`、`REPORT-round5.md`）。\n- 全部 29 次委派返回的都是预置文字，没有一次真正由 Experimenter 做实验。新分工和委派实验的质量没有任何行为证据，已登记的缺口没有提到这一点。",
+            "recommendation": "可以接受现有落实。完成前请用户决定发现 2 的措辞，处理发现 4，并在总结中说明发现 8 和上述证据限制。按用户决定不需要再试跑。"
+          },
+          {
+            "target": "承诺只到依据和需要所及",
+            "completeness": "指导已写明只承诺有依据且用户需要的内容、推荐够用的最小承诺并写明不覆盖什么、把用户没要求的保障逐条列为选项（`guidance/fragments.md:85`）。Design Summary 和 Propose 收尾都要求列出关键假设、依据、未试到的情形和待决事项（`.xirang/references/explore/summary.md:13`、`.xirang/references/propose/closing.md:28-29`）。\n\n模型中有两条要求没有进入指导：用户没要求的保障不算可推导的默认值（发现 1），以及承诺的边界写进 Contract（发现 6）。",
+            "correctness": "**发现 1（中，已证实的不一致）：保障仍可以走「可推导的默认值」这条路直接进入承诺。**\n- 要求：`change-lifecycle` / Section「判断拟议方案能否满足需要、是否可行」规定，用户和适用的项目要求都没有提出的保障「不当作可推导的默认值，也不并入推荐的方案，而是逐条列为选项」。验收标准「整体」要求模型与指导没有矛盾。\n- 实际：`guidance/skills/common.md:51` 仍规定，能从已确认的约束或常见做法推出的，由 Agent 自行决定，用户没反对就算接受；`guidance/references/records/write.md:6` 允许据此记为 `accepted`。新片段没有说明两者谁优先。检索 derivable 和 safeguard，指导中没有别处说明。\n- 记录 `propose-additions` 第 2 条已指出，不写明就会与片段末句矛盾，但只改了模型。使用息壤的项目里，Agent 只读指导，看不到这条例外。\n- 实例：`runs/D-round4` L133 把「超时只提示未能确认，不自动重试」等自加规则以「Agent 推导……未提出异议」记为 `accepted`。\n- 末句还有两种读法：`Show the user the findings and what covering more would take, listing each safeguard they did not ask for as a separate option.` 紧跟在 `Where the approach falls short` 之后。若读作适用于所有自加保障，符合要求；若读作只在方案守不住时适用，试通了的保障就不会列出。第 5 轮 `ls-session-status` 正是这样：试通后直接写进承诺（`runs/A-round5` L133、L164）。\n- 指导只说用户没要求，漏了「适用的项目要求」，可能把项目本来就要求的保障也拿去问用户。\n- 建议把末句拆成独立一句，例如：`List each safeguard that neither the user nor an applicable project requirement calls for as a separate option, not as a derivable default.` 措辞由用户确认。",
+            "coherence": "**发现 6（低，指导有遗漏）：** 同一 Section 规定「依据写进 Design，承诺的边界写进 Contract」。指导只说 `state its non-goals`，没说写在哪里；`artifacts/design.md` 也没有提到关键假设的依据。`model/authoring.md` 要求在读法会产生不同义务时写明边界，能补上一部分。如果边界只在对话里说过，Reviewer 仍会按 Contract 的字面找反例，这正是提案所说的第二种返工。`ls-session-status` 归档前最后一次修改 Delta，就是把用户接受的边界写进 Contract（pi-wechat-bridge `13dd1bb`）。\n\n**发现 7（低，模型措辞）：** 以下未对齐的说法会削弱新规则，而示例与规则有同等约束力。\n- `explore` / Section「比较方案并逐项请用户裁决」写「超出已有依据的保障」列为选项。本 Change 中「依据」指证据，照此读，试通过的保障就不用列，比 `change-lifecycle` 窄。建议改为「用户没有要求的保障」。\n- `agent` 示例「确认设计、要求实施与只看状态」中的「自行补充的默认超时」，和 `propose` 示例「先看草稿与已授权实施」中的「自行补充超时边界」，仍示范自行加上再说明。超时保护正是重放中 Agent 自加的保障之一。可以换成别的细节，或写明它由已确认的约束推出。\n- `propose` / Section「呈现成果与交接」开头写「普通修订也一样」，随后要求说明关键假设；`propose/revision.md` 没有这项，`design.md` 也只要求完整 Change。建议写明适用范围。",
+            "risk": "承诺会弱一些，用户要多看几条选项，提案已说明，用户也已接受。未处理发现 1 时，最可能的后果是 Agent 继续把自加的保障说成推导，用户没有意识到可以不要。",
+            "evidence": "文字核对充分，行为证据偏负面。第 3 至 5 轮 `/new` 都把拦截消息并入推荐方案，第 5 轮 `ls-session-status` 也没有说明新加的保证。末句是针对这个问题增补的，没有试跑，已如实登记。因此目前只能确认指导写了这项要求，不能确认 Agent 会照做。",
+            "recommendation": "先处理发现 1，它直接关系本目标能否生效。发现 6 和 7 改动很小，建议一并处理。"
+          },
+          {
+            "target": "Apply 少打断用户",
+            "completeness": "收尾检查增加了实施和验证需要用户做的事项，新建和修订两条路径都包含（`.xirang/references/propose/closing.md:16`、`.xirang/references/propose/revision.md:23`）。Apply 改为先完成不受影响的工作，再逐个询问（`.pi/skills/xirang-apply-change/SKILL.md:26`）。模型中的 `change-lifecycle`、`apply`、`review`、`agent` 及相关示例已统一次序。\n\n处理审查意见的指导没有跟着改（发现 3）。",
+            "correctness": "暂停依赖该决定的工作、一次只问一个问题、进入 Apply 时询问 Git 隔离方式，都保持不变。「优先推动裁决」在模型和指导中已检索不到。\n\n**发现 3（低至中，已证实的不一致）：审查意见的处置指导仍是旧次序。**\n- 要求：`review` / Section「需要用户裁决时怎样推进」改为「先完成可独立确定的修正，再请用户裁决」，示例「一项决定影响两条发现」同样如此。G3 把这几个 Section 列为已落实。\n- 实际：`guidance/references/quality/review-findings.md:12` 没有改动，仍写 `Combine related choices for the user by decision, explain how each option affects the intended improvements and continue independent corrections.` 这对应模型的旧次序。`design.md` 的改动表也没有列出它。\n- 若读作不分先后，与模型相容；若按语序读，就是先问再继续修正。记录 `prioritize-origin` 已指出，提问会结束当前回合，本应继续的工作反而停下。\n- Apply skill 正文的通用规则能部分弥补。\n- 建议改为先完成独立修正，再合并相关选择请用户决定，例如：`Finish independent corrections first. Then combine related choices for the user by decision and explain how each option affects the intended improvements.`",
+            "coherence": "与 `agent` 的决策分级、授权规则和 `apply/implementation.md` 中「需要用户参与的验证合并成一次请求」不冲突：前者管问题怎么问，后者管操作怎么安排。与前两个目标配合合理：Explore 和 Propose 多问，Apply 少问。",
+            "risk": "问题会晚一些才提出。若误判哪些工作不受影响，可能多做无用功，但暂停依赖工作的规则仍在。改动只影响询问的次序，不影响授权范围。",
+            "evidence": "**发现 5（证据缺口，需要补充披露）：前置询问的措辞已经试过，效果不明显，但设计和记录没有提到。**\n- `guidance/fragments.md:124` 这一条在第 3 至 5 轮的收尾指导中与定稿逐字相同。我核对了 8 次完成 Propose 的运行（第 3 轮四个案例、第 4 轮 PowerShell 和 `/new`、第 5 轮 `ls-session-status` 和 `/new`），它们都读了收尾指导，但最后的呈现都没有逐项列出需要用户做什么，也没有说不需要；只有第 3 轮 `/new` 顺带提到由用户做真实微信验收。\n- 第 3 轮有两次明显需要用户：`ls-session-status` 需要 `/retry` 脚本的副本，`/new` 需要用户做真实微信验收。两次都没有问清就报告可以进入 Apply（`runs/A-round3-retry` L165、`runs/D-round3` L170）。第 5 轮 `ls-session-status` 做得较好：在 Explore 中问过一次，并把这项依赖写进了设计和任务。\n- `REPORT-round3.md` 的「独立检查：Closing 新增的用户事项」记录了这一结果，记录条目 `third-replay-results`、`design.md` 和登记的缺口都没有提到。\n- 一个可能的原因：这一条在第 10 步的内部检查里，第 11 步的呈现只要求列出用户要做的决定，不含授权和亲自核对。这是推断，没有验证。\n\n没有重放进入 Apply，新的询问次序只经过阅读核对。每个案例只运行一次，且只用一个 LLM，以上不能推断实际使用中的比例。",
+            "recommendation": "处理发现 3，并把发现 5 写进已知限制和完成总结。是否让第 11 步也呈现需要用户做的事，请用户决定。"
+          }
+        ],
+        "overall": {
+          "conclusion": "**用户确认的文字已忠实落实，没有发现阻碍交付的功能缺陷。** 源文件和生成文件都与确认稿逐字一致。全部测试通过，新装和更新的项目得到相同的指导，计划之外的指导没有变化，Delta 能正常应用。此前没有正式审查意见可以比对。\n\n**三项改进方向一致，也对准了用户的问题**：方案先试过再承诺，承诺不写过头，需要用户的事提前问清。使用较长草稿的重放中，Agent 多半试了拟议的做法，有几次因此改了承诺。但有两件事没有稳定做到：把自加的保障交给用户选，以及提前问清需要用户做的事。\n\n**值得处理的问题集中在指导没有完全跟上模型和已知原因：**\n1. 用户没要求的保障，模型说不算可推导的默认值，指导却没有写，Agent 仍可照通用规则自行加入（发现 1，中）。\n2. 定稿删掉了「读代码和观察现状不够」的提醒，而这正是提案所说的根本原因；五轮草稿都有这层意思，记录却称含义不变（发现 2，中）。\n3. 处理审查意见的指导仍沿用旧次序的写法，没有要求先修正再问（发现 3，低至中）。\n4. 新的实验方法没有写进 Experimenter 的指导（发现 4，低至中）。\n\n其余为披露和措辞问题：前置询问的重放结果没有披露（发现 5），边界写到哪里没有说明（发现 6），模型有几处旧说法（发现 7），`guidance` 新增的例外看不到已告知用户的依据（发现 8）。\n\n**主要剩余风险**是定稿没有试跑，委派实验和 Apply 阶段都没有行为证据，返工是否减少只能看以后的真实 Change。前一点和最后一点已如实登记。",
+          "recommendation": "建议处理发现 1 至 4 后交付，不需要重做重放。发现 1 至 4 都涉及提示词措辞，按项目约定逐处请用户确认，每处只改一两句。发现 5 至 8 可以随同处理或在总结中说明。\n\n修正只涉及少量文字、影响明确时，核对生成文件并通过现有测试即可，可以不另行复审；如果改动了 common 的决策分级，建议针对这一处复审，因为它影响所有阶段。\n\n完成总结请写明：定稿没有试跑；压缩时删去了哪句话；前置询问和自加保障在重放中的实际表现；委派实验没有验证；返工是否减少尚无证据。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "改动是用户逐处确认的提示词和模型文字，代码只在共享片段清单中增加三行登记，没有值得优化的实现。"
+  }
+}
