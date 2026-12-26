@@ -29,6 +29,8 @@ const sharedFragments = {
   'common-foundation': fragment('common-foundation'),
   'model-context-entry': fragment('model-context-entry'),
   'explore-model-basis': fragment('explore-model-basis'),
+  'solution-evidence': fragment('solution-evidence'),
+  'assumption-disclosure': fragment('assumption-disclosure'),
   'semantic-authoring-entry': fragment('semantic-authoring-entry'),
   'failure-analysis': fragment('failure-analysis'),
   'business-specification-standard-root': fragment('business-specification-standard-root'),

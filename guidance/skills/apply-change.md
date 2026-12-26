@@ -37,7 +37,7 @@ Write every commit message in Apply by the guide from `xirang config project --r
 
 ## Design questions throughout Apply
 
-Prioritize design questions and resolve them under common's Decisions. While a decision is pending, pause implementation and further verification that depend on it, and continue unaffected work.
+Handle design questions under common's Decisions. When one needs a user ruling, pause implementation and further verification that depend on it, and finish the unaffected work first. Then ask the questions you have collected, one at a time.
 
 - If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`.
 - If you obtain a design ruling directly or the Change needs revision, switch to the `xirang-propose` skill.

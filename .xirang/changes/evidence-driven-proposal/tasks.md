@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: Explore、Propose 和返回 Explore 时按同一标准求证方案、限定承诺，并向用户交代依据
+- [x] G1: Explore、Propose 和返回 Explore 时按同一标准求证方案、限定承诺，并向用户交代依据
   - Proposal: 方案有依据才写进模型
   - Proposal: 承诺只到依据和需要所及
   - Design: 同一个判断标准
@@ -12,14 +12,14 @@
   - Contract: `explore` / Section "独立探索的 Design Summary"
   - Contract: `propose` / Section "呈现成果与交接"
   - Verify: 按 Acceptance Criteria 的“方案有依据才写进模型”和“承诺只到依据和需要所及”阅读生成后的指导，确认判断标准在三个入口各出现一次、与记录条目逐字一致，两处呈现都列出关键假设；确认 Build 和 Snack 的指导没有增加这些要求。
-- [ ] G2: 实验指导说明方法与分工，Propose 发现需要实验时返回 Explore 完成
+- [x] G2: 实验指导说明方法与分工，Propose 发现需要实验时返回 Explore 完成
   - Proposal: 方案有依据才写进模型
   - Design: 怎样求证
   - Contract: `explore` / Section "用实验解决可行性疑问"
   - Contract: `agent` / Section "委派与处理反馈"
   - Contract: `guidance` / Section "阶段入口与后续读取"
   - Verify: 从 Explore、Propose 和 Apply 各自的入口沿指导到达实验指导，确认方法与分工只在这一处维护，模型和指导中不再有“实验一律委派”及同义说法，需要用户在场的实验仍由 Agent 自己执行。
-- [ ] G3: 需要用户做的事在 Propose 问清，Apply 先完成不受影响的工作再逐个询问
+- [x] G3: 需要用户做的事在 Propose 问清，Apply 先完成不受影响的工作再逐个询问
   - Proposal: Apply 少打断用户
   - Design: 询问的时机
   - Contract: `change-lifecycle` / Section "从意图或已有实现形成 Change"

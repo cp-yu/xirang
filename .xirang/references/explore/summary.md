@@ -10,6 +10,8 @@ Before a ready Summary:
 
 Present the Design Summary in the conversation only. Explain the problem, the value of the proposed scope and the trade-offs behind it. Preserve confirmed decisions and their scope, behavior, rationale, conditions, numbers, exceptions, timing and acceptance outcomes, with applicable architecture, technology, acceptance criteria and risks. Distinguish user confirmations, Agent derivations, recommendations, unresolved items and user-approved exclusions.
 
+List the load-bearing assumptions with the evidence for each, what remains untested or uncovered, and any decision the user needs to make. If there are none, say so in one sentence.
+
 If the user requests changes, revisit the affected parts of the design. If the user asks to form a complete Change, hand off to the `xirang-propose` skill.
 
 Follow the output of `xirang hooks --read explore.after`.
