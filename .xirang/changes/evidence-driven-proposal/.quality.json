@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "9d1d67dfbcc7585f14cb5efe724273aa60e1c522",
+    "branchName": "evidence-driven-proposal",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "evidence-driven-proposal",
+  "reviews": [],
+  "opt": null
+}
