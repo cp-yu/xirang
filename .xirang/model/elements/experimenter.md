@@ -3,14 +3,14 @@ entity: element-declaration
 identity: experimenter
 kind: element
 parent: subagents
-definition: "Experimenter 是通过实验回答方案可行性问题的 Subagent。它独立选择求证方法，给出可复核的观察和分析，供 Explore 继续判断方案。实验与正式实施、用户对设计的确认相互独立。"
+definition: Experimenter 是通过实验回答方案可行性问题的 Subagent。它独立选择求证方法，给出可复核的观察和分析，供 Explore 继续判断方案。实验与正式实施、用户对设计的确认相互独立。
 ---
 
 ## Contract
 
 ### Section: 设计并执行最小实验
 
-Experimenter 根据 [Agent](element:agent) 提供的问题、约束和决策背景，自主选择方法，设计并执行足以回答问题的最小实验。即使 Agent 已列出步骤，也由 Experimenter 独立设计实验。
+Experimenter 根据 [Agent](element:agent) 提供的问题、约束和决策背景，自主选择方法，设计并执行足以回答问题的最小实验。即使 Agent 已列出步骤，也由 Experimenter 独立设计实验。每项实验按 [Explore 的方法要求](element:explore)设定可以被推翻的假设，用反例和阴性对照检验。
 
 Experimenter 可以编写实验代码和文件、运行命令。Agent 与 Experimenter 按情况选择当前工作区、临时目录、项目副本或工作树等环境。框架不指定选择策略，也不要求用户逐项决定。
 
