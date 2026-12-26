@@ -462,13 +462,15 @@ entries:
   - identity: superseded-statements
     nature: informative
     decision: accepted
-    content: |-
+    content: |
       Agent 推导，随 Design Summary 呈现，用户未反对（「Propose 吧」）。
       以下条目中的早期说法已被后来确认的决定取代，以后者为准；原条目保留，未作修改：
       - basis-and-boundary-rule：触发时机「确认前」由 trigger-before-writing-delta 取代；「或由用户接受风险」由 experiment-before-asking 取代；只限「外部工具、时序或 LLM 行为」由 purpose、basis-judgment 取代，凡是错了会推翻方案或承诺的都算；「会改动 model-authoring 的承诺强度」不再成立，见 agreed-scope。
       - investigate-then-trial：「从头到尾跑一遍」「整条路都走到」由 exploratory-spike 取代，只做够回答问题的最简单的东西；由谁动手见 who-experiments；「尚未验证」见 final-replay-results。
       - exploratory-spike 的「尚未验证」见 final-replay-results；replay-before-finalizing 的「尚未确认」见 replay-plan。
       - 已执行完的过程安排，不进入 Change：replay-before-finalizing、replay-plan、second-replay-plan、third-replay-plan、fourth-replay-plan。
+
+      - agreed-scope 的清单在 Apply 中扩大：模型另加 experimenter，guidance 另加「按执行者和需要的时机组织」；指导源文件另加 agents/experimenter.md 和 references/quality/review-findings.md；共享片段由两个增为三个。依据见 shared-criterion-placement、review-model-alignment、review-findings-order-wording 和 experimenter-method-wording，完整清单以 design.md 为准。
   - identity: agreed-scope
     nature: normative
     decision: accepted
