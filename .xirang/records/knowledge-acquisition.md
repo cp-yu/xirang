@@ -806,6 +806,15 @@ entries:
     nature: normative
     decision: accepted
     content: Agent 推导、用户未反对：`model-maintenance` 沿用同级的 `element` Kind，不为导航新增 Kind 或 Relationship。沿用分解指导机制，新建配置显式写出 `modelMaintenance` 默认路径，已有配置不补键；升级时同步工作台，缺少默认文件用 `xirang update` 恢复，同名项目扩展须改声明名及对应配置键。总览在同一份所选模型上投影，根 Contract 与层级分开，JSON 按顺序给出 Section 标题和正文。
+  - identity: consolidation-comparison-scope
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认 R1 修订稿。以完整的概念或机制（concept or mechanism）为比较对象，不用本次明确改变的部分预先限定归并范围。比较的是共同决定结果的条件、规则和例外，不按 Contract 或 Section 的组织边界机械确定范围。例如比较柜台和自助柜的取件资格时，除时限，还要辨别已付款、未撤销这两个共同前提，保留证件、代领授权与取件码、尺寸等各自特有的限制；不因此纳入凭条补打或格口编号。无需新增模型结构或专有术语。
+
+      `guidance/references/model/authoring.md:36` 原整段替换为：
+
+      When revising a concept or mechanism, compare it in full with related concepts and mechanisms across the Semantic Model. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
 structure:
   elements:
     - identity: model-maintenance

@@ -24,7 +24,7 @@
 
 - 在 Explore（含返回）、Propose（含普通修订）和 Snack（实现先行形成 Change）判断具体方案或实现是否改变已有模型前，先取得项目选定的分解方法与维护方法。不能先按默认策略排除空 Delta 或非结构工作。仅了解模型、初步调查、单纯实施不触发。Build 可以集中重新推导局部，但校验、审查与提升的对象仍是完整 Candidate，不执行日常维护策略。
 - 默认先审视实现改进本来就必须修改的整个 Element，结合演进后的完整意图重新考虑抽象和未来使用者的发现成本。根据实际困难和预见的需求决定是否深入或扩大，不把一次未命中直接归因于模型。仅使用的 Element 也可在授权内、意图不变、没有额外风险且收益足以抵偿成本时改善。收益不明时可在审阅时先问。注意 `semantic-delta-application` 只重写实际改变的内容所在文件，重写可能失去用户元数据；不能把措辞等价当作没有风险。
-- `model-authoring` 负责通用方法、完整归并和实际影响的追查。即使只改 Kind 或 Relationship，也要核对受影响的全部内容，不随项目策略缩小。`writing` 对已确认表达的保护不变。`change-authoring`、`propose`、`snack` 与 `semantic-delta` 区分记录已有裁决、修改本次计划和改变模型内容或组织。维护可以只改组织，不为记录裁决、代码移动或查阅模型制造改动。向用户说明额外修订。
+- `model-authoring` 负责通用方法、完整归并和实际影响的追查。先对照相关概念或机制的完整含义，再判断哪些部分应当归并，避免只抽取本次改变的条件，留下重复的共同前提。即使只改 Kind 或 Relationship，也要核对受影响的全部内容，不随项目策略缩小。`writing` 对已确认表达的保护不变。`change-authoring`、`propose`、`snack` 与 `semantic-delta` 区分记录已有裁决、修改本次计划和改变模型内容或组织。维护可以只改组织，不为记录裁决、代码移动或查阅模型制造改动。向用户说明额外修订。
 
 ### 让项目独立选择维护方法
 
@@ -49,7 +49,7 @@
 | `references/model/expected.md`、`agents/optimizer.md`、`skills/apply-change.md`、`references/apply/implementation.md` | `expected-default-outline-entry`、`optimizer-evidence-after-guidance`、`apply-plan-before-model-guidance`、`apply-implementation-delegation-wording`；`apply-investigation-when-goal-unclear` 只需对齐模型 |
 | `fragments.md` 的模型写作、分解与独立维护入口，Explore 和 Snack 的局部限制 | `authoring-entry-all-model-content`、`maintenance-guidance-entry`、`explore-decomposition-trigger-removal`、`snack-decomposition-authorization` |
 | `references/model/maintenance.md` 依次采用四组正文，按条目从原处移出相关内容 | `default-maintenance-range-wording`、`default-maintenance-reassessment-wording`、`default-maintenance-discoverability-wording`、`default-maintenance-used-elements-wording` |
-| `references/model/authoring.md` 与 `references/model/decomposition-authoring.md` | `model-revision-impact-as-a-whole`、`revision-impact-scope-feedback`、`explain-additional-model-revisions`、`review-element-in-resulting-model`、`decomposition-authoring-for-maintenance` |
+| `references/model/authoring.md` 与 `references/model/decomposition-authoring.md` | `model-revision-impact-as-a-whole`、`revision-impact-scope-feedback`、`consolidation-comparison-scope`、`explain-additional-model-revisions`、`review-element-in-resulting-model`、`decomposition-authoring-for-maintenance` |
 | `skills/propose.md`、`references/propose/revision.md`、`skills/snack.md` 的制品修订条件 | `propose-semantic-delta-content-or-organization`、`propose-record-ruling-without-forcing-edits`、`snack-revise-existing-artifacts` |
 
 ### 可行性依据与限制

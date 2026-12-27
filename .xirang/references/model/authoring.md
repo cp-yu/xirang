@@ -31,7 +31,7 @@ Project decomposition guidance selects concrete dimensions and refinement depth 
 
 Trace each revision's direct and indirect effects across the Semantic Model, assess the affected content as a whole, and make the necessary updates.
 
-Consolidate a concept or rule completely within the same Change: for each part, including parts that remain unchanged, find every other Element that restates it. Remove only the repetition, preserving what each Element adds.
+When revising a concept or mechanism, compare it in full with related concepts and mechanisms across the Semantic Model. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
 
 When presenting your work to the user, explain any model revisions beyond those needed to achieve the Change's improvement goals.
 
