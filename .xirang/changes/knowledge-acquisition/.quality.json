@@ -139,5 +139,38 @@
       }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "context": {
+          "assignmentId": 3,
+          "change": "knowledge-acquisition",
+          "changeInstanceId": "d6cc88c7-24c1-4b22-ad49-ab32948beb7e",
+          "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "baseline": {
+            "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+            "branchName": "knowledge-acquisition",
+            "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+          },
+          "commit": "00fee942f3108cd6fdb1a6a84d138f0cd4771402",
+          "role": "opt",
+          "assignment": {
+            "readOnly": true,
+            "constraints": "只读检查整个 Change。使用项目已构建的 node bin/xirang.js 而非全局旧版 CLI。禁止新增 LLM 行为试跑、委派、联网、CI 及改动实现、工作台、制品或 Git；除按协议在 Exchange 交付外，不修改工作区。不得用措辞断言代替指导核对。"
+          }
+        },
+        "opinion": {
+          "opportunities": [
+            "优先补强入口隔离的回归检查。test/core/workflow-installation.test.ts:1127–1175 用递归可达集合检查 Propose 的 model/maintenance。实际生成的 Propose 既有直接入口，又经有条件的 explore/return.md 到达它。只在内存中分别移去两者之一的维护读取入口，两次该集合仍含维护指导，掩盖了不返回探索的普通修订或返回探索本身丢失入口的风险。现版本两处都在。可在已有安装测试中分别检查 Explore、返回探索、Propose、Snack 的直接配置读取路由，限制 Build 不直接引入维护策略；保留原来的跨工具递归检查。只核实协议命令和路由，不锁定说明文案或段落位置。成本是少量测试，风险是误把条件路由当成常驻要求；以上两种单边缺失应分别被检出，正常生成和仅改说明文字仍通过。这不能证明执行者的读取时机。",
+            "减少配置测试维护面。test/core/project-config.test.ts:213–747 有 15 处完整重复的四个指导路径预期，连测试语言、Hook 等无关行为也随新增字段逐处修改。可用测试内独立的四项预期常量配合对象展开，保留精确对象比较。不要引用生产默认值，也不要把新建配置落盘的两项合并进来。成本很低，主要风险是共享了错误的预期；用项目配置测试核实缺省、非法值不替补、显式选择、落盘与读取仍能分别捕获回归。",
+            "可改善预期模型未知起点的诊断。node bin/xirang.js arch outline --change knowledge-acquisition model-maintenancee --json 返回正确候选 model-maintenance，但 src/commands/arch/element-lookup.ts:15–18 只引向当前模型搜索；实际 arch search model-maintenance 返回 0，而带同一 --change 的正确起点成功。若继续投入，保留 arch-query 要求的搜索建议并注明来源，另指出可用同一 Change 的 outline --all 核对预期标识。只让显式选择预期来源的总览传入该信息，不改变当前查询或删除分析。成本是一处分支和诊断测试；须保留原错误码、候选、无部分数据与当前模式诊断。用预期独有和已删除起点、当前查询对照核实。"
+          ],
+          "recommendation": "建议优先补入口隔离检查；配置测试去重可顺手进行，诊断改进由 Agent 判断投入。未发现需要重构总览投影、编译共享逻辑或配置框架的理由。加载全部 7 个 skill 与 3 个角色各一次（含依赖）实测读取 fragments.md 共 72 次、895392 字节，但未证明端到端瓶颈，不建议引入跨次缓存或改动已确认提示词。只读检查中，16 个变更工作台文件均含当前生成正文；核对了定稿、生成入口和调用条件。已构建 CLI 的当前/预期总览分别有 64/65 个 Element，显式根与隐式根、深度 0、完整树、分支、三种格式及 9 个根 Section 的对照通过；配置校验及缺参、未知目标、重复读取的失败路径符合预期。制品中关于没有实际改动与 Entry 的表述风险已另报 Agent。未改实现、未运行会产生文件的项目套件，未增加 LLM 试跑，以上静态和 CLI 证据不推断行为评价通过。"
+        },
+        "resultCommit": "00fee942f3108cd6fdb1a6a84d138f0cd4771402"
+      }
+    ]
+  }
 }

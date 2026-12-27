@@ -1128,6 +1128,13 @@ describe('workflow installation planning', () => {
     const routes = (body: string) => [...projectReferenceRoutes(body), ...GUIDANCE_FIELDS
       .filter(field => body.includes(`xirang config project --read ${field}`))
       .map(field => PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field])];
+    // Returning to Explore and revising directly in Propose are independent paths.
+    const checkModelRoutes = (file: string, body: string, maintenance: boolean) => {
+      expect(body, file).toContain('xirang config project --read decomposition');
+      expect(body.includes('xirang config project --read modelMaintenance'), file).toBe(maintenance);
+    };
+    const returnGuide = path.join(root, 'explore/return.md');
+    checkModelRoutes(returnGuide, await fs.readFile(returnGuide, 'utf8'), true);
     const edges = new Map(await Promise.all(names.map(async name =>
       [name, routes(await fs.readFile(path.join(workspace, name), 'utf8'))] as const)));
     const allReached = new Set<string>();
@@ -1156,6 +1163,9 @@ describe('workflow installation planning', () => {
       const content = await fs.readFile(file, 'utf8');
       const meta = file.endsWith('.toml') ? parseToml(content) : parseYaml(content.split('---\n')[1]);
       expect(relative.startsWith('.opencode/agents/') ? meta.metadata.xirangAgent : meta.name, relative).toBe(entry);
+      if (['xirang-explore', 'xirang-propose', 'xirang-snack', 'xirang-build'].includes(entry)) {
+        checkModelRoutes(relative, content, entry !== 'xirang-build');
+      }
       const reached = new Set(routes(content));
       for (const link of reached) {
         if (!edges.has(link)) throw new Error(`${relative} cannot resolve ${link}`);
