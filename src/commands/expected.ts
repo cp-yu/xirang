@@ -1,18 +1,16 @@
 import path from 'node:path';
 import { exportFailureReason, exportSemanticModel } from '../core/model/export.js';
-import { reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
+import { reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { diffArrays } from 'diff';
 import { stringify } from 'yaml';
-import { compileChangeDelta } from '../core/change-compiler.js';
+import { readExpectedModel } from './expected-model.js';
 import {
   CHANGE_LEGEND, DECLARATION_FIELDS, changeCounts, changeObjects, changeObjectsWithBefore, declarationSummary, operationMark, renderChangeIndex, renderCounts, sectionContent,
   type ChangeObject, type ElementChangeObject, type FieldChangeObject, type RelationshipChangeObject,
 } from '../core/change-diff-renderer.js';
-import type { ChangeDiagnostic } from '../core/semantic-diff.js';
 import { relationshipLabel, type SemanticModel } from '../core/model/types.js';
 import { nearestMatches } from '../utils/match.js';
-import { getAvailableChanges } from './workflow/shared.js';
 
 type Operation = ChangeObject['operation'] | 'UNCHANGED';
 type Fields = Record<string, unknown>;
@@ -200,19 +198,9 @@ export async function expectedCommand(change: string, identities: string[], opti
     return fail();
   }
   const root = process.cwd();
-  const active = (await getAvailableChanges(root)).sort();
-  if (!active.includes(change)) {
-    reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: `Unknown active Change ${cliLiteral(change)}.`, candidates: active,
-      suggestion: active.length ? `Select an active Change: ${active.map(cliLiteral).join(', ')}.` : undefined });
-    return fail();
-  }
-  const warnings: ChangeDiagnostic[] = [];
-  const compiled = await compileChangeDelta(root, change, { onYamlWarning: issue => warnings.push(issue) }).finally(() => {
-    for (const warning of warnings) reportIssue(warning);
-  });
-  for (const issue of compiled.compiled.diagnostics) reportIssue(issue);
-  const target = compiled.compiled.valid ? compiled.compiled.target : null;
-  if (!target) return fail();
+  const expected = await readExpectedModel(root, change);
+  if (!expected) return fail();
+  const { base, target, diff } = expected;
 
   if (options.export !== undefined) {
     const directory = path.resolve(root, options.export);
@@ -228,7 +216,6 @@ export async function expectedCommand(change: string, identities: string[], opti
     return;
   }
 
-  const diff = compiled.compiled.diff;
   const index = changeObjects(diff);
   if (identities.length === 0 && !options.all) {
     const counts = changeCounts(index);
@@ -242,7 +229,6 @@ export async function expectedCommand(change: string, identities: string[], opti
   }
 
   const objects = changeObjectsWithBefore(diff);
-  const base = compiled.base.model;
   const detail = (entity: string, identity: string): Rendered => {
     const object = objects.find(item => item.entity === entity && 'identity' in item && item.identity === identity);
     return entity === 'element'

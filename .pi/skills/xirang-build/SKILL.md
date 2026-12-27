@@ -19,9 +19,9 @@ Before exploring or authoring an Element Contract that specifies the target proj
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
 
 Before authoring, read `.xirang/references/configuration/use.md` and query the effective configuration fields needed for this Build. Reuse current guidance and configuration.
 

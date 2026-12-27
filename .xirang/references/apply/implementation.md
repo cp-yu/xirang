@@ -5,6 +5,7 @@
 
 - Reuse semantic context read in Preparation; read further target content only for the identities the current work needs.
 - Use the Verification and Validation guidance to identify the applicable requirements and intended outcomes, including commitments not referenced in `tasks.md`.
+- If you delegate implementation work, give the Subagent a concrete task and the context, constraints and decisions it needs. Ask it to bring unresolved questions about intended behavior back to you rather than guess.
 - Resolve actionable Required Corrections first. Follow the user's order for implementation goals, otherwise choose by dependencies and current code and test evidence. Use the references and `Verify:` directions provided in `tasks.md`.
 - Before editing, compare the implementation and available evidence with those commitments. Trace affected dependencies, identify behavior to preserve and plan how to obtain credible evidence.
 - Open only the references whose conditions are met. If none applies, continue without them. Recheck if new evidence changes what you are doing.

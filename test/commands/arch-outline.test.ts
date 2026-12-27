@@ -9,16 +9,21 @@ import {
 } from '../../src/commands/arch/outline.js';
 import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
-import { writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 const CONTRACT = '## Contract\n\n### Section: Hidden behavior\nThe system SHALL behave.';
+const ROOT_SECTIONS = [
+  { title: 'Policy', body: 'Global policy.\n\n- First\n- Second' },
+  { title: 'Examples', body: '#### Boundary\n\nKeep **all** of it.' },
+];
+const ROOT_CONTRACT = '## Contract\n\n' + ROOT_SECTIONS.map(({ title, body }) => `### Section: ${title}\n\n${body}`).join('\n\n');
 const RELATIONSHIP = { source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' };
 const COUNTS = { elements: 5, relationships: 1, elementKinds: 4, relationshipKinds: 1 };
 
 const OUTLINE_FORMATTERS = [formatArchitectureOutlineText, formatArchitectureOutlineMarkdown];
 
 function nodeRows(output: string): string[] {
-  return output.split('\n').filter(line => line.trimStart().startsWith('- '));
+  return output.split(/\n\n(?:\[|## )/)[0].split('\n').filter(line => line.trimStart().startsWith('- '));
 }
 
 describe('architecture outline', () => {
@@ -37,7 +42,7 @@ describe('architecture outline', () => {
         { identity: 'invokes', sourceKinds: ['operation'], targetKinds: ['operation'], body: 'Invokes kind definition.' },
       ],
       elements: [
-        { identity: 'project.root', kind: 'project', parent: null, title: 'Legacy Project Title', definition: 'Project definition.', sections: CONTRACT },
+        { identity: 'project.root', kind: 'project', parent: null, title: 'Legacy Project Title', definition: 'Project definition.', sections: ROOT_CONTRACT },
         { identity: 'payments', kind: 'area', parent: 'project.root', definition: 'Payments definition.' },
         { identity: 'payment-processing', kind: 'capability', parent: 'payments', definition: 'Processing definition.' },
         { identity: 'authorize-payment', kind: 'operation', parent: 'payment-processing', definition: 'Authorization definition.', sections: CONTRACT },
@@ -58,6 +63,8 @@ describe('architecture outline', () => {
     expect(JSON.parse(cli.stdout)).toEqual({
       success: true,
       data: {
+        source: { model: 'current' },
+        rootContract: { sections: ROOT_SECTIONS },
         selection: { root: 'project.root', depth: 2, shown: 3, total: 5, relationships: false, metamodel: false },
         elements: [
           { identity: 'project.root', parent: null, depth: 0, definition: 'Project definition.', hiddenDescendants: 0 },
@@ -67,6 +74,72 @@ describe('architecture outline', () => {
         counts: COUNTS,
       },
     });
+  });
+
+  it('reads the entire expected model, including unchanged Sections and global data outside the branch', async () => {
+    await writeChangeDelta(root, 'revise', {
+      'elements/root.md': deltaElementUnit({ identity: 'project.root', sections: '## MODIFIED Sections\n\n### Section: Policy\n\nNew policy.' }),
+      'metamodel/add.md': '---\noperation: ADDED\nentity: relationship-kind\nidentity: observes\n---\nObservation.\n',
+      'relationships/add.yaml': 'relationships:\n  - operation: ADDED\n    source: payments\n    kind: observes\n    target: audit-payment\n',
+    });
+    const args = ['arch', 'outline', '--change', 'revise', '--depth', '0'];
+    const cli = await runCLI([...args, 'project.root', '--json'], { cwd: root });
+    expect(cli.exitCode, cli.stdout).toBe(0);
+    expect(JSON.parse(cli.stdout).data).toMatchObject({
+      source: { model: 'expected', change: 'revise' },
+      elements: [{ identity: 'project.root', hiddenDescendants: 4 }],
+      rootContract: { sections: [{ title: 'Policy', body: 'New policy.' }, ROOT_SECTIONS[1]] },
+    });
+    for (const format of ['text', 'markdown']) {
+      const { stdout } = await runCLI([...args, '--format', format], { cwd: root });
+      expect(stdout.split('\n')[0]).toMatch(/expected.*revise/i);
+      expect(stdout).toContain('### Section: Policy\n\nNew policy.\n\n### Section: Examples\n\n' + ROOT_SECTIONS[1].body);
+      expect(stdout).not.toContain('Global policy.');
+    }
+    const branch = await runCLI([...args, 'authorize-payment', '--relationships', '--metamodel', '--json'], { cwd: root });
+    expect(JSON.parse(branch.stdout).data).toMatchObject({
+      counts: { ...COUNTS, relationships: 2, relationshipKinds: 2 },
+      elements: [{ identity: 'authorize-payment', kind: 'operation' }],
+      relationships: [RELATIONSHIP, { source: 'payments', kind: 'observes', target: 'audit-payment' }],
+      metamodel: { relationshipKinds: [{ identity: 'invokes' }, { identity: 'observes', body: 'Observation.' }] },
+    });
+    expect(branch.stdout).not.toMatch(/rootContract|Hidden behavior/);
+  });
+
+  it('resolves implicit and explicit starts only in the selected model, rejecting an invalid preview', async () => {
+    await writeChangeDelta(root, 'move', {
+      'elements/new.md': deltaElementUnit({ identity: 'system', kind: 'project', parent: null,
+        sections: '## ADDED Sections\n\n### Section: Purpose\n\nNew mission.' }, 'ADDED'),
+    });
+    const run = (...args: string[]) => runCLI(['arch', 'outline', '--change', 'move', ...args, '--json'], { cwd: root });
+    const invalid = await run();
+    expect(invalid.exitCode).toBe(1);
+    expect(JSON.parse(invalid.stdout)).not.toHaveProperty('data');
+    expect(invalid.stdout).toContain('PROJECT_ROOT_DUPLICATE');
+    await writeChangeDelta(root, 'move', {
+      'elements/old.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: project.root\n---\n',
+      'elements/payments.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: payments\nparent: system\n---\n',
+    });
+    const result = await run('--all');
+    expect(result.exitCode, result.stdout).toBe(0);
+    const { data } = JSON.parse(result.stdout);
+    expect(data.selection).toMatchObject({ root: 'system', shown: 5 });
+    expect(data.rootContract.sections).toEqual([{ title: 'Purpose', body: 'New mission.' }]);
+    expect(JSON.parse((await run('system', '--all')).stdout).data).toEqual(data);
+    expect(JSON.parse((await run('project.root')).stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'ELEMENT_UNKNOWN' }] });
+    const current = await outlineArchitecture(root, { identity: 'project.root', depth: 0 });
+    expect(current.rootContract?.sections).toEqual(ROOT_SECTIONS);
+    await expect(outlineArchitecture(root, { identity: 'system' })).rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN' });
+  });
+
+  it('does not substitute current content for unknown or archived Changes', async () => {
+    await fs.mkdir(path.join(root, '.xirang', 'changes', 'archive', 'old'), { recursive: true });
+    for (const change of ['old', 'missing']) {
+      const cli = await runCLI(['arch', 'outline', '--change', change, '--json'], { cwd: root });
+      expect(cli.exitCode).toBe(1);
+      expect(JSON.parse(cli.stdout)).not.toHaveProperty('data');
+      expect(JSON.parse(cli.stdout).diagnostics).toMatchObject([{ code: 'CHANGE_UNKNOWN' }]);
+    }
   });
 
   it('does not depend on a legacy Element title being present', async () => {
@@ -83,6 +156,7 @@ describe('architecture outline', () => {
     expect(cli.exitCode).toBe(0);
     const { data } = JSON.parse(cli.stdout);
     expect(data.selection).toEqual({ root: 'payment-processing', depth: 1, shown: 3, total: 3, relationships: false, metamodel: false });
+    expect(data).not.toHaveProperty('rootContract');
     expect(data.counts).toEqual(COUNTS);
     expect(data.elements).toEqual([
       { identity: 'payment-processing', parent: 'payments', depth: 0, definition: 'Processing definition.', hiddenDescendants: 0 },
@@ -124,7 +198,7 @@ describe('architecture outline', () => {
     ]);
   });
 
-  it('returns every Element in preorder with --all and omits Contracts', async () => {
+  it('returns every Element in preorder with --all and only the root Contract', async () => {
     const cli = await runCLI(['arch', 'outline', '--all', '--relationships', '--metamodel', '--json'], { cwd: root });
     expect(cli.exitCode).toBe(0);
     const { data } = JSON.parse(cli.stdout);
@@ -136,6 +210,7 @@ describe('architecture outline', () => {
     expect(data.elements.at(-1)).toEqual({
       identity: 'authorize-payment', parent: 'payment-processing', depth: 3, definition: 'Authorization definition.', hiddenDescendants: 0, kind: 'operation',
     });
+    expect(data.rootContract.sections).toEqual(ROOT_SECTIONS);
     expect(cli.stdout).not.toContain('Hidden behavior');
     expect(data.relationships).toEqual([RELATIONSHIP]);
     expect(data.counts).toEqual(COUNTS);
@@ -212,6 +287,7 @@ describe('architecture outline', () => {
       ]),
     });
     const outline = await outlineArchitecture(project);
+    expect(outline).not.toHaveProperty('rootContract');
     expect(outline.selection).toMatchObject({ depth: 2, shown: 4, total: 22 });
     expect(outline.elements.map(node => [node.identity, node.hiddenDescendants])).toEqual([
       [ids[0], 0], [ids[1], 0], [ids[2], 17], ['sibling', 1],
@@ -279,6 +355,7 @@ describe('architecture outline', () => {
     expect(cli).toMatchObject({ exitCode: 0, stderr: '' });
     const output = JSON.parse(cli.stdout);
     expect(output.data).toEqual({
+      source: { model: 'current' },
       selection: { root: null, depth: 0, shown: 0, total: 0, relationships: false, metamodel: false },
       elements: [], counts: { elements: 0, relationships: 0, elementKinds: 0, relationshipKinds: 0 },
     });

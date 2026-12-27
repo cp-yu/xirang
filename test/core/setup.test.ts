@@ -135,6 +135,7 @@ describe('SetupCommand', () => {
       expect(parsed.git.merge.strategy).toBe('no-ff');
       expect(parsed.git.branch.deleteAfterArchive).toBe(false);
       expect(parsed.decomposition).toBe('.xirang/references/model/decomposition.md');
+      expect(parsed.modelMaintenance).toBe('.xirang/references/model/maintenance.md');
       expect(parsed).not.toHaveProperty('propose');
       expect(parsed).not.toHaveProperty('apply');
       expect(parsed).not.toHaveProperty('rules');
@@ -321,7 +322,8 @@ describe('SetupCommand', () => {
       const references = path.join(xirangPath, 'references');
       const referenceFiles = async () => (await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md')).sort();
       const names = await referenceFiles();
-      expect(names).toHaveLength(17);
+      expect(names).toHaveLength(18);
+      expect(names).toContain(path.join('model', 'maintenance.md'));
       expect(names).not.toContain(path.join('testing', 'test-quality.md'));
       expect(names).not.toContain(path.join('records', 'coverage.md'));
       expect(names).not.toContain(path.join('quality', 'reach.md'));

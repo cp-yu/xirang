@@ -3,14 +3,14 @@ entity: element-declaration
 identity: subagents
 kind: element
 parent: agent
-definition: "Subagent 是由 Agent 委派、在独立上下文中完成特定任务并返回结果的执行者。Reviewer 提供独立评价，Optimizer 检查或实施行为保持改进，Experimenter 通过实验回答可行性问题。结果如何用于整体工作由 Agent 判断。"
+definition: Subagent 是由 Agent 委派、在独立上下文中完成特定任务并返回结果的执行者。Reviewer 提供独立评价，Optimizer 检查或实施行为保持改进，Experimenter 通过实验回答可行性问题。结果如何用于整体工作由 Agent 判断。
 ---
 
 ## Contract
 
 ### Section: 独立取得判断依据
 
-Subagent 在与 [Agent](element:agent) 隔离的上下文中，依据整体目标和本次委派，独立判断需要哪些信息，自主调查项目事实和相关依赖。查找影响范围、浏览模型和查询关系时，使用 [CLI 提供的结果](element:model-reading)，不自行重做。
+Subagent 在与 [Agent](element:agent) 隔离的上下文中，依据整体目标和本次委派，独立判断需要哪些信息，自主调查项目事实和相关依赖。查找影响范围、浏览模型和查询关系时，使用 [CLI 提供的结果](element:model-reading)，不自行重做已有的投影。可以结合当前问题用其他工具检索、筛选和组织结果。
 
 Reviewer 与 Optimizer 通过原始项目根、Change 名和委派编号取得[委派上下文](element:delegation)，自行读取 Semantic Model、Change 和当前项目证据。Agent 按各自的委派要求提供与任务有关的项目约束，按需向 Reviewer 补充背景。请 Optimizer 接续中断的原委派时，Agent 说明进展和继续工作的要求。
 

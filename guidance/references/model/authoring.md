@@ -29,17 +29,19 @@ Make each child's boundary and its contribution to the parent clear in relation 
 
 Project decomposition guidance selects concrete dimensions and refinement depth within these constraints.
 
-## Revising an Element
+## Revising the Semantic Model
 
-When revising an Element, trace the impact of the revision within the Element and across the Semantic Model, using the Element hierarchy, Relationships, References, and available search tools. Review all affected content, including rules and examples, against the intended model. Update whatever is no longer accurate, complete, or consistent.
+Trace each revision's direct and indirect effects across the Semantic Model, assess the affected content as a whole, and make the necessary updates.
 
-First identify which Elements must change to deliver the intended improvements. Then bring their existing semantics and organization up to date. Consolidate a concept or rule completely within the same Change: for each part, including parts that remain unchanged, find every other Element that restates it. Remove only the repetition, preserving what each Element adds. Explain any additional revisions during review.
+When revising a concept or mechanism, compare it in full with related concepts and mechanisms across the Semantic Model. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
+
+When presenting your work to the user, explain any model revisions beyond those needed to achieve the Change's improvement goals.
 
 Reuse existing wording, including the user's own, where it remains clear, accurate, and appropriate at the intended level of abstraction.
 
 Preserve all commitments that still apply, including their conditions, numbers, exceptions, timing, and confirmed examples.
 
-Review each affected Element's Declaration and Contract together, in the context of the resulting Semantic Model, as a reader with no knowledge of the Change. What would that reader understand to be the Element's primary responsibilities, its contribution to the whole, and the relative importance of its commitments? Make sure that understanding matches the intended model.
+Review each affected Element's Declaration, Contract and Relationships together in the context of the resulting Semantic Model. Would a reader unfamiliar with the Change correctly understand the Element's primary responsibilities, its contribution to the whole, and the relative importance of its commitments?
 
 ## Element Identity and Definition
 

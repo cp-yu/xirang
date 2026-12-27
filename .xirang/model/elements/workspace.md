@@ -3,7 +3,7 @@ entity: element-declaration
 identity: workspace
 kind: capability
 parent: workspace-and-configuration
-definition: "工作区是项目根目录中的 `.xirang/` 目录及其内容，是息壤定位项目、保存模型和 Change、提供项目配置与共享指导的地方。初始化建立项目所需的目录和所选工具的 Agent 工作台，更新维护已有工作区的受管内容。编写项目语义和自行修改用户内容不属于这两项操作。"
+definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，是息壤定位项目、保存模型和 Change、提供项目配置与共享指导的地方。初始化建立项目所需的目录和所选工具的 Agent 工作台，更新维护已有工作区的受管内容。编写项目语义和自行修改用户内容不属于这两项操作。
 ---
 
 ## Contract
@@ -50,7 +50,7 @@ definition: "工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 
 `xirang setup` 按[项目配置](element:project-config)的文件选择规则沿用已有配置，不另建第二份。缺少配置时，按其中的现行模板写出全部字段说明和实际初值。用户未选择的可选内容只写注释示例。
 
-刷新 Agent 工作台不改动项目配置的任何字节，包括注释、排版和用户指定的 `decomposition`。不自动补键、合并字段或迁移配置。
+刷新 Agent 工作台不改动项目配置的任何字节，包括注释、排版和用户指定的 `decomposition` 和 `modelMaintenance`。不自动补键、合并字段或迁移配置。
 
 重跑 `xirang setup` 时，如果用户在交互安装中明确给出不同的非空写作语言，且安装时读取、解析和检查已有项目配置的字段都没有发现错误，就更新其中的 `proseLanguage`。字段取值非法时，即使只显示为警告也不更新；仅仅是引用的指导文件不存在，不妨碍更新。其余情况下保留原文件。`xirang update` 始终保留原文件，也不改写项目根目录中 `AGENTS.md` 的引导内容，不转换 Change、`.apply-isolation.json` 或原 Decision Record。
 
@@ -107,7 +107,7 @@ definition: "工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 
 `setup` 和 `update` 按[结果与诊断](element:results-and-diagnostics)区分请求的数据和必要引导，不附通用成功回执。文件权限或写入错误须指明路径。
 
-- `xirang setup` 完成后，即使没有警告，也按诊断返回简短的配置引导。引导指出项目配置的实际位置、已启用的扩展和 Hook 说明文件 `.xirang/hooks.md`，给出 `xirang config`、`xirang config project` 和 `xirang config check` 三个入口。通过 `xirang config` 可以了解写作语言、共同背景、Hook、分解指导、实施隔离、Git 合并策略、归档后分支保留和提交说明指导。安装完成时不重复整套入门说明或列出全部生成路径。项目不是 Git 仓库时，安装照常完成，提示 Apply、Quality 和交付归档需要 Git。
+- `xirang setup` 完成后，即使没有警告，也按诊断返回简短的配置引导。引导指出项目配置的实际位置、已启用的扩展和 Hook 说明文件 `.xirang/hooks.md`，给出 `xirang config`、`xirang config project` 和 `xirang config check` 三个入口。通过 `xirang config` 可以了解写作语言、共同背景、Hook、分解指导、动态维护指导、实施隔离、Git 合并策略、归档后分支保留和提交说明指导。安装完成时不重复整套入门说明或列出全部生成路径。项目不是 Git 仓库时，安装照常完成，提示 Apply、Quality 和交付归档需要 Git。
 - `xirang update` 报告实际修改。某个工具所需内容都已就绪且本次确实写了文件时，提示重启 Agent 工具会话以使新装或刷新的工作指导生效。后续清理失败也保留该提示。不用工具列表、版本或无变化摘要代替必要诊断。
 
 这些修改说明和引导都按[诊断](element:results-and-diagnostics)返回。
@@ -124,7 +124,7 @@ A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xi
 
 #### 新配置中的默认值与可选内容
 
-在新项目选择工具完成安装后，`architecture.outline.definitionDepth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/` 和 `.xirang/hooks.md` 都已存在。
+在新项目选择工具完成安装后，`architecture.outline.definitionDepth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`modelMaintenance` 指向 `.xirang/references/model/maintenance.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/` 和 `.xirang/hooks.md` 都已存在。
 
 #### 新增本地交接资料后重跑安装
 
@@ -138,7 +138,7 @@ A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xi
 
 项目只有 `.xirang/config.yml`，其中保留用户的背景、Hook、注释和自定义 `decomposition` 路径 `.pi/skills/xirang-project-decomposition/SKILL.md`。用户未要求更改写作语言，重跑 `xirang setup` 或反复运行 `xirang update` 都不改原件或另建 `.yaml`。即使原值为 `c4`，也原样保留；保留原文不表示它是可用的[分解指导](element:model-authoring)。
 
-如果 `decomposition` 指向 `xirang-semantic-refinement.md`，该文件已按受管依据清理，`update` 不改引用，也不为它保留文件或别名。`xirang config check` 报告引用不可用，需要该指导的结构工作停止。若 YAML 本身解析或转换失败，`update` 报告项目配置不可读，不推断字段，原文件字节不变。仍可按所有权清理受管文件，`xirang config check` 只报告项目配置不可读，不推断其中的引用。
+如果 `decomposition` 指向 `xirang-semantic-refinement.md`，该文件已按受管依据清理，`update` 不改引用，也不为它保留文件或别名。`xirang config check` 报告引用不可用，依赖该指导的结构工作和动态维护停止。若 YAML 本身解析或转换失败，`update` 报告项目配置不可读，不推断字段，原文件字节不变。仍可按所有权清理受管文件，`xirang config check` 只报告项目配置不可读，不推断其中的引用。
 
 #### 同一个项目有两套工具生成的内容
 

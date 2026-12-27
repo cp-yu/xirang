@@ -3,7 +3,7 @@ entity: element-declaration
 identity: agent-workbench
 kind: capability
 parent: guidance
-definition: "Agent 工作台是息壤为项目所选 Agent 工具生成和同步的 skill、Subagent 制品与共享 reference。它让各工具用自己的调用方式和文件格式提供同一套工作指导，维护项目内的入口、依赖和受管文件。工作台提供指导，不代替用户、Agent 或 Subagent 作判断或执行工作。"
+definition: Agent 工作台是息壤为项目所选 Agent 工具生成和同步的 skill、Subagent 制品与共享 reference。它让各工具用自己的调用方式和文件格式提供同一套工作指导，维护项目内的入口、依赖和受管文件。工作台提供指导，不代替用户、Agent 或 Subagent 作判断或执行工作。
 ---
 
 ## Contract
@@ -80,7 +80,7 @@ definition: "Agent 工作台是息壤为项目所选 Agent 工具生成和同步
 
 共享目录不经符号链接写入。共享文件无法提供时，不发布依赖它的工作台。随后各工具只处理自己的 skill、适用角色和受管清理。
 
-按明确登记的名称和受管依据决定新增、覆盖、替换与删除。名称相同、前缀相同或符合某种模式都不能证明文件归属。保留未登记或没有受管依据的用户文件，以及项目方法和显式的 `decomposition`、`correctionReview`、`optimizationReview` 选择。
+按明确登记的名称和受管依据决定新增、覆盖、替换与删除。名称相同、前缀相同或符合某种模式都不能证明文件归属。保留未登记或没有受管依据的用户文件，以及项目方法和项目对[分解、动态维护与复审指导](element:project-config)的显式选择。
 
 所选工具完整同步后，项目内实际可发现的息壤受管入口与该工具的现行登记完全一致。`update` 跳过被用户内容占用的位置，不表示相应入口已经同步。批次部分失败时逐工具报告；`setup` 和 `update` 按[工作区的恢复规则](element:workspace)保留已成功的结果，其他批次也可保留已成功的写入。替代内容尚未就绪时，保留仍有用的原指导。重跑时按实际状态补齐。执行者遇到不可用或已失效的指导，按[读取失败与复用规则](element:guidance)处理。
 

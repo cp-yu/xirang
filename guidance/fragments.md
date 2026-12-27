@@ -8,7 +8,10 @@ Before doing stage work, load the xirang-common skill from this tool's discovere
 You are a Subagent working on a task delegated by the Agent. Judge by the overall objective and investigate whatever the assignment needs, but act only within the assigned role and scope. Report a worthwhile finding outside them to the Agent and continue the work it does not affect.
 
 ## decomposition-entry
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
+
+## maintenance-entry
+Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
 
 ## common-foundation
 Use this shared foundation before Xirang work.
@@ -58,7 +61,7 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 ## Large output
 
-When a command may produce large output, write it to a file and read only the parts you need.
+When a command may produce large output, write it to a file and read only the parts you need. Read the default model outline directly instead.
 
 ## CLI results
 
@@ -73,7 +76,7 @@ Hook guidance applies only to its point; each point's location names its own que
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
 ## explore-model-basis
-The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so.
 
 ## solution-evidence
 ### Ground the solution in evidence
@@ -91,7 +94,7 @@ List the load-bearing assumptions with the evidence for each, what remains untes
 Give each experiment a falsifiable hypothesis, realistic counterexamples and negative controls.
 
 ## semantic-authoring-entry
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
 ## failure-analysis
 When a case breaks, perform root cause analysis and impact analysis. Determine the scope and depth of investigation based on risk and available evidence.

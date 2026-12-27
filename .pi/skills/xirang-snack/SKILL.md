@@ -17,11 +17,13 @@ Follow the output of `xirang hooks --read snack.before`.
 
 Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
 
-Before updating an existing Change, read its complete Change Plan and Semantic Delta. Create missing artifacts and revise only what is outdated or inconsistent. Preserve unrelated content.
+Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
+
+Before updating an existing Change, read its complete Change Plan and Semantic Delta. Create missing artifacts and revise what is outdated or inconsistent. Preserve unrelated content.
 
 ## Input
 
@@ -55,7 +57,7 @@ Inspect the relevant typed Relationships. Assess whether the model's structure a
 
 Use the current model, the conversation and authorized evidence to establish concept identities and boundaries. File moves, symbol renames and changes to imports or calls alone do not establish structural changes.
 
-Apply the configured decomposition guidance only when the evidence and authorized intent require a new or reorganized hierarchy. If the guidance is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
+If the decomposition guidance suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
 
 After determining the impact scope, read `.xirang/references/snack/reconcile.md`.
 

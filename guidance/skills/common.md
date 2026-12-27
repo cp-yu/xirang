@@ -17,6 +17,7 @@ references:
   - references/model/context.md
   - references/model/authoring.md
   - references/model/decomposition.md
+  - references/model/maintenance.md
   - references/records/use.md
   - references/records/compile.md
   - references/records/write.md

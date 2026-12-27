@@ -18,17 +18,21 @@ Xirang exposes its managed stages as skills. It does not generate a parallel sla
 
 Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md) for entry points and [Stage Sequences](workflows.md) for how the stages work together.
 
+Before deciding whether or how a Change affects the existing Semantic Model, Explore (including a return to Explore), Propose and Snack use both `xirang config project --read decomposition` and `xirang config project --read modelMaintenance`. This applies even if the Semantic Delta turns out to be empty. Build uses decomposition guidance for hierarchy work, not the maintenance policy.
+
 ## Semantic Model CLI
 
 ### Outline
 
 ```bash
-xirang arch outline [identity] [--depth <n> | --all] [--relationships] [--metamodel] [--format text|markdown] [--json]
+xirang arch outline [identity] [--change <name>] [--depth <n> | --all] [--relationships] [--metamodel] [--format text|markdown] [--json]
 ```
 
-Start at the Project Root or the given Element. Each entry shows its identity and full Definition. Indentation shows parentage; `(+N)` counts hidden descendants. Pick an identity marked `(+N)` and run `xirang arch outline <identity>` to expand that branch.
+The outline identifies its source. It reads the current Semantic Model by default. Pass `--change <name>` on every outline call to read the Expected Semantic Model of an active Change. If the target is invalid, the command fails rather than switching sources.
 
-The starting Element is at depth 0. The default maximum depth is `architecture.outline.definitionDepth` (2, or three levels). Use `--depth 0` for just the starting Element or `--all` for the whole branch. Neither changes the configuration. `--metamodel` adds Element kinds and the complete Metamodel; `--relationships` includes all Relationships, even those with endpoints outside the branch. For the complete hierarchy and both expansions, run `xirang arch outline --all --relationships --metamodel`. Use `arch query` for Contracts.
+Start at the Project Root or the given Element. Only a branch starting at the Project Root includes its complete Contract, if present, even at depth 0. Each entry shows its identity and full Definition. Indentation shows parentage; `(+N)` counts hidden descendants. Pick an identity marked `(+N)` and run `xirang arch outline <identity>` to expand that branch.
+
+The starting Element is at depth 0. The default maximum depth is `architecture.outline.definitionDepth` (2, or three levels). Use `--depth 0` for just the starting Element or `--all` for the whole branch. Neither changes the configuration. `--metamodel` adds Element kinds and the complete Metamodel; `--relationships` includes all Relationships, even those with endpoints outside the branch. For the complete hierarchy and both expansions, run `xirang arch outline --all --relationships --metamodel`. For other Contracts, use `xirang arch query <identity> --contract` for current content or `xirang expected <name> <identity>` for expected content.
 
 ### Search
 

@@ -25,9 +25,11 @@ Before exploring or authoring an Element Contract that specifies the target proj
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
+
+Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
 
 ## Stage
 
@@ -63,7 +65,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
   For each confirmed decision or permitted elaboration:
 
   - Revise the Change Plan if it changes the intended improvements, agreed solution, implementation work, or acceptance criteria. Leave implementation methods not specified by the Change to Apply.
-  - Revise the Semantic Delta if the Expected Semantic Model would otherwise fail to express the project's enduring requirements accurately.
+  - Revise the Semantic Delta if it calls for a change to the content or organization of the Expected Semantic Model.
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 
@@ -96,8 +98,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
 2. Gather the relevant project evidence and design inputs.
    - Run `xirang list` and inspect relevant existing Change artifacts.
    - Run `xirang record list`. Check the complete, current contents of each applicable record against the current context. Resolve conflicts and pending decisions affecting the target before proceeding.
-   - Establish the baseline through the shared context and the model query result.
-   - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with `xirang arch outline` and selected reads; use `xirang arch outline --all --relationships --metamodel` only when those are insufficient or model diagnostics require it.
+   - Use the current Semantic Model as the baseline. Identify the commitments the Change relies on or would affect.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.
    - Assess whether the available design inputs sufficiently establish the problem, intended outcome, constraints, scope, approach and acceptance criteria for a coherent Change.

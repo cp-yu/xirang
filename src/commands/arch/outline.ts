@@ -13,6 +13,7 @@ import { cliLiteral } from '../../utils/cli-text.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
 import { requireElementIdentities } from './element-lookup.js';
 import { invalidArgument } from './failure.js';
+import type { QueryContractSection } from './query.js';
 import { readValidArchitecture, reportEmptyModel } from './reader.js';
 
 export interface OutlineElement {
@@ -34,9 +35,11 @@ export interface OutlineSelection {
 }
 
 export interface ArchitectureOutlineResult {
+  source: { model: 'current' } | { model: 'expected'; change: string };
   selection: OutlineSelection;
   /** Pre-order: each Element is followed by its descendants; siblings are sorted by identity. */
   elements: OutlineElement[];
+  rootContract?: { sections: QueryContractSection[] };
   relationships?: Relationship[];
   metamodel?: {
     elementKinds: ElementKind[];
@@ -51,6 +54,7 @@ export interface ArchitectureOutlineResult {
 }
 
 export interface OutlineOptions {
+  expected?: { change: string; model: SemanticModel };
   identity?: string;
   depth?: number;
   all?: boolean;
@@ -136,17 +140,17 @@ export async function outlineArchitecture(
       throw invalidArgument('--depth', 'Option `--depth` requires a non-negative integer.');
     }
   }
-  const model = await readValidArchitecture(projectRoot);
+  const model = options.expected?.model ?? await readValidArchitecture(projectRoot);
   const root = model.elements.find(({ declaration }) => options.identity === undefined
     ? declaration.parent === null
-    : declaration.identity === options.identity)?.declaration;
+    : declaration.identity === options.identity);
   if (options.identity !== undefined && root === undefined) requireElementIdentities([model], [options.identity]);
   const configuredDepth = readProjectConfig(projectRoot)?.architecture?.outline.definitionDepth
     ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth;
-  reportEmptyModel(model);
+  reportEmptyModel(model, options.expected && `expected:${options.expected.change}`);
 
   const maxDepth = options.all ? Infinity : options.depth ?? configuredDepth;
-  const { elements, depth, total } = projectBranch(model, root, maxDepth, options.metamodel === true);
+  const { elements, depth, total } = projectBranch(model, root?.declaration, maxDepth, options.metamodel === true);
   const relationships = options.relationships ? sortArchitectureRelationships(model.relationships) : undefined;
   const metamodel = options.metamodel ? {
     elementKinds: model.elementKinds
@@ -158,8 +162,9 @@ export async function outlineArchitecture(
   } : undefined;
 
   return {
+    source: options.expected ? { model: 'expected', change: options.expected.change } : { model: 'current' },
     selection: {
-      root: root?.identity ?? null,
+      root: root?.declaration.identity ?? null,
       depth,
       shown: elements.length,
       total,
@@ -167,6 +172,9 @@ export async function outlineArchitecture(
       metamodel: metamodel !== undefined,
     },
     elements,
+    ...(root?.declaration.parent === null && root.sections.length > 0 ? {
+      rootContract: { sections: root.sections.map(({ name, body }) => ({ title: name, body })) },
+    } : {}),
     ...(relationships === undefined ? {} : { relationships }),
     ...(metamodel === undefined ? {} : { metamodel }),
     counts: {
@@ -179,10 +187,11 @@ export async function outlineArchitecture(
 }
 
 function selectionLine(result: ArchitectureOutlineResult): string {
-  const { selection, counts } = result;
+  const { source, selection, counts } = result;
   const root = selection.root === null ? '(none)' : cliLiteral(selection.root);
   const parent = result.elements[0]?.parent;
   return [
+    source.model === 'expected' ? `Source: expected (${cliLiteral(source.change)})` : 'Source: current',
     `Outline: ${root} (parent: ${parent == null ? '(none)' : cliLiteral(parent)})`,
     `depth 0-${selection.depth}, ${selection.shown}/${selection.total} shown`,
     `Relationships: ${selection.relationships ? 'included' : 'not selected'}`,
@@ -241,17 +250,24 @@ function renderMetamodel(metamodel: NonNullable<ArchitectureOutlineResult['metam
   return lines;
 }
 
-function render(result: ArchitectureOutlineResult, headings: { relationships: string; metamodel: string }): string {
+function render(result: ArchitectureOutlineResult, headings: { contract: string; relationships: string; metamodel: string }): string {
   const sections = [[selectionLine(result), ...renderTree(result)]];
+  if (result.rootContract) {
+    const contract = [headings.contract];
+    for (const { title, body } of result.rootContract.sections) {
+      contract.push('', `### Section: ${title}`, '', body);
+    }
+    sections.push(contract);
+  }
   if (result.relationships !== undefined) sections.push(renderRelationships(result.relationships, headings.relationships));
   if (result.metamodel !== undefined) sections.push(renderMetamodel(result.metamodel, headings.metamodel));
   return sections.map(section => section.join('\n')).join('\n\n');
 }
 
 export function formatArchitectureOutlineText(result: ArchitectureOutlineResult): string {
-  return render(result, { relationships: '[relationships]', metamodel: '[metamodel]' });
+  return render(result, { contract: '[root contract]', relationships: '[relationships]', metamodel: '[metamodel]' });
 }
 
 export function formatArchitectureOutlineMarkdown(result: ArchitectureOutlineResult): string {
-  return render(result, { relationships: '## Relationships', metamodel: '## Metamodel' });
+  return render(result, { contract: '## Project Root Contract', relationships: '## Relationships', metamodel: '## Metamodel' });
 }

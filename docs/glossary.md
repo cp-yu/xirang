@@ -45,6 +45,7 @@
 | operation | 操作类型 | — | 修改语 | Entry 的应用方式，取值为 ADDED、MODIFIED、REMOVED | — |
 | Change Plan | 变更计划 | Plan | 约定、提案（指 Plan 时）；用 proposal 指称整个 Change | 记录 Change 的意图、决策与执行安排，不独立定义目标语义 | `proposal.md`、`design.md`、`tasks.md` |
 | Semantic Model Build | 语义模型构建 | Build（上下文明确时） | 首建、初始 Build、首次 Build | 构建或重建 Semantic Model 的过程：编写 Candidate，经校验和用户确认后提升 | `xirang candidate`；skill `xirang-build` |
+| Semantic Model Maintenance | 模型动态维护 | 动态维护 | — | 随 Change 重新审视并按需改善已有 Semantic Model 的内容和组织 | 配置键 `modelMaintenance` |
 | promotion | 提升 | — | 模型提升；把“原子提升”当名称用（“原子”作描述可以保留） | CLI 以 Candidate 原子替换 Semantic Model 的动作 | `xirang candidate promote` |
 | Change Lifecycle | 变更生命周期 | — | Change Workflow | 一个 Change 从探索到交付或放弃的整个过程，由 Explore、Propose、Snack、Apply 与 Archive 等阶段组成；进入一个阶段，就是把授权扩大到这个阶段的工作 | 元素 identity `change-lifecycle` |
 | Explore | 探索 | — | — | 澄清用户意图、范围、影响和设计的阶段 | skill `xirang-explore` |

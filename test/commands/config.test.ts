@@ -59,6 +59,8 @@ describe('config command integration', () => {
   function installDefaultPolicies() {
     const dir = path.join(tempDir, '.xirang', 'references', 'quality');
     fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, '..', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '..', 'model', 'maintenance.md'), 'Maintenance');
     fs.writeFileSync(path.join(dir, 'review-after-corrections.md'), 'Corrections');
     fs.writeFileSync(path.join(dir, 'review-after-optimization.md'), 'Retained improvements');
   }
@@ -77,6 +79,35 @@ describe('config command integration', () => {
     expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: `# decomposition: my guidance.md\n${body}` });
     fs.unlinkSync(custom);
     expect(await read('decomposition')).toMatchObject({ exitCode: 1, stdout: '' });
+  });
+
+  it('selects both model guidance paths but reads one complete file at a time', async () => {
+    installDefaultPolicies();
+    const config = path.join(tempDir, '.xirang', 'config.yaml');
+    const project = (...args: string[]) => runCLI(['config', 'project', ...args], { cwd: tempDir });
+    const read = (field: string) => project('--read', field);
+    const decomposition = 'split.md';
+    const modelMaintenance = '维护 policy.md';
+    fs.writeFileSync(path.join(tempDir, decomposition), 'Split');
+    fs.writeFileSync(config, stringify({ decomposition }));
+    expect(await read('modelMaintenance')).toMatchObject({ exitCode: 0, stdout: '# modelMaintenance: .xirang/references/model/maintenance.md\nMaintenance' });
+    fs.writeFileSync(config, stringify({ decomposition, modelMaintenance }));
+    const selected = await project('--select', 'modelMaintenance', '--select', 'decomposition', '--json');
+    expect(JSON.parse(selected.stdout).data).toEqual({ modelMaintenance, decomposition });
+    expect(await read('modelMaintenance')).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: '# decomposition: split.md\nSplit' });
+    fs.writeFileSync(path.join(tempDir, modelMaintenance), 'Local\n  custom policy\n');
+    expect(await read('modelMaintenance')).toMatchObject({ exitCode: 0, stdout: `# modelMaintenance: ${modelMaintenance}\nLocal\n  custom policy\n` });
+    for (const args of [['--read', 'decomposition'], ['--select', 'decomposition'], ['--json']]) {
+      expect((await project('--read', 'modelMaintenance', ...args)).exitCode).not.toBe(0);
+    }
+  });
+
+  it('rejects repeated reads instead of silently returning only the last file', async () => {
+    installDefaultPolicies();
+    fs.writeFileSync(path.join(tempDir, '.xirang', 'config.yaml'), 'extensions: []\n');
+    expect(await runCLI(['config', 'project', '--read', 'correctionReview', '--read', 'optimizationReview'], { cwd: tempDir }))
+      .toMatchObject({ exitCode: 1, stdout: '' });
   });
 
   it('treats unclaimed reach as an unknown field and never reads it as guidance', async () => {
@@ -152,10 +183,11 @@ describe('config command integration', () => {
     }
     fs.writeFileSync(config, stringify({ extensions: [] }));
     for (const name of ['review-after-corrections.md', 'review-after-optimization.md']) fs.unlinkSync(path.join(dir, 'references', 'quality', name));
+    fs.unlinkSync(path.join(dir, 'references', 'model', 'maintenance.md'));
     const report = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(report.exitCode).toBe(1);
     const missing = JSON.parse(report.stdout).diagnostics.filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
-    for (const field of ['correctionReview', 'optimizationReview']) {
+    for (const field of ['modelMaintenance', 'correctionReview', 'optimizationReview']) {
       expect(missing).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: field }) }));
       expect(await read(field)).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
     }
@@ -164,13 +196,13 @@ describe('config command integration', () => {
   it('preserves valid fields without substituting a policy for an invalid choice', async () => {
     installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
-    const source = stringify({ correctionReview: '../invalid', optimizationReview: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
+    const source = stringify({ modelMaintenance: { inline: 'invalid' }, correctionReview: '../invalid', optimizationReview: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
     fs.writeFileSync(config, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const values = JSON.parse(result.stdout).data;
     expect(values.hooks).toEqual({ 'apply.after': ['New'] });
     expect(result.stdout).toContain('seal.before');
-    for (const field of ['correctionReview', 'optimizationReview']) {
+    for (const field of ['modelMaintenance', 'correctionReview', 'optimizationReview']) {
       expect(values).not.toHaveProperty(field);
       const issue = JSON.parse(result.stdout).diagnostics.find(issue => issue.scope.ref === field);
       expect(issue).toMatchObject({ code: 'CONFIG_VALUE_INVALID', level: 'warning' });
@@ -180,7 +212,7 @@ describe('config command integration', () => {
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
 
-  it.each(['decomposition', 'correctionReview', 'optimizationReview'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+  it.each(['decomposition', 'modelMaintenance', 'correctionReview', 'optimizationReview'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
     installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
     for (const [file, migrateBareName] of [
@@ -1191,6 +1223,7 @@ hooks:
       schema: 'semantic-model',
       proseLanguage: '中文',
       context: 'Project context',
+      modelMaintenance: '.xirang/references/model/maintenance.md',
       correctionReview: '.xirang/references/quality/review-after-corrections.md',
       optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       decomposition: 'xirang-project-decomposition',
@@ -1228,6 +1261,7 @@ hooks:
       ...configured,
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
+        modelMaintenance: '.xirang/references/model/maintenance.md',
         correctionReview: '.xirang/references/quality/review-after-corrections.md',
         optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       } : {}),

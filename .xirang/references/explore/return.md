@@ -5,17 +5,19 @@ Follow the output of `xirang hooks --read explore.before`.
 
 When returning to Explore from Propose or Apply, focus on the design question and its consequences. Reuse established decisions and applicable evidence. Expand the investigation as needed. Once the question and its affected decisions are resolved, continue the authorized work without a separate checklist or Design Summary.
 
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
 Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
+
+Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
 
 - Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
 
-  Follow `.xirang/references/model/context.md`. If you have not already read the current model overview in full, run `xirang arch outline` as its own step and read the whole output directly, without filtering or truncating it.
+  Follow `.xirang/references/model/context.md`.
 
-  The Semantic Model states the project's confirmed intent. Use it to understand the project and to form and judge designs. Before proposing a solution, judging an existing rule flawed, or asking the user, look up the commitments on that topic. You have read enough when you can say which commitments already answer the question and which ones the solution relies on or would change. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+  The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so.
 
   Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
 - Verify facts and feasibility. Ground the solution in evidence, as described below. Before running or delegating an experiment, read `.xirang/references/experiments/routing.md`. An experiment does not authorize a design.

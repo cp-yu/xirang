@@ -56,7 +56,7 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 ## Large output
 
-When a command may produce large output, write it to a file and read only the parts you need.
+When a command may produce large output, write it to a file and read only the parts you need. Read the default model outline directly instead.
 
 ## CLI results
 

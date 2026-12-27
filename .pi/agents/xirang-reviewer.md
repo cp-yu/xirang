@@ -71,7 +71,7 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 ## Large output
 
-When a command may produce large output, write it to a file and read only the parts you need.
+When a command may produce large output, write it to a file and read only the parts you need. Read the default model outline directly instead.
 
 ## CLI results
 
@@ -90,7 +90,9 @@ Before working on or evaluating a Change's implementation, including its support
 
 ## Independent evidence review
 
-Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the target semantics.
+Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the change index and the target semantics within your assigned scope.
+
+An empty change index means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
 
 Use the Verification and Validation guidance to independently identify what the current commit must deliver and preserve within the assigned scope. Assess whether the evidence demonstrates that the implementation meets those requirements and fulfills the user's intent.
 

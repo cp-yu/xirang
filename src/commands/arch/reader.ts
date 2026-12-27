@@ -32,14 +32,14 @@ export async function readValidArchitecture(
 }
 
 /** An initialized workspace without semantic content is a valid empty result, not a failure. */
-export function reportEmptyModel(model: SemanticModel): void {
+export function reportEmptyModel(model: SemanticModel, source = 'current'): void {
   if (!isEmptySemanticModel(model)) return;
   const empty: ArchDiagnostic = {
     code: 'MODEL_EMPTY',
     level: 'info',
     message: 'The Semantic Model has no semantic content.',
     suggestion: 'Continue Explore using authorized project evidence and record user confirmations; Propose can form the first Change without running Build.',
-    scope: { kind: 'model', ref: 'current' },
+    scope: { kind: 'model', ref: source },
   };
   reportDiagnostic(empty);
 }

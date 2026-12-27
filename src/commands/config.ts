@@ -1,4 +1,4 @@
-import { Command, Option } from 'commander';
+import { Command, InvalidArgumentError, Option } from 'commander';
 import { askConfig, diagnostic, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
 import { cliLiteral } from '../utils/cli-text.js';
 import { CliError } from '../utils/diagnostic-registry.js';
@@ -85,12 +85,19 @@ export function registerConfigCommand(program: Command): void {
     });
 
   // config project
+  const read = new Option('--read <field>', 'Read the source path and full contents of one reference.')
+    .choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']);
+  const parseField = read.parseArg!;
+  read.argParser<string>((value, previous) => {
+    if (previous !== undefined) throw new InvalidArgumentError('Use --read only once per invocation.');
+    return parseField(value, previous);
+  });
   configCmd
     .command('project')
     .description('Show effective project configuration values.')
     .option('--json', 'Output as JSON.')
     .option('--select <key>', 'Read one effective configuration field (repeatable).', (value: string, previous: string[]) => [...previous, value], [])
-    .addOption(new Option('--read <field>', 'Read the source path and full contents of the selected reference.').choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']))
+    .addOption(read)
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;

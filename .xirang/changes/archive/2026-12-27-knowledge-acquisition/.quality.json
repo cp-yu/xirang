@@ -1,0 +1,176 @@
+{
+  "baseline": {
+    "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+    "branchName": "knowledge-acquisition",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "knowledge-acquisition",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "knowledge-acquisition",
+        "changeInstanceId": "d6cc88c7-24c1-4b22-ad49-ab32948beb7e",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+          "branchName": "knowledge-acquisition",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/apply-notes.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "按提交、试次和版本列出的证据索引、原始反例、复核方式及未验证事项。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence.sha256",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "review-evidence/ 下公开证据快照清单，路径相对该子目录。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/local/review-test.log",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "受审提交本地完整测试；相邻文件为构建、lint 和 CLI 核验。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/G3/analysis/report.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "G3 首批 6 次，7923383e1 与 47c27d416；相邻为判据、轨迹与成本。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/G3-followup/analysis/report.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "G3 反序与新题 4 次，同一对照版本，含截断。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/G6/analysis/report.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "G6 12 次，47c27d416 与 3e5e39da7。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/R1/analysis/report.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "R1 4 个新试次，复用 G6 两份；3e5e39da7 与 fca2f1ce4。"
+            },
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/review-evidence/G7/evidence/b-review/stage.md",
+              "commit": "956d6cf7a1893a0a98416778e0326494711af2d5",
+              "description": "G7 3e5e39da7 的连续观察；邻近目录有 A 原始报告、授权补充审计、B 的实际模型与两侧证据。"
+            }
+          ],
+          "gaps": [
+            "按用户要求不追加 LLM 试跑：总览复用、过期或丢失后的恢复、实施委派反馈、单纯实施与维护策略越权建议缺直接行为证据。",
+            "R2 补明总览命令后的行为未复验。已有样本不能证明稳定降低遗漏、总成本或普遍遵循；G7 是 R1、R2 前的单对连续任务。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "以合理成本取得当前判断的充分依据",
+            "completeness": "G1 的两种来源、根正文和失败边界已实现；G2 的公共读取、阶段和委派入口基本到位，但 Reviewer 专有的改动索引要求未送达。G3 已完成已有样本的对照，R2 已补明命令。按 design.md:76–86、tasks.md 的 G3/R2 跳过项和 Record `no-further-behavior-trials`，不要求加跑，也不把未观察到的结果算作通过。",
+            "correctness": "G1：src/commands/arch/index.ts:65–88、src/commands/expected-model.ts:7–23、src/commands/expected.ts:198–221 共用活动项检查和有效编译结果，失败在展示前结束；src/commands/arch/outline.ts:91–186,189–273 以所选模型的实际 parent=null 判断根，保留 Section 原序、全局附加内容与分支隐藏计数，三种表示使用同一投影。符合 arch-outline「从起点展开层级」「呈现分支与全局规模」「选择呈现方式」「空层级与读取失败」。本次实际默认预期总览为 26/65、有完整根正文；指定 model-maintenance 成功且没有 rootContract，缺少 --change 值返回失败 JSON、无树。G2/R2：.xirang/references/model/context.md:3–29、.xirang/references/model/expected.md:4–11、.pi/skills/xirang-common/SKILL.md:51–68 区分来源、完整有效总览与局部补读，允许渐进读取但不以标题作充分证据；.pi/skills/xirang-explore/SKILL.md:24–40,62–73、.xirang/references/explore/return.md:12–33、.pi/skills/xirang-propose/SKILL.md:56–80,89–105 保留主动求证，返探不强制双读；.pi/skills/xirang-apply-change/SKILL.md:48–58、.xirang/references/apply/implementation.md:6–18 明定计划、索引、未点名承诺、疑问回交；.pi/agents/xirang-optimizer.md:22–26,63–94 的核验、公共基础、Hook、调查顺序正确。",
+            "coherence": "需修正（G2，保留责任）：design.md「把依据送到作判断的人」第 19 行明确 Reviewer ‘仍先理解计划再核对改动索引及相关语义’；reviewer「从承诺追到受审实现」要求从预期总览开始，再读改动索引和委派范围内的预期内容，且只有索引无条目才认定无实际改动。guidance「按执行者和需要的时机组织」要求执行者不从其他阶段推断职责。实际 guidance/agents/reviewer.md:30–44 → .pi/agents/xirang-reviewer.md:85–99 只要求按共用 expected.md 读目标；该文件第 4–11 行要求 ‘Choose the narrowest read that answers the current question’，第 6 行只介绍索引用途，与按 identity 等读取方式并列。检查 `rg -n -i 'change index|xirang expected|changed objects|no entries' .pi/agents/xirang-reviewer.md guidance/agents/reviewer.md .xirang/references/{model/{expected,context},implementation/{coding,code-retirement},debugging/diagnosis,cli/use}.md`，仅命中 context.md:15 和 expected.md:6–9。工作台给出了手段，却没有把索引指定为 Reviewer 必须取得的依据。Apply 的明确要求不能替它补缺。基准已有这项义务；本次重申但未补齐，不是 R2 命令失效。",
+            "risk": "独立分组或复审只查计划点名对象即可满足现有提示，若另有影响结论的深层删除、改挂或关系变化，默认总览与局部正文都可能不显示；路径可达性测试仍会通过。这是实际指导缺口，不是已观察到某位 Reviewer 漏判。另有已知成本风险：根正文增加上下文，取齐更早不等于成本降低；同轮取数不证明先消化前项。",
+            "evidence": "test/commands/arch-outline.test.ts:60–143,154–270,273–300 对比变更根、替换根、拒绝双根/未知/归档、局部与全局、无 Contract、深度和多行内容；test/integration/arch-command.test.ts:52–88,294–317 核对既有入口及三格式。docs/cli-conventions.md:205–222、docs/xirang-integration.md:7–22 对应实际结果。四种 completion generate 的 outline 分支均有 --change。Exchange review-evidence/local/{verify.py,review-outline.log} 补空基准、空 Delta、两来源五范围三格式。G3 与 G3-followup 的 rubric.md、analysis/*/{public.json,usage.tsv,delivery.md}、metrics.tsv 和 report.md：7923383e1 对 47c27d416。基线 m7vq/u6hb 在公开返回 24/20 已有唯一命令原文，候选 w3kf/f2cz 在 16/14 即见；双方都拒双注册且保留授权后带 --yes 的路径。j9xs 在 24/28/32 得预期总览、目标规则、未点名无工具安装依据，先于 50 写出；t5jy 在 20 截断后 22/24 补取，交付保留归档例外与自选文件保护。两候选均有准备顺序偏差及 Delta 补查，不据此推断自行合并。新题 s2lw 与 q7dx 都拒专查采集遗留项而保留合法清理。首批各 3/3、补测各 2/2 未见决定性漏项，无法证明减少遗漏；逐轮复算含缓存累计，Explore 两对 −38.2%/+25.4%，Apply +92.7%/−5.3%，新题 −17.5%，时间与调用数也不一致。R1/analysis/timing.tsv 及四个新 public.json 显示读预期详情时均未取预期总览，不能以答对抵消；956d6cf7a 的 R2 只确认补明入口，执行效果、复用、过期/丢失恢复、实施委派反馈仍未验证。",
+            "recommendation": "先在 Reviewer 自己的入口补足改动索引的必读时机和空索引的判断边界，保留已确认的共享原文及其他角色的按需读取；按确认规则处理措辞，重生成后从独立入口人工复核。无需追加行为试次或文案断言。",
+            "notes": "另列规范改进建议，不判 G1 违法：arch-outline「空层级与读取失败」沿用 arch-query 的未知标识规则。src/commands/arch/outline.ts:143–147、element-lookup.ts:7–22 的相近候选来自正确模型，但仍建议仅查当前模型的 arch search。实查预期 model-maintena 提示 model-maintenance，当前 arch search model-maintenance 为 0 项。可另行确认预期来源是否应引导到带 --change 的总览，而非扩展 search 范围。"
+          },
+          {
+            "target": "随 Change 保持并改善建模质量",
+            "completeness": "G4、G5 已提供独立配置、默认策略与共同修订责任。G6 完成现有样本评价；R1 在同题复验和独立新题中有可核实的完整归并改善。只改关系的样本是只读提案，不等于实际写入或只改 Kind 的验证；纯实施、策略建议越权按已跳过项保留未知。",
+            "correctness": "project-config「分解、动态维护与复审指导」、config-command「读取指导文件」、extensions「读取与预览指导」：src/core/project-config-schema.ts:7–13,31–42,74–77,139–144 与 src/core/hooks/manifest.ts:103–109 保留键并独立验证路径；src/core/project-config.ts:37–47,195–202,563–614、src/core/config-projection.ts:61–75、src/core/config-check.ts:49–54、src/commands/config.ts:87–141 分开选路径和读全文，非法值不替换，开工先检，重复 --read 不再悄取末项。实查既有配置保留自选分解并选中默认维护；重复读取非零。guidance/skills/common.md:11–27、src/core/templates/guidance-templates.ts:24–34、src/core/templates/sync-engine.ts:334–364,799–825 先核对共享文件、再发布入口，无工具也随 common 安装。符合 shared-references「内置文件的位置和清单」和 agent-workbench「同步、保护用户文件与失败恢复」。",
+            "coherence": "亲读生成物：.pi/skills/xirang-explore/SKILL.md:26–40、.xirang/references/explore/return.md:8–20、.pi/skills/xirang-propose/SKILL.md:26–32,65–70,89–101、.xirang/references/propose/revision.md:4–20、.pi/skills/xirang-snack/SKILL.md:18–26,46–62 均在判断是否修订前要求两份指导，保留相关职责与授权。Build 的 .pi/skills/xirang-build/SKILL.md:20–26,46–53 仅要求结构分解，不强加维护。.xirang/references/model/maintenance.md:4–18 规定整体重审、发现成本与仅使用项的风险条件，.xirang/references/model/authoring.md:12–42 另保留直接/间接影响、完整机制对照、例外及额外修订说明，.xirang/references/model/decomposition-authoring.md:4–8 兼顾初次和重审。与指定 Record、model-maintenance「项目可选择的策略与共同责任」、model-authoring「归并共同的概念与规则」「修订受影响的内容」及 semantic-delta「怎样确定演进后的模型」一致。",
+            "risk": "旧同名扩展须改名、升级未补默认文件会阻止开工，均属已声明的破坏性变化。Linux 上的路径语法与保护证据不等于 Windows/macOS 实机实测。例题可证明成品保留特例，不能从少改推断已主动全面审视；亦不能证明所有额外改写均无元数据损失。",
+            "evidence": "test/commands/config.test.ts:84–111,183–225、test/core/project-config.test.ts:88–140、test/integration/hooks-command.test.ts:126–160,497–504、test/core/setup.test.ts:133–140,321–332、test/core/workflow-installation.test.ts:691–708,1126–1233 覆盖独立读取、非法/缺失、预检例外、保留键、用户配置、安装和各工具可达性；test/core/templates/skill-templates-parity.test.ts:53–92 对比源和生成物。local/g45verify.py 与 review-config.log 补 35 次调用、共享文件冲突、恢复、长度。G6/analysis/{settings,timing,scores,pairs}.tsv、各 public.json 和实际 post：47c27d416 对 3e5e39da7，新版 7 个范围判断前均有双指导，z5pd 查询及 w2fn Build 准备未取；m3sw 从自选策略仍追到 27 小时亮、29 小时 CALL，r7ms 修补打标题而不加门槛，d2gh 保持空 Delta，j6tu 只认直接依赖，a8lx 区分当前/原方案/待决定上界。原取件四份业务正确却重复付款、未撤销，不能判归并成功。R1/analysis/{matched-settings,timing,pairs}.tsv 及 post/*/tmp/full/elements：复用 f8qv/h4ny；fca2f1ce4 的 q4va/s2pb 在根统一三条件并各留专属资格，独立题旧 k7mx 仅抽电平，新 y8cj 还归并签发与未暂停，保留试音、禁播、字幕和独立录音。P 两对含缓存差 −23818/+222429，N −80694，不能称稳定降本；两份 N 的提案未标 BREAKING，不能拿规范归并成功为计划交接背书。",
+            "recommendation": "认可配置和维护方法的实现及 R1 有界复验；保留原反例、过程与未测条件，不把成品符合推断为稳定自主发现或普遍遵循。"
+          }
+        ],
+        "overall": {
+          "conclusion": "956d6cf7a 的确定性实现和维护成品有实证，G7 支持一对真实连续工作，尚不宜认定整体无保留达成。核对 Exchange 的 review-evidence.sha256 共 378 项通过；local/review-test.log 两组 1538+1309 通过、4 跳过，未重跑 CI 或 LLM。G7/frozen/{ku4m,w9cp}.json、evidence/{a-review/T03–05 及 T14 可见输出、transfer-summary.md、b-review/visible-evidence.json、双方 settings-usage.json}、actual/proof.json 和 work 两侧实际制品表明 3e5e39da7 下两个独立 fresh llmgw/gpt-6.2-sol high 任务，A 从 Propose 提出单票分配，B 的 Explore 题面未给迁移位置或答案。A 的直接取用、值班展架免摊、原票独立和按报名顺序交付均在 B 模型内；B 于 14/16 取得根和五项 Contract，先于计算和交付。独立核算逐票净额 [101,302,99,100]、合票 [100,302,101,99]，同为 602，8/27 号渠道互换，与 B 清单一致。合计 27 轮、25 工具、447399 含缓存 token、323.085 秒，含一次命令失败恢复，无同题成本基线。原门禁因宿主检查点阻断，获准补充审计后交接；快照支持同源与公开时序，不能复验所有宿主底层隔离。3e5e39da7 至 HEAD 的工作台只改归并段和预期总览命令；旧 A 成品仍满足 R1，B 用当前源，不能视为在最终版本再跑过。quality status --history 无历史意见。",
+          "recommendation": "优先处置 G2 的 Reviewer 索引职责缺口，随后人工复核生成入口。按 design.md「共同效果与取证」分别报告已实现、单对连续效果和未验证的可靠性与成本收益，不以本次审查、静态检查或新增试跑替代缺失的行为证据。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "knowledge-acquisition",
+        "changeInstanceId": "d6cc88c7-24c1-4b22-ad49-ab32948beb7e",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+          "branchName": "knowledge-acquisition",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "901a050d62b6ef95e657f0e58450ad73acb289f1",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/r3check.log",
+              "commit": "901a050d62b6ef95e657f0e58450ad73acb289f1",
+              "description": "生成物和两组隔离 CLI 对照；同目录 r3check.py 为所用脚本，r3-tests.log 为送审提交相关回归。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R3：Reviewer 的改动索引读取责任和空索引判断边界",
+          "basis": "核实完整审查 1 对 G2 的发现是否已解决；按 apply.before 亲读当前生成的 Reviewer 入口和引用的共用指导，检查与已确认定稿、委派范围、总览和空索引含义是否一致，以及修正有无引入新偏差。核实其他原结论是否受影响。用户决定不追加 LLM 行为试跑。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "已解决。正式意见 1 在 956d6cf7a1893a0a98416778e0326494711af2d5 指出的是 G2 既有职责在角色入口的遗漏，并非 CLI 缺少索引。901a050d62b6ef95e657f0e58450ad73acb289f1 的 guidance/agents/reviewer.md:30–46 和亲读的生成物 .pi/agents/xirang-reviewer.md:66–101 均按 Record `reviewer-change-index-entry` 定稿要求先读 Change Plan，再依共用指导读取改动索引和委派范围内的预期语义。结合 .xirang/references/model/context.md:7–23 和 .xirang/references/model/expected.md:4–11，仍从完整有效的预期默认总览开始，索引是 Reviewer 必读项，不能以总览或局部详情替代；按需选择正文不等于只读计划点名的对象。空索引表示预期模型相对当前模型无实际变化，不证明 Delta 没有 Entry，查询失败也不是空索引。符合 design.md「把依据送到作判断的人」「工作指导的定稿依据」、tasks.md R3、reviewer「从承诺追到受审实现」和 expected-semantic-model「默认只列改动索引」。\n\n本次直接查看的预期总览显示 26/65 个 Element，未显示 reviewer；改动索引在 24 个对象中列出 reviewer 的修订，按 identity 查询可读到对应正文。src/commands/expected.ts:200–203,219–243 从有效编译的实际差异生成索引。核对 Exchange 的 r3check.py 与 r3check.log：两组均有一条深层 MODIFIED Section，除来源外总览相同，原文不变时索引 0 项，改正文时仅列 reviewer，详情分别与原文、修订后正文一致。r3-tests.log 记录 28 文件 328 项通过；test/core/templates/skill-templates-parity.test.ts:83–96 和 test/core/templates/reviewer-template.test.ts:7–28 支持投影与引用可达性，措辞判断由本次人工核对完成。与意见 1 受审提交相比，工作台仅改 Reviewer 源及 Pi 投影，未改变共享指导、其他角色、委派权限或 CLI，未见新增偏差。",
+          "recommendation": "建议关闭 R3 和意见 1 对 G2 的对应发现。其他结论不变：本次证明的是职责已准确送达及索引语义正确，不证明执行者必然遵循，也不扩大既有行为样本对可靠性、成本或 R2 效果的证明范围。按用户决定不追加 LLM 试跑。",
+          "subject": "R3：Reviewer 的改动索引读取责任和空索引判断边界"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "context": {
+          "assignmentId": 3,
+          "change": "knowledge-acquisition",
+          "changeInstanceId": "d6cc88c7-24c1-4b22-ad49-ab32948beb7e",
+          "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+          "baseline": {
+            "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+            "branchName": "knowledge-acquisition",
+            "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+          },
+          "commit": "00fee942f3108cd6fdb1a6a84d138f0cd4771402",
+          "role": "opt",
+          "assignment": {
+            "readOnly": true,
+            "constraints": "只读检查整个 Change。使用项目已构建的 node bin/xirang.js 而非全局旧版 CLI。禁止新增 LLM 行为试跑、委派、联网、CI 及改动实现、工作台、制品或 Git；除按协议在 Exchange 交付外，不修改工作区。不得用措辞断言代替指导核对。"
+          }
+        },
+        "opinion": {
+          "opportunities": [
+            "优先补强入口隔离的回归检查。test/core/workflow-installation.test.ts:1127–1175 用递归可达集合检查 Propose 的 model/maintenance。实际生成的 Propose 既有直接入口，又经有条件的 explore/return.md 到达它。只在内存中分别移去两者之一的维护读取入口，两次该集合仍含维护指导，掩盖了不返回探索的普通修订或返回探索本身丢失入口的风险。现版本两处都在。可在已有安装测试中分别检查 Explore、返回探索、Propose、Snack 的直接配置读取路由，限制 Build 不直接引入维护策略；保留原来的跨工具递归检查。只核实协议命令和路由，不锁定说明文案或段落位置。成本是少量测试，风险是误把条件路由当成常驻要求；以上两种单边缺失应分别被检出，正常生成和仅改说明文字仍通过。这不能证明执行者的读取时机。",
+            "减少配置测试维护面。test/core/project-config.test.ts:213–747 有 15 处完整重复的四个指导路径预期，连测试语言、Hook 等无关行为也随新增字段逐处修改。可用测试内独立的四项预期常量配合对象展开，保留精确对象比较。不要引用生产默认值，也不要把新建配置落盘的两项合并进来。成本很低，主要风险是共享了错误的预期；用项目配置测试核实缺省、非法值不替补、显式选择、落盘与读取仍能分别捕获回归。",
+            "可改善预期模型未知起点的诊断。node bin/xirang.js arch outline --change knowledge-acquisition model-maintenancee --json 返回正确候选 model-maintenance，但 src/commands/arch/element-lookup.ts:15–18 只引向当前模型搜索；实际 arch search model-maintenance 返回 0，而带同一 --change 的正确起点成功。若继续投入，保留 arch-query 要求的搜索建议并注明来源，另指出可用同一 Change 的 outline --all 核对预期标识。只让显式选择预期来源的总览传入该信息，不改变当前查询或删除分析。成本是一处分支和诊断测试；须保留原错误码、候选、无部分数据与当前模式诊断。用预期独有和已删除起点、当前查询对照核实。"
+          ],
+          "recommendation": "建议优先补入口隔离检查；配置测试去重可顺手进行，诊断改进由 Agent 判断投入。未发现需要重构总览投影、编译共享逻辑或配置框架的理由。加载全部 7 个 skill 与 3 个角色各一次（含依赖）实测读取 fragments.md 共 72 次、895392 字节，但未证明端到端瓶颈，不建议引入跨次缓存或改动已确认提示词。只读检查中，16 个变更工作台文件均含当前生成正文；核对了定稿、生成入口和调用条件。已构建 CLI 的当前/预期总览分别有 64/65 个 Element，显式根与隐式根、深度 0、完整树、分支、三种格式及 9 个根 Section 的对照通过；配置校验及缺参、未知目标、重复读取的失败路径符合预期。制品中关于没有实际改动与 Entry 的表述风险已另报 Agent。未改实现、未运行会产生文件的项目套件，未增加 LLM 试跑，以上静态和 CLI 证据不推断行为评价通过。"
+        },
+        "resultCommit": "00fee942f3108cd6fdb1a6a84d138f0cd4771402"
+      }
+    ]
+  }
+}

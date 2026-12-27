@@ -11,9 +11,11 @@ When returning to Explore from Propose or Apply, focus on the design question an
 
 {{decomposition-entry}}
 
+{{maintenance-entry}}
+
 - Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
 
-  Follow `.xirang/references/model/context.md`. If you have not already read the current model overview in full, run `xirang arch outline` as its own step and read the whole output directly, without filtering or truncating it.
+  Follow `.xirang/references/model/context.md`.
 
   {{explore-model-basis}}
 
