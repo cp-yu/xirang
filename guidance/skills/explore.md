@@ -33,11 +33,13 @@ Start with the default outline of the current Semantic Model.
 
 {{decomposition-entry}}
 
+{{maintenance-entry}}
+
 {{explore-model-basis}}
 
 Determine what must change, what needs verification and what only provides context. Identify unresolved questions and discrepancies between the Semantic Model and the implementation. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 
-Discuss specific model edits during Explore when the user requests them or when resolving a design decision requires it. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
+Discuss specific model edits during Explore when the user requests them or when resolving a design decision requires it. Guidance does not expand Explore's write permissions.
 
 ## Decision Record entry points
 

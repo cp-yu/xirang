@@ -3,7 +3,7 @@
 ---
 ## Revising a Change
 
-Use this path for both direct requests and returns from Apply. Confirm the intended change under Decisions. Record rulings obtained here or handed over from Apply through the shared protocol, including a Review round’s decisions together. Reuse decisions already recorded by Explore. Bind applicable Records to the selected Change. If its artifacts already express the ruling, keep them intact.
+Use this path for both direct requests and returns from Apply. Confirm the intended change under Decisions. Record rulings obtained here or handed over from Apply through the shared protocol, including a Review round’s decisions together. Reuse decisions already recorded by Explore. Bind applicable Records to the selected Change. Recording a ruling does not require revising artifacts that already reflect it.
 
 {{artifact-write-entry}}
 

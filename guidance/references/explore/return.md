@@ -11,6 +11,8 @@ When returning to Explore from Propose or Apply, focus on the design question an
 
 {{decomposition-entry}}
 
+{{maintenance-entry}}
+
 - Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
 
   Follow `.xirang/references/model/context.md`.

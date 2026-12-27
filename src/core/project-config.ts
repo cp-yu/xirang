@@ -28,6 +28,7 @@ const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit
 type MaterializedProjectConfigDefaults = Pick<ProjectConfig, 'schema'> &
   Partial<Pick<ProjectConfig, 'proseLanguage'>> & {
     decomposition: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition;
+    modelMaintenance: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.modelMaintenance;
     architecture: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture;
     extensions: string[];
     git: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git;
@@ -36,6 +37,7 @@ type MaterializedProjectConfigDefaults = Pick<ProjectConfig, 'schema'> &
 function cloneFunctionalDefaults() {
   return {
     decomposition: PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition,
+    modelMaintenance: PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.modelMaintenance,
     architecture: {
       outline: {
         ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline,

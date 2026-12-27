@@ -4,10 +4,11 @@ import { hookNames } from './hooks/registry.js';
 
 const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
-export const GUIDANCE_FIELDS = ['decomposition', 'correctionReview', 'optimizationReview'] as const;
+export const GUIDANCE_FIELDS = ['decomposition', 'modelMaintenance', 'correctionReview', 'optimizationReview'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
   decomposition: '.xirang/references/model/decomposition.md' as const,
+  modelMaintenance: '.xirang/references/model/maintenance.md' as const,
   correctionReview: '.xirang/references/quality/review-after-corrections.md' as const,
   optimizationReview: '.xirang/references/quality/review-after-optimization.md' as const,
   architecture: {
@@ -71,6 +72,7 @@ export const ProjectConfigSchema = z.object({
     .describe('Deprecated alias for proseLanguage'),
 
   decomposition: guidancePath.optional(),
+  modelMaintenance: guidancePath.optional(),
   correctionReview: guidancePath.optional(),
   optimizationReview: guidancePath.optional(),
 

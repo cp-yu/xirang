@@ -396,14 +396,14 @@ reviewDigest <摘要>
 | 字段 | 含义和取值 |
 |---|---|
 | `schema`、`proseLanguage`、`context` | 项目模式 `semantic-model`、正文语言、项目背景原文 |
-| `decomposition`、`correctionReview`、`optimizationReview` | 分解、修正后复审、优化后复审的指导文件路径 |
+| `decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` | 分解、动态维护、修正后复审、优化后复审的指导文件路径 |
 | `architecture.outline.definitionDepth` | `arch outline` 的默认显示深度 |
 | `git.isolation`、`git.commitGuide` | 隔离方式 `ask`、`branch`、`worktree` 或 `none`；提交说明指导文件路径 |
 | `git.merge.strategy`、`git.branch.deleteAfterArchive` | 合并策略 `no-ff`、`ff-only` 或 `squash`；归档后是否删除分支 |
 | `extensions`、`hooks` | 启用的扩展引用列表；以完整挂接点名为键的项目内联文本列表，如 `hooks["apply.before"]`。不含扩展的指导正文 |
 | `<扩展名>` | 相应扩展的项目配置，按原有结构返回 |
 
-`--read` 只有文本。`decomposition`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 共用首行 `# <字段路径>: <配置中的路径或默认路径>`，下一行起是文件全文。`git.commitGuide` 未配置或不可读时 stdout 为空；不可读时另有警告。
+`--read` 每次只读一个字段，只有文本，不与 `--select` 或 `--json` 合用。`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 共用首行 `# <字段路径>: <配置中的路径或默认路径>`，下一行起是文件全文。`git.commitGuide` 未配置或不可读时 stdout 为空；不可读时另有警告。
 
 #### `config check`
 

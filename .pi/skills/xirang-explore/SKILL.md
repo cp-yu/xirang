@@ -27,15 +27,17 @@ Before navigating or interpreting the Semantic Model, read project-root file `.x
 
 Start with the default outline of the current Semantic Model.
 
-Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
+Before designing or writing any part of the Semantic Model, read project-root file `.xirang/references/model/authoring.md`.
 
-Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
+Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`.
 
-The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so. Improve it in this Change if that Element is changing anyway; otherwise let the user decide whether to include it.
+Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
+
+The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so.
 
 Determine what must change, what needs verification and what only provides context. Identify unresolved questions and discrepancies between the Semantic Model and the implementation. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 
-Discuss specific model edits during Explore when the user requests them or when resolving a design decision requires it. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
+Discuss specific model edits during Explore when the user requests them or when resolving a design decision requires it. Guidance does not expand Explore's write permissions.
 
 ## Decision Record entry points
 

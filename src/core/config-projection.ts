@@ -8,6 +8,7 @@ export interface NormalizedProjectConfig {
   proseLanguage?: string;
   context?: string;
   decomposition?: string;
+  modelMaintenance?: string;
   correctionReview?: string;
   optimizationReview?: string;
   architecture: {
@@ -64,6 +65,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     proseLanguage: normalizeString(config.proseLanguage),
     context: config.context,
     decomposition: config.decomposition,
+    modelMaintenance: config.modelMaintenance,
     correctionReview: config.correctionReview,
     optimizationReview: config.optimizationReview,
     architecture,

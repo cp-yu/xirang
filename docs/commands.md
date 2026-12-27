@@ -18,6 +18,8 @@ Xirang exposes its managed stages as skills. It does not generate a parallel sla
 
 Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md) for entry points and [Stage Sequences](workflows.md) for how the stages work together.
 
+Before deciding whether or how a Change affects the existing Semantic Model, Explore (including a return to Explore), Propose and Snack use both `xirang config project --read decomposition` and `xirang config project --read modelMaintenance`. This applies even if the Semantic Delta turns out to be empty. Build uses decomposition guidance for hierarchy work, not the maintenance policy.
+
 ## Semantic Model CLI
 
 ### Outline

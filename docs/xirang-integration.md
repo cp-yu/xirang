@@ -29,6 +29,8 @@ An Element Contract is the `## Contract` body of its Element unit under `.xirang
 
 ## Change Integration
 
+Use `xirang config project --select decomposition --select modelMaintenance --json` for the two independent paths. To obtain the actual guidance, run `xirang config project --read decomposition` and `xirang config project --read modelMaintenance` separately. Each returns a `# <field>: <path>` line followed by the full file as text. A successful Hook check does not provide either body. If a read fails, report the problem and stop dependent work.
+
 - A complete Change includes both a Change Plan (`proposal.md`, `design.md`, `tasks.md`) and a Semantic Delta. The Plan can constrain implementation even when the Delta is empty. Resolve conflicts between the Plan and the Expected Semantic Model before implementation; neither silently overrides the other.
 - Semantic Delta Entries are declared under `.xirang/changes/<name>/{elements,metamodel,relationships}/`. An empty Delta uses `.delta-noop` instead.
 - `xirang show <name> --json` returns a compiled Change summary with `data.valid`, object-level `data.counts`, `data.objects`, `data.proposal`, and any `diagnostics`.

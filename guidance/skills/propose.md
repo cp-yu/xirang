@@ -34,6 +34,8 @@ If a new decision arises during drafting, pause only the work that depends on it
 
 {{decomposition-entry}}
 
+{{maintenance-entry}}
+
 ## Stage
 
 | Aspect | Value |
@@ -68,7 +70,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
   For each confirmed decision or permitted elaboration:
 
   - Revise the Change Plan if it changes the intended improvements, agreed solution, implementation work, or acceptance criteria. Leave implementation methods not specified by the Change to Apply.
-  - Revise the Semantic Delta if the Expected Semantic Model would otherwise fail to express the project's enduring requirements accurately.
+  - Revise the Semantic Delta if it calls for a change to the content or organization of the Expected Semantic Model.
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 

@@ -55,6 +55,7 @@ describe('project-config', () => {
       expect(defaults).toEqual({
         schema: 'semantic-model',
         decomposition: '.xirang/references/model/decomposition.md',
+        modelMaintenance: '.xirang/references/model/maintenance.md',
         architecture: {
           outline: {
             definitionDepth: 2,
@@ -84,7 +85,7 @@ describe('project-config', () => {
   });
 
   describe('readProjectConfig', () => {
-    describe('decomposition', () => {
+    describe.each(['decomposition', 'modelMaintenance'] as const)('%s', field => {
       it.each([
         '/abs/c4.md',
         '\\methods\\c4.md',
@@ -98,21 +99,22 @@ describe('project-config', () => {
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
-          `schema: semantic-model\ndecomposition: ${value}\n`
+          `schema: semantic-model\n${field}: ${value}\n`
         );
 
         const config = readProjectConfig(tempDir);
 
-        expect(config?.decomposition).toBe(value);
+        expect(config?.[field]).toBe(value);
         expect(consoleWarnSpy).not.toHaveBeenCalled();
       });
 
-      it('uses semantic refinement when the field is missing', () => {
+      it('selects its own default when missing', () => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(path.join(configDir, 'config.yaml'), 'schema: semantic-model\n');
 
-        expect(readProjectConfig(tempDir)?.decomposition).toBe('.xirang/references/model/decomposition.md');
+        const name = field === 'decomposition' ? 'decomposition' : 'maintenance';
+        expect(readProjectConfig(tempDir)?.[field]).toBe(`.xirang/references/model/${name}.md`);
       });
 
       it.each([
@@ -127,14 +129,14 @@ describe('project-config', () => {
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
-          `schema: semantic-model\ndecomposition: ${value.startsWith('  ') ? `\n${value}` : value}\ncontext: keep me\n`
+          `schema: semantic-model\n${field}: ${value.startsWith('  ') ? `\n${value}` : value}\ncontext: keep me\n`
         );
 
         const config = readProjectConfig(tempDir);
 
-        expect(config?.decomposition).toBeUndefined();
+        expect(config?.[field]).toBeUndefined();
         expect(config?.context).toBe('keep me');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('decomposition'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining(field));
       });
     });
 
@@ -209,6 +211,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           proseLanguage: 'zh-CN',
@@ -267,6 +270,7 @@ docLanguage: zh-CN
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -290,6 +294,7 @@ optimization:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -334,6 +339,7 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig({ isolation: 'worktree' }),
@@ -362,6 +368,7 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig({
@@ -383,6 +390,7 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -485,6 +493,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -511,6 +520,7 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
@@ -535,6 +545,7 @@ hooks: ["not", "an", "object"]
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
@@ -559,6 +570,7 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
@@ -585,6 +597,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
@@ -613,6 +626,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -644,6 +658,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -674,6 +689,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
@@ -726,6 +742,7 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          modelMaintenance: '.xirang/references/model/maintenance.md',
           correctionReview: '.xirang/references/quality/review-after-corrections.md',
           optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),

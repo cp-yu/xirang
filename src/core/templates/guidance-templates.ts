@@ -26,6 +26,7 @@ const sharedFragments = {
   'common-prerequisite': fragment('common-prerequisite'),
   'delegated-responsibility': fragment('delegated-responsibility'),
   'decomposition-entry': fragment('decomposition-entry'),
+  'maintenance-entry': fragment('maintenance-entry'),
   'common-foundation': fragment('common-foundation'),
   'model-context-entry': fragment('model-context-entry'),
   'explore-model-basis': fragment('explore-model-basis'),
