@@ -3,7 +3,7 @@ entity: element-declaration
 identity: optimizer
 kind: element
 parent: optimization
-definition: "Optimizer 是在 Apply 中独立寻找并验证实现改进的 Subagent。只读检查给出改进机会和依据，改进委派还包括在保持行为的前提下修改实现与测试、验证和提交。改变项目意图或纠正已有偏差不属于优化权限。"
+definition: Optimizer 是在 Apply 中独立寻找并验证实现改进的 Subagent。只读检查给出改进机会和依据，改进委派还包括在保持行为的前提下修改实现与测试、验证和提交。改变项目意图或纠正已有偏差不属于优化权限。
 ---
 
 ## Contract
@@ -18,7 +18,7 @@ definition: "Optimizer 是在 Apply 中独立寻找并验证实现改进的 Suba
 
 ### Section: 从当前实现独立调查
 
-独立读取 [Change Plan](element:change-plan)，按 `.xirang/references/model/expected.md` 用 `xirang expected` 按需取得 [Expected Semantic Model](element:expected-semantic-model) 中的相关要求，核对实际代码和项目证据。不把 Agent 或其他 Subagent 的判断当作事实。
+核实委派后，先取得公共基础、角色 Hook、[模型读取](element:model-reading)和实施指导的入口，再独立读取实施检出中的 [Change Plan](element:change-plan)，按 `.xirang/references/model/expected.md` 从 [Expected Semantic Model](element:expected-semantic-model) 的默认总览开始，按需取得相关要求，核对实际代码和项目证据。不把 Agent 或其他 Subagent 的判断当作事实。
 
 只从打开或接续委派时附上的既有优化交付中读取相关的优化历史。用当前实现与新证据核实历次发现和放弃的尝试是否仍适用。不读审查意见。Change 的 `.quality.json` 混有审查与优化的正式历史，即使出现在改动路径中也跳过该文件。
 

@@ -33,7 +33,7 @@ CLI 中只有 `xirang setup` 创建项目配置。它使用不含版本号的现
 | `schema` | `semantic-model` |
 | `architecture.outline.definitionDepth` | `2` |
 | `extensions` | `[git]` |
-| `decomposition` | 「分解与复审指导」中的默认分解指导路径 |
+| `decomposition`、`modelMaintenance` | 「分解、动态维护与复审指导」中各自的默认路径 |
 | `git.isolation`、`git.merge.strategy`、`git.branch.deleteAfterArchive` | 各自的默认值 |
 
 模板提供字段说明，用注释介绍可选的写作语言、`context`、`hooks`、`correctionReview`、`optimizationReview` 和 `git.commitGuide`，不为举例而启用它们。模板、CLI 文档、[配置说明、查询与校验](element:config-command)对字段含义、合法值、默认值和作用范围的解释一致。
@@ -86,22 +86,6 @@ Agent 从 common 取得公共基础，Reviewer 和 Optimizer 从各自制品取�
 - 制品的挂接点按当前 `schema` 的制品 ID 命名，只约束该制品的编写。`semantic-delta.before` 作用于整个 [Semantic Delta](element:semantic-delta) 的三个分区，不混入 `proposal.before`、`design.before` 或 `tasks.before` 的要求。`tasks.before` 只约束 `tasks.md`，`design.before` 也不能用来指导 Explore。
 
 项目可以在共同背景、相应挂接点或它们引用的项目指导中提出特殊验证要求，包括逐项核查。按各自的作用范围执行，不减免基本证据要求，也不自动改变模型承诺。
-
-### Section: 分解与复审指导
-
-下面三个字段各自选择一份指导。未配置某项时，使用该项的默认文件；指定文件时，整份替换该项默认指导，不与其他项合并。
-
-| 字段 | 默认路径 | 使用时机 |
-|---|---|---|
-| `decomposition` | `.xirang/references/model/decomposition.md` | [形成或重组层级](element:model-authoring)时，非结构工作不加载 |
-| `correctionReview` | `.xirang/references/quality/review-after-corrections.md` | Agent 在整轮修正后判断是否需要 Review after Corrections |
-| `optimizationReview` | `.xirang/references/quality/review-after-optimization.md` | Agent 根据累计保留的优化判断是否需要 Review after Optimization |
-
-每项只接受非空的指导文件路径，不接受内联正文。绝对路径包括 Windows 盘符路径。相对路径以项目根目录为基准，遵循[路径规则](element:results-and-diagnostics)。不含路径分隔符的值也按相对路径定位，不按方法名查找。非字符串、空串，或相对路径含反斜杠或 `..` 路径段时，普通读取告警并略去该项，不用默认文件顶替。
-
-普通加载原样提供路径，不检查文件是否存在，也不解释正文。[读取指导和校验配置](element:config-command)时检查所指文件是否存在且可读。工作开始时[读取挂接点](element:extensions)也作这项检查，路径不合法、文件缺失或不可读都按读取失败处理。
-
-Agent 在对应决策点读取并执行各自的复审指导。项目可以单独要求所有修正或所有保留的优化都接受独立复审。这些选择不改变委派、交付或导入协议，也不由 CLI 裁决是否复审。
 
 ### Section: Git 操作与提交说明
 
@@ -181,4 +165,21 @@ Agent 按 [Git 扩展](element:git-extension)的指导，在选择隔离方式�
 
 `optimization` 下有复合键 `? [a, b]`，`decomposition` 所指文件缺失。转换成功时，查询保留有效字段，校验既报告忽略项又报告 `CONFIG_REFERENCE_UNREADABLE`，都不显示集合键转换提示。如果另有 `stageRules`，也单独报告该字段不兼容。
 
-若 YAML 解析或转换失败，则只报告 `CONFIG_UNREADABLE` 并提供修复信息，不推断分解或复审指导的引用，原文件不变。
+若 YAML 解析或转换失败，则只报告 `CONFIG_UNREADABLE` 并提供修复信息，不推断分解、动态维护或复审指导的引用，原文件不变。
+
+### Section: 分解、动态维护与复审指导
+
+下面四个字段各自选择一份指导。未配置某项时，使用该项的默认文件；指定文件时，整份替换该项默认指导，不与其他项合并。
+
+| 字段 | 默认路径 | 使用时机 |
+|---|---|---|
+| `decomposition` | `.xirang/references/model/decomposition.md` | [形成或重组层级](element:model-authoring)前，以及[判断已有模型的改动范围](element:model-maintenance)前 |
+| `modelMaintenance` | `.xirang/references/model/maintenance.md` | [判断已有模型的改动范围](element:model-maintenance)前，与分解指导一起使用 |
+| `correctionReview` | `.xirang/references/quality/review-after-corrections.md` | Agent 在整轮修正后判断是否需要 Review after Corrections |
+| `optimizationReview` | `.xirang/references/quality/review-after-optimization.md` | Agent 根据累计保留的优化判断是否需要 Review after Optimization |
+
+每项只接受非空的指导文件路径，不接受内联正文。绝对路径包括 Windows 盘符路径。相对路径以项目根目录为基准，遵循[路径规则](element:results-and-diagnostics)。不含路径分隔符的值也按相对路径定位，不按方法名查找。非字符串、空串，或相对路径含反斜杠或 `..` 路径段时，普通读取告警并略去该项，不用默认文件顶替。
+
+普通加载原样提供路径，不检查文件是否存在，也不解释正文。[读取指导和校验配置](element:config-command)时检查所指文件是否存在且可读。工作开始时[读取挂接点](element:extensions)也作这项检查，路径不合法、文件缺失或不可读都按读取失败处理。
+
+Agent 在对应决策点读取并执行各自的复审指导。项目可以单独要求所有修正或所有保留的优化都接受独立复审。这些选择不改变委派、交付或导入协议，也不由 CLI 裁决是否复审。
