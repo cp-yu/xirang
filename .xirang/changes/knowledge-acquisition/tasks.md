@@ -93,7 +93,7 @@
   - Contract: `snack` / Section "Key Examples"
   - Verify: 按建模质量验收标准第 2、3 项与行为对照要求，用 `llmgw/gpt-6.2-sol` 对比基线和新版，依据实际读取时机、用户交互和完整的 Expected Semantic Model 核实策略选择、范围、重新抽象、关联后果与授权边界，区分有益改善、必要修订和无谓改写。
 
-- [ ] G7: 以独立读者完成下一次工作的结果，验证两项改进的共同效果。
+- [x] G7: 以独立读者完成下一次工作的结果，验证两项改进的共同效果。
   - Proposal: 以合理成本取得当前判断的充分依据
   - Proposal: 随 Change 保持并改善建模质量
   - Design: 共同效果与取证
