@@ -99,6 +99,44 @@
           "recommendation": "优先处置 G2 的 Reviewer 索引职责缺口，随后人工复核生成入口。按 design.md「共同效果与取证」分别报告已实现、单对连续效果和未验证的可靠性与成本收益，不以本次审查、静态检查或新增试跑替代缺失的行为证据。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "knowledge-acquisition",
+        "changeInstanceId": "d6cc88c7-24c1-4b22-ad49-ab32948beb7e",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+          "branchName": "knowledge-acquisition",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "901a050d62b6ef95e657f0e58450ad73acb289f1",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/knowledge-acquisition/r3check.log",
+              "commit": "901a050d62b6ef95e657f0e58450ad73acb289f1",
+              "description": "生成物和两组隔离 CLI 对照；同目录 r3check.py 为所用脚本，r3-tests.log 为送审提交相关回归。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R3：Reviewer 的改动索引读取责任和空索引判断边界",
+          "basis": "核实完整审查 1 对 G2 的发现是否已解决；按 apply.before 亲读当前生成的 Reviewer 入口和引用的共用指导，检查与已确认定稿、委派范围、总览和空索引含义是否一致，以及修正有无引入新偏差。核实其他原结论是否受影响。用户决定不追加 LLM 行为试跑。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "已解决。正式意见 1 在 956d6cf7a1893a0a98416778e0326494711af2d5 指出的是 G2 既有职责在角色入口的遗漏，并非 CLI 缺少索引。901a050d62b6ef95e657f0e58450ad73acb289f1 的 guidance/agents/reviewer.md:30–46 和亲读的生成物 .pi/agents/xirang-reviewer.md:66–101 均按 Record `reviewer-change-index-entry` 定稿要求先读 Change Plan，再依共用指导读取改动索引和委派范围内的预期语义。结合 .xirang/references/model/context.md:7–23 和 .xirang/references/model/expected.md:4–11，仍从完整有效的预期默认总览开始，索引是 Reviewer 必读项，不能以总览或局部详情替代；按需选择正文不等于只读计划点名的对象。空索引表示预期模型相对当前模型无实际变化，不证明 Delta 没有 Entry，查询失败也不是空索引。符合 design.md「把依据送到作判断的人」「工作指导的定稿依据」、tasks.md R3、reviewer「从承诺追到受审实现」和 expected-semantic-model「默认只列改动索引」。\n\n本次直接查看的预期总览显示 26/65 个 Element，未显示 reviewer；改动索引在 24 个对象中列出 reviewer 的修订，按 identity 查询可读到对应正文。src/commands/expected.ts:200–203,219–243 从有效编译的实际差异生成索引。核对 Exchange 的 r3check.py 与 r3check.log：两组均有一条深层 MODIFIED Section，除来源外总览相同，原文不变时索引 0 项，改正文时仅列 reviewer，详情分别与原文、修订后正文一致。r3-tests.log 记录 28 文件 328 项通过；test/core/templates/skill-templates-parity.test.ts:83–96 和 test/core/templates/reviewer-template.test.ts:7–28 支持投影与引用可达性，措辞判断由本次人工核对完成。与意见 1 受审提交相比，工作台仅改 Reviewer 源及 Pi 投影，未改变共享指导、其他角色、委派权限或 CLI，未见新增偏差。",
+          "recommendation": "建议关闭 R3 和意见 1 对 G2 的对应发现。其他结论不变：本次证明的是职责已准确送达及索引语义正确，不证明执行者必然遵循，也不扩大既有行为样本对可靠性、成本或 R2 效果的证明范围。按用户决定不追加 LLM 试跑。",
+          "subject": "R3：Reviewer 的改动索引读取责任和空索引判断边界"
+        }
+      }
     }
   ],
   "opt": null
