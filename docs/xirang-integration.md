@@ -6,6 +6,7 @@ The persisted Xirang Semantic Model is the only semantic authority. Programmatic
 
 ```bash
 xirang arch outline --json
+xirang arch outline --change <name> --json
 xirang arch outline <identity> --depth 1 --json
 xirang arch outline --all --relationships --metamodel --json
 xirang arch search <query> --json
@@ -13,6 +14,10 @@ xirang arch impact <identity> --depth 2 --json
 xirang arch query <selected-identities...> --contract --json
 xirang arch check --json
 ```
+
+`data.source.model` is `current` by default. With `--change <name>`, it is `expected` and `data.source.change` identifies the active Change. All outline data comes from the same valid model, including unchanged content. If compilation fails, no outline is returned. Repeat `--change` when expanding a branch. For expected details use `xirang expected <name> <identity> --json`; search, impact and query read only current content.
+
+When starting at the Project Root, explicitly or by default, `data.rootContract.sections` contains every `{title, body}` in order. `rootContract` is absent for other branches, a root without a Contract or an empty model.
 
 Outline returns the top three levels by default. Read `data.selection` for the branch root, actual depth, `shown` and `total`, and `data.counts` for global counts. Each Element includes `identity`, `parent`, relative `depth`, the full `definition` string and `hiddenDescendants`. Expand an Element by passing its identity. `--all` removes the depth limit. Only `--metamodel` includes Element `kind`. Relationships and Metamodel are opt-in and always cover the whole model.
 

@@ -8,7 +8,7 @@ Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Status blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. [CLI conventions](cli-conventions.md) lists every field. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` shows the top three levels by default. Use `xirang arch outline <identity>` to expand a branch or `xirang arch outline --all` for the complete hierarchy. It accepts `--format text` or `--format markdown`; use `--json` for JSON output.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. [CLI conventions](cli-conventions.md) lists every field. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` shows the top three levels by default and includes the Project Root Contract when starting there, if present. Use `xirang arch outline <identity>` to expand a branch or `xirang arch outline --all` for the complete hierarchy. It accepts `--format text` or `--format markdown`; use `--json` for JSON output.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -241,17 +241,18 @@ The export directory must be outside the project after resolving links. Keep it 
 
 ### `xirang arch`
 
-Read the current Semantic Model. These commands do not write to the project.
+Read the current Semantic Model by default. These commands do not write to the project.
 
 | Command | Result |
 |---------|--------|
-| `arch outline [identity]` | Hierarchy with Definitions |
+| `arch outline [identity] [--change <name>]` | Hierarchy with Definitions and the Project Root Contract when starting at the root |
 | `arch search <query>` | Elements whose identity, Definition or Section titles contain the text |
 | `arch query <element-ids...>` | Declarations of the given Elements; `--contract` adds their complete Contracts |
 | `arch impact <element-ids...>` | How the given Elements connect to others |
 | `arch plan-remove <element-id>` | What still depends on an Element you intend to remove |
 | `arch check` | Whether the current Semantic Model is valid |
 
+- `outline` names its source. Pass `--change <name>` on each call to read the valid Expected Semantic Model of an active Change. An invalid target fails without falling back. For expected details use `xirang expected <name> <identity>` instead of `arch query`.
 - `search` matches literal text and ignores case. It does not search Contract bodies. Exact identity matches come first. `--limit <n>` limits the matches returned, and the result still reports the total.
 - `query` accepts several identities at once and fails as a whole if any is unknown. The error suggests similar identities. The result does not include the hierarchy, Relationships or references.
 - `impact` lists ancestors, descendants, Relationships and Markdown links to the given Elements. `--depth <n>` sets the Relationship and descendant depth (default: 2), and `--paths` adds the edges and shortest paths. A connection does not mean the other Element must change.

@@ -1,6 +1,7 @@
 import { resultData, reportIssue, setExitCode } from '../../utils/output.js';
 import { cliLiteral } from '../../utils/cli-text.js';
 import { Command, Option } from 'commander';
+import { readExpectedModel } from '../expected-model.js';
 import { formatArchitectureQueryText, queryArchitecture } from './query.js';
 import { validateArchitectureCommand } from './validate.js';
 import { registerPlanRemoveCommand } from './plan-remove.js';
@@ -62,7 +63,8 @@ export function registerArchCommand(program: Command): void {
       else console.log(formatArchitectureImpactText(result));
     }));
   arch.command('outline [identity]')
-    .description('Show a branch of the Semantic Model with complete Definitions.')
+    .description('Show a branch with full Definitions and, when starting at the Project Root, its Contract.')
+    .option('--change <name>', 'Read the Expected Semantic Model of an active Change instead of the current Semantic Model.')
     .option('--depth <n>', 'Set the maximum displayed depth from the starting Element.')
     .addOption(new Option('--all', 'Show all levels of the selected branch.').conflicts('depth'))
     .option('--relationships', 'Include all Relationships.')
@@ -72,7 +74,11 @@ export function registerArchCommand(program: Command): void {
       if (options.depth !== undefined && !/^\d+$/.test(options.depth)) {
         throw invalidArgument('--depth', `Invalid value ${cliLiteral(options.depth)} for \`--depth\`; expected a non-negative integer.`);
       }
-      const result = await outlineArchitecture(process.cwd(), {
+      const root = process.cwd();
+      const expected = options.change === undefined ? undefined : await readExpectedModel(root, options.change);
+      if (options.change !== undefined && !expected) return setExitCode(1);
+      const result = await outlineArchitecture(root, {
+        expected: expected && { change: options.change, model: expected.target },
         identity,
         depth: options.depth === undefined ? undefined : Number(options.depth),
         all: options.all,

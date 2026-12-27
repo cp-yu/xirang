@@ -204,18 +204,20 @@ artifacts:
 
 #### `arch outline`
 
+- `source` 默认为 `{model: "current"}`。指定 `--change <name>` 后为 `{model: "expected", change: <name>}`，所有数据均来自该活动 Change 的有效 Expected Semantic Model。无法取得时不返回总览。
 - `selection` 为 `{root, depth, shown, total, relationships, metamodel}`，依次为起点 identity、实际显示的最大深度、显示数、起点及其全部后代数，以及是否选了 Relationship 和 Metamodel。空模型的 `root` 为 `null`，`depth`、`shown`、`total` 均为 0。
 - `elements` 按层级先序列出 `{identity, parent, depth, definition, hiddenDescendants, kind?}`。起点深度为 0；`parent` 是实际父级（Project Root 为 `null`），`definition` 为完整概要，`hiddenDescendants` 是该项下隐藏的后代数。仅 `--metamodel` 带 `kind`。
+- 只有起点为 Project Root 且有 Contract 时才有 `rootContract`。`rootContract.sections` 按原顺序给出全部 `{title, body}`，不随层级深度裁剪。
 - `counts` 为 `{elements, relationships, elementKinds, relationshipKinds}`，统计整个模型。`--relationships` 的 `relationships` 也列整个模型的三元组，不限于本次显示的分支。
 - `--metamodel` 的 `metamodel.elementKinds` 每项为 `{identity, contract, root?, parents?, children?, body}`，`contract` 为 `required` 或 `optional`，`root` 表示是否为根，`parents`、`children` 列出允许的父、子 Kind。`metamodel.relationshipKinds` 每项为 `{identity, sourceKinds?, targetKinds?, body}`，分别限定来源和目标的 Kind。`body` 为 Kind 正文，没有时为 `""`。
 
 文本与 Markdown 首行相同：
 
 ```text
-Outline: `<root>` (parent: `<parent>`); depth 0-<depth>, <shown>/<total> shown; Relationships: <选择>; Metamodel: <选择>; model counts: Elements=<n>, Relationships=<n>, Element Kinds=<n>, Relationship Kinds=<n>; (+N) = hidden descendants
+Source: <来源>; Outline: `<root>` (parent: `<parent>`); depth 0-<depth>, <shown>/<total> shown; Relationships: <选择>; Metamodel: <选择>; model counts: Elements=<n>, Relationships=<n>, Element Kinds=<n>, Relationship Kinds=<n>; (+N) = hidden descendants
 ```
 
-空起点或父级写 `(none)`，不加反引号。选择写 `included` 或 `not selected`。树中每层缩进两格，`- <identity>` 后依次按需加 ` (+<隐藏数>)`、` [<kind>]`，下一层缩进写完整概要。`[relationships]` 下每行一个三元组，无项写 `(none)`。`[metamodel]` 下以 `element-kind <identity>`、`relationship-kind <identity>` 分块，字段和非空 `body:` 缩进列出。Markdown 的两个块标题改为 `## Relationships`、`## Metamodel`。
+来源写 `current` 或 `` expected (`<name>`) ``。空起点或父级写 `(none)`，不加反引号。选择写 `included` 或 `not selected`。树中每层缩进两格，`- <identity>` 后依次按需加 ` (+<隐藏数>)`、` [<kind>]`，下一层缩进写完整概要。根 Contract 在树后独立成块，文本用 `[root contract]`，Markdown 用 `## Project Root Contract`，块内各节用 `### Section: <title>` 后接完整正文。`[relationships]` 下每行一个三元组，无项写 `(none)`。`[metamodel]` 下以 `element-kind <identity>`、`relationship-kind <identity>` 分块，字段和非空 `body:` 缩进列出。Markdown 的后两个块标题改为 `## Relationships`、`## Metamodel`。
 
 #### `arch search`
 

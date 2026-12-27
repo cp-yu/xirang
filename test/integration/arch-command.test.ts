@@ -298,9 +298,12 @@ describe('arch commands', () => {
 
     for (const presentation of [text, markdown]) {
       expect(presentation).toMatchObject({ exitCode: 0, stderr: '' });
-      expect(presentation.stdout.split('\n').slice(1).join('\n').trimEnd()).toBe(
+      expect(presentation.stdout.split('\n')[0]).toContain('current');
+      expect(presentation.stdout.split('\n').slice(1, 5).join('\n')).toBe(
         '- project.root\n  Project intent\n  - payments (+2)\n    Payment refinement',
       );
+      expect(presentation.stdout.split('### Section: Project behavior')).toHaveLength(2);
+      expect(presentation.stdout).toContain('The project SHALL behave.\n\n#### Existing\n- **WHEN** used\n- **THEN** it works');
     }
     expect(json).toMatchObject({ exitCode: 0, stderr: '' });
     expect(JSON.parse(json.stdout).data).toMatchObject({

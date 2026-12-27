@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "7923383e15d44bf460eea45d92f33eb67054cda0",
+    "branchName": "knowledge-acquisition",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "knowledge-acquisition",
+  "reviews": [],
+  "opt": null
+}
