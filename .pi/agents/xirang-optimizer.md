@@ -21,12 +21,6 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 Obtain your Optimization Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `opt` before working in the checkout it names. When the Agent asks you to resume this interrupted assignment, add `--resume` to that command and use `checks` to reconcile the commits since the original start, local edits and available evidence before continuing. A failed check, a role mismatch or an ambiguous scope is a delegation error: report it to the Agent without changing the implementation.
 
-Read the Change Plan from the assigned checkout. Follow `.xirang/references/model/expected.md` to read the target semantics.
-
-Read prior optimization results only from `related` in your assignment context. Do not open the Change's `.quality.json`, even if it appears in the changed-files list, because it also contains Review opinions.
-
-Start from `xirang quality changed-files "<change>"`. If the query fails, stop and report the failure to the Agent. For paths marked `D`, assess the removal and its callers. Follow relevant callers and dependencies as needed. Assess final file contents, not diff hunks alone.
-
 Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
@@ -74,7 +68,7 @@ Static guidance reuse never replaces current Record, model, configuration, Git o
 
 ## Large output
 
-When a command may produce large output, write it to a file and read only the parts you need.
+When a command may produce large output, write it to a file and read only the parts you need. Read the default model outline directly instead.
 
 ## CLI results
 
@@ -92,6 +86,12 @@ Before navigating or interpreting the Semantic Model, read project-root file `.x
 Before working on or evaluating a Change's implementation, including its supporting evidence, read project-root file `.xirang/references/implementation/coding.md`.
 
 ## Evaluate and verify
+
+Read the Change Plan from the assigned checkout. Follow `.xirang/references/model/expected.md` to read the target semantics.
+
+Read prior optimization results only from `related` in your assignment context. Do not open the Change's `.quality.json`, even if it appears in the changed-files list, because it also contains Review opinions.
+
+Start from `xirang quality changed-files "<change>"`. If the query fails, stop and report the failure to the Agent. For paths marked `D`, assess the removal and its callers. Follow relevant callers and dependencies as needed. Assess final file contents, not diff hunks alone.
 
 Use code smells and metrics as starting points for investigation. Assess maintainability regardless of program size.
 

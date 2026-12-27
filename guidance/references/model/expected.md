@@ -3,7 +3,7 @@
 ---
 # Reading the Expected Semantic Model
 
-Choose the narrowest read that answers the current question:
+Start with the default outline. Choose the narrowest read that answers the current question:
 
 - `xirang expected <change>` lists the changed objects with their changed fields, Sections and parents. `parentChanges` is 0 when the hierarchy is unchanged.
 - `xirang expected <change> <identity...>` returns the complete target content of the selected objects, whether or not the Change modifies them.
