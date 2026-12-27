@@ -46,6 +46,7 @@
 | 同文件分开两种来源，另列通用判断；删除旧停止条件及固定步骤 | `model-query-source-grouping`、`focused-reading-without-narration`、`progressive-disclosure-wording`、`continue-retrieval-wording`、`no-ancestor-reading-restriction`、`no-topic-search-step` |
 | `fragments.md` 的公共基础和两条 Explore 路径共用的依据；保留说明方案改变哪项承诺的句子 | `large-output-default-outline`、`explore-start-from-commitments`、`continue-retrieval-wording`、`default-maintenance-used-elements-wording` |
 | `skills/explore.md`、`references/explore/return.md`、`skills/propose.md` | `explore-default-outline-entry`、`explore-assess-impact-without-fixed-depth`、`explore-return-outline-entry`、`propose-model-baseline` |
+| `agents/reviewer.md` 的改动索引读取职责和空索引判断 | `reviewer-change-index-entry` |
 | `references/model/expected.md`、`agents/optimizer.md`、`skills/apply-change.md`、`references/apply/implementation.md` | `expected-default-outline-entry`、`optimizer-evidence-after-guidance`、`apply-plan-before-model-guidance`、`apply-implementation-delegation-wording`；`apply-investigation-when-goal-unclear` 只需对齐模型 |
 | `fragments.md` 的模型写作、分解与独立维护入口，Explore 和 Snack 的局部限制 | `authoring-entry-all-model-content`、`maintenance-guidance-entry`、`explore-decomposition-trigger-removal`、`snack-decomposition-authorization` |
 | `references/model/maintenance.md` 依次采用四组正文，按条目从原处移出相关内容 | `default-maintenance-range-wording`、`default-maintenance-reassessment-wording`、`default-maintenance-discoverability-wording`、`default-maintenance-used-elements-wording` |

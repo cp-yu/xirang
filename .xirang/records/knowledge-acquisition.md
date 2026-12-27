@@ -820,6 +820,15 @@ entries:
     decision: accepted
     content: |
       R1 复验完成、讨论 R2 时，用户决定「不用再新的模型测试」。本次 Change 不再增加 LLM 行为试跑。以已有实际轨迹和成果评价行为及成本，保留原始结果、偏差和证据限制；未测情境及 R2 修订后的行为效果不推定通过。该决定不改变项目的长期要求。
+  - identity: reviewer-change-index-entry
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认 R3。仅补齐 Reviewer 既有的改动索引读取职责与空索引判断边界。预期总览的读取顺序仍由共享指导负责，不把改动索引变成所有角色一律必读。`guidance/agents/reviewer.md:38` 改为：
+
+      Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the change index and the target semantics within your assigned scope.
+
+      An empty change index means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
 structure:
   elements:
     - identity: model-maintenance
