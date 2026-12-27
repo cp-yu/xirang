@@ -497,11 +497,11 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户确认在 `guidance/references/model/expected.md:4–6` 的标题「Reading the Expected Semantic Model」之后，将开头改为：
+      用户原先确认开头只写「Start with the default outline.」，不重复总览命令。R2 讨论后，用户认为未必需要增加，但允许在这里补出命令。采用所提修订，`guidance/references/model/expected.md:6` 定稿为：
 
-      Start with the default outline. Choose the narrowest read that answers the current question:
+      Start with the default outline (`xirang arch outline --change <name>`). Choose the narrowest read that answers the current question:
 
-      Propose 按需读取预期内容、Apply、Reviewer 和 Optimizer 取得预期内容时共用这份指导。由标题指明模型来源，不重复总览命令、完整读取和复用要求。
+      Propose 按需读取预期内容、Apply、Reviewer 和 Optimizer 取得预期内容时共用这份指导。修改时要区分当前与预期两个版本的 Project Root，不因此固定读取两份总览；不在这里重复完整读取和复用规则。
   - identity: model-query-source-grouping
     nature: normative
     decision: accepted
@@ -815,6 +815,11 @@ entries:
       `guidance/references/model/authoring.md:36` 原整段替换为：
 
       When revising a concept or mechanism, compare it in full with related concepts and mechanisms across the Semantic Model. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
+  - identity: no-further-behavior-trials
+    nature: normative
+    decision: accepted
+    content: |
+      R1 复验完成、讨论 R2 时，用户决定「不用再新的模型测试」。本次 Change 不再增加 LLM 行为试跑。以已有实际轨迹和成果评价行为及成本，保留原始结果、偏差和证据限制；未测情境及 R2 修订后的行为效果不推定通过。该决定不改变项目的长期要求。
 structure:
   elements:
     - identity: model-maintenance
