@@ -16,7 +16,7 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 
 ### Section: 声明与启用扩展
 
-内置扩展随 CLI 发布，由 `xirang setup` 安装到 `.xirang/extensions/<name>/`。两类扩展的引用方式和启用顺序见[项目配置的 `extensions` 字段](element:project-config)。
+内置扩展随 CLI 发布，现有 [`git`](element:git-extension) 和 [`terminology`](element:terminology-extension)。`xirang setup` 把它们全部安装到 `.xirang/extensions/<name>/`，安装不等于启用。两类扩展的引用方式、启用顺序和默认启用的扩展见[项目配置的 `extensions` 字段](element:project-config)。
 
 扩展目录中的 `extension.yaml` 声明：
 
@@ -31,7 +31,7 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 
 对同一启用集合，查询完整配置、显式查询项目扩展字段、运行 `xirang config check`、校验扩展和加载 Hook 都按以下规则识别扩展：
 
-1. 按启用顺序定位目录并校验声明，保留每项的来源与问题。按[路径规则](element:results-and-diagnostics)定位声明，以声明名识别扩展，不以目录名或引用写法为准。内置 Git 目录只接受 `git`。
+1. 按启用顺序定位目录并校验声明，保留每项的来源与问题。与内置扩展名完全相同的值指内置扩展，即使项目根目录下有同名目录；其他值按[路径规则](element:results-and-diagnostics)定位。以声明名识别扩展，不以目录名或引用写法为准。内置扩展的目录只接受与它同名的声明。
 2. 只有在整个启用集合中合法且唯一的声明名，才能使用对应的非保留配置顶层键。重复同一引用、不同引用指向同一声明、不同目录声明同一名称，都使集合校验失败。指出重复名称和各引用位置，不按顺序取舍，不合并冲突的配置或指导，也不重复加载。
 3. 扩展配置不能遮蔽核心字段。混合查询时按各自归属返回。例如，[Git 扩展](element:git-extension)使用 `git.*`，其中的核心字段仍归框架。
 
@@ -94,7 +94,7 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 
 `xirang extensions check [内置扩展名或项目扩展目录]` 只读校验扩展。指定对象时只校验该扩展，无须启用它。项目扩展始终按目录定位，声明名不是目录别名。省略参数时校验项目启用的扩展。这项校验不是 `update` 的步骤，读取 Hook 前也不必先运行它。
 
-与[项目配置校验](element:config-command)使用相同的扩展校验规则：检查声明格式、挂接点名称、identity 冲突和全部声明的指导文件是否可读，不执行文件内容，一次报告全部问题。未知的内置扩展名、缺失的项目目录、无效的声明、缺失或不可读的指导文件都会使 `xirang config check` 报错。指出扩展、原因和相关路径。读取挂接点时，在该次读取的校验范围内遇到这些问题也按读取失败处理，不能跳过该扩展。
+与[项目配置校验](element:config-command)使用相同的扩展校验规则：检查声明格式、挂接点名称、identity 冲突和全部声明的指导文件是否可读，不执行文件内容，一次报告全部问题。未知的内置扩展名、缺失的项目目录、无效的声明、缺失或不可读的指导文件都会使 `xirang config check` 报错。指出扩展、原因和相关路径；内置扩展缺少声明或指导文件时，还提示用 `xirang setup` 恢复。读取挂接点时，在该次读取的校验范围内遇到这些问题也按读取失败处理，给出同样的指引，不能跳过该扩展。
 
 JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目录、挂接点和文件。
 
@@ -142,3 +142,15 @@ Apply 完成后，`docs/review.md` 被删除。读取 `archive.before` 和归档
 #### 内置扩展的两种引用
 
 在 Windows 上同时启用 `git` 和指向项目 `.xirang\extensions\git` 的绝对路径，与在 POSIX 上使用对应路径一样，报告重复的 `git`。把该目录中的声明名改为 `demo` 后单独校验，报告内置扩展的名称不符，不将其作为项目扩展加载。
+
+#### 内置扩展与项目的同名目录
+
+项目根目录下有自己的扩展目录 `terminology/`。`extensions: [terminology]` 启用内置的术语扩展，`extensions: [./terminology]` 启用项目的扩展。
+
+#### 在默认的扩展之外再启用一个
+
+项目没有配置 `extensions`，生效的是 `[git]`。要同时使用术语扩展，写 `[git, terminology]`。只写 `[terminology]` 时，`git` 不再启用。
+
+#### 启用后才发现没有安装
+
+已有项目升级 CLI 后写入 `extensions: [git, terminology]`，但没有重跑 `xirang setup`。读取 `explore.before` 以非零退出，指出缺少的 `extension.yaml`，提示用 `xirang setup` 恢复。安装后再次读取，得到术语扩展的指导。

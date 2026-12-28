@@ -3,7 +3,7 @@ entity: element-declaration
 identity: hierarchical-elements
 kind: element
 parent: model-structure
-definition: "Hierarchical Elements 是从 Project Root 开始逐层精化的项目抽象结构。每个 Element 表达项目在某一层级上可以独立理解的概念。父子关系说明较具体的概念怎样细化上层抽象，其他协作、依赖与约束由 Relationships 表达。"
+definition: Hierarchical Elements 是从 Project Root 开始逐层精化的项目抽象结构。每个 Element 表达项目在某一层级上可以独立理解的概念。父子关系说明较具体的概念怎样细化上层抽象，其他协作、依赖与约束由 Relationships 表达。
 ---
 
 ## Contract
@@ -22,9 +22,9 @@ definition: "Hierarchical Elements 是从 Project Root 开始逐层精化的项�
 
 按项目需要逐层精化，不预设固定层数上限，也不保证极端深度下的可用性。满足 Metamodel 约束的正常多层结构通过[层级校验](element:model-structure)。层级查询与校验依据同一棵树。[模型总览](element:arch-outline)在请求的范围内完整呈现父子关系和各 Element 的深度。
 
-### Section: 概念与规则的归属
+### Section: 语义的归属
 
-概念与规则写在需要它的读者能够找到的位置。Element 可以通过总览中的 Definition 找到，也可以被直接引用；Section 只能通过它所在的 Element 找到。
+语义写在需要它的读者能够找到的位置。Element 可以通过总览中的 Definition 找到，也可以被直接引用；Section 只能通过它所在的 Element 找到。
 
 - 一个概念有自己的含义和边界，并且需要被单独找到或使用时，成为独立的 Element。
 - 其他情况下，写进 Definition 能涵盖其全部适用对象的最具体的 Element 的 Contract。

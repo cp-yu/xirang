@@ -30,7 +30,7 @@ definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 |---|---|
 | `changes/`、`changes/archive/` | 初始化时建立，保存活动和已归档的 Change，各自的 Semantic Delta 随 Change 保存。 |
 | `references/`、`config.yaml` | 初始化时提供的共享指导与项目配置。已有项目配置的选用规则见下文。 |
-| `extensions/git/`、`hooks.md` | 新工作区包含内置 Git 扩展目录和按挂接点表生成的说明。 |
+| `extensions/<name>/`、`hooks.md` | `setup` 安装的全部[内置扩展](element:extensions)和按挂接点表生成的说明。 |
 | `exchange/` | 无论工作区是否已存在，`setup` 都在原始项目根下建立 [Agent Exchange](element:agent-exchange)。目录及其历史保留在本地，由 Git 忽略；已有资料和用户的忽略规则保持有效。 |
 | `model/` | [current Semantic Model](element:semantic-model) 的三个分区。模型建立后只从此处读取，不从历史恢复或补全。 |
 | `candidate/` | [Build](element:semantic-model-build) 按需建立，供一个活动的 [Candidate](element:candidate) 使用。 |
@@ -124,7 +124,7 @@ A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xi
 
 #### 新配置中的默认值与可选内容
 
-在新项目选择工具完成安装后，`architecture.outline.definitionDepth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`modelMaintenance` 指向 `.xirang/references/model/maintenance.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/` 和 `.xirang/hooks.md` 都已存在。
+在新项目选择工具完成安装后，`architecture.outline.definitionDepth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`modelMaintenance` 指向 `.xirang/references/model/maintenance.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/`、`.xirang/extensions/terminology/` 和 `.xirang/hooks.md` 都已存在，其中 `terminology` 没有启用。
 
 #### 新增本地交接资料后重跑安装
 
