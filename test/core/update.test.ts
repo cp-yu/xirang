@@ -800,7 +800,7 @@ Old instructions content
       await fs.writeFile(config, JSON.stringify({ featureFlags, profile: 'custom', workflows: ['explore'], delivery }));
       const legacy = await writeLegacyCodexCommand('explore');
       const skills = ['xirang-common', 'xirang-explore', 'xirang-propose', 'xirang-apply-change',
-        'xirang-archive-change', 'xirang-build', 'xirang-snack'];
+        'xirang-archive-change', 'xirang-build'];
       for (const tool of ['.claude', '.codex']) {
         const file = path.join(testDir, tool, 'skills', 'xirang-explore', 'SKILL.md');
         await fs.mkdir(path.dirname(file), { recursive: true });

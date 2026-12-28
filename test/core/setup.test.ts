@@ -157,19 +157,17 @@ describe('SetupCommand', () => {
       expect(content).toContain('proseLanguage: zh-CN');
     });
 
-    it('should create all 6 registry skills for Claude Code by default', async () => {
+    it('should create all registry skills for Claude Code by default', async () => {
       const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
-      // All 6 registry workflows: propose, explore, apply, archive, build, snack
       const expectedSkillNames = [
         'xirang-propose',
         'xirang-explore',
         'xirang-apply-change',
         'xirang-archive-change',
         'xirang-build',
-        'xirang-snack',
       ];
 
       for (const skillName of expectedSkillNames) {
@@ -184,6 +182,7 @@ describe('SetupCommand', () => {
 
       // Removed workflow skills should NOT be created
       const removedSkillNames = [
+        'xirang-snack',
         'opsx-new-change',
         'opsx-continue-change',
         'opsx-ff-change',
@@ -824,7 +823,7 @@ describe('SetupCommand - profile and detection features', () => {
     vi.restoreAllMocks();
   });
 
-  it('should install all 6 workflows regardless of obsolete profile config', async () => {
+  it('should install all workflows regardless of obsolete profile config', async () => {
     // Set global config with obsolete profile/workflows fields
     saveGlobalConfig({
       featureFlags: {},
@@ -834,14 +833,12 @@ describe('SetupCommand - profile and detection features', () => {
     const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
-    // All 6 registry workflows should be created
     const expectedSkillNames = [
       'xirang-propose',
       'xirang-explore',
       'xirang-apply-change',
       'xirang-archive-change',
       'xirang-build',
-      'xirang-snack',
     ];
 
     for (const skillName of expectedSkillNames) {
@@ -918,7 +915,7 @@ describe('SetupCommand - profile and detection features', () => {
     expect(githubCopilot?.preSelected).toBe(true);
   });
 
-  it('should ignore obsolete profile/workflows/delivery fields and install all 6 workflows', async () => {
+  it('should ignore obsolete profile/workflows/delivery fields and install all workflows', async () => {
     // Obsolete fields are stored as raw JSON; type cast bypasses the typed API for the test.
     const obsoleteConfig = {
       featureFlags: {},
@@ -931,14 +928,12 @@ describe('SetupCommand - profile and detection features', () => {
     const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
-    // All 6 workflows should be installed
     const expectedSkills = [
       'xirang-propose',
       'xirang-explore',
       'xirang-apply-change',
       'xirang-archive-change',
       'xirang-build',
-      'xirang-snack',
     ];
 
     for (const skillName of expectedSkills) {
@@ -947,7 +942,7 @@ describe('SetupCommand - profile and detection features', () => {
     }
   });
 
-  it('should install all 6 workflows in interactive mode without profile prompts', async () => {
+  it('should install all workflows in interactive mode without profile prompts', async () => {
     saveGlobalConfig({
       featureFlags: {},
     });
@@ -961,10 +956,9 @@ describe('SetupCommand - profile and detection features', () => {
     expect(showWelcomeScreenMock).toHaveBeenCalled();
     expect(confirmMock).not.toHaveBeenCalled();
 
-    // All 6 workflows should be installed
     const expectedSkills = [
       'xirang-explore', 'xirang-propose', 'xirang-apply-change',
-      'xirang-archive-change', 'xirang-build', 'xirang-snack',
+      'xirang-archive-change', 'xirang-build',
     ];
     for (const skill of expectedSkills) {
       expect(await fileExists(path.join(testDir, '.claude', 'skills', skill, 'SKILL.md'))).toBe(true);

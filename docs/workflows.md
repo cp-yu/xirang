@@ -1,6 +1,6 @@
 # Stage Sequences
 
-Xirang provides six managed stage skills for the Change Lifecycle and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
+Xirang provides five managed stage skills for the Change Lifecycle and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
 
 ## Current Surface
 
@@ -9,7 +9,6 @@ Xirang provides six managed stage skills for the Change Lifecycle and Semantic M
 - `xirang-apply-change`
 - `xirang-archive-change`
 - `xirang-build`
-- `xirang-snack`
 
 Each stage skill builds on the shared `xirang-common` skill, which setup installs alongside them.
 
@@ -23,7 +22,7 @@ These examples show common paths, not a required sequence of invocations. Return
 sufficiently established design ─► xirang-propose ─► xirang-apply-change ─► xirang-archive-change
 ```
 
-Propose creates or revises the complete Change: the Change Plan and Semantic Delta. You can start with a sufficiently established design from the conversation or a design document; no prior Explore or Design Summary is required. A material design gap blocks drafting. If a new decision comes up during drafting, only the work that depends on it pauses.
+Propose creates or revises the complete Change: the Change Plan and Semantic Delta. A conversation, a design document and existing code can all help establish the design. No prior Explore or Design Summary is required. A material design gap blocks drafting. If a new decision comes up during drafting, only the work that depends on it pauses.
 
 For a new Change or complex revision, the Agent reviews the whole Change and presents it with the findings and readiness judgment. For a straightforward revision, the Agent reviews the edits and anything they could make inaccurate or incomplete, including unedited content, then presents the revision. In both cases, the Agent checks the full, current contents of applicable Decision Records and runs `xirang check <name>` on the complete Change. The Agent explains inferred details, their basis and location, and any risks, warnings or evidence gaps that affect your judgment. Once the whole Change is ready, already authorized implementation can continue without a separate acceptance step.
 
@@ -32,6 +31,14 @@ Apply implements the agreed improvements and chooses verification methods based 
 If required evidence is temporarily unavailable, even when no tasks are pending, the Agent needs your explicit authorization to request an Overall Review with that gap. The Agent records the gap in the Review Context and keeps any work pending solely for that evidence open. This exception does not cover unimplemented work or waive the evidence needed to declare completion. An early partial Review of completed, independently verifiable work is not a substitute for an Overall Review.
 
 With your authorization, Archive uses `xirang archive` to check and apply the Semantic Delta and preserve the Change in history. The Agent explains any delivery gaps, such as incomplete artifacts, pending work or a missing Overall Review you did not ask to skip, and proceeds only if you authorize delivery with those gaps. There is no separate authorization for applying the Delta.
+
+### When some or all of the implementation already exists
+
+Ask Propose to create or revise the Change. If you have already updated three of four CLI entry points for this Change, the Proposal, acceptance criteria and Tasks cover all four. The Design can explain which parts are in place. If the first three form a separate goal, mark it `[x]` after checking the implementation and verification evidence during Propose Review. If all four form one goal, it stays pending until the whole outcome is verified. Preserve completed goals and their dispositions when adding scope.
+
+Completed work still belongs in Tasks. Use `## Goals: none` only when there are no implementation goals, for example when clarifying the model alone. A checked goal does not mean the Change has passed independent Review.
+
+Propose can leave Git evidence in the Change's local Agent Exchange. When first establishing the baseline, Apply checks Git even if that evidence is missing. If commits already contain part of the implementation, Apply uses the commit preceding that work, asking you if the starting point is unclear. The full Review covers all four entry points. Requesting Propose alone does not authorize implementation, Review or Archive.
 
 ### Explore First
 
@@ -48,13 +55,3 @@ xirang-build ─► Candidate checks and independent Review ─► user confirma
 ```
 
 Build authors the complete Semantic Model as one isolated Candidate. If a Candidate is already active, choose whether to continue it or discard it and start a new one. Promotion requires the exact independently reviewed digest that you confirmed and replaces the three Semantic Model partitions together. The previous Semantic Model is retained in Build history.
-
-### Code-First Reconciliation
-
-```text
-xirang-snack ─┬─► xirang-apply-change (finish and verify) ─► xirang-archive-change
-              ├─► xirang-archive-change (when you explicitly skip Review and authorize delivery)
-              └─► continue development, then reconcile again
-```
-
-Snack compares the existing implementation with the confirmed intent and reconciles the Change Plan and Semantic Delta. If the implementation falls short, continue development or switch to Propose to plan the remaining work. If the work is complete and no implementation goals were recorded, `tasks.md` declares `## Goals: none`. This declaration is not proof that the implementation has been verified or independently reviewed.

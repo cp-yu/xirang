@@ -17,7 +17,11 @@ When a requirement spans several steps, consider what happens if the operation i
 
 5. Analyze the impact of the whole Change as you develop the proposal and design. Before drafting the Semantic Delta, check the analysis against the complete solution.
 
-{{change-impact-analysis}}
+From the confirmed intent, determine what must hold for the project after the Change and which Elements are responsible at each level of abstraction.
+
+Read the relevant Declarations and Contracts. For each affected Element, including parents, compare its own commitments with what the confirmed intent requires at that level.
+
+Inspect the relevant typed Relationships. Assess whether the model's structure adequately expresses these responsibilities and their relationships. Determine which parts of the Semantic Model need to change.
 
 Compile each applicable Decision Record through the shared Writing rules, including confirmed structure and concrete examples.
 

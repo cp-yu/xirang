@@ -12,7 +12,7 @@
 ## 如何落实用户意图
 
 - **Semantic Model Build**：构建或重建 Semantic Model。
-- **Change Lifecycle**：一个 Change 从探索到交付或放弃所经历的阶段，依次为 Explore、Propose、Apply 和 Archive。从已有实现出发时，由 Snack 形成 Change。
+- **Change Lifecycle**：一个 Change 从探索到交付或放弃所经历的阶段，依次为 Explore、Propose、Apply 和 Archive。无论实现是否已经开始，都由 Propose 形成或修订完整 Change。
 
 ## 术语
 

@@ -9,7 +9,6 @@ import { getExploreSkillTemplate } from '../../../src/core/templates/workflows/e
 import { getOptimizerSubagentTemplate } from '../../../src/core/templates/workflows/optimizer.js';
 import { getXirangProposeSkillTemplate } from '../../../src/core/templates/workflows/propose.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
-import { getSnackSkillTemplate } from '../../../src/core/templates/workflows/snack.js';
 
 function activeGuidance(): string[] {
   const templates = [
@@ -18,7 +17,6 @@ function activeGuidance(): string[] {
     getBuildSkillTemplate(),
     getXirangProposeSkillTemplate(),
     getApplyChangeSkillTemplate(),
-    getSnackSkillTemplate(),
     getReviewerSubagentTemplate(),
     getOptimizerSubagentTemplate(),
   ];
@@ -42,7 +40,6 @@ describe('generated Xirang Semantic Model guidance', () => {
       getBuildSkillTemplate(),
       getExploreSkillTemplate(),
       getXirangProposeSkillTemplate(),
-      getSnackSkillTemplate(),
     ];
     const common = getCommonSkillTemplate();
     const methods = common.referenceFiles?.find(file => file.path === 'references/model/decomposition.md')?.content ?? '';
@@ -58,7 +55,7 @@ describe('generated Xirang Semantic Model guidance', () => {
 
   it('loads business-specification authoring rules only in formation workflows', () => {
     const reference = '.xirang/references/model/business-specification.md';
-    for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
+    for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate()]) {
       expect(template.instructions).toContain(reference);
     }
     for (const guidance of [getApplyChangeSkillTemplate().instructions, getArchiveChangeSkillTemplate().instructions, getReviewerSubagentTemplate().prompt, getOptimizerSubagentTemplate().prompt]) {

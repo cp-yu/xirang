@@ -130,7 +130,7 @@ function buildPlan(request: ArtifactSyncRequest, shared?: ReturnType<typeof temp
 
 const REFERENCE_GROUPS = new Set([
   'apply', 'archive', 'artifacts', 'build', 'cli', 'configuration', 'debugging', 'experiments', 'explore',
-  'implementation', 'model', 'propose', 'quality', 'records', 'snack', 'testing',
+  'implementation', 'model', 'propose', 'quality', 'records', 'testing',
 ]);
 
 function toSharedReferenceFileName(referencePath: string): string {
@@ -225,6 +225,7 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
 };
 
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
+  'snack/reconcile.md': '0d2b65bd5705ff92ec806e8c6f60e1be51b7787fcefd03e67e6a4bf3c4a9ffaf',
   'testing/test-quality.md': '02d9d5c203760be352876b1c574401e42873bef09a862face6eb9a565b4c06ff',
   'quality/reassessment.md': '5f2071ede71d7dd120945f92f4240dfb183b432e5ba4bdb719fd9a7e64244dbe',
   'quality/opt-reassessment.md': '11902b1d126b6236159b85aa6040c63ee9d0a42cf5cfb433951b371539719415',

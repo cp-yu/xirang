@@ -73,16 +73,17 @@ Select the matching stage below and load its missing guidance before stage work.
 
 | Stage | Skill | Purpose |
 |---|---|---|
-| propose | xirang-propose | Form the complete Change from the confirmed design |
+| propose | xirang-propose | Create or revise a complete Change before, during or after implementation. |
 | explore | xirang-explore | Investigate a problem before implementation |
 | apply | xirang-apply-change | Implementing an Xirang Change. |
 | archive | xirang-archive-change | Deliver or abandon a Change |
 | build | xirang-build | Build or rebuild the Semantic Model as one reviewed Candidate |
-| snack | xirang-snack | Create or update a Change from an existing implementation. |
 
 Locate the skill using this tool's discovered skill location. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 
 Follow the current stage's rules and responsibilities. Judge by the overall objective and investigate whatever the stage's work needs, but act only within the current stage's responsibilities and authority. Route a worthwhile finding outside them to the responsible stage, or to the user under Decisions, and continue the work it does not affect.
+
+The CLI initializes the Agent Exchange at `.xirang/exchange/<change-name>/` under the original project root. Use it for handoff only when it belongs to the current Change.
 
 Pass project constraints only where the delegated role accepts them; Subagents read their own rules.
 
@@ -103,7 +104,7 @@ Get the user's explicit go-ahead before an action that advances the work past wh
 
 The stages follow the order Explore → Propose → Apply → Archive. For the same Change, the user authorizes progression through the requested stage. Move freely within that authorized range as needed. Ask before advancing beyond it. A named or agreed stage plan satisfies the confirmation for intermediate reviews and for starting implementation. Carry out a named sequence in order.
 
-This scope includes the Change taking shape before artifacts exist. It does not extend to another Change, Build or Snack. Respect any limits or withdrawal. The user can switch stages at any time without finishing the current stage or accepting its output. Keep the new stage's gates. Announce the switch alongside the next action. Within Apply, announce a move into experimentation in the same way.
+This scope includes the Change taking shape before artifacts exist. It does not extend to another Change or Build. Respect any limits or withdrawal. The user can switch stages at any time without finishing the current stage or accepting its output. Keep the new stage's gates. Announce the switch alongside the next action. Within Apply, announce a move into experimentation in the same way.
 
 ### Continuing and stopping
 

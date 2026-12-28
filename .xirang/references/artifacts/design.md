@@ -27,7 +27,7 @@ Follow the output of `xirang hooks --read design.before`.
 
 Organize `design.md` around the solution. A reader unfamiliar with the discussion should be able to understand from `proposal.md` and `design.md` how the solution works, why it was chosen, and how to judge success.
 
-Explain key decisions and the trade-offs behind them in the context of the solution. Include significant alternatives, binding constraints and any necessary migration arrangements.
+When part of the solution is already in place, you can explain what works and what remains. Explain key decisions and the trade-offs behind them in the context of the solution. Include significant alternatives, binding constraints and any necessary migration arrangements.
 
 Reference the Elements the solution changes or relies on by identity and explain their role in the solution. Use plain-text identities, including for unchanged Elements the solution depends on.
 

@@ -122,12 +122,13 @@ describe('workflow installation planning', () => {
       'xirang-optimizer',
       'xirang-impact-sweeper',
       'xirang-bootstrap-arch',
+      'xirang-snack',
     ]);
 
     const plan = createWorkflowArtifactPlan(['propose', 'explore'], testDir);
     expect(plan.managedSkillDirNames).toEqual([
       'xirang-common', 'xirang-propose', 'xirang-explore', 'xirang-apply-change',
-      'xirang-archive-change', 'xirang-build', 'xirang-snack',
+      'xirang-archive-change', 'xirang-build',
       ...MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES,
     ]);
     expect(MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES).not.toContain('xirang-propose');
@@ -385,7 +386,7 @@ describe('workflow installation planning', () => {
     const headerEnd = expected.indexOf('\n---\n', 4) + '\n---\n'.length;
     expect(headerEnd).toBeGreaterThan(5);
     await fs.writeFile(reviewer, incomplete === 'old' ? legacy : expected.slice(0, headerEnd + (incomplete === 'truncated body' ? 150 : 0)));
-    const userSkillPath = path.join(testDir, '.pi', 'skills', 'xirang-snack', 'SKILL.md');
+    const userSkillPath = path.join(testDir, '.pi', 'skills', 'xirang-build', 'SKILL.md');
     await fs.unlink(userSkillPath);
     await fs.mkdir(userSkillPath);
     const userNote = path.join(userSkillPath, 'notes.md');
@@ -533,6 +534,8 @@ describe('workflow installation planning', () => {
       ['.claude/skills/opsx-impact-sweeper/SKILL.md', xirang],
       ['.claude/skills/opsx-bootstrap-opsx/SKILL.md', xirang],
       ['.claude/skills/xirang-reviewer/SKILL.md', generated('opsx')],
+      ['.claude/skills/xirang-snack/notes.md', 'User notes'],
+      ['.codex/skills/xirang-snack/SKILL.md', 'User skill'],
       ['.claude/skills/user-skill/SKILL.md', 'My skill\r\n'],
       ['.claude/commands/opsx/new.md', xirang],
       ['.github/prompts/opsx-apply.prompt.md', xirang],
@@ -540,12 +543,14 @@ describe('workflow installation planning', () => {
     ];
     const toolLocalRetirements = [
       ['.claude/skills/xirang-optimizer/SKILL.md', xirang],
+      ['.claude/skills/xirang-snack/SKILL.md', xirang],
       ['.codex/skills/xirang-bootstrap-arch/SKILL.md', xirang],
       ['.github/prompts/xirang-apply.prompt.md', xirang],
     ];
     const updateOnlyRetirements = [
       ['.claude/commands/xirang/new.md', xirang],
       ['.xirang/references/xirang-apply-phase2-optimization.md', reference],
+      ['.xirang/references/snack/reconcile.md', reference],
     ];
     for (const [relative, content] of [...protectedFiles, ...toolLocalRetirements, ...updateOnlyRetirements]) {
       const file = path.join(testDir, relative);
@@ -1102,7 +1107,7 @@ describe('workflow installation planning', () => {
   });
 
   async function verifyInstallation(workspace: string, toolIds: string[]) {
-    const skills = ['xirang-common', 'xirang-build', 'xirang-explore', 'xirang-propose', 'xirang-snack', 'xirang-apply-change', 'xirang-archive-change'];
+    const skills = ['xirang-common', 'xirang-build', 'xirang-explore', 'xirang-propose', 'xirang-apply-change', 'xirang-archive-change'];
     const agents = ['xirang-experimenter', 'xirang-reviewer', 'xirang-optimizer'];
     const expected = AI_TOOLS.filter(tool => toolIds.includes(tool.value)).flatMap(tool => [
       ...(tool.skillsDir ? skills.map(name => `${tool.skillsDir}/skills/${name}/SKILL.md`) : []),
@@ -1143,7 +1148,6 @@ describe('workflow installation planning', () => {
     const required: Record<string, string[]> = {
       'xirang-common': ['cli/use', 'configuration/use', 'configuration/edit', 'model/decomposition-authoring'],
       'xirang-build': authoring,
-      'xirang-snack': [...authoring, 'model/maintenance'],
       'xirang-propose': [...authoring, 'model/maintenance', 'configuration/use'],
       'xirang-explore': [...authoring, 'model/maintenance', 'experiments/routing'],
       'xirang-apply-change': [...modelContext, 'experiments/routing'],
@@ -1163,7 +1167,7 @@ describe('workflow installation planning', () => {
       const content = await fs.readFile(file, 'utf8');
       const meta = file.endsWith('.toml') ? parseToml(content) : parseYaml(content.split('---\n')[1]);
       expect(relative.startsWith('.opencode/agents/') ? meta.metadata.xirangAgent : meta.name, relative).toBe(entry);
-      if (['xirang-explore', 'xirang-propose', 'xirang-snack', 'xirang-build'].includes(entry)) {
+      if (['xirang-explore', 'xirang-propose', 'xirang-build'].includes(entry)) {
         checkModelRoutes(relative, content, entry !== 'xirang-build');
       }
       const reached = new Set(routes(content));
@@ -1233,7 +1237,7 @@ describe('workflow installation planning', () => {
       for (const file of ['authoring', 'business-specification']) {
         expect(reference).toContain(`.xirang/references/model/${file}.md`);
       }
-      for (const file of ['propose/drafting.md', 'propose/revision.md', 'snack/reconcile.md']) {
+      for (const file of ['propose/drafting.md', 'propose/revision.md']) {
         const route = await fs.readFile(path.join(testDir, '.xirang', 'references', file), 'utf8');
         for (const id of ['proposal', 'design', 'semantic-delta', 'tasks']) {
           expect(projectReferenceRoutes(route), file).toContain(`.xirang/references/artifacts/${id}.md`);

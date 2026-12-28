@@ -8,7 +8,6 @@ import {
   getArchiveChangeSkillTemplate,
   getBuildSkillTemplate,
   getExploreSkillTemplate,
-  getSnackSkillTemplate,
   getXirangProposeSkillTemplate,
 } from '../../../../src/core/templates/skill-templates.js';
 import { getSubagentTemplates } from '../../../../src/core/shared/subagent-generation.js';
@@ -32,16 +31,11 @@ const RETIRED_QUALITY_TOKENS = [
 ];
 
 describe('shared Change formation fragments', () => {
-  it('projects impact analysis and artifact guidance once per applicable route', () => {
+  it('projects artifact guidance once per applicable route', () => {
     const propose = getXirangProposeSkillTemplate();
-    const snack = getSnackSkillTemplate();
     const drafting = workflowReference(propose, 'propose/drafting');
-    const impact = guidancePlaceholders['change-impact-analysis']().body;
     const writing = guidancePlaceholders['artifact-write-entry']().body;
-    for (const body of [drafting, snack.instructions]) {
-      expect(body.split(impact)).toHaveLength(2);
-    }
-    for (const body of [drafting, workflowReference(propose, 'propose/revision'), workflowReference(snack, 'snack/reconcile')]) {
+    for (const body of [drafting, workflowReference(propose, 'propose/revision')]) {
       expect(body.split(writing)).toHaveLength(2);
     }
   });
@@ -64,7 +58,6 @@ describe('current CLI documentation', () => {
           getExploreSkillTemplate,
           getXirangProposeSkillTemplate,
           getBuildSkillTemplate,
-          getSnackSkillTemplate,
         ].map((createTemplate) => {
           const template = createTemplate();
           return [
@@ -144,7 +137,7 @@ describe('Xirang shared context fragment', () => {
 describe('默认语义精化路由', () => {
   it('结构形成入口渲染配置查询，不投影旧 reference', () => {
     const common = getCommonSkillTemplate();
-    for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
+    for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate()]) {
       expect(template.instructions).toContain('xirang config project --read decomposition');
       expect(template.instructions).not.toContain('xirang-decomposition-use.md');
     }

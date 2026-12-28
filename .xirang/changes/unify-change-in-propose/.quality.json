@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "8fd31f314fd68376120611aabf3888f155aedc0b",
+    "branchName": "unify-change-in-propose",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "unify-change-in-propose",
+  "reviews": [],
+  "opt": null
+}

@@ -47,13 +47,12 @@
 | Semantic Model Build | 语义模型构建 | Build（上下文明确时） | 首建、初始 Build、首次 Build | 构建或重建 Semantic Model 的过程：编写 Candidate，经校验和用户确认后提升 | `xirang candidate`；skill `xirang-build` |
 | Semantic Model Maintenance | 模型动态维护 | 动态维护 | — | 随 Change 重新审视并按需改善已有 Semantic Model 的内容和组织 | 配置键 `modelMaintenance` |
 | promotion | 提升 | — | 模型提升；把“原子提升”当名称用（“原子”作描述可以保留） | CLI 以 Candidate 原子替换 Semantic Model 的动作 | `xirang candidate promote` |
-| Change Lifecycle | 变更生命周期 | — | Change Workflow | 一个 Change 从探索到交付或放弃的整个过程，由 Explore、Propose、Snack、Apply 与 Archive 等阶段组成；进入一个阶段，就是把授权扩大到这个阶段的工作 | 元素 identity `change-lifecycle` |
+| Change Lifecycle | 变更生命周期 | — | Change Workflow | 一个 Change 从探索到交付或放弃的整个过程，由 Explore、Propose、Apply 与 Archive 等阶段组成；进入一个阶段，就是把授权扩大到这个阶段的工作 | 元素 identity `change-lifecycle` |
 | Explore | 探索 | — | — | 澄清用户意图、范围、影响和设计的阶段 | skill `xirang-explore` |
 | Design Exploration | 设计探索 | — | — | Explore 中澄清和确认设计的阶段 | — |
 | Design Summary | 设计摘要 | — | 单用的 Summary | Design Exploration 形成、不持久化的已确认设计 | — |
 | Change draft | Change 草案 | — | Change 雏形 | 形成完整 Change 前的初步方案，Explore 通过 Design Summary 向 Propose 交接 | — |
-| Propose | 提案 | — | — | 依据已确认的设计形成或修订完整 Change 的阶段 | skill `xirang-propose` |
-| Snack | —（首次出现时括注“实现先行形成 Change”） | — | — | 从已发生的实现出发、对照 Semantic Model 形成或调和 Change 的阶段 | skill `xirang-snack` |
+| Propose | 提案 | — | — | 在实现之前、期间或之后，依据已确认的设计形成或修订完整 Change 的阶段 | skill `xirang-propose` |
 | Apply | 实施 | — | 用“实现”“落实”指 Apply 阶段时 | 以 Expected Semantic Model 为目标实施改动、组织审查并判断完成。“应用”专指把 Delta 应用到 Semantic Model | skill `xirang-apply-change` |
 | Quality | 质量 | — | — | 通过独立 Review、发现处置与可选 Optimization 提供实施判断依据 | `.quality.json`、`xirang quality` |
 | Verification | 验证 | — | Guarantee check、保证检查 | 以客观证据判断工作成果是否满足规定的要求 | — |
@@ -130,7 +129,7 @@
 | 失守 | — | 不再使用，改为“未满足要求”或“已证实的问题”（confirmed failure） |
 | 落实 / 实施 / 应用 / 实现 | 落实：普通词，指把用户意图变为项目的实际状态；实施：Apply；应用：把 Semantic Delta 应用到 Semantic Model；实现：项目的代码与行为 | 用“实现”“落实”指 Apply 阶段 |
 | 委派 | Agent 指派 Subagent 完成特定任务 | 委托、受托 |
-| 阶段（stage） | Change Lifecycle 中的一个阶段，即 Explore、Propose、Snack、Apply 或 Archive；Semantic Model Build 不属于 Change Lifecycle，其入口同样称 stage skill | 用 workflow、工作流指代阶段 |
+| 阶段（stage） | Change Lifecycle 中的一个阶段，即 Explore、Propose、Apply 或 Archive；Semantic Model Build 不属于 Change Lifecycle，其入口同样称 stage skill | 用 workflow、工作流指代阶段 |
 | 工作流程（workflow） | 只指某个阶段或 Build 内部的执行步骤，如 Apply 的工作流程。整个过程写 Change Lifecycle；stage skill 就写 stage skill | 工作流；用 workflow 指代阶段、skill 或 Change Lifecycle（如 managed workflow skills、change workflow）。代码模块名不改 |
 | 投影（projection） | 由权威来源派生的呈现或输出，本身不作为语义来源，如 Agent 工作台投影、instructions / templates 投影、审阅投影 | — |
 | 目标 | 单用时只作普通词；概念写全称：目标语义模型、改进目标、实施目标 | 用单用的“目标”指上述概念 |
@@ -149,8 +148,8 @@
 | Change Closure | 由 Archive 取代 |
 | Realization、推进过程、协作结构 | 原用于组织模型的观察角度，现已撤去。整个 Change 过程写 Change Lifecycle |
 | Change Realization | 由 Change Lifecycle 取代 |
-| Change Formation、Change Implementation | 直接写所指的阶段：Explore、Propose、Snack 或 Apply |
-| Intent-first Path、Implementation-first Path | 直接写从 Propose 或 Snack 形成 Change |
+| Change Formation、Change Implementation | 直接写所指的阶段：Explore、Propose 或 Apply |
+| Intent-first Path、Implementation-first Path | 直接写由 Propose 形成或修订 Change |
 | Participants、Agent role、Project Build | 直接写用户、Agent 或 Subagent；阶段名只指阶段，不再兼指角色。构建模型写 Semantic Model Build |
 | Interaction Surfaces | 直接写 CLI 或具体工具 |
 | Guarantee check、Overall Assessment、Reassessment、Post-propose Validation | 由 Verification and Validation guidance、Overall Review、Follow-up Review、Propose Review 取代 |

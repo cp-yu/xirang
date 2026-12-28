@@ -1,7 +1,7 @@
 ---
 name: xirang-propose
-description: "Create or revise a complete Change from a sufficiently established design.
-  Resolve gaps and review the result before implementation."
+description: "Create or revise a complete Change before, during or after implementation.
+  Resolve design gaps and review the result."
 license: LicenseRef-MITNC-1.1
 compatibility: Requires xirang CLI.
 metadata:
@@ -16,7 +16,7 @@ referenceDependencies:
   - references/explore/return.md
   - references/experiments/routing.md
 ---
-Form or revise a complete Change from confirmed design, whether it comes from the conversation, a design document or Explore. Turn that design into the Semantic Delta and Change Plan without inventing material decisions.
+Form or revise a complete Change. Express the confirmed design in the Semantic Delta and Change Plan without inventing material decisions.
 
 ## Readiness boundary
 
@@ -41,8 +41,8 @@ If a new decision arises during drafting, pause only the work that depends on it
 | Aspect | Value |
 |--------|-------|
 | **Stage** | Propose (no implementation) |
-| **Allowed** | Generate proposal, design, tasks, and three-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
-| **Forbidden** | Implement code, modify the Semantic Model, or write project files outside the selected Change except CLI-managed Decision Record maintenance and binding |
+| **Allowed** | Generate proposal, design, tasks, and three-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change; as needed, leave Git evidence in this Change's Agent Exchange to help Apply establish the implementation baseline |
+| **Forbidden** | Implement code, modify the Semantic Model, or write any other project files |
 
 ## Confirmed design inputs
 
@@ -98,7 +98,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - Run `xirang list` and inspect relevant existing Change artifacts.
    - Run `xirang record list`. Check the complete, current contents of each applicable record against the current context. Resolve conflicts and pending decisions affecting the target before proceeding.
    - Use the current Semantic Model as the baseline. Identify the commitments the Change relies on or would affect.
-   - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
+   - Use implementation evidence to understand the current behavior, solution and constraints. Compare the work already done with the confirmed improvement goals to identify what remains to be implemented or verified.
 3. Assess semantic readiness.
    - Assess whether the available design inputs sufficiently establish the problem, intended outcome, constraints, scope, approach and acceptance criteria for a coherent Change.
    - For an existing Change, consider its artifacts alongside the user's current input, the current Semantic Model and relevant implementation evidence.

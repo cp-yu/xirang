@@ -13,8 +13,6 @@ semantic-delta.before | Before writing this artifact | .xirang/references/artifa
 tasks.before | Before writing this artifact | .xirang/references/artifacts/tasks.md
 propose.self-review.before | Before closing consistency checks | .xirang/references/propose/closing.md
 propose.after | Closing status reported | .xirang/references/propose/closing.md
-snack.before | Stage selected, before work begins | xirang-snack skill
-snack.after | Before the closing summary | .xirang/references/snack/reconcile.md
 apply.before | Stage selected, before work begins | xirang-apply-change skill
 apply.self-review.before | Before checks for any Review assignment | .xirang/references/apply/self-review.md
 reviewer.before | Reviewer assignment accepted | xirang-reviewer Subagent
@@ -30,8 +28,8 @@ experimenter.before | Experimenter assignment accepted | xirang-experimenter Sub
 In each listed skill, Subagent or reference, search for `xirang hooks --read <point>` using the point name in the first column.
 
 Workflow delivery (points can be previewed at any time):
-- Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.
-- Implementation-first: snack.before → snack.after.
+- Explore: explore.before → explore.self-review.before → explore.after.
+- Propose: propose.before → artifact hooks as needed → propose.self-review.before → propose.after.
 - Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Completion: apply.after when implementation is complete.
 - Archive: archive.before → archive.after on new archive. Build: build.before → build.after on promotion.
 - experimenter.before applies whenever an Experimenter accepts an assignment.

@@ -53,11 +53,10 @@ Then use the managed stage skills installed for your Agent tool:
 | Skill | Purpose |
 |---|---|
 | `xirang-explore` | Clarify intent, scope and design when decisions are still open |
-| `xirang-propose` | Create or revise a complete Change from a sufficiently established design |
+| `xirang-propose` | Create or revise a complete Change before, during or after implementation |
 | `xirang-apply-change` | Implement the agreed improvements, verify the results and coordinate independent Review |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
-| `xirang-snack` | Form or reconcile a complete Change from an existing implementation |
 
 Tool-specific invocation syntax is documented in [Supported Tools](docs/supported-tools.md).
 

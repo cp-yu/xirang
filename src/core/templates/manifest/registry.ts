@@ -11,7 +11,6 @@ import {
   getArchiveChangeSkillTemplate,
   getXirangProposeSkillTemplate,
   getBuildSkillTemplate,
-  getSnackSkillTemplate,
 } from '../skill-templates.js';
 
 import type { WorkflowManifestEntry } from './types.js';
@@ -25,7 +24,7 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
     workflowId: 'propose',
     skillDirName: 'xirang-propose',
     promptMeta: {
-      description: 'Form the complete Change from the confirmed design',
+      description: 'Create or revise a complete Change before, during or after implementation.',
     },
     getSkillTemplate: getXirangProposeSkillTemplate,
   },
@@ -60,14 +59,6 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
       description: 'Build or rebuild the Semantic Model as one reviewed Candidate',
     },
     getSkillTemplate: getBuildSkillTemplate,
-  },
-  {
-    workflowId: 'snack',
-    skillDirName: 'xirang-snack',
-    promptMeta: {
-      description: 'Create or update a Change from an existing implementation.',
-    },
-    getSkillTemplate: getSnackSkillTemplate,
   },
 ];
 

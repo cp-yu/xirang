@@ -494,7 +494,7 @@ Use `status <name> --json` for artifact paths, dependencies, separate goal and R
 
 `xirang new change <name> [--description <text>]` creates an active Change directory and assigns it a stable instance ID. It does not form the complete Change. The name `archive` is reserved. An invalid current Semantic Model blocks creation; repairing it requires separate user authorization. An empty starting model is allowed.
 
-Propose and Snack use the same artifact dependencies: proposal → design → Semantic Delta → tasks. An old `formation` marker does not waive `tasks.md`. Declare any implementation goals, or use `## Goals: none` before any Required Corrections.
+Propose follows these artifact dependencies: proposal → design → Semantic Delta → tasks. An old `formation` marker does not waive `tasks.md`. Declare any implementation goals, or use `## Goals: none` before any Required Corrections.
 
 ## Configuration Commands
 

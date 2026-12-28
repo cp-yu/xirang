@@ -1,0 +1,56 @@
+## Goals
+
+- [x] G1: 让 Propose 在实现前、期间和之后都能新建或修订完整 Change，记录本次改进的实施目标和实际完成情况，按授权交接。
+  - Proposal: 统一由 Propose 形成 Change
+  - Design: 用设计是否充分决定何时成文；统一生成入口和退役清理中的 Propose 职责与阶段选择措辞
+  - Contract: `change-lifecycle` / Section "从意图或已有实现形成 Change"
+  - Contract: `change-lifecycle` / Section "何时可以开始或恢复实施"
+  - Contract: `agent` / Section "统筹授权范围内的工作"
+  - Contract: `agent` / Section "阶段授权的范围"
+  - Contract: `agent` / Section "Key Examples"
+  - Contract: `propose` / Section "判断设计是否足以成文"
+  - Contract: `propose` / Section "核实既有承诺和方案"
+  - Contract: `propose` / Section "选择 Change 与写入范围"
+  - Contract: `propose` / Section "把设计写入制品"
+  - Contract: `propose` / Section "审查计划和目标语义"
+  - Contract: `change-authoring` / Section "完整表达计划"
+  - Contract: `design-document` / Section "解决方案与取舍"
+  - Contract: `tasks-document` / Section "按可验证的成果安排实施目标"
+  - Contract: `propose` / Section "呈现成果与交接"
+  - Contract: `propose` / Section "Key Examples"
+  - Contract: `decision-record` / Section "绑定与归档"
+  - Contract: `model-maintenance` / Section "判断改动范围前取得两份指导"
+  - Contract: `evidence-and-diagnosis` / Section "何时取得共同的判断依据"
+  - Contract: `guidance` / Section "阶段入口与后续读取"
+  - Contract: `guidance` / Section "写作、配置与记录的读取入口"
+  - Contract: `snack` / Section "由用户选择下一步"
+  - Verify: 按「统一由 Propose 形成 Change」对照两个入口的实际阶段选择、制品与交接，核实本次已做与待做工作均有对应目标、审阅核实后按证据标记完成，修订保留已有处置与记录绑定；不再按实现进度分流或要求收尾三选一，也不越权推进。
+
+- [x] G2: 让 Apply 从实际实施起点核实累计成果，完整审查覆盖形成 Change 前后的全部改进。
+  - Proposal: 审查覆盖完整改进
+  - Design: 分开判断剩余工作和实施起点；统一生成入口和退役清理中的交接与准备措辞
+  - Contract: `propose` / Section "选择 Change 与写入范围"
+  - Contract: `guidance` / Section "Agent 的公共入口与委派"
+  - Contract: `guidance` / Section "阶段入口与后续读取"
+  - Contract: `apply` / Section "确定实施基线和恢复位置"
+  - Contract: `apply` / Section "Key Examples"
+  - Contract: `quality-record` / Section "记录和核对实施基线"
+  - Contract: `quality-record` / Section "Key Examples"
+  - Contract: `git-extension` / Section "将本次工作转入独立工作树"
+  - Contract: `review` / Section "Key Examples"
+  - Contract: `snack` / Section "从已有实现确定审查基线"
+  - Verify: 按「审查覆盖完整改进」核对跨会话交接、实际检出、正式基线与受审范围，包括保留原 Git 扩展的工作树。资料缺失或归属不明时不误用，不把转移提交当作起点，不改写已有基线；无待办时仍核实证据与审查条件。
+
+- [x] G3: 从工作台、挂接点和现行文档中退役 Snack（实现先行形成 Change），确保新装与更新提供一致的有效指导并保护用户内容。
+  - Proposal: 退役独立入口和挂接点
+  - Design: 统一生成入口和退役清理
+  - Contract: `snack` / Section "从已有实现查明改进范围"
+  - Contract: `agent-workbench` / Section "固定的入口与成员"
+  - Contract: `skill-generation` / Section "公共入口与阶段入口"
+  - Contract: `skill-generation` / Section "编写 Semantic Delta 的入口"
+  - Contract: `workspace-and-configuration` / Section "让工作指导与配置一致"
+  - Contract: `extensions` / Section "挂接点的时机与送达位置"
+  - Contract: `config-command` / Section "Key Examples"
+  - Contract: `shared-references` / Section "内置文件的位置和清单"
+  - Contract: `shared-references` / Section "更新时清理哪些文件"
+  - Verify: 按「退役独立入口和挂接点」核实跨平台新装、更新、中断恢复与重跑的综合结果。受管的旧入口不可发现，旧挂接点不再生效且不自动迁移；核实内联配置与扩展声明出错时各自的影响范围，保留用户内容和其他有效入口。生成指导的持久原文断言仅限协议标记、失败时必须停止的条件、禁止操作和明确退役的标记。

@@ -14,6 +14,7 @@ export const MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES = [
   'xirang-optimizer',
   'xirang-impact-sweeper',
   'xirang-bootstrap-arch',
+  'xirang-snack',
 ] as const;
 
 export function getManagedSkillDirNames(): string[] {
