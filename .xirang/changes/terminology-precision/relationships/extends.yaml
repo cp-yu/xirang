@@ -1,0 +1,13 @@
+relationships:
+  - operation: ADDED
+    source: terminology-extension
+    kind: extends
+    target: explore
+  - operation: ADDED
+    source: terminology-extension
+    kind: extends
+    target: propose
+  - operation: ADDED
+    source: terminology-extension
+    kind: extends
+    target: semantic-model-build

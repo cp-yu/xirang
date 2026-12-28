@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "251d00056d62d29696bcef8065d78643b8066bee",
+    "branchName": "terminology-precision",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "terminology-precision",
+  "reviews": [],
+  "opt": null
+}
