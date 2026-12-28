@@ -54,6 +54,7 @@
 | Change draft | Change 草案 | — | Change 雏形 | 形成完整 Change 前的初步方案，Explore 通过 Design Summary 向 Propose 交接 | — |
 | Propose | 提案 | — | — | 在实现之前、期间或之后，依据已确认的设计形成或修订完整 Change 的阶段 | skill `xirang-propose` |
 | Apply | 实施 | — | 用“实现”“落实”指 Apply 阶段时 | 以 Expected Semantic Model 为目标实施改动、组织审查并判断完成。“应用”专指把 Delta 应用到 Semantic Model | skill `xirang-apply-change` |
+| Preparatory Refactoring | 预备性重构 | — | — | 为使接下来的改动更容易，先在保持可观察行为的前提下调整现有代码结构 | — |
 | Quality | 质量 | — | — | 通过独立 Review、发现处置与可选 Optimization 提供实施判断依据 | `.quality.json`、`xirang quality` |
 | Verification | 验证 | — | Guarantee check、保证检查 | 以客观证据判断工作成果是否满足规定的要求 | — |
 | Validation | 确认 | — | 用中文“确认”指 Validation | 以客观证据判断工作成果在预期使用场景下是否满足用户的实际需要。中文正文一律写英文，“确认”只表示用户确认 | — |

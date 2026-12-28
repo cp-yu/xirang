@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "a237cddc5b7a9627a2b4f8b7294ee57657edf2b7",
+    "branchName": "apply-refactoring",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "apply-refactoring",
+  "reviews": [],
+  "opt": null
+}
