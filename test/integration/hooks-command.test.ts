@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { loadHooks, renderHook } from '../../src/core/hooks/load.js';
-import { discoverExtensions, readExtensionManifest } from '../../src/core/hooks/manifest.js';
+import { discoverExtensions } from '../../src/core/hooks/manifest.js';
 import { installBuiltInExtensions } from '../../src/core/hooks/workspace.js';
 import { SetupCommand } from '../../src/core/setup.js';
 import { UpdateCommand } from '../../src/core/update.js';
@@ -564,6 +564,32 @@ it('aggregates conflicts, missing declarations and each missing hook guidance pa
   expect(await fs.readFile(config, 'utf8')).toBe(text);
 });
 
+it.each([['terminology', 'git'], ['git', 'terminology']])(
+  'does not substitute %s with %s when their installation directories coincide', async (requested, target) => {
+    await installBuiltInExtensions(root);
+    const base = path.join(root, '.xirang', 'extensions');
+    const link = path.join(base, requested);
+    await fs.rm(link, { recursive: true });
+    await fs.symlink(path.join(base, target), link, process.platform === 'win32' ? 'junction' : 'dir');
+    const mismatch = { code: 'EXTENSION_IDENTITY_CONFLICT', message: expect.stringContaining(`\`${requested}\``) };
+    for (const ref of [requested, link, `./.xirang/extensions/${requested}`]) {
+      expect((await json(1, 'extensions', 'check', ref)).diagnostics).toMatchObject([mismatch]);
+    }
+    for (const refs of [[requested], [target, requested], [requested, target]]) {
+      await configure(refs);
+      for (const args of [['config', 'check'], ['extensions', 'check']]) {
+        expect((await json(1, ...args)).diagnostics).toMatchObject([mismatch]);
+      }
+      for (const point of ['explore.before', 'apply.before', 'archive.after']) {
+        const result = await json(1, 'hooks', '--read', point);
+        expect(result.diagnostics).toMatchObject([{ code: 'HOOK_EXTENSION_INVALID' }]);
+        expect(result).not.toHaveProperty('data');
+      }
+    }
+    await configure([target]);
+    expect((await json(0, 'extensions', 'check')).data.checked).toMatchObject([{ name: target, kind: 'builtin' }]);
+  });
+
 it('resolves aliases of the built-in Git directory without giving away core fields', async () => {
   await installBuiltInExtensions(root);
   const git = path.join(root, '.xirang', 'extensions', 'git');
@@ -588,14 +614,15 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
 });
 
 it('rejects reserved roots, dotted names and a separate namespace at the declaration', async () => {
+  const problem = () => discoverExtensions(root, { extensions: ['one'] }).errors[0].message;
   for (const name of ['modelMaintenance', 'correctionReview', 'optimizationReview', 'reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
-    const dir = await declare('one', name);
-    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix \`${name.split('.')[0]}\``);
+    await declare('one', name);
+    expect(problem()).toContain(`reserved configuration prefix \`${name.split('.')[0]}\``);
   }
   const dir = await declare('one', 'acme.quality');
-  expect(() => readExtensionManifest(root, dir, () => {})).toThrow('Extension name `acme.quality` must not contain a dot.');
+  expect(problem()).toContain('Extension name `acme.quality` must not contain a dot.');
   await fs.writeFile(path.join(dir, 'extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
-  expect(() => readExtensionManifest(root, dir, () => {})).toThrow('configNamespace');
+  expect(problem()).toContain('configNamespace');
 });
 
 it('projects independent fields by exact name, even beside a conflicting reserved prefix', async () => {

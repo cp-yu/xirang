@@ -6,6 +6,94 @@
   },
   "schemaVersion": 8,
   "changeId": "terminology-precision",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "terminology-precision",
+        "changeInstanceId": "2fee0855-c4b2-4d74-a706-1c81812f7810",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "251d00056d62d29696bcef8065d78643b8066bee",
+          "branchName": "terminology-precision",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/conversation.md",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "六场 Explore 用户可见对话"
+            },
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/cost.tsv",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "逐场成本与历史对照"
+            },
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/delivery.tsv",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "逐场取得的指导对应行号"
+            },
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/propose.md",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "三份 Propose 完整目标模型与基线成本对照"
+            },
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/report.md",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "Explore 六场逐项判读和基线"
+            },
+            {
+              "path": ".xirang/exchange/terminology-precision/evidence/verification.md",
+              "commit": "0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce",
+              "description": "实测和判据来源、构建核对及本地验证范围"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "与模型已有的术语保持一致",
+            "completeness": "G1 完成。guidance/skills/common.md:46–52 的定稿在生成的 .pi/skills/xirang-common/SKILL.md:90–96 中位于指定位置。Explore、Propose、Apply、Archive、Build 的 .pi/skills/xirang-{explore,propose,apply-change,archive-change,build}/SKILL.md 分别于 16–18、20–22、14–16、14–16、14–16 行先取得 common，再读取各自挂接点。git grep -n 'Throughout what you write' HEAD -- .pi/skills .pi/agents 仅命中 common:94，三个角色制品均未夹带这项指导。",
+            "correctness": "生成的 common 要求 Agent 自己写作时也沿用模型术语，用户另有叫法则说明对应关系，指代不清则询问。.xirang/references/model/authoring.md:34–40 在沿用原句的基础上替换术语，没有要求修改作为依据的引语；common:29–31 及 .xirang/references/records/write.md:18–20 仍保护确认的具体修改和原话。",
+            "coherence": "与 writing 的「使用模型已有的术语」「忠实于已确认的内容」「Key Examples」、guidance 的「Agent 的公共入口与委派」及记录 core-wording、authoring-line-40-wording 一致。核心不依赖术语扩展，也不主动全库改名。",
+            "risk": "指令可达不等于每次遵循。三次中只有 nG2 对两项目标逐项明确对应，却也只有该场在正文混用；nG3 在正文外仍有混称。不能据此宣称交流或写作已完全一致。",
+            "evidence": "复核登记的 conversation.md:73–132、215–269、332–371 和原始 nG1–3 工具返回：三次 glm-5.3-flash 均取得本提交的 common 和 authoring 全文，未取得两段扩展正文。仅 255–258 行同一条规范同时出现‘会话’和‘每次通话报告一次’；330 行属预览前说明。按 design.md:87–90 和既定正文口径为 1/3，达到上限但未超过。",
+            "recommendation": "按约定接受 G1。披露残余混用及解释不完整，不把这三次当作所有阶段的稳定效果证明。"
+          },
+          {
+            "target": "可选地采用业内既定的术语",
+            "completeness": "G2 的正常安装、启停、五点送达、文档和缺件恢复均具备，但内置扩展目录重合时会启用未列出的扩展，尚不能判定全部完成。名单见 src/core/hooks/registry.ts:1；安装与保护见 src/core/setup.ts:108–124、src/core/hooks/workspace.ts:8–35；更新只同步文档见 src/core/update.ts:73–79。默认值和替换列表见 src/core/project-config-schema.ts:19、src/core/config-projection.ts:47、src/core/project-config.ts:178–185。",
+            "correctness": "发现一项可复现的身份错误。Linux 空临时项目，CLI 为本次项目根下的 bin/xirang.js：先运行 node \"$CLI\" setup --tools none，令 .xirang/config.yaml 仅含 extensions: [terminology]，执行 mv .xirang/extensions/terminology .xirang/extensions/saved 及 ln -s git .xirang/extensions/terminology。再运行 node \"$CLI\" extensions check --json 和 node \"$CLI\" config check --json，二者都返回 valid:true，前者唯一 checked.name 却是 git。node \"$CLI\" hooks --read explore.before --json 返回空数组，apply.before、archive.after 都送达 source:git。预期应拒绝不匹配的内置声明并阻止送达，不能在只配置 terminology 时启用 git。src/core/hooks/manifest.ts:140–149 先把所选目录归为真实路径；122–125 用 find 取同一真实路径的首个名单项 git，106–115 于是以 git 校验 git，丢失所选的 terminology 身份。src/core/hooks/load.ts:44–65 据此正常送达。",
+            "coherence": "该错误违反 design.md「内置扩展由一份名单确定」:33–38、验收项 :97–100，以及 extensions「识别扩展与配置归属」「读取与预览指导」和 project-config「启用扩展与确定字段归属」。这不是要求 setup 支持写入链接目录；重跑 setup 的确拒绝写入，但不能让只读校验把另一个扩展判为已正确启用。除此以外，生成的 .xirang/extensions/terminology/extension.yaml:2–8、terminology.md:2–8、self-review.md:2–4 与记录定稿及 terminology-extension 三项规则一致。.xirang/references/{explore/summary,propose/closing}.md 各第 4 行在自查之前读取；Build 无该核对。来源类别由 extensions check 报 builtin，Hook 段按 extensions「读取与预览指导」报 extension，二者不矛盾。",
+            "risk": "需两个内置安装路径指向同一真实目录才触发；标准安装没有这种布局。触发后不仅失去术语指导，还会意外收到 Git 隔离、归档合并指导。实测仅预览，未执行 Git 操作。另一个已知的效果限制是：三场‘驱逐’都取得开头和收尾全文，但在 Design Summary 前询问改名为 0/3，且没有擅改。conversation.md:464–477、601–646、735–760 显示第一场漏查目标，后两场把认可正文当作保留术语。按 design.md:102 不作通过门槛。",
+            "evidence": "我在独立临时项目重装 Pi，生成的 6 个 skill、3 个角色、8 个扩展文件、40 个 reference 与检出逐文件相同。实测默认仅 git，启用两者时仅指定五点新增术语指导，正常仅启用 terminology 时 Apply 无 Git 指导；同名 ./terminology 读取本地正文，重复引用、正常目录内声明改名均报 EXTENSION_IDENTITY_CONFLICT。分别删除 git 的声明和 terminology 的入口指导，update 不补装，三类读取和校验均给出恢复命令，setup --tools none 后字节和配置恢复；无生成标记的同名用户文件被保留并报错。单一源的启用说明见 src/core/config-fields.ts:28、.xirang/hooks.md:40–45、docs/cli.md:160,488、docs/customization.md:17–21。test/integration/hooks-command.test.ts:83–180,567–588 覆盖正常别名、同名项目目录、缺失与改名，但这些场景的两个内置目录彼此独立，不能检出上述混淆。",
+            "recommendation": "先修正 G2。在按真实路径复用声明时仍校验本次引用要求的内置身份；不能用名单顺序裁决重合。增加程序行为回归用例：只启用第二个内置扩展、目录指向首个扩展时，两项检查和 Hook 读取均应失败，不能送达 Git；同时保留普通路径别名、重复引用及默认 git 的已有行为。无需改动确认的提示词或追加 LLM 试次。"
+          },
+          {
+            "target": "统一息壤描述模型内容的用词",
+            "completeness": "G3 完成。docs/glossary.md:121–124 区分语义、概念、承诺、术语。guidance/references/model/authoring.md:10–16,36 与生成的 .xirang/references/model/authoring.md:8–14,34 使用确认措辞，保留对全部条件、规则、例外、未改共同内容及各自特有内容的要求。",
+            "correctness": "取件两题都把已付款、未撤销、通知后不超过 36 整小时合在一处，两路引用同一判断，分别保留柜台证件与代领授权、自助柜有效码与非超大件限制，27 小时灯亮与 29 小时 CALL 一致。剧场题把签发、未暂停、绿黄红及复核条件统一到现场分送，保留厅内试音与直播禁播差异、暗灯和 HOLD 联动，存档录音黄仍可试听。三题均完整归并，不触发恢复原句的条件。",
+            "coherence": "Expected Semantic Model 中 hierarchical-elements「语义的归属」、model-authoring「从两个方向形成抽象」「归并共同的语义」「编写 Contract」及 section「按能独立演进的机制划分」相互一致。概念仍指 Element 定义的对象，机制与规则仍可用于划分 Section。与记录 vocabulary 及 design.md:104–107 相符。",
+            "risk": "两个领域、三个样本只能说明本次未观察到要求的归并退步，不表示成本降低或其他场景必然有效。没有修改历史材料。",
+            "evidence": "核对登记的 propose.md:24–52,66–114,148–269,303–432 及冻结 audit 的导出；三份原始会话的用户题面与原 delegate.json 一致，模型均为 llmgw/gpt-6.2-sol high，工具均返回本版 common 和 authoring。git grep -nE 'concepts? (and|or) (rules?|mechanisms?)|concepts?, rules|概念[与和、或](规则|机制)' HEAD -- guidance .xirang/references .pi .xirang/model 只命中当前模型三处 Element 的旧表述；逐项对照 xirang expected terminology-precision --all 均已替换或移除。git diff 251d00056 HEAD --name-only -- docs/reflection .xirang/changes/archive 无输出。",
+            "recommendation": "接受 G3，保留第 36 行定稿。"
+          }
+        ],
+        "overall": {
+          "conclusion": "审查 0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce，相对 251d00056d62d29696bcef8065d78643b8066bee；质量历史尚无此前意见。核心、可选指导与模型写作规则分工清楚，冻结版 guidance、dist 与当前源码指导和本地构建产物逐文件相同，九场既定实测满足约定门槛。G1、G3 可接受。G2 在两内置目录重合时错误地送达已停用的 Git 指导，属于实测程序偏差，不是 LLM 样本波动。",
+          "recommendation": "在确认完整 Change 达成前修正 G2 的内置身份校验并复核错误路径、正常启停和现有别名行为。向用户分别说明正文混用 1/3、主动询问改名 0/3 与归并 3/3；不要把指导送达当作模型总会遵循。未运行 CI，未新增 LLM 会话。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

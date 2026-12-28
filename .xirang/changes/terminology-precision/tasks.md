@@ -34,3 +34,9 @@
   - Contract: `model-authoring` / Section "编写 Contract"
   - Contract: `section` / Section "按能独立演进的机制划分"
   - Verify: 按「统一息壤描述模型内容的用词」的验收标准，核对指导源文件、生成的 Agent 工作台、Expected Semantic Model 和术语表，确认现行内容不再用并列说法作总称、历史材料保持原样，并完成 3 次归并实测。
+
+## Required Corrections
+
+- [x] R1: 两个内置扩展指向同一目录时，按每次引用要求的身份校验声明，不送达其他扩展的指导。
+  - Contract: `extensions` / Section "识别扩展与配置归属"
+  - Verify: 核对双向链接、两种启用顺序和路径别名；身份不符时配置校验、扩展校验和挂接点读取都失败，独立启用正确的扩展不受影响。

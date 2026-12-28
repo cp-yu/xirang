@@ -83,7 +83,7 @@ function realDirectory(directory: string) {
     return directory;
   }
 }
-export function readExtensionManifest(root: string, directory: string, warn: (warning: ExtensionProblem) => void) {
+function readExtensionManifest(directory: string, builtIn: boolean, warn: (warning: ExtensionProblem) => void) {
   const file = path.join(directory, 'extension.yaml');
   const source = readFileSync(file, 'utf8');
   const document = parseDocument(source, { prettyErrors: false, logLevel: 'silent' });
@@ -104,10 +104,6 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
       throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
     }
     const manifest = schema.parse(document.toJS());
-    const builtIn = builtInExtensionName(root, directory);
-    if (builtIn && manifest.name !== builtIn) {
-      throw new IdentityConflict(`The built-in extension name must be ${cliLiteral(builtIn)}, not ${cliLiteral(manifest.name)}.`, manifest.name);
-    }
     if (!builtIn && !isExtensionConfigKey(manifest.name)) {
       throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
     }
@@ -118,10 +114,11 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
   }
 }
 
-/** Identify a built-in by its installation directory, not the name in its manifest. */
-function builtInExtensionName(root: string, directory: string) {
-  const actual = realDirectory(directory);
-  return builtInExtensions.find(name => realDirectory(extensionDirectory(root, name)) === actual);
+/** Preserve the requested installation identity before following directory links. */
+function builtInNames(root: string, requested: string, directory: string) {
+  const direct = builtInExtensions.find(name => path.relative(extensionDirectory(root, name), requested) === '');
+  if (direct) return [direct];
+  return builtInExtensions.filter(name => realDirectory(extensionDirectory(root, name)) === directory);
 }
 
 // Invalid siblings are diagnosed by config validation. Keep original YAML indices
@@ -138,13 +135,20 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
   const manifests = new Map<string, ReturnType<typeof readExtensionManifest>>();
   const readDirectories = new Set<string>();
   for (const [index, ref] of refs.entries()) {
-    const directory = realDirectory(extensionDirectory(root, ref));
+    const requested = extensionDirectory(root, ref);
+    const directory = realDirectory(requested);
+    const expected = builtInNames(root, requested, directory);
     const file = path.join(directory, 'extension.yaml');
     const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${file})`;
     try {
-      const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory, warning => {
+      const manifest = manifests.get(directory) ?? readExtensionManifest(directory, expected.length > 0, warning => {
         if (!readDirectories.has(directory)) warnings.push({ ...warning, ref });
       });
+      // The same parsed declaration can be valid for one reference and invalid for another.
+      const mismatch = expected.find(name => name !== manifest.name);
+      if (mismatch) {
+        throw new IdentityConflict(`The built-in extension name must be ${cliLiteral(mismatch)}, not ${cliLiteral(manifest.name)}.`, manifest.name);
+      }
       manifests.set(directory, manifest);
       const owner = owners.get(manifest.name);
       if (owner) owner.push(position);
@@ -156,7 +160,7 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
         message: cause instanceof IdentityConflict ? cause.message
           : `Cannot read the manifest at ${cliLiteral(file)} for extension ${cliLiteral(ref)} (${cliLiteral(error.message)}).`,
         ref, file, location: error.location, declaredName: error.declaredName,
-        missingBuiltIn: error.code === 'ENOENT' && !!builtInExtensionName(root, directory),
+        missingBuiltIn: error.code === 'ENOENT' && expected.length > 0,
         ...(cause instanceof IdentityConflict && { extension: cause.extension }),
       });
     } finally {
