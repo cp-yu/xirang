@@ -400,7 +400,7 @@ reviewDigest <摘要>
 | `architecture.outline.definitionDepth` | `arch outline` 的默认显示深度 |
 | `git.isolation`、`git.commitGuide` | 隔离方式 `ask`、`branch`、`worktree` 或 `none`；提交说明指导文件路径 |
 | `git.merge.strategy`、`git.branch.deleteAfterArchive` | 合并策略 `no-ff`、`ff-only` 或 `squash`；归档后是否删除分支 |
-| `extensions`、`hooks` | 启用的扩展引用列表；以完整挂接点名为键的项目内联文本列表，如 `hooks["apply.before"]`。不含扩展的指导正文 |
+| `extensions`、`hooks` | 启用的扩展引用列表，未配置时为 `[git]`，显式列表取代默认值。`[git, terminology]` 启用两个内置扩展，`[terminology]` 停用 `git`；以完整挂接点名为键的项目内联文本列表，如 `hooks["apply.before"]`。不含扩展的指导正文 |
 | `<扩展名>` | 相应扩展的项目配置，按原有结构返回 |
 
 `--read` 每次只读一个字段，只有文本，不与 `--select` 或 `--json` 合用。`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 共用首行 `# <字段路径>: <配置中的路径或默认路径>`，下一行起是文件全文。`git.commitGuide` 未配置或不可读时 stdout 为空；不可读时另有警告。
@@ -428,7 +428,7 @@ reviewDigest <摘要>
 
 `archive.after` 和 `build.after` 随新归档和提升结果附带时，顶层 `guidance` 每项为 `{point, sections}`，各段同 `hooks --read`。文本在各段前用 `--- Additional guidance: <point> (not part of the command result) ---` 分隔。
 
-`extensions check` 返回 `{valid, checked}`。`valid` 是整次校验的结论；`checked` 按目录列出读到声明的扩展，不是通过校验的扩展列表。每项 `{name, kind, dir, hooks, files}` 依次为声明名、来源类别（`builtin` 或 `project`）、扩展绝对目录、声明的挂接点名列表和对应的指导文件绝对路径列表。未启用扩展时 `checked` 为空，附 `EXTENSION_NONE_ENABLED` 提示。默认文本只报告诊断。
+`extensions check` 返回 `{valid, checked}`。`valid` 是整次校验的结论；`checked` 按目录列出读到声明的扩展，不是通过校验的扩展列表。每项 `{name, kind, dir, hooks, files}` 依次为声明名、来源类别（`builtin` 或 `project`）、扩展绝对目录、声明的挂接点名列表和对应的指导文件绝对路径列表。`terminology` 指内置扩展，同名项目目录写作 `./terminology`。未指定校验对象且未启用扩展时 `checked` 为空，附 `EXTENSION_NONE_ENABLED` 提示。默认文本只报告诊断。内置扩展缺少声明或指导文件时，`xirang extensions check`、`xirang config check` 和 `xirang hooks --read` 在各自的检查范围内提示运行 `xirang setup --tools none` 恢复。
 
 #### `completion`
 

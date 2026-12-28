@@ -3,7 +3,7 @@ import { lstat, readFile, readdir } from 'node:fs/promises';
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { blockedArtifactParent } from '../shared/artifact-ownership.js';
 import { GUIDANCE_DIR } from '../templates/guidance-source.js';
-import { hookPoints } from './registry.js';
+import { builtInExtensions, hookPoints } from './registry.js';
 
 async function writeManaged(root: string, file: string, body: string) {
   const blocked = blockedArtifactParent(root, file);
@@ -23,11 +23,14 @@ async function writeManaged(root: string, file: string, body: string) {
   await FileSystemUtils.writeFileAtomically(file, content);
 }
 
-export async function installGitExtension(root: string) {
-  const source = path.join(GUIDANCE_DIR, 'extensions', 'git');
+export async function installBuiltInExtensions(root: string) {
   const workspace = path.join(root, '.xirang');
-  for (const name of await readdir(source)) {
-    await writeManaged(root, path.join(workspace, 'extensions', 'git', name), (await readFile(path.join(source, name), 'utf8')).replaceAll('\r\n', '\n'));
+  for (const extension of builtInExtensions) {
+    const source = path.join(GUIDANCE_DIR, 'extensions', extension);
+    for (const name of await readdir(source)) {
+      const body = await readFile(path.join(source, name), 'utf8');
+      await writeManaged(root, path.join(workspace, 'extensions', extension, name), body.replaceAll('\r\n', '\n'));
+    }
   }
 }
 
@@ -43,7 +46,9 @@ export async function syncHookDocumentation(root: string) {
     '- experimenter.before applies whenever an Experimenter accepts an assignment.', '',
     'Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.',
     'Reading a point fails when a configuration problem would stop later work; `archive.before`, `archive.after` and `build.after` check only what they need.', '',
-    'Project configuration:', '```yaml', 'extensions: [git, ./my-extension]', 'hooks:', '  explore.before: ["Read the project brief."]', '```', '',
+    'Project configuration: enable both built-in extensions as shown below. The list replaces the default `[git]`;',
+    'listing only `terminology` disables `git`. Append project directories such as `./my-extension` to the list.',
+    '```yaml', `extensions: [${builtInExtensions.join(', ')}]`, 'hooks:', '  explore.before: ["Read the project brief."]', '```', '',
     'Extension manifest (extension.yaml):', '```yaml', 'name: my-extension', 'hooks:', '  explore.before: brief.md', '```', '',
     ''].join('\n');
   await writeManaged(root, path.join(root, '.xirang', 'hooks.md'), body);

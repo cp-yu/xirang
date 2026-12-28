@@ -1,3 +1,5 @@
+export const builtInExtensions: readonly string[] = ['git', 'terminology'];
+
 interface Placement {
   file: string;
   position: 'start' | 'end' | 'before' | 'after';

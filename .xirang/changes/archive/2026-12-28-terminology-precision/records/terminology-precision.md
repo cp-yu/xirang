@@ -1,5 +1,6 @@
 ---
 entity: decision-record
+change: terminology-precision
 semanticModelFingerprint: 608588a430779d68f9447936d3b7d42fe4ad7ed4373e1f7caf8b337854e22ad8
 baseCommit: f3735dcab1051178d8f2476c2c325fb569126835
 ---
@@ -32,7 +33,7 @@ entries:
       - Explore 只有一句 Resolve terminology before dependent choices。
       历史：2026-06-04-sweeper-terminology-awareness 曾规定用户用词与 specs 不一致时必须提出，并决定不新增术语表文件或 CLI 命令；2026-07-26-replace-impact-sweeper-with-arch-cli 移除 sweeper 时一并删除了这项检查，由字面检索 arch search 承接。
       小测：用术语表中 33 个已弃用的说法运行 arch search，0 个返回正确 Element；10 个现行规范名命中 8 个。这些旧说法本就被有意清出模型，该结果只说明字面检索无法兜底，不代表 Agent 的失误率。
-      尚未验证：现行指导与当前 LLM 下问题的发生率，以及拟议措辞的效果。
+      现行指导下的发生率与拟议措辞的效果，见 experiment-round-1 至 experiment-round-3。
   - identity: resolve-term-before-confirmation
     nature: normative
     decision: accepted
@@ -144,7 +145,7 @@ entries:
     decision: accepted
     content: |
       用户同意在 guidance/skills/common.md 的 “User authority and turn flow” 中增加核心这一段，位于 “Repair format errors …” 一段之后、“### Decisions” 之前，只供 Agent 使用。用户原话：“增加看起来是可以的。”
-      用户同时指出 “each concept” 的用词不妥：“我觉得element中的section中的内容，是属于concept 或者 ** Concept or rule, concept of mechanism.  都很奇怪。”具体措辞待确认，见 draft-wording。
+      用户同时指出 “each concept” 的用词不妥：“我觉得element中的section中的内容，是属于concept 或者 ** Concept or rule, concept of mechanism.  都很奇怪。”定稿措辞见 core-wording。
   - identity: wording-unification-scope
     nature: normative
     decision: accepted
@@ -270,6 +271,16 @@ entries:
       - extensions 中的 terminology 从此指内置扩展，项目自己的同名目录须写成 ./terminology。用户现有项目中没有同名目录或引用。
       - 安装包已包含 guidance 目录；现有测试没有断言将修改的提示词。
       - 归档反思 docs/reflection/2026-12-28-knowledge-acquisition.md 中的“概念或机制”是历史叙述，不改。
+  - identity: proposal-defaults
+    nature: normative
+    decision: accepted
+    content: |
+      Agent 推导、用户未反对：
+      - project-config 写明 extensions 未配置时为 [git]，配置后不与默认值合并。启用示例写成 [git, terminology]，避免误停 git。
+      - writing 以当前工作所依据的模型为准，Change 已改名时用新术语，向用户解释时仍用用户熟悉的说法。
+      - terminology-extension 写明核对依赖 LLM 判断，不保证找出每处差异。
+      - 在 `xirang config` 和 `.xirang/hooks.md` 列出可用的内置扩展名和启用方式，让用户能发现它们。
+      - 本 Change 不修改息壤自身的项目配置，是否启用由用户另行决定。
 structure:
   elements: []
   relationships: []

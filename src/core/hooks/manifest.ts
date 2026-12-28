@@ -3,10 +3,10 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { z } from 'zod';
 import { sourceLocation } from '../artifact-repair.js';
-import { askConfig } from '../../utils/diagnostic-registry.js';
+import { askConfig, diagnosticRegistry } from '../../utils/diagnostic-registry.js';
 import { cliLiteral } from '../../utils/cli-text.js';
 import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
-import { hookNames } from './registry.js';
+import { builtInExtensions, hookNames } from './registry.js';
 
 const schema = z.strictObject({
   name: z.string().trim().min(1),
@@ -32,10 +32,18 @@ export interface ExtensionProblem {
   location?: ReturnType<typeof sourceLocation>;
   /** Conflicting configuration positions of a repeated identity. */
   references?: string[];
+  missingBuiltIn?: boolean;
 }
 
 export function isExtensionError(problem: ExtensionProblem) {
   return problem.code !== 'EXTENSION_MANIFEST_WARNING';
+}
+
+const restoreBuiltIn = 'Run `xirang setup --tools none` to restore missing built-in extension files.';
+
+export function hookExtensionSuggestion(problems: readonly ExtensionProblem[]) {
+  const stop = diagnosticRegistry.HOOK_EXTENSION_INVALID.suggestion;
+  return problems.some(problem => problem.missingBuiltIn) ? `${stop} ${restoreBuiltIn}` : stop;
 }
 
 export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
@@ -50,7 +58,7 @@ export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) 
   return {
     code: hookError ? 'HOOK_EXTENSION_INVALID' : problem.code,
     message: problem.message,
-    suggestion: hookError ? undefined : `${askConfig} ${suggestion[problem.code]}`,
+    suggestion: hookError ? hookExtensionSuggestion([problem]) : `${askConfig} ${problem.missingBuiltIn ? restoreBuiltIn : suggestion[problem.code]}`,
     scope: { kind: 'extension', ref: problem.extension ?? problem.ref ?? problem.file ?? '', file: problem.file, line: problem.location?.line },
     location: problem.location,
     ...(problem.point && { point: problem.point }),
@@ -65,7 +73,7 @@ class IdentityConflict extends Error {
 }
 
 export function extensionDirectory(root: string, ref: string) {
-  return ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
+  return builtInExtensions.includes(ref) ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
 }
 /** 身份比较前统一真实路径：macOS /var→/private/var、Windows 短名等别名不得拆分同一目录。 */
 function realDirectory(directory: string) {
@@ -75,7 +83,7 @@ function realDirectory(directory: string) {
     return directory;
   }
 }
-export function readExtensionManifest(root: string, directory: string, warn: (warning: ExtensionProblem) => void) {
+function readExtensionManifest(directory: string, builtIn: boolean, warn: (warning: ExtensionProblem) => void) {
   const file = path.join(directory, 'extension.yaml');
   const source = readFileSync(file, 'utf8');
   const document = parseDocument(source, { prettyErrors: false, logLevel: 'silent' });
@@ -96,23 +104,21 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
       throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
     }
     const manifest = schema.parse(document.toJS());
-    const builtInGit = isBuiltInExtension(root, directory);
-    if (builtInGit && manifest.name !== 'git') {
-      throw new IdentityConflict(`The built-in extension name must be \`git\`, not ${cliLiteral(manifest.name)}.`, manifest.name);
-    }
-    if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
+    if (!builtIn && !isExtensionConfigKey(manifest.name)) {
       throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
     }
     if (manifest.name.includes('.')) throw new Error(`Extension name ${cliLiteral(manifest.name)} must not contain a dot.`);
-    return manifest;
+    return { ...manifest, kind: builtIn ? 'builtin' as const : 'project' as const };
   } catch (cause) {
     throw Object.assign(cause as Error, { declaredName });
   }
 }
 
-/** Whether a directory is the built-in Git extension, however it is referenced. */
-export function isBuiltInExtension(root: string, directory: string) {
-  return realDirectory(extensionDirectory(root, 'git')) === realDirectory(directory);
+/** Preserve the requested installation identity before following directory links. */
+function builtInNames(root: string, requested: string, directory: string) {
+  const direct = builtInExtensions.find(name => path.relative(extensionDirectory(root, name), requested) === '');
+  if (direct) return [direct];
+  return builtInExtensions.filter(name => realDirectory(extensionDirectory(root, name)) === directory);
 }
 
 // Invalid siblings are diagnosed by config validation. Keep original YAML indices
@@ -123,41 +129,52 @@ type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: 
 /** Determine ownership across the whole set before any guidance or values are delivered. */
 export function discoverExtensions(root: string, config: ExtensionConfig | null) {
   const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
-  const owners = new Map<string, string[]>();
+  const references = new Map<string, string[]>();
+  const namespaces = new Set<string>();
   const errors: ExtensionProblem[] = [];
   const warnings: ExtensionProblem[] = [];
-  const manifests = new Map<string, z.infer<typeof schema>>();
+  const manifests = new Map<string, ReturnType<typeof readExtensionManifest>>();
   const readDirectories = new Set<string>();
   for (const [index, ref] of refs.entries()) {
-    const directory = realDirectory(extensionDirectory(root, ref));
+    const requested = extensionDirectory(root, ref);
+    const directory = realDirectory(requested);
+    const expected = builtInNames(root, requested, directory);
     const file = path.join(directory, 'extension.yaml');
     const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${file})`;
     try {
-      const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory, warning => {
+      const manifest = manifests.get(directory) ?? readExtensionManifest(directory, expected.length > 0, warning => {
         if (!readDirectories.has(directory)) warnings.push({ ...warning, ref });
       });
+      // A mismatched reference still counts toward duplicates, but cannot own configuration.
+      const positions = references.get(manifest.name);
+      if (positions) positions.push(position);
+      else references.set(manifest.name, [position]);
+
+      const mismatch = expected.find(name => name !== manifest.name);
+      if (mismatch) {
+        throw new IdentityConflict(`The built-in extension name must be ${cliLiteral(mismatch)}, not ${cliLiteral(manifest.name)}.`, manifest.name);
+      }
       manifests.set(directory, manifest);
-      const owner = owners.get(manifest.name);
-      if (owner) owner.push(position);
-      else owners.set(manifest.name, [position]);
+      namespaces.add(manifest.name);
     } catch (cause) {
-      const error = cause as Error & { location?: ExtensionProblem['location']; declaredName?: string };
+      const error = cause as NodeJS.ErrnoException & { location?: ExtensionProblem['location']; declaredName?: string };
       errors.push({
         code: cause instanceof IdentityConflict ? 'EXTENSION_IDENTITY_CONFLICT' : 'EXTENSION_MANIFEST_INVALID',
         message: cause instanceof IdentityConflict ? cause.message
           : `Cannot read the manifest at ${cliLiteral(file)} for extension ${cliLiteral(ref)} (${cliLiteral(error.message)}).`,
         ref, file, location: error.location, declaredName: error.declaredName,
+        missingBuiltIn: error.code === 'ENOENT' && expected.length > 0,
         ...(cause instanceof IdentityConflict && { extension: cause.extension }),
       });
     } finally {
       readDirectories.add(directory);
     }
   }
-  for (const [name, positions] of owners) {
+  for (const [name, positions] of references) {
     if (positions.length === 1) continue;
     errors.push({ code: 'EXTENSION_IDENTITY_CONFLICT', message: `Duplicate extension ${cliLiteral(name)} at ${positions.map(cliLiteral).join(', ')}.`, extension: name, references: positions });
-    owners.delete(name);
+    namespaces.delete(name);
   }
   const conflicts = new Set(errors.flatMap(issue => issue.code === 'EXTENSION_IDENTITY_CONFLICT' && issue.extension ? [issue.extension] : []));
-  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors, warnings, conflicts };
+  return { extensions: refs, manifests, namespaces, errors, warnings, conflicts };
 }

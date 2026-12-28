@@ -44,7 +44,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     },
   };
 
-  const extensions = config?.extensions ?? ['git'];
+  const extensions = config?.extensions ?? [...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions];
   const hooks = config?.hooks ?? {};
   const defaults = PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git;
   const git = {

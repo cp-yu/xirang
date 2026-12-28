@@ -14,7 +14,13 @@ The `.xirang/config.yaml` file is the easiest way to customize Xirang for your t
 xirang setup
 ```
 
-Setup creates `.xirang/config.yaml` and installs the built-in Git extension. Merge the following fields into that file. If `hooks` already exists, add the listed points under the existing key.
+Setup creates `.xirang/config.yaml` and installs both built-in extensions. Only `git` is enabled by default. The Agent uses existing Semantic Model terms even without extensions.
+
+To prefer established industry terms in Explore, Propose and Build, set `extensions: [git, terminology]`. The Agent needs your agreement to change an existing term. In Explore and Propose, the extension also asks the Agent to check for differences before self-review. This is an LLM judgment, not a CLI check; it can miss differences. The list replaces the default: `[terminology]` disables `git`. Keep any project directories in the list, using `./terminology` for a local directory of that name.
+
+After upgrading, run `xirang update` and then `xirang setup --tools none` before enabling `terminology`. Only setup installs or refreshes built-in extensions. See [CLI setup and update](cli.md) for file ownership and recovery.
+
+Merge the following fields into `.xirang/config.yaml`. If `hooks` already exists, add the listed points under the existing key.
 
 ```yaml
 # Fields to merge into .xirang/config.yaml

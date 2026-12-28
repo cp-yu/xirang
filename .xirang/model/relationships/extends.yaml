@@ -5,3 +5,12 @@ relationships:
   - source: git-extension
     kind: extends
     target: archive
+  - source: terminology-extension
+    kind: extends
+    target: explore
+  - source: terminology-extension
+    kind: extends
+    target: propose
+  - source: terminology-extension
+    kind: extends
+    target: semantic-model-build

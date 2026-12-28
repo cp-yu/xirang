@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { discoverExtensions, extensionDiagnostic, isBuiltInExtension, isExtensionError, type ExtensionProblem } from './manifest.js';
+import { discoverExtensions, extensionDiagnostic, hookExtensionSuggestion, isExtensionError, type ExtensionProblem } from './manifest.js';
 import { finishingPoints, hookNames, hookPoints } from './registry.js';
 import { readHookConfig, type ProjectConfig } from '../project-config.js';
 import { addGuidance, reportDiagnostic } from '../../utils/output.js';
@@ -14,7 +14,7 @@ type HookConfig = Pick<ProjectConfig, 'extensions' | 'hooks'> | null;
 /** An enabled extension cannot be trusted, so no hook guidance is delivered. */
 export class HookExtensionError extends Error {
   readonly code = 'HOOK_EXTENSION_INVALID';
-  readonly suggestion = 'Inform the user; hook guidance is not delivered until the extension is repaired. Do not continue this work until then.';
+  get suggestion() { return hookExtensionSuggestion(this.problems); }
   constructor(readonly problems: readonly ExtensionProblem[]) {
     super(problems.map(problem => problem.message).join('\n'));
   }
@@ -57,10 +57,11 @@ export async function scanHooks(root: string, only?: string, supplied?: HookConf
         if (namespaces.has(ext.name) && content.trim() && sections.has(name)) sections.get(name)!.push({ source: ext.name, kind: 'extension', content });
       } catch (error) {
         problems.push({ code: 'EXTENSION_GUIDANCE_UNREADABLE', extension: ext.name, point: name, file: guidanceFile,
+          missingBuiltIn: ext.kind === 'builtin' && (error as NodeJS.ErrnoException).code === 'ENOENT',
           message: `Cannot read hook guidance ${cliLiteral(guidanceFile)} for hook point ${cliLiteral(name)} of extension ${cliLiteral(ext.name)} (${cliLiteral((error as Error).message)}).` });
       }
     }
-    checked.push({ name: ext.name, kind: isBuiltInExtension(root, directory) ? 'builtin' as const : 'project' as const,
+    checked.push({ name: ext.name, kind: ext.kind,
       dir: directory, hooks: Object.keys(ext.hooks), files });
   }
   for (const [name, dest] of sections) {
