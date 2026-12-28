@@ -52,3 +52,4 @@ hooks:
     - If we generate it, we track it by name in a constant
 extensions:
   - git
+  - terminology
