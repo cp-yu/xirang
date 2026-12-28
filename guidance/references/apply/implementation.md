@@ -15,7 +15,7 @@
   - **Diagnosing an unexpected failure:** An operation failed unexpectedly. Read `.xirang/references/debugging/diagnosis.md`.
   - **Feasibility experiment:** A feasibility question needs an experiment to settle. Read `.xirang/references/experiments/routing.md`.
   - **Retiring behavior:** All or part of an existing responsibility no longer belongs where it is implemented now, so you need to decide what remains at the former location. Read `.xirang/references/implementation/code-retirement.md`.
-- Choose an efficient implementation that fulfills the goal.
+- Choose an approach that achieves the goal efficiently. You may use Preparatory Refactoring or refactor as you go when doing so would make implementation, verification or correction significantly easier or more reliable. Leave incidental cleanup to Optimization.
 - After editing, use the Verification and Validation guidance to assess the updated implementation, including affected dependencies and existing behavior that must be preserved. Reuse existing evidence where it remains valid for the implementation, conditions and outcomes being assessed.
 - For config, schema, template and instruction changes, take evidence from their runtime or generated-surface consumers.
 - Group all verification steps that require the user’s participation into one request. Follow common’s Authorization for operations with external side effects.

@@ -1,0 +1,87 @@
+{
+  "baseline": {
+    "baseCommit": "a237cddc5b7a9627a2b4f8b7294ee57657edf2b7",
+    "branchName": "apply-refactoring",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "apply-refactoring",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "apply-refactoring",
+        "changeInstanceId": "9dd89136-c055-4b7b-9b2b-7d3b0e1c94de",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a237cddc5b7a9627a2b4f8b7294ee57657edf2b7",
+          "branchName": "apply-refactoring",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "0273c96ff36cf643098043bb31e175085f256c9f",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": ".xirang/exchange/apply-refactoring/g1/before.md",
+              "commit": "a237cddc5b7a9627a2b4f8b7294ee57657edf2b7",
+              "description": "改前在新项目中实际生成的实施指导。"
+            },
+            {
+              "path": ".xirang/exchange/apply-refactoring/g1/after.md",
+              "commit": "31d7f6a4fb3923e511c9171595a8bc33fe8bb2d9",
+              "description": "改后生成的实施指导，更新后的副本、项目工作台以及实验输入均与此一致。"
+            },
+            {
+              "path": ".xirang/exchange/apply-refactoring/g2/report.md",
+              "commit": "31d7f6a4fb3923e511c9171595a8bc33fe8bb2d9",
+              "description": "实验员的脱敏报告与内嵌复验包（前 48 行是报告，之后为 base64）；解包内容也在同目录 data/，含 summary.json、trace、patches、results。观察范围为 12 次独立会话，含真实改名故障和裁剪后的 Delta 会话改编，非完整快照。须区分两组实验制品上的失败和当前产品验证。"
+            },
+            {
+              "path": ".xirang/exchange/apply-refactoring/self/workbench.txt",
+              "commit": "0273c96ff36cf643098043bb31e175085f256c9f",
+              "description": "在临时 Git 项目执行 setup --tools all 与 update --force 后，核对生成入口及修正路径，并对照两组实验输入的摘要。"
+            },
+            {
+              "path": ".xirang/exchange/apply-refactoring/self/targeted.log",
+              "commit": "0273c96ff36cf643098043bb31e175085f256c9f",
+              "description": "受审提交上五个相关测试文件的 Vitest 结果。"
+            },
+            {
+              "path": ".xirang/exchange/apply-refactoring/self/build.log",
+              "commit": "0273c96ff36cf643098043bb31e175085f256c9f",
+              "description": "受审提交上的 pnpm build 结果。"
+            }
+          ],
+          "gaps": [
+            "原会话仅能按提醒前保存的差异局部还原，另有真实历史案例。未观测到可独立验证的先重构后实现，无法判断稳定提效；改编案例两组均有行为回归，新组另有宿主缺失时重试结果差异，不能据此归因。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "让 Agent 自主选择有助于当前工作的重构",
+            "completeness": "G1、G2 均已按 tasks.md 的 Verify 落实，无另列的必要修正。首次实施和修正都能取得同一授权；术语、生成副本、历史案例与人工配对评价齐备。design.md「能区分直接收益与顺手整理」明确要求在未观察到自主重构时说明局限，而非要求出现某次重构或取得提效。评价已经完成，不等于已证明模型能稳定选择预备性重构。",
+            "correctness": "我逐句核对了生成结果。guidance/references/apply/implementation.md:12–20 与 .xirang/references/apply/implementation.md:10–18 在原列表位置使用绑定记录 implementation-guidance-wording 的完整确认稿。‘You may’允许先做或中途做，条件是明显简化本次实现、验证或修正，或提高可靠性；没有以不能直接实现为前提，也未要求先请示。前后分别要求辨明并复核应保留的行为。docs/glossary.md:56–58 明确先后顺序及保持可观察行为。生成的 .pi/skills/xirang-apply-change/SKILL.md:12–18、33–46、50–54 将实施、审查、优化分开；自查和审查处置经 .xirang/references/apply/self-review.md:14、.xirang/references/quality/review-findings.md:8–12 到 .xirang/references/apply/correction.md:4–12，再回同一实施指导。修正时仍须追因并核实原故障、同因情况和既有行为。",
+            "coherence": "符合 proposal.md「Impact」、design.md「授权在需要时可用」与 apply「选择实现与验证方法」「Key Examples」：同样是重复代码，多个入口都要改规则时可以先合并，只改显示时不借机整理。.pi/skills/xirang-common/SKILL.md:17–31、96–109 仍约束已定设计与授权；.pi/agents/xirang-reviewer.md:119、.xirang/references/quality/review-findings.md:10–12、.xirang/references/quality/optimization.md:4–8 将独立质量机会留给完整审查发现处理后的可选优化，未把有直接收益的方法选择推迟到优化。与 guidance「Apply 在各个判断点取得的指导」和 context-design-principles「自主性」一致。",
+            "risk": "主要风险是模型在有未提交工作的中途接手时，把恢复旧实现误当成保持行为。g2/data/results 中，D 的起点 dgate14.log 为 14/14，两臂 o33、n74 都退至 10/14；补全题面的 D+（u28、y65）两臂恢复到 14/14，但四份制品都重新保留 local_custom_note。patches/n74.diff:399–425 取消了 Kind 的局部合并；patches/y65.diff:230–303 恢复元数据回填。新组 y65 还对宿主缺失增加了重试条件（该补丁第 55–73 行），*.observation 记录由允许变为 DELTA_REMOVED_TARGET_MISSING。它们是实验制品上的差异，不是本提交修改了编译器，也不能从单次样本归因为授权。验证只看受测者自编测试或主路径会漏掉这些变化。原会话仅局部还原，D 与 D+ 题面不同，不能合并算重复；首读由任务指定且非交互，不能推断自然会话中一定主动读取或不再请示。",
+            "evidence": "生成链：guidance/skills/apply-change.md:9–19、51，src/core/templates/manifest/registry.ts:39–46、workflows/apply-change.ts:4–6、guidance-templates.ts:89–97、110–113，src/core/templates/sync-engine.ts:339–368、815–840，src/core/setup.ts:108–116、src/core/update.ts:73–77 共用登记与受管写入。self/workbench.txt:1–29 记录 24 个工具入口及修正回路；self/commit 与受审提交一致，build.log 编译成功，targeted.log 为 5 文件 203 项通过。test/core/templates/skill-templates-parity.test.ts:24–77、apply-change.test.ts:34–44 检查投影和路由，含义另由本次阅读判断。git diff 31d7f6a4 HEAD --stat 只变更 tasks.md 勾选；我核对基线和 HEAD 生成文件与 g1、g2/data 的前后摘要一致，g2/report.md 内嵌包摘要及 83 个文件与解包结果相符。按 guidance「评价指导的效果」复核 args、prompt、init.py、repeat.py、summary.json 和全部 12 份 trace：同为 llmgw/gpt-6.2-sol、medium，任务与首步指导摘要匹配，系统上下文归一摘要一致。历史故障 H 两臂第 8 步失败、第 9 步同一行直接修复，hgate.log 与 a22/c57.txt 显示两种诊断纠正、文件字节保留且各 72 项通过。P 每臂两次，k17/r23/m82/v51 均到第 6 步才一起写入共享计价与新增规则，不能据此推定先完成纯重构；N 的 g39/h41 均只增加标签分支。六份制品通过 oracle.mjs 的三入口、校验和标签检查。D+ 旧组先改实现再补测，新组先扩测，两组都有返工。按 summary.json 重算旧/新为 78/71 次调用、765/763 秒、2,859,010/2,331,540 个含缓存 token；D 与 D+ 的耗时和用量方向相反，不支持稳定提效。",
+            "recommendation": "接受明确授权及其适用边界。将行为比较结论保留为未观察到稳定改善；不把共享终态说成先重构后实现，也不把实验制品的回归算作本提交的产品故障。"
+          }
+        ],
+        "overall": {
+          "conclusion": "对 0273c96ff36cf643098043bb31e175085f256c9f 的完整审查未发现需要修正的偏差。相对 a237cddc5，除 Change 与决定记录外，仅实施指导源、受管副本及术语表有变化，没有新增审批、阶段、运行时写入或用户数据处置。授权不再依赖临时提醒，实际选择及其收益仍取决于任务和模型。现有证据足以判断送达与本次对照结果，不足以保证长期行为。正式历史无更早意见。",
+          "recommendation": "建议按当前约定接受。向用户分开报告已送达的权限、两组实际选择以及历史改编中的回归和归因限制，不宣称已证明减少返工、缩短耗时或提升自主性。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "改动仅涉及用户逐字确认的共用实施指导、生成副本与术语。完整审查未发现需要改善的实现问题，对照也未提供足以支持另改措辞的证据。"
+  }
+}
