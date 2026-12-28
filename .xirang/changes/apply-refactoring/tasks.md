@@ -7,7 +7,7 @@
   - Contract: `apply` / Section "Key Examples"
   - Verify: 按「授权在需要时可用」核对确认稿、术语和生成后的实际读取路径，确认两种时机都适用，审查与优化的分工保持不变。
 
-- [ ] G2: 核实明确授权对 Agent 选择重构时机和控制改动范围的实际影响
+- [x] G2: 核实明确授权对 Agent 选择重构时机和控制改动范围的实际影响
   - Proposal: 让 Agent 自主选择有助于当前工作的重构
   - Design: 区分授权和实际选择
   - Contract: `apply` / Section "选择实现与验证方法"
