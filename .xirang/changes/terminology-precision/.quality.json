@@ -93,6 +93,44 @@
           "recommendation": "在确认完整 Change 达成前修正 G2 的内置身份校验并复核错误路径、正常启停和现有别名行为。向用户分别说明正文混用 1/3、主动询问改名 0/3 与归并 3/3；不要把指导送达当作模型总会遵循。未运行 CI，未新增 LLM 会话。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "terminology-precision",
+        "changeInstanceId": "2fee0855-c4b2-4d74-a706-1c81812f7810",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "251d00056d62d29696bcef8065d78643b8066bee",
+          "branchName": "terminology-precision",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c1a77a2685ed65a2eeddfe8996c74dae77cdb7c4",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/terminology-precision/apply-notes.md",
+              "commit": "c1a77a2685ed65a2eeddfe8996c74dae77cdb7c4",
+              "description": "R1 复现、修正与验证范围"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G2 / R1：内置扩展目录重合时的身份校验与送达",
+          "basis": "复核原发现、逆向链接、不同启用顺序、路径别名及正常启停；关注身份与缓存的关系及其对校验、配置归属和指导送达的影响。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "第 1 号意见（0d8d57e6b2f41990d82bae5e6ee3e15d2cf454ce）指出的误送 Git 指导已修正，但 c1a77a2685ed65a2eeddfe8996c74dae77cdb7c4 在同一声明被两个内置身份引用时出现配置归属回归。\n\n已解决：src/core/hooks/manifest.ts:117–122,137–152 保留请求的安装路径，取到缓存声明后仍逐项校验身份。在 Linux 独立临时项目用本提交的 CLI 实测：两个方向的目录链接，以名称、绝对和相对安装路径引用错误端均失败；只启用错误端或按任一顺序同时启用时，两项校验非零，explore.before、apply.before、archive.after 均失败且无 data。只启用正确端正常。恢复独立目录后，空列表、单独启用两者之一及共同启用分别只列出预期来源。与 tasks.md R1 的送达要求一致。登记的红、绿日志分别有两项新测试失败、45 项通过，分组结果为 1936 通过、2 跳过。未在 Windows、macOS 实测。指导和工作台未变，第 1 号的 G1、G3 和九场实测结论不变。\n\n新回归：在临时空项目运行 node \"$CLI\" setup --tools none（CLI 为项目根 bin/xirang.js），执行 mv .xirang/extensions/git .xirang/extensions/saved 和 ln -s terminology .xirang/extensions/git。配置写两行：extensions: [git, terminology] 与 terminology: {mode: local}。node \"$CLI\" extensions check --json 只报 git 名称不符，不列重复引用位置；node \"$CLI\" config project --select terminology.mode --json 退出 0，返回 local，称另一个问题不影响所选字段；完整查询也返回该值。交换启用顺序或把 git 换成 ./.xirang/extensions/git 结果相同。对照改用 [./.xirang/extensions/terminology, terminology] 则列出两个位置、完整查询略去该值、显式选择失败。加入无关的合法扩展，其值始终能独立取得。\n\n依据：extensions「识别扩展与配置归属」明确把‘不同引用指向同一声明’列为重复，要求‘指出重复名称和各引用位置’，且仅整个启用集合内合法唯一的声明名可使用非保留配置键；config-command「查询有效值」要求完整查询略去归属不唯一的值、显式选择失败。若只统计通过身份校验的引用，确实只剩一个合法引用，但会漏掉上述同一声明被引用两次的情形。这里并非两个无关声明之一损坏，两个位置实际解析到同一个 extension.yaml。\n\n原因：src/core/hooks/manifest.ts:142–155 先因身份不符抛错，后登记位置，错误端没有进入重复计数；170–176 仍将另一端放入 namespaces。src/core/project-config.ts:92–101,500–516 据此加载并允许选择该值。旧提交 manifest.ts:107–110,122–125 在该方向会将两次引用都误判为 git 而拒绝，不会返回该值；此次修正使正确端重新可用，却把双引用也当作可确定归属。test/integration/hooks-command.test.ts:567–591 检查了拒绝送达，却未给双引用设置扩展字段，也未核对重复位置；376–402 的归属测试只有合法声明间的重复，故未检出。",
+          "recommendation": "保留逐引用身份校验和阻止误送的修正，补齐同一声明的重复引用统计及配置归属判断后再确认 G2。将已解析声明的引用位置与有权使用配置的身份区分开：错误端不能获得配置权，也不能让另一端在双引用时被判为唯一。回归验证两种顺序、路径别名、两处引用位置、完整与显式配置查询、独立合法字段及只启用正确端；继续保证失败时不送达任何指导。无需更改提示词或新增 LLM 采样。",
+          "subject": "G2 / R1：内置扩展目录重合时的身份校验与送达"
+        }
+      }
     }
   ],
   "opt": null

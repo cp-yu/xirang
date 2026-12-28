@@ -129,7 +129,8 @@ type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: 
 /** Determine ownership across the whole set before any guidance or values are delivered. */
 export function discoverExtensions(root: string, config: ExtensionConfig | null) {
   const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
-  const owners = new Map<string, string[]>();
+  const references = new Map<string, string[]>();
+  const namespaces = new Set<string>();
   const errors: ExtensionProblem[] = [];
   const warnings: ExtensionProblem[] = [];
   const manifests = new Map<string, ReturnType<typeof readExtensionManifest>>();
@@ -144,15 +145,17 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       const manifest = manifests.get(directory) ?? readExtensionManifest(directory, expected.length > 0, warning => {
         if (!readDirectories.has(directory)) warnings.push({ ...warning, ref });
       });
-      // The same parsed declaration can be valid for one reference and invalid for another.
+      // A mismatched reference still counts toward duplicates, but cannot own configuration.
+      const positions = references.get(manifest.name);
+      if (positions) positions.push(position);
+      else references.set(manifest.name, [position]);
+
       const mismatch = expected.find(name => name !== manifest.name);
       if (mismatch) {
         throw new IdentityConflict(`The built-in extension name must be ${cliLiteral(mismatch)}, not ${cliLiteral(manifest.name)}.`, manifest.name);
       }
       manifests.set(directory, manifest);
-      const owner = owners.get(manifest.name);
-      if (owner) owner.push(position);
-      else owners.set(manifest.name, [position]);
+      namespaces.add(manifest.name);
     } catch (cause) {
       const error = cause as NodeJS.ErrnoException & { location?: ExtensionProblem['location']; declaredName?: string };
       errors.push({
@@ -167,11 +170,11 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       readDirectories.add(directory);
     }
   }
-  for (const [name, positions] of owners) {
+  for (const [name, positions] of references) {
     if (positions.length === 1) continue;
     errors.push({ code: 'EXTENSION_IDENTITY_CONFLICT', message: `Duplicate extension ${cliLiteral(name)} at ${positions.map(cliLiteral).join(', ')}.`, extension: name, references: positions });
-    owners.delete(name);
+    namespaces.delete(name);
   }
   const conflicts = new Set(errors.flatMap(issue => issue.code === 'EXTENSION_IDENTITY_CONFLICT' && issue.extension ? [issue.extension] : []));
-  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors, warnings, conflicts };
+  return { extensions: refs, manifests, namespaces, errors, warnings, conflicts };
 }

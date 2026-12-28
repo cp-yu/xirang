@@ -575,18 +575,34 @@ it.each([['terminology', 'git'], ['git', 'terminology']])(
     for (const ref of [requested, link, `./.xirang/extensions/${requested}`]) {
       expect((await json(1, 'extensions', 'check', ref)).diagnostics).toMatchObject([mismatch]);
     }
-    for (const refs of [[requested], [target, requested], [requested, target]]) {
-      await configure(refs);
+    await declare('other', 'Other');
+    const fields = { Other: { keep: true }, git: { isolation: 'branch' },
+      ...(target === 'terminology' && { terminology: { mode: 'local' } }) };
+    for (const refs of [[requested], [target, requested], [requested, target], [target, link, path.join(base, target)]]) {
+      await configure([...refs, './other'], fields);
+      const issues = [mismatch, ...(refs.length > 1 ? [{
+        code: 'EXTENSION_IDENTITY_CONFLICT', scope: { ref: target },
+        references: refs.map((ref, i) => expect.stringContaining(`extensions[${i}] (${ref}:`)),
+      }] : [])];
       for (const args of [['config', 'check'], ['extensions', 'check']]) {
-        expect((await json(1, ...args)).diagnostics).toMatchObject([mismatch]);
+        expect((await json(1, ...args)).diagnostics).toMatchObject(issues);
       }
       for (const point of ['explore.before', 'apply.before', 'archive.after']) {
         const result = await json(1, 'hooks', '--read', point);
-        expect(result.diagnostics).toMatchObject([{ code: 'HOOK_EXTENSION_INVALID' }]);
+        expect(result.diagnostics).toMatchObject(issues.map(issue => ({ ...issue, code: 'HOOK_EXTENSION_INVALID' })));
         expect(result).not.toHaveProperty('data');
       }
+      const full = await project();
+      expect(full).toMatchObject({ Other: fields.Other, git: fields.git });
+      expect(full).not.toHaveProperty('terminology');
+      expect(await project('Other.keep')).toEqual({ Other: fields.Other });
+      if (target === 'terminology') {
+        const selected = await json(1, 'config', 'project', '--select', 'terminology.mode');
+        expect(selected.diagnostics).toMatchObject([...issues, { code: 'CONFIG_SELECTION_INVALID' }]);
+      }
     }
-    await configure([target]);
+    await configure([target], target === 'terminology' ? { terminology: fields.terminology } : {});
+    if (target === 'terminology') expect(await project('terminology.mode')).toEqual({ terminology: fields.terminology });
     expect((await json(0, 'extensions', 'check')).data.checked).toMatchObject([{ name: target, kind: 'builtin' }]);
   });
 
