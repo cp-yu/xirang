@@ -91,7 +91,7 @@ export class UpdateCommand {
     requireToolDelivery(summary);
 
     this.cleanupRetiredWorkflowCommands(resolvedProjectPath, configuredTools);
-    await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
+    await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath, summary.results);
     this.detectNewTools(resolvedProjectPath, configuredTools);
     this.displayExtraWorkflowsNote(resolvedProjectPath, configuredTools, ALL_WORKFLOWS);
   }

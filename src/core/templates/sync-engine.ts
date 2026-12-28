@@ -18,7 +18,9 @@ import {
   generateSkillContent,
   getInstallableSkillTemplates,
   getManagedSkillDirNames,
+  RETIRED_STAGE_SKILL,
 } from '../shared/skill-generation.js';
+import { readToolSkillVersion } from '../shared/tool-detection.js';
 import {
   CODEX_AGENT_PROMPT_OPEN,
   getSubagentTemplates,
@@ -29,9 +31,9 @@ import {
 import { blockedArtifactParent, hasRealArtifactParents, hasXirangArtifactOwnership, readToolFrontmatter } from '../shared/artifact-ownership.js';
 import type { SkillTemplateEntry } from '../shared/skill-generation.js';
 import { runTransforms } from './transforms/index.js';
-import { ALL_WORKFLOWS, normalizeWorkflowIds } from '../workflow-surface.js';
+import { ALL_WORKFLOWS, normalizeWorkflowIds, WORKFLOW_TO_SKILL_DIR } from '../workflow-surface.js';
 import { ToolProfileRegistry } from './tool-profile/index.js';
-import { getCommonSkillTemplate } from './workflows/common.js';
+import { COMMON_SKILL_NAME, getCommonSkillTemplate } from './workflows/common.js';
 import type { SkillReferenceFile } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -53,6 +55,7 @@ export interface ArtifactSyncResult {
   agentsWritten: number;
   skillsRemoved: number;
   commandsRemoved: number;
+  retainedReferences?: string[];
   error?: Error;
 }
 
@@ -224,8 +227,9 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
   'xirang-test-quality.md': '52f5b92e60805a00bee1a7c4fc4ce86925a96b7252e4826bb6e7770cd0547368',
 };
 
+const RETIRED_STAGE_REFERENCE = 'snack/reconcile.md';
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
-  'snack/reconcile.md': '0d2b65bd5705ff92ec806e8c6f60e1be51b7787fcefd03e67e6a4bf3c4a9ffaf',
+  [RETIRED_STAGE_REFERENCE]: '0d2b65bd5705ff92ec806e8c6f60e1be51b7787fcefd03e67e6a4bf3c4a9ffaf',
   'testing/test-quality.md': '02d9d5c203760be352876b1c574401e42873bef09a862face6eb9a565b4c06ff',
   'quality/reassessment.md': '5f2071ede71d7dd120945f92f4240dfb183b432e5ba4bdb719fd9a7e64244dbe',
   'quality/opt-reassessment.md': '11902b1d126b6236159b85aa6040c63ee9d0a42cf5cfb433951b371539719415',
@@ -539,6 +543,7 @@ function renderSubagent(template: SubagentTemplate, toolId: string, extension: s
 interface ToolArtifact {
   file: string;
   kind: 'skill' | 'agent';
+  skillDirName?: string;
   owns: (content: string, file: string) => boolean;
   render: (existing?: string) => string;
 }
@@ -548,6 +553,7 @@ function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, p
     yield {
       file: path.join(projectPath, plan.skillsDir, 'skills', entry.dirName, 'SKILL.md'),
       kind: 'skill',
+      skillDirName: entry.dirName,
       owns: hasXirangArtifactOwnership,
       render: () => renderSkill(entry, toolId, version),
     };
@@ -607,7 +613,7 @@ function readToolArtifact({ file, kind, owns }: ToolArtifact) {
   }
 }
 
-function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'check' | 'changed' | 'all') {
+function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'check' | 'changed' | 'all', readySkills?: Set<string>) {
   // Report preserved objects on refresh, not on every no-op update or drift query.
   let refreshing = mode === 'all';
   const preserved: string[] = [];
@@ -646,6 +652,8 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
       }
       throw Object.assign(new Error(`Cannot render Xirang guidance for ${cliLiteral(file)}.`, { cause: error }), { path: file });
     }
+    // Cleanup runs only after all yielded writes succeed. Skipped user objects never count.
+    if (artifact.skillDirName) readySkills?.add(artifact.skillDirName);
     if (mode !== 'all' && !current?.truncated && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
     if (!refreshing && mode === 'changed') {
       refreshing = true;
@@ -660,12 +668,13 @@ const RETIRED_MANAGED_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   'github-copilot': ['prompts/xirang-apply.prompt.md'],
 };
 
-async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncPlan) {
+async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncPlan, readySkills: ReadonlySet<string>) {
   const { projectPath, toolId } = request;
   await retireToolReferences(projectPath, plan);
   let commandsRemoved = 0;
   let agentsRemoved = 0;
   let skillsRemoved = 0;
+  const retainedReferences: string[] = [];
   try {
     for (const relativePath of RETIRED_MANAGED_COMMANDS[toolId] ?? []) {
       const file = path.join(projectPath, plan.skillsDir, relativePath);
@@ -679,6 +688,10 @@ async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncP
     const expected = new Set(plan.expectedSkillDirNames);
     for (const name of plan.managedSkillDirNames) {
       if (expected.has(name)) continue;
+      if (name === RETIRED_STAGE_SKILL && (!readySkills.has(COMMON_SKILL_NAME) || !readySkills.has(WORKFLOW_TO_SKILL_DIR.propose))) {
+        if (readToolSkillVersion(projectPath, plan.skillsDir, name) !== null) retainedReferences.push(RETIRED_STAGE_REFERENCE);
+        continue;
+      }
       const dir = path.join(projectPath, plan.skillsDir, 'skills', name);
       if (!await removeOwnedFile(projectPath, path.join(dir, 'SKILL.md'), hasXirangArtifactOwnership)) continue;
       skillsRemoved++;
@@ -690,7 +703,7 @@ async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncP
     const removed = skillsRemoved + agentsRemoved + commandsRemoved;
     if (removed) diagnostic(`Removed ${removed} retired tool artifact(s) for ${plan.toolName}.`, 'TOOL_ARTIFACTS_RETIRED');
   }
-  return { skillsRemoved, commandsRemoved };
+  return { skillsRemoved, commandsRemoved, retainedReferences };
 }
 
 async function syncTool(
@@ -706,11 +719,12 @@ async function syncTool(
       const message = `Cannot determine the skills directory for ${cliLiteral(request.toolId)}.`;
       throw new ArtifactError(message, [{ code: 'TOOL_DELIVERY_FAILED', path: '', message }]);
     }
+    const readySkills = new Set<string>();
     if (refresh !== 'none') {
       await prepareReferences?.(plan);
       let skillsWritten = 0;
       let agentsWritten = 0;
-      for (const { file, kind, content } of toolWrites(request, plan, refresh)) {
+      for (const { file, kind, content } of toolWrites(request, plan, refresh, readySkills)) {
         await FileSystemUtils.writeFileAtomically(file, content);
         if (kind === 'skill') skillsWritten++;
         else agentsWritten++;
@@ -719,7 +733,7 @@ async function syncTool(
       result.skillsWritten = skillsWritten;
       result.agentsWritten = agentsWritten;
     }
-    Object.assign(result, await retireToolArtifacts(request, plan));
+    Object.assign(result, await retireToolArtifacts(request, plan, readySkills));
   } catch (error) {
     result.error = error instanceof Error ? error : new Error(String(error ?? 'Unknown error'));
   }
@@ -774,13 +788,15 @@ export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: 
 // ---------------------------------------------------------------------------
 
 export const ArtifactSyncEngine = {
-  async retireProjectReferences(projectPath: string): Promise<void> {
+  async retireProjectReferences(projectPath: string, results: readonly ArtifactSyncResult[] = []): Promise<void> {
     checkProjectReferenceDirectories(projectPath, []);
     const referencesDir = path.join(projectPath, XIRANG_DIR_NAME, 'references');
     await ensureReferenceDirectory(referencesDir);
     let removed = 0;
     try {
+      const retained = new Set(results.flatMap(result => result.retainedReferences ?? []));
       for (const fileName of RETIRED_SHARED_REFERENCE_NAMES) {
+        if (retained.has(fileName)) continue;
         const file = path.join(referencesDir, fileName);
         if (await removeOwnedFile(projectPath, file, content => ownsRetiredReference(content, fileName), true)) removed++;
       }

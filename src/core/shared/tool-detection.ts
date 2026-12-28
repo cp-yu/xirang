@@ -7,6 +7,7 @@
 import path from 'path';
 import fs from 'node:fs';
 import { ToolProfileRegistry } from '../templates/tool-profile/index.js';
+import { RETIRED_STAGE_SKILL } from './skill-generation.js';
 import { SKILL_NAMES } from '../workflow-surface.js';
 import { COMMON_SKILL_NAME } from '../templates/workflows/common.js';
 import { generatedSkillVersion, hasRealArtifactParents } from './artifact-ownership.js';
@@ -47,7 +48,7 @@ export function getToolsWithSkillsDir(): string[] {
   return ToolProfileRegistry.getToolsWithSkills();
 }
 
-function readToolSkillVersion(projectRoot: string, skillsDir: string, skillName: string): string | null {
+export function readToolSkillVersion(projectRoot: string, skillsDir: string, skillName: string): string | null {
   const file = path.join(projectRoot, skillsDir, 'skills', skillName, 'SKILL.md');
   return hasRealArtifactParents(projectRoot, file) ? extractGeneratedByVersion(file) : null;
 }
@@ -63,7 +64,7 @@ export function getToolSkillStatus(projectRoot: string, toolId: string): ToolSki
   const skillCount = SKILL_NAMES.filter(name => readToolSkillVersion(projectRoot, skillsDir, name) !== null).length;
   const commonInstalled = readToolSkillVersion(projectRoot, skillsDir, COMMON_SKILL_NAME) !== null;
   return {
-    configured: skillCount > 0 || commonInstalled,
+    configured: skillCount > 0 || commonInstalled || readToolSkillVersion(projectRoot, skillsDir, RETIRED_STAGE_SKILL) !== null,
     fullyConfigured: skillCount === SKILL_NAMES.length,
     skillCount,
   };
@@ -120,8 +121,10 @@ export function getToolVersionStatus(
     generatedByVersion = readToolSkillVersion(projectRoot, profile.skillsDir, skillName);
     if (generatedByVersion !== null) break;
   }
+  const missingCurrentSkills = generatedByVersion === null;
+  generatedByVersion ??= readToolSkillVersion(projectRoot, profile.skillsDir, RETIRED_STAGE_SKILL);
   const configured = generatedByVersion !== null;
-  const needsUpdate = configured && generatedByVersion !== currentVersion;
+  const needsUpdate = configured && (missingCurrentSkills || generatedByVersion !== currentVersion);
 
   return {
     toolId,

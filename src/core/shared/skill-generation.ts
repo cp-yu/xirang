@@ -9,12 +9,15 @@ import type { SkillTemplate } from '../templates/skill-templates.js';
 import { WorkflowManifestRegistry } from '../templates/manifest/registry.js';
 import { SKILL_NAMES } from '../workflow-surface.js';
 
+// Unlike retired internal roles, this former stage identifies an installed workbench.
+export const RETIRED_STAGE_SKILL = 'xirang-snack';
+
 export const MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES = [
   'xirang-reviewer',
   'xirang-optimizer',
   'xirang-impact-sweeper',
   'xirang-bootstrap-arch',
-  'xirang-snack',
+  RETIRED_STAGE_SKILL,
 ] as const;
 
 export function getManagedSkillDirNames(): string[] {
