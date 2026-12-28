@@ -11,6 +11,3 @@ relationships:
   - source: review
     kind: precedes
     target: optimization
-  - source: snack
-    kind: precedes
-    target: review

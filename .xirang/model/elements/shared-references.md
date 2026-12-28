@@ -22,7 +22,6 @@ definition: 共享 Reference 是项目内各 Agent 工具按需读取的专项�
 | `explore/` | `summary.md`、`return.md` |
 | `propose/` | `drafting.md`、`closing.md`、`revision.md` |
 | `build/` | `authoring.md`、`review.md`、`promotion.md` |
-| `snack/` | `reconcile.md` |
 | `apply/` | `implementation.md`、`correction.md`、`self-review.md`、`output.md` |
 | `quality/` | `review.md`、`review-findings.md`、`review-after-corrections.md`、`review-after-optimization.md`、`optimization.md`、`cli.md` |
 | `debugging/` | `diagnosis.md` |
@@ -70,7 +69,7 @@ Propose 从 `propose/drafting.md` 取得起草指导。`artifacts/semantic-delta
 清理范围是：
 
 - 顶层逐一登记的 31 份 `xirang-*.md`。
-- `testing/test-quality.md`、`implementation/external-systems.md`、`apply/partial-review.md`、`apply/repeated-failure.md`。
+- `testing/test-quality.md`、`implementation/external-systems.md`、`apply/partial-review.md`、`apply/repeated-failure.md`、`snack/reconcile.md`。
 - `quality/` 下的 `reassessment.md`、`opt-reassessment.md`、`correction-review.md`、`optimization-failure.md`、`recovery.md`、`reach.md`、`open-ended-reach.md`、`seal.md`、`wording-clarification.md`。
 - 已登记的 `apply/isolation-*.md`、`archive/git-handoff.md` 和 `archive/commit-*.md`。这里的 `*` 只概括清单，不按通配符删除。
 

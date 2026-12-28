@@ -12,7 +12,7 @@ definition: 取证与诊断是 Agent、Reviewer 和 Optimizer 在 Apply 中判�
 
 Agent、Reviewer 和 Optimizer 在实施或评价 Change 的实现及其证据前，各自从自己的入口取得 `.xirang/references/implementation/coding.md`。这份指导统一提供代码设计、可测试性和取证的判断依据。
 
-首次实施、修正、自查、独立审查、优化和直接恢复到其中一步都适用。即使成果不涉及代码、只核实已有证据或直接从委派步骤恢复，也在判断前取得。已有当前完整指导时可以复用。Explore、Propose、Build 和 Snack（实现先行形成 Change）不因为形成 Change、建模或核实意图而读取实施方法。
+首次实施、修正、自查、独立审查、优化和直接恢复到其中一步都适用。即使成果不涉及代码、只核实已有证据或直接从委派步骤恢复，也在判断前取得。已有当前完整指导时可以复用。Explore、Propose 和 Build 不因为形成 Change、建模或核实意图而读取实施方法。
 
 ### Section: 以当前实现的收益判断代码设计
 

@@ -13,7 +13,7 @@ definition: Agent 是与用户交互、统筹授权范围内全部工作的执�
 Agent 依据用户决定、[Semantic Model](element:semantic-model)、[Change](element:change) 与项目证据，按授权完成相应工作：
 
 - 通过 [Semantic Model Build](element:semantic-model-build) 构建或重建模型。
-- 从意图或已有实现出发形成或调和 Change，依据本次约定和 [Expected Semantic Model](element:expected-semantic-model) 落实各项改进，按适用要求组织独立评价，在用户授权下交付或放弃。
+- 在 [Propose](element:propose) 中形成或修订完整 Change，依据本次约定和 [Expected Semantic Model](element:expected-semantic-model) 落实各项改进，按适用要求组织独立评价，在用户授权下交付或放弃。
 
 Agent 对整体推进和自己的工作结果负责。为履行当前职责，从整体目标出发自主调查所需的事实、依赖和关联影响，在当前阶段的职责和授权内修改项目及相应制品。需要可复现的查询、校验或状态转换时，使用 [CLI](element:project.root) 已提供的操作和投影，不自行重做。
 
@@ -64,7 +64,7 @@ Agent 对整体推进和自己的工作结果负责。为履行当前职责，�
 
 用户调用某个阶段的 skill 或明确要求进入该阶段，即授权正常工作直至该阶段的完成点。同一消息中的限制优先。用户可以随时收窄或撤回授权，原计划不能覆盖新的限制或撤回。
 
-对同一个 Change，按 [Change Lifecycle 的阶段授权次序](element:change-lifecycle)推进。授权包含完成所请求工作所需的前序阶段。即使尚未创建制品，授权也只针对正在形成的这个 Change，不延伸到其他 Change。Build 和 Snack（实现先行形成 Change）不在这一次序中。
+对同一个 Change，按 [Change Lifecycle 的阶段授权次序](element:change-lifecycle)推进。授权包含完成所请求工作所需的前序阶段。即使尚未创建制品，授权也只针对正在形成的这个 Change，不延伸到其他 Change。Build 不在这一次序中。
 
 每个阶段仍按自己的准备、确认、校验要求和操作权限工作：
 
@@ -133,7 +133,7 @@ Agent 核实反馈，判断价值、归属和后续行动，安排相应责任�
 
 只授权 Explore 时，用户说「设计没问题」，Agent 不进入 Propose。Agent 为查规则读取 `xirang-apply-change`，也不改变阶段。用户随后说「实施」，Agent 可以先经 Propose 形成就绪的 Change，再进入 Apply。仍须说明自行补充的列表默认排序的依据和位置、非阻塞警告，扩大范围的决定仍请用户裁决。
 
-Change 已就绪时，用户直接调用 `xirang-apply-change` 并给出 Change 名，或明确说「进入 Apply，设计没问题」，入口核对通过后就开始实施，直至实施完成总结。若同时或之后说「先看看状态」，就只读检查并报告，不按原计划继续实施。未授权归档时，实施完成后提示 `xirang-archive-change` 和 Change 名，不执行归档。在 Snack 中提出跳过完整审查直接交付的选项，用户未选择时也不归档。
+Change 已就绪时，用户直接调用 `xirang-apply-change` 并给出 Change 名，或明确说「进入 Apply，设计没问题」，入口核对通过后就开始实施，直至实施完成总结。若同时或之后说「先看看状态」，就只读检查并报告，不按原计划继续实施。未授权归档时，实施完成后提示 `xirang-archive-change` 和 Change 名，不执行归档。即使改进在形成 Change 前已经实现，也不因此获得归档授权。
 
 #### 切换阶段与开始实验
 

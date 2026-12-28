@@ -45,7 +45,7 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 
 | 挂接点 | 此时的条件 | 读取指令的位置或返回指导的命令 |
 |---|---|---|
-| `explore`、`propose`、`build`、`snack`、`apply`、`archive` 各自的 `.before` | 已选定相应工作，尚未开始 | 各自的 skill 入口 |
+| `explore`、`propose`、`build`、`apply`、`archive` 各自的 `.before` | 已选定相应工作，尚未开始 | 各自的 skill 入口 |
 | `explore.self-review.before` | 即将为 Design Summary 做自查 | `explore/summary.md` 的 “Before a ready Summary:” 之前 |
 | `propose.self-review.before` | 即将做完整的一致性检查 | `propose/closing.md` 的收尾检查开头 |
 | `apply.self-review.before` | 每次委派审查前即将自查，包括提前局部审查、完整审查中的逐项评价和整体审查，以及复审 | `apply/self-review.md` 标题后 |
@@ -54,7 +54,6 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 | `proposal`、`design`、`tasks`、`semantic-delta` 各自的 `.before` | 即将编写相应制品 | 该制品的 reference |
 | `explore.after` | Explore 向 Propose 交接 | `explore/summary.md` 的交接末尾 |
 | `propose.after` | Propose 已输出收尾状态 | `propose/closing.md` 的交接之后 |
-| `snack.after` | Snack 即将做结束总结 | 总结前 |
 | `apply.after` | Agent 已判断实施完成，尚未总结 | `apply/output.md` 的完成判断后、汇报前 |
 | `build.after` | Candidate 已提升为 current Semantic Model | 随 `xirang candidate promote` 的成功结果返回 |
 | `archive.after` | 归档成功，结果注明归档模式 | 随 `xirang archive` 的成功结果返回 |

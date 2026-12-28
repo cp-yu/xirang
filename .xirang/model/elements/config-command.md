@@ -92,7 +92,7 @@ definition: 项目配置的命令是用户和 Agent 了解可配置内容、查�
 
 项目还配置了 `explore.before`、`apply.before` 和 `design.before`。单选 `hooks.explore.before` 时只有 Explore 的要求。合用 `--select hooks.apply.before --select hooks.design.before` 时，两个点都保留，不含 Explore 的要求。校验说明每项只在对应的挂接点生效。因此 `design.before` 只约束 `design.md` 的编写。
 
-未配置的 `hooks.snack.before` 是合法选择，单选成功，返回空映射。`hooks.reviewer.before` 是合法路径；`hooks.planner.before` 则选择失败，写在项目配置中也会使校验失败。配置中有未知挂接点时，合法的 `apply.after` 仍可单独读取。
+未配置的 `hooks.build.before` 是合法选择，单选成功，返回空映射。`hooks.reviewer.before` 是合法路径；`hooks.planner.before` 则选择失败，写在项目配置中也会使校验失败。配置中有未知挂接点时，合法的 `apply.after` 仍可单独读取。
 
 #### 同名字段由扩展名区分
 
