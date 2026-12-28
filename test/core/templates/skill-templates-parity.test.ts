@@ -11,7 +11,6 @@ import {
   getExploreSkillTemplate,
   getXirangProposeSkillTemplate,
   getBuildSkillTemplate,
-  getSnackSkillTemplate,
 } from '../../../src/core/templates/skill-templates.js';
 import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
 import { runTransforms } from '../../../src/core/templates/transforms/index.js';
@@ -55,7 +54,6 @@ describe('skill templates split parity', () => {
     ['build', 'xirang-build', getBuildSkillTemplate],
     ['explore', 'xirang-explore', getExploreSkillTemplate],
     ['propose', 'xirang-propose', getXirangProposeSkillTemplate],
-    ['snack', 'xirang-snack', getSnackSkillTemplate],
   ] as const)('keeps the tracked Pi %s skill equal to the transformed source', (workflowId, dirName, template) => {
     const version = JSON.parse(readFileSync(path.resolve('package.json'), 'utf-8')).version as string;
     const rendered = generateSkillContent(template(), version, (instructions) =>
@@ -117,7 +115,6 @@ describe('skill templates split parity', () => {
       ['apply', getApplyChangeSkillTemplate],
       ['archive', getArchiveChangeSkillTemplate],
     ['build', getBuildSkillTemplate],
-      ['snack', getSnackSkillTemplate],
     ];
 
     for (const [workflowId, createTemplate] of skillFactories) {

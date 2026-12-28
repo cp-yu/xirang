@@ -177,7 +177,7 @@ Record changes to lasting semantics. A refactor can have a binding design and im
 
 #### Tasks (`tasks.md`)
 
-Both Propose and Snack require this file. Organize work by verifiable outcomes rather than file edits. A goal needs at least one `Proposal:`, `Design:` or `Contract:` reference and exactly one `Verify:` line. State what must be checked to establish completion: conformance to requirements, fitness for intended use, or both, as applicable to that goal. Refer to the applicable criteria and evidence requirements; leave the choice of method to Apply unless the Change or project requires a specific one. For example:
+Every Change requires this file. Include implementation and verification work already done for this Change as well as work still to do. During Propose Review, check the implementation and applicable verification evidence before marking a goal `[x]`. When revising a Change, retain existing goals, corrections and their dispositions. Organize work by verifiable outcomes rather than file edits. A goal needs at least one `Proposal:`, `Design:` or `Contract:` reference and exactly one `Verify:` line. State what must be checked to establish completion: conformance to requirements, fitness for intended use, or both, as applicable to that goal. Refer to the applicable criteria and evidence requirements; leave the choice of method to Apply unless the Change or project requires a specific one. For example:
 
 ```markdown
 ## Goals
@@ -307,7 +307,7 @@ Sufficiently established design ─► Propose ─► Apply ─► Archive
                                       └──────────┘  revise the agreed design when needed
 ```
 
-- **Formation:** Propose forms or revises the complete Change from a sufficiently established design. Snack offers an alternative starting from an existing implementation.
+- **Formation:** Propose forms or revises the complete Change before, during or after implementation. Existing code helps establish the solution but cannot replace your intent.
 - **Implementation:** Apply uses the Plan and Expected Semantic Model to implement, verify and validate the improvements. It coordinates independent Review and resolves findings. Verification and Validation can inform the work throughout Apply; they are not a fixed sequence after all tasks are checked off.
 - **Archive:** Authorized delivery applies the Semantic Delta and preserves the Change in history. Explicit abandonment preserves the Change without applying its Delta.
 

@@ -1,6 +1,9 @@
 relationships:
   - source: apply
     kind: consumes
+    target: agent-exchange
+  - source: apply
+    kind: consumes
     target: change-plan
   - source: apply
     kind: consumes
@@ -21,6 +24,9 @@ relationships:
     kind: consumes
     target: decision-record
   - source: optimization
+    kind: consumes
+    target: agent-exchange
+  - source: propose
     kind: consumes
     target: agent-exchange
   - source: propose

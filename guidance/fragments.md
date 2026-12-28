@@ -113,20 +113,13 @@ Before writing each affected artifact, read the corresponding file: Definition f
 - `.xirang/references/artifacts/semantic-delta.md`
 - `.xirang/references/artifacts/tasks.md`
 
-## change-impact-analysis
-From the confirmed intent, determine what must hold for the project after the Change and which Elements are responsible at each level of abstraction.
-
-Read the relevant Declarations and Contracts. For each affected Element, including parents, compare its own commitments with what the confirmed intent requires at that level.
-
-Inspect the relevant typed Relationships. Assess whether the model's structure adequately expresses these responsibilities and their relationships. Determine which parts of the Semantic Model need to change.
-
 ## propose-plan-check
 Base the review on all applicable sources of confirmed intent. Apply the shared Record handoff gate before the final check.
 
 - Check whether the Change Plan accurately and completely describes the agreed improvements and how to deliver them.
 - Check whether the Expected Semantic Model accurately expresses the confirmed intent at every relevant level of abstraction, including in unchanged content. When a concept is retired, renamed or redefined, use `xirang expected "<name>" --export <directory>` to check the complete model for content that no longer holds.
 - Can the solution in `design.md` achieve each improvement? Would the acceptance criteria reveal failures in the individual or combined results? Check that required evidence is accounted for.
-- Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. Check skipped work separately against the recorded decisions.
+- Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. For work already done, review the implementation and applicable verification evidence, then mark each confirmed goal `[x]`. Leave a goal pending if any part still needs implementation or verification. Check skipped work separately against the recorded decisions.
 - List what implementing and verifying the Change will need from the user: decisions, authorizations and hands-on checks. Ask the user for them before handoff and write the outcomes into the Change.
 
 ## propose-validation-outcome

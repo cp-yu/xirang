@@ -37,7 +37,6 @@ export const hookPoints = [
   ...['proposal', 'design', 'semantic-delta', 'tasks'].map(id => read(id + '.before', 'Before writing this artifact', { file: artifactHookFile(id), position: 'start' })),
   read('propose.self-review.before', 'Before closing consistency checks', reference('propose/closing', 'before', '10. Run the closing')),
   read('propose.after', 'Closing status reported', reference('propose/closing', 'end')),
-  stage('snack'), read('snack.after', 'Before the closing summary', reference('snack/reconcile', 'before', '## Output Hints')),
   stage('apply', 'apply-change'),
   read('apply.self-review.before', 'Before checks for any Review assignment', reference('apply/self-review', 'after', '# Self-review')),
   read('reviewer.before', 'Reviewer assignment accepted', { file: 'agents/reviewer.md', position: 'after', anchor: '{{common-foundation}}' }),

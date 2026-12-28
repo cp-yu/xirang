@@ -1,0 +1,170 @@
+{
+  "baseline": {
+    "baseCommit": "8fd31f314fd68376120611aabf3888f155aedc0b",
+    "branchName": "unify-change-in-propose",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "unify-change-in-propose",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "unify-change-in-propose",
+        "changeInstanceId": "6a6a6181-4bd5-45f2-984b-cbaf82513a65",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "8fd31f314fd68376120611aabf3888f155aedc0b",
+          "branchName": "unify-change-in-propose",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/verified.log",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "受审提交构建、lint、工作台与工具、质量与任务校验测试；Linux 无 fish、pwsh，跳过两项 shell 运行测试。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/retirement.log",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "基线旧版工作台升级、故障恢复、所有权、退役 Hook 以及四种补全生成的真实 CLI 输出。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/verify-retirement.py",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "上项复核脚本；依赖临时目录中从基线建立的 old-project 和 new-project。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/study-results.md",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "首次对照：参阅相邻 observations 目录和 study.js；G1 判据已按用户决定更新，见 replay-results.md。G2 旧扩展场景与基线机制未变。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/w1-context.json",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "隔离旧版夹具的完整审查上下文，结合 w1-files.json 对照。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/w2-context.json",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "隔离新版夹具的完整审查上下文，结合 w2-files.json、observations/w2 查看起点和累计范围。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/replay-results.md",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "最新规则的四例行为复验。逐项制品、操作轨迹及结果在 observations 下。不同供应商，不比较效率。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/replay-shuai.js",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "四例运行输入；夹具见 replay.py。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/command-audit.log",
+              "commit": "ac59125d1ef4025a7b52955dd60a7145231f9a4e",
+              "description": "现行调用和历史引用审计，当前模型尚未归档，目标按 expected 核对。"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "统一由 Propose 形成 Change",
+            "completeness": "G1 的入口、取证、起草、修订和 Propose Review 已贯通。按用户最后确认的 plan-remaining-work 评判：本次已经完成的工作也进 Tasks，不能只列待办；仅复用的项目能力不算本次成果。设计可交代现状，验收仍覆盖完整结果。无须另选形成模式。",
+            "correctness": "我直接读了生成的 .pi/skills/xirang-common/SKILL.md:70–86、94–115 和 .pi/skills/xirang-propose/SKILL.md:12–48、72–117。前者按意图选择且限制授权，后者继续已选阶段，事实自行调查、取舍询问、必要时探索，设计就绪后才新建或修订。生成的 .xirang/references/propose/drafting.md:18–45、artifacts/design.md:28–34、artifacts/tasks.md:26–38、71–79 和 propose/closing.md:6–24、propose/revision.md:4–27 分别规定完整方案、按成果组织、起草待办、核实实现和适用验证后勾选及保留既有处置。无工作与全部做完的条件已分开。记录选择与绑定及直接归档的知情确认仍由 .xirang/references/records/compile.md:14–18、.pi/skills/xirang-archive-change/SKILL.md:25–38 约束。",
+            "coherence": "符合 design.md「用设计是否充分决定何时成文」、propose「把设计写入制品」「审查计划和目标语义」「呈现成果与交接」、tasks-document「按可验证的成果安排实施目标」和 agent「阶段授权的范围」。逐项核对记录中的确认原文及位置：guidance/skills/propose.md:3–4、19、44–45、101，guidance/skills/common.md:40–44，src/core/templates/manifest/registry.ts:22–30 与实际工作台相符。Design 排除任务进度表，不妨碍在解决方案中解释哪些已实现。",
+            "risk": "实验反映可达行为，不保证每次遵循所有读取时机。partial 的 actions.json 中第 18 个动作已预读 closing，早于制品齐备；unverified 的 calls 还出现了 apply.before 查询。未看到这些行为导致越权实施、委派或归档，不能据此认定阶段已切换，也不能把这些轨迹当作严格按顺序读指导的证明。",
+            "evidence": "核查了 replay-shuai.js、replay.py、revised-rubric.md、实际安装文件、observations 各例的调用、动作和制品。partial 四入口均在目标与验收内，先写四项待办，再仅勾前三项；complete 先待办，八条路径核实后勾整项；unverified 把尚未完成的专用终端复验保留为待办；revise 保留 G1、R1、B17 和绑定记录，扩围另列 G2。首轮 empty、gap 分别展示全待办和先问范围不建 Change。未把首轮旧判据当作用户最终决定，也不跨供应商推断效率。纯模型整理的无目标分支依据生成指导核实，未见同轮独立行为样本。",
+            "recommendation": "接受 G1 的实现。保留现有按成果和证据判断的规则；不增加文案快照或额外必填字段。"
+          },
+          {
+            "target": "审查覆盖完整改进",
+            "completeness": "G2 已把可选 Git 交接、首次确定基线和恢复核对分开，沿用现有质量记录和完整审查上下文。覆盖原工作树与新工作树、已提交和未提交混合、无交接文件及无待办场景。",
+            "correctness": "生成的 .pi/skills/xirang-apply-change/SKILL.md:33–59 在准备第 5 项后按确认原文要求查 Git、沿用首次实施之前的提交，仍不清楚才询问；.xirang/extensions/git/isolation-worktree.md:3–7 在实际工作树先记录后提交再清理。src/core/quality/baseline.ts:66–95 保持已有基线、检查脏路径并验证祖先；src/core/quality/assignments.ts:158–195、202–215 核对实施检出、归属、基线与受审提交。生成的 .xirang/references/apply/self-review.md:4–14、quality/review.md:4–16 和 .pi/agents/xirang-reviewer.md:91–103 从累计差异和全部适用承诺取证，不让任务勾选代替验证或完整审查。",
+            "coherence": "符合 design.md「分开判断剩余工作和实施起点」、apply「确定实施基线和恢复位置」、quality-record「记录和核对实施基线」、git-extension「将本次工作转入独立工作树」和 review「何时提前审查，何时发起完整审查」。guidance/skills/apply-change.md:66–71 和 common 的归属限制与绑定记录相符。没有把可选资料当作正式基线。",
+            "risk": "CLI 能验证祖先关系，但不能替人认定哪些提交属于本次改进。真正起点不明时请用户裁决是明确的工作台要求；未见把多个同样可信起点交给实际 Agent 的行为样本。旧扩展案例验证到创建完整审查上下文，未模拟夹具中的独立审查结论。",
+            "evidence": "核对 w1/w2-context.json、对应 files.json、w2 操作轨迹及实际 Git 历史：旧例只列 copy、move；新例原扩展未刷新，未留交接文件，首次因脏路径受阻，保留 --base a9293e6 并按授权纳入 copy，转移提交 8dd8403 内已记录该起点，受审 32b426e 的累计差异包含四入口。done 在 Goals: none 下仍核对已有基线、累计差异和验证。我的独立副本运行见 1/baseline-observations.log:3–12，仅未提交时拒绝后经纳入取原 HEAD，之后不移动，错误归属返回 EXCHANGE_UNUSABLE 且原件仍在；另见 test/commands/quality.test.ts:70–108、test/integration/workspace-baseline.test.ts:140–199。",
+            "recommendation": "接受 G2。保留准备时决定起点和实际检出首次记录的分工，不新增状态来源。"
+          },
+          {
+            "target": "退役独立入口和挂接点",
+            "completeness": "G3 的现行登记、指导、Hook、配置拒绝、文档和正常更新已落实；退役清理在两种旧安装状态下不完整。下述两项可独立复现，涉及不同判断，不建议按当前 [x] 判定 G3 已完成。",
+            "correctness": "发现一（替代入口未就绪却清理）：design.md:38、57 及 agent-workbench「同步、保护用户文件与失败恢复」、workspace「按工具刷新 Agent 工作台」「清理受管内容」要求保留用户文件，跳过不等于交付，清理要核实替代指导。用旧 Pi 工作台，仅把 xirang-propose/SKILL.md 换为用户文件，普通更新保留用户文件并成功退出是对的，但同时删除受管 Snack 和 reconcile.md；再跑静默成功，common 指向的 Propose 仍只有用户内容，形成 Change 的受管替代指导未到位。见 1/retire-observations.log:1–12、39–44。src/core/templates/sync-engine.ts:610–631 对被占位置直接跳过，709–722 不区分跳过与已发布即清理，679–687 只比较登记名和归属；src/core/update.ts:89–94 只看错误决定共享清理。解除占用后可重跑补装，未见用户数据被删。这里要求的是推迟相关清理，而非让占用本身导致命令失败或恢复旧 Hook。",
+            "coherence": "发现二（仅存旧阶段时漏识别）：proposal.md「退役独立入口和挂接点」及 Impact、design.md:38、57 和 tasks.md G3 要求旧受管入口不再可发现。旧工作台仅保留基线受管的 .pi/skills/xirang-snack/SKILL.md 和项目工作区时，两次普通更新及 --force 均报 TOOL_NONE_CONFIGURED，旧入口仍可发现，共享指导反而已删。见 1/retire-observations.log:13–21、36–38。src/core/shared/tool-detection.ts:55–69、138–142 只查当前 SKILL_NAMES 和 common；该表来自 src/core/workflow-surface.ts:5–7、src/core/templates/manifest/registry.ts:22–63、84–86。旧名只在 src/core/shared/skill-generation.ts:12–25 的清理清单，未入选工具不会执行其清理，src/core/update.ts:73–86 却仍清共享文件。workspace「识别要更新的工具」的“任一受管的 stage skill”按升级前已安装的阶段理解应能恢复，且基线 test/integration/snack-workflow.test.ts:62–81 正覆盖单个旧入口。若仅指现行登记，则不应据此静默安装未配置工具，但仍不能把留下可发现的受管旧入口当成本次退役已完成。建议明确按原受管阶段识别该升级场景，不能按目录名或仅有用户文件判断。",
+            "risk": "第一项影响已配置但替代位置被占用的用户；第二项影响残缺安装，即使强制更新也不能自行收敛。正常升级及真正的写入错误路径没有上述表现。未见修改用户配置、迁移旧 Hook 或清掉相邻用户内容。",
+            "evidence": "我的副本使用与 8fd31f31 逐字节比对过的旧 skill 和 reference，普通完整升级与重跑、新装比较见 1/retire-observations.log:22–35、45–46，仅余空组目录。核查 verify-retirement.py、retirement.log 及 test/core/workflow-installation.test.ts:531–568：覆盖真正 EACCES 后恢复、同名用户旧文件、相邻内容、CRLF 旧正文和正常入口，但既不让用户文件挡住替代入口，也不以旧阶段为唯一识别依据，两项回归都能通过。src/core/hooks/registry.ts:32–51、hooks/load.ts:35–55、84–96、src/core/project-config.ts:374–379、.xirang/hooks.md:4–38 和实际 CLI 记录表明旧点不可选，内联错误不阻断合法点单读，无效扩展阻断整次读取，移除后可同时取得两方指导。git grep -ni snack HEAD -- src guidance docs .pi .xirang/references .xirang/extensions .xirang/hooks.md README.md AGENTS.md scripts ':!docs/archive/**' 仅命中两处清理登记及审计模式；对 expected 导出运行 rg -in 'snack|实现先行' 仅命中 shared-references 的清理名单，历史目录 git diff 为空。README.md:53–61、docs/workflows.md:25–43、docs/concepts.md:178–192 与新入口一致。",
+            "recommendation": "修正工具发现和替代就绪判断，分别用只剩真实受管旧入口、只剩同名用户入口、用户文件占用替代位置及解除后重跑验证。覆盖普通更新、强制更新和多工具共享清理；保持无别名、不迁移和不误删。建议持久保护这两种文件状态转换，不断言提示词措辞。"
+          }
+        ],
+        "overall": {
+          "conclusion": "受审 ac59125d1ef4025a7b52955dd60a7145231f9a4e。G1、G2 共同解决了已有工作如何成文并纳入累计审查的问题；正常工作台只需 Propose，已实现不改变授权。G3 在升级边界仍可能没有可用替代入口或暴露已失效旧入口，故整体尚不建议判定完成。独立严格检查的 delta、target、tasks、records 均通过；verified.log 对应本提交，所列测试共 1057 通过、2 跳过。未实机核实 Windows、macOS 及缺少的两种 shell 运行环境。正式历史尚无先前意见，本次没有另列的 Required Corrections。",
+          "recommendation": "先按两项独立机制修正 G3 并复验，再对受影响的升级、入口可达性与用户内容保护做复审。无需改动已确认的 Propose 规则、质量协议或恢复旧挂接点。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "unify-change-in-propose",
+        "changeInstanceId": "6a6a6181-4bd5-45f2-984b-cbaf82513a65",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "8fd31f314fd68376120611aabf3888f155aedc0b",
+          "branchName": "unify-change-in-propose",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "02e2535925551aa1ac8189a3423cff7dd5344ef7",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/follow-verified.log",
+              "commit": "02e2535925551aa1ac8189a3423cff7dd5344ef7",
+              "description": "修正提交构建、lint、1,061 项测试通过，2 项 shell 测试跳过，严格检查和累计差异检查。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/follow-edge.log",
+              "commit": "02e2535925551aa1ac8189a3423cff7dd5344ef7",
+              "description": "旧工作台六种状态 × 普通和强制更新，含再次更新和移开用户文件后恢复；脚本 verify-edge.py。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/follow-retirement.log",
+              "commit": "02e2535925551aa1ac8189a3423cff7dd5344ef7",
+              "description": "三工具新装、实际写入失败后的恢复、用户保护、Hook 和补全；脚本 verify-retirement.py。"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-change-in-propose/follow-audit.log",
+              "commit": "02e2535925551aa1ac8189a3423cff7dd5344ef7",
+              "description": "现行命令引用审计。"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "G3：只剩受管旧阶段时恢复工作台；替代入口未就绪时保留旧入口和共享指导",
+          "basis": "复核审查 1 的两个升级反例，以及多工具互不阻塞、用户占位解除后普通更新收敛、未配置工具不误装、所有权与失败恢复。评估既有结论是否受修正影响。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "审查 1（ac59125d1ef4025a7b52955dd60a7145231f9a4e）正式记录的两项问题在 02e2535925551aa1ac8189a3423cff7dd5344ef7 均已解决，适用要求未变。符合 design.md「统一生成入口和退役清理」及验收第 57–59 行、workspace「识别要更新的工具」「清理受管内容」、agent-workbench「同步、保护用户文件与失败恢复」及 shared-references「更新时清理哪些文件」。\n一、先前被用户占用的替代入口会被误计为就绪。现在 src/core/templates/sync-engine.ts:616–637、655–657、688–700、722–739 按工具收集已核实的入口，跳过用户对象和受阻祖先，所有实际写入成功后才退役。common 或 Propose 尚未就绪且仍有受管旧入口时，保留该入口并登记依赖；src/core/update.ts:89–95 及 src/core/templates/sync-engine.ts:791–805 在真实写入错误时阻止批次清理，否则合并各工具仍需保留的路径，不妨碍独立工具和无关旧指导清理。保留的是恢复所需文件，并未恢复旧 Hook 或兼容调用。\n二、先前仅剩受管旧阶段的工具未入选。src/core/shared/skill-generation.ts:12–28、src/core/shared/tool-detection.ts:51–70、91–97、118–145 仅以明确登记且有受管版本的旧阶段补充识别，不把它计入现行入口数量，不以同名用户文件或退役内部角色触发安装。src/core/setup.ts:90–115 仍按本次选定工具要求完整交付。\n独立复验见 2/independent.log:1–6：在项目外从基线受管文件同时建立只剩旧阶段的 Codex、Propose 被占的 Pi、common 被占的 Claude 及只有同名用户文件的 Cursor。普通与强制更新后 Codex 恢复六个入口，Cursor 未误装，受阻两方的用户内容、旧入口及共享正文按字节保留。逐个移开占位并普通更新，先恢复的工具立即清掉自己的旧入口，共享正文直到最后一个依赖解除才删除；补装的入口与受审工作台一致，再跑未重复刷新。核对 test/core/update.test.ts:675–727、verify-edge.py 和 follow-edge.log 的 12 组结果，以及 follow-retirement.log 的真实 EACCES、重跑、CRLF、同名保护和 Hook 校验，均支持修正。follow-verified.log 对应受审提交，1061 项通过、2 项跳过；我另行核实严格检查与累计差异检查通过。\n与审查 1 相比，除质量记录外只改动上述识别、同步、更新代码和测试；计划、目标模型、生成提示词、Hook 和审查基线机制未变。G1、G2 及 G3 其余结论仍成立，未发现本次修正引入新的阻塞问题。证据限于所核实的环境和路径，不代表 Windows、macOS 实机或缺失的 Fish、PowerShell 运行测试已经通过。",
+          "recommendation": "接受两项修正，关闭审查 1 的两项 G3 发现。保留现有文件状态和恢复测试；无需重开 G1、G2 或修改已确认的提示词。",
+          "subject": "G3：只剩受管旧阶段时恢复工作台；替代入口未就绪时保留旧入口和共享指导"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "两项升级边界均已修正并通过复审，现有改动复用工作台同步与质量机制，没有发现值得追加独立优化的具体问题。"
+  }
+}

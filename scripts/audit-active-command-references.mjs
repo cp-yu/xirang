@@ -20,6 +20,7 @@ const patterns = [
   ['xirang init', /\bopsx\s+init\b/],
   ['xirang bootstrap', /\bopsx\s+bootstrap\b/],
   ['xirang migrate', /\bopsx\s+migrate\b/],
+  ['xirang-snack', /\bxirang-snack\b/],
   ['xirang-bootstrap-arch', /\bxirang-bootstrap-arch\b/],
   ['bootstrap-arch', /\bbootstrap-arch\b/],
   ['retired instructions command', /\bxirang\s+instructions\b/],

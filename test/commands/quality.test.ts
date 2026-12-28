@@ -67,7 +67,7 @@ describe('quality public CLI', () => {
     expect(await fs.readFile(legacy, 'utf8')).toBe('not JSON');
   });
 
-  it('resolves a first Snack base, rejects a divergent or missing commit and never moves an existing baseline', async () => {
+  it('resolves the baseline before existing implementation commits, rejects a divergent or missing commit and never moves an existing baseline', async () => {
     const base = await git('rev-parse', 'HEAD');
     await git('switch', '-qc', 'other');
     await git('commit', '--allow-empty', '-qm', 'other');

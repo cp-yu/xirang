@@ -10,13 +10,12 @@ definition: Agent 工作台是息壤为项目所选 Agent 工具生成和同步�
 
 ### Section: 固定的入口与成员
 
-`xirang setup` 和 `xirang update` 使用同一份登记。每个支持 skill 的工具都有公共入口 `xirang-common` 和以下六个[阶段与 Build 入口](element:skill-generation)。每个入口只登记一次，skill 名称也是目录名。
+`xirang setup` 和 `xirang update` 使用同一份登记。每个支持 skill 的工具都有公共入口 `xirang-common` 和以下五个[阶段与 Build 入口](element:skill-generation)。每个入口只登记一次，skill 名称也是目录名。
 
 | 入口 | 标识 | skill |
 |---|---|---|
 | Explore | `explore` | `xirang-explore` |
 | Propose | `propose` | `xirang-propose` |
-| Snack | `snack` | `xirang-snack` |
 | Apply | `apply` | `xirang-apply-change` |
 | Archive | `archive` | `xirang-archive-change` |
 | Semantic Model Build | `build` | `xirang-build` |

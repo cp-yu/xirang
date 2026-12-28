@@ -3,7 +3,7 @@ entity: element-declaration
 identity: propose
 kind: element
 parent: change-lifecycle
-definition: Propose 是依据已确认的设计形成或修订完整 Change 的阶段。它把本次演进的约定与项目长期遵守的要求分别写入 Change Plan 和 Semantic Delta，并审查两者能否共同表达和落实用户意图。从尚未实施的意图创建 Change，以及对已有 Change 作设计性修订，都属于 Propose。设计探索属于 Explore，从已有实现形成 Change 属于 Snack（实现先行形成 Change）。
+definition: Propose 是在实现之前、期间或之后形成或修订完整 Change 的阶段。它依据已确认的设计，把本次演进的约定与项目长期遵守的要求分别写入 Change Plan 和 Semantic Delta，并审查两者能否共同表达和落实用户意图。设计探索属于 Explore，实施与独立审查属于 Apply。
 ---
 
 ## Contract
@@ -14,7 +14,7 @@ definition: Propose 是依据已确认的设计形成或修订完整 Change 的�
 
 无论新建还是修订，Agent 都对照已有对话、设计文档、适用记录、模型和实现证据，判断问题、预期结果、约束、影响范围、方案和验收标准是否足以形成一致的 Change。影响改进目标的 Definition、Contract、模型结构及其他实质选择，先解决再成文。
 
-判断依据是设计的内容，不是输入长短、技术关键词、子系统数量、是否经过 Explore 或有无 Design Summary。用户提出的路线本身不能代替完整意图。
+判断依据是设计的内容，不是输入长短、技术关键词、子系统数量、是否已有实现、是否经过 Explore 或有无 Design Summary。用户提出的路线本身不能代替完整意图。
 
 设计是否就绪、还缺什么，只在对话中说明。设计未就绪时，继续调查、讨论并按需维护记录，不创建 Change，也不开始编写或修订制品。用户要求直接生成或不追问，也不能补足缺失的决定。
 
@@ -23,6 +23,10 @@ definition: Propose 是依据已确认的设计形成或修订完整 Change 的�
 Agent 复用仍适用的决定和证据，查证缺少的项目事实，必要时围绕实际疑点提问。以 current Semantic Model 为基准，按[模型读取](element:model-reading)的指导查明 Change 依赖或会影响的承诺，按需取得预期内容。新建与修订都在判断已有模型的改动范围前取得[动态维护](element:model-maintenance)所需的指导。
 
 将受影响的 Semantic Model 与当前实现分别对照用户当前的意图。两者都是依据，都不代替用户决定。即使没有字面冲突，只要有依据认为旧规则、约束、设计决定或现有实现可能妨碍改进，就查明它原本解决什么问题，理由今天是否仍成立，沿用或调整各会怎样影响结果。不扩大到无关的历史问题。
+
+用实现证据了解当前行为、解决方案和约束。用户指定提交、分支或范围时，按指定范围取证。对照已确认的改进目标，核实已经完成的工作，查明还需实施或验证什么。判断剩余工作不要求按来源区分项目已有的能力。区分实现事实、推断和用户意图，在 [Change Plan](element:change-plan) 中说明影响方案的重要推断及其依据。
+
+从实现线索追查受影响的行为和职责。按[模型写作](element:model-authoring)的要求判断哪些承诺需要变化。文件、符号、调用或实现位置的变化本身不能证明概念、职责边界或 Relationship 改变。只改变实现时，Semantic Delta 可以为空。
 
 在推荐、采用方案或判断方案就绪前，按 [Change Lifecycle 对拟议方案的判断要求](element:change-lifecycle)核实方案并向用户说明。
 
@@ -44,7 +48,9 @@ Agent 复用仍适用的决定和证据，查证缺少的项目事实，必要�
 
 用 [`xirang status <name>`](element:change-lifecycle) 取得项目模式、Apply 所需的制品、制品次序、路径、尚缺的依赖和阻塞项。选定 Change 后，绑定适用的记录。
 
-除通过 CLI 维护和绑定适用的 Decision Record 外，Agent 只写所选 Change 内获授权的制品。Propose 不实施项目，不写入 current Semantic Model，不修改其他项目文件，也不归档 Change。
+Agent 只写所选 Change 内获授权的制品，通过 CLI 维护和绑定适用的 Decision Record。为帮助 [Apply](element:apply) 确定实施基线，还可以按需在归属本 Change 的 [Agent Exchange](element:agent-exchange) 中留下已有实现的 Git 范围、可确定的起点和判断依据。交接资料由 Agent 自行组织，不是正式基线。
+
+Propose 不实施项目，不写入 current Semantic Model，不修改其他项目文件，也不归档 Change。
 
 ### Section: 选用、维护和复核决定依据
 
@@ -73,6 +79,8 @@ Agent 复用仍适用的决定和证据，查证缺少的项目事实，必要�
 - 决定和有依据的补充要求改变 [Expected Semantic Model](element:expected-semantic-model) 的内容或组织时，修订 [Semantic Delta](element:semantic-delta)。关联修订分别落实到计划和模型。记录制品已表达的裁决，本身不要求修改制品。
 - 记录不是完整的 Delta。按 [Decision Record 的成文要求](element:decision-record)编入适用且已采纳的规范性内容、已确认的规范场景与结构。排除项只保留必要依据，说明性材料按需进入计划或来源历史。
 
+提案保留完整改进目标，包括已经达成的部分。设计说明完整方案，包括已经采用的方案。按[任务文件的要求](element:tasks-document)记录本次改进已完成和待完成的工作，修订时保留既有实施目标、必要修正及其处置。已有实现不足时，不据此缩小目标，也不停在指出缺口。
+
 新建或复杂修订时，在编写 [Tasks](element:tasks-document) 前运行 `xirang check "<name>"`，修正 Semantic Delta 和完整 Expected Semantic Model 的全部校验错误，再依据提案、设计与目标语义编写任务。
 
 ### Section: 检查机制如何共同满足要求
@@ -91,7 +99,7 @@ Propose Review 以全部适用的确认依据为准。在适用的审查范围�
 
 1. Plan 是否准确、完整地描述约定的改进及落实方式？Expected Semantic Model 是否在各相关抽象层级忠实、完整地表达意图？核实仍生效的未改动内容。概念退役、改名或重新定义时，在完整的 Expected Semantic Model 中查找已不成立的内容，不限于本次修改的 Element 或 Section。
 2. 方案能否实现每项改进？验收标准与证据能否揭示单项及组合的失败？是否遗漏必要工作？即使声明 `## Goals: none` 也要检查。
-3. 依据[任务的要求](element:tasks-document)，核对每个未跳过的实施目标的引用和 `Verify:` 是否符合实际要完成的工作。单独核对跳过决定、剩余证据，以及整个 Element 被移除时相应工作是否仍有实施目标覆盖。历史引用只供追溯，不能算作已经落实。
+3. 依据[任务的要求](element:tasks-document)，核对每个未跳过的实施目标的引用和 `Verify:` 是否符合实际要完成的工作。对已做的工作，先核实实现结果和适用的验证证据，再把确认完成的实施目标标为 `[x]`。仍需实施或验证的目标保持待办。单独核对跳过决定、剩余证据，以及整个 Element 被移除时相应工作是否仍有实施目标覆盖。历史引用只供追溯，不能算作已经落实。
 4. 实施和验证还需要用户做什么？列出所需的决定、授权和亲自核对的事项，在交接前问清，把结果写进 Change。
 
 最终校验前，按 [Decision Record 的交接条件](element:decision-record)核对每份适用记录的完整最新内容和全部确认依据。没有记录时也须满足交接条件。按实际输入和结果判断覆盖是否充分，给出未覆盖条目的标识，补齐遗漏。
@@ -125,12 +133,12 @@ CLI 校验结构，Agent 判断语义。文件之间一致、对应位置存在�
 
 - 实际改进和原因、创建或更新的制品、全部结构变化及其理由和语义影响。区分组织调整与改变或取消承诺。
 - 呈现整个 Change 时，按 [Change Lifecycle 的要求](element:change-lifecycle)说明方案的关键假设及其依据。Design Summary 中已说明的不再重复。
-- 审查发现、CLI 的实际结果、错误、警告和剩余缺口。
+- 审查发现、CLI 的实际结果、错误、警告、剩余工作和证据缺口。
 - 是否就绪。依据语义与依赖检查的具体发现和制品位置，指出未决问题和所缺证据，说明能否进入 Apply。不能只看制品数量或校验结果。
 
 Propose 不设逐件确认或另行接受整份 Change 的步骤。用户反馈不代替 Agent 对结构和语义完整性的判断。重大未决问题阻止交接。
 
-按[阶段授权与实施条件](element:change-lifecycle)，整个 Change 就绪且已有实施授权时，呈现后继续 Apply。用户可随时叫停。Apply 核实就绪，不重复成文过程。
+只授权 Propose 时，呈现后停止。按[阶段授权与实施条件](element:change-lifecycle)，整个 Change 就绪且已有实施授权时，呈现后继续 Apply。用户可随时叫停。Apply 核实就绪，不重复成文过程。用户明确要求直接归档时，按 [Archive 的要求](element:archive)交接实际进度与审查情况。
 
 ### Section: Key Examples
 
@@ -213,3 +221,29 @@ Build 复制了记录快照，用户确认前活动来源发生变化。Contract
 用户在 Explore 中说“实施”并同意经过 Propose 和 Apply，或在审阅后说“开始实现”。整个 Change 就绪，说明补充、依据、位置和警告后即继续 Apply。若仍有需要扩大范围才能弥补的缺口，先请用户裁决。
 
 仅授权 Propose 时，即使 Delta 和三份计划文档各自完整、已通过校验并报告就绪，项目实现和 current Semantic Model 也不按这份 Change 修改，Change 保持活动。
+
+#### 四个入口只完成三个
+
+用户要求统一四个 CLI 入口，已经实现了三个。提案和验收标准覆盖四个入口，设计说明整个方案。若前三个入口是本次已独立完成的 G1，Propose Review 核实实现和验证证据后将 G1 标为 `[x]`，第四个入口和整体验证作为 G2 保持待办。若四个入口共同构成一个实施目标，该目标仍为待办。后续[完整审查](element:review)覆盖全部四个入口。
+
+#### 只有暂存区有改动
+
+`git diff` 没有输出，暂存区却有改动。Agent 从暂存区的证据定位影响。制品与实现、模型一致且没有纳入其他改善时不重写；尚缺长期要求时写入 Delta。核实任务处置是否符合本次工作和验证证据。
+
+#### 移动文件能否说明职责变化
+
+只移动解析器并重命名实现符号。判断模型是否需要调整前，仍先取得分解指导和动态维护指导。职责边界未变，也没有其他需要纳入的改善时，保留已有结构，不写 Declaration 的 Delta，Semantic Delta 可以为空。若证据仍可对应两种职责边界且意图未定，向用户指出歧义，等用户确认，不从新文件名推断归属。
+
+#### 两项改进，提案已经准确
+
+已有实现同时改变导入校验和导出排序，两项改进目标均已确认。Agent 保留准确的提案，按需更新设计，用各自的 Section 表达两个独立机制，在相应 Contract 的 `Key Examples` 中保留场景。两项均为本次已完成的工作，核实各自的实现与验证证据后，记录两个已完成的实施目标。
+
+#### 已有实现和处置
+
+`demo` 的代码已经写完。首次形成 Change 时，若 G1 尚缺约定的验证，G1 仍为待办；若实现和适用验证均已核实，G1 标为 `[x]`。用户随后扩大范围，原有 G1 仍成立，就保留 G1 的完成记录，另列新增工作。已有 R1 及其处置和目录内无关的文件也保留。
+
+若某个 Section 只有已跳过的 G1 引用，Agent 核对实现证据与用户决定，保留 G1 的处置。另有职责内的 Delta 格式错误时，修正并复检，报告实际预览和剩余问题。改进目标尚未确定时不宣布完成。
+
+#### 确认已有成果不等于授权交付
+
+完整的计划和 Delta 已与实现相符，用户只确认了 Propose 的结果。Agent 不据此宣称已取得独立评价或开始归档。用户明确要求跳过完整审查并直接归档时，Archive 按授权继续，说明按用户要求跳过。若仍有待办的修正，须列明并就待办取得用户确认。

@@ -1,0 +1,5 @@
+relationships:
+  - operation: REMOVED
+    source: snack
+    kind: precedes
+    target: review

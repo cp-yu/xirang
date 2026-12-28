@@ -236,7 +236,7 @@ describe('config command integration', () => {
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
     const source = stringify({ schema: 'semantic-model', hooks: {
-      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope', 123, ''], 'snack.before': [], 'planner.before': ['Unsupported'], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'],
+      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope', 123, ''], 'build.before': [], 'planner.before': ['Unsupported'], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'],
       'design.before': ['Artifact rule'],
     } });
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
@@ -247,8 +247,8 @@ describe('config command integration', () => {
 
     const combined = await runCLI(['config', 'project', '--select', 'hooks.apply.before', '--select', 'hooks.design.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(combined.stdout).data).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
-    const empty = await runCLI(['config', 'project', '--select', 'hooks.snack.before', '--json'], { cwd: tempDir });
-    expect(JSON.parse(empty.stdout).data).toEqual({ hooks: { 'snack.before': [] } });
+    const empty = await runCLI(['config', 'project', '--select', 'hooks.build.before', '--json'], { cwd: tempDir });
+    expect(JSON.parse(empty.stdout).data).toEqual({ hooks: { 'build.before': [] } });
     const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
     expect(bad.exitCode).toBe(1);
     expect(JSON.parse(bad.stdout).diagnostics).toContainEqual(expect.objectContaining({
@@ -258,7 +258,7 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).data.fields.find(field => field.path === 'hooks').value).toEqual({
-      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'],
+      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'build.before': [], 'optimizer.before': ['Optimize'],
       'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'],
     });
     const fields = JSON.parse(checked.stdout).diagnostics.map(issue => issue.scope.ref);
@@ -270,8 +270,8 @@ describe('config command integration', () => {
     ['scalar container', 'invalid', undefined, 'hooks'],
     ['null container', null, undefined, 'hooks'],
     ['array container', ['invalid'], undefined, 'hooks'],
-    ['non-array stage', { 'explore.before': 'invalid', 'apply.before': ['  Preserve <content>\nsecond line  '], 'snack.before': [] },
-      { 'apply.before': ['  Preserve <content>\nsecond line  '], 'snack.before': [] }, 'hooks.explore.before'],
+    ['non-array stage', { 'explore.before': 'invalid', 'apply.before': ['  Preserve <content>\nsecond line  '], 'build.before': [] },
+      { 'apply.before': ['  Preserve <content>\nsecond line  '], 'build.before': [] }, 'hooks.explore.before'],
   ])('warns on %s during ordinary project reads and preserves valid siblings', async (_name, hooks, expected, field) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);

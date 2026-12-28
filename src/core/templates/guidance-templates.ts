@@ -38,7 +38,6 @@ const sharedFragments = {
   'business-specification-standard-root': fragment('business-specification-standard-root'),
   'coding-entry': fragment('coding-entry'),
   'artifact-write-entry': fragment('artifact-write-entry'),
-  'change-impact-analysis': fragment('change-impact-analysis'),
   'propose-plan-check': fragment('propose-plan-check'),
   'propose-validation-outcome': fragment('propose-validation-outcome'),
   'propose-disclosure': fragment('propose-disclosure'),

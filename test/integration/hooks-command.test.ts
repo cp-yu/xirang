@@ -65,7 +65,10 @@ it('installs readable Git hooks and projects the registration table to the docum
   expect(listing.points.filter((point: { delivery: string }) => point.delivery === 'output').map((item: { point: string }) => item.point).sort())
     .toEqual(['archive.after', 'build.after']);
   expect(listing.points).toContainEqual(expect.objectContaining({ point: 'apply.after', delivery: 'read', consumer: '.xirang/references/apply/output.md' }));
-  expect(listing.points).not.toContainEqual(expect.objectContaining({ point: 'seal.before' }));
+  for (const point of ['seal.before', 'snack.before', 'snack.after']) {
+    expect(listing.points).not.toContainEqual(expect.objectContaining({ point }));
+    expect(doc).not.toContain(point);
+  }
   for (const { point, when, delivery, consumer } of listing.points) {
     expect(doc).toContain(`${point} | ${when} | ${consumer}\n`);
     if (delivery !== 'read') continue;

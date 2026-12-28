@@ -3,7 +3,7 @@ entity: element-declaration
 identity: quality-record
 kind: capability
 parent: apply
-definition: "质量记录是一个 Change 的实施基线与逐次审查、优化结果的正式历史。它把每份原始交付关联到实际委派、范围与提交，使本地资料丢失后仍能追溯独立意见。任务进度由任务文件记录，实现历史与恢复由 Git 承担，怎样评价证据和推进工作由 Agent 判断。"
+definition: 质量记录是一个 Change 的实施基线与逐次审查、优化结果的正式历史。它把每份原始交付关联到实际委派、范围与提交，使本地资料丢失后仍能追溯独立意见。任务进度由任务文件记录，实现历史与恢复由 Git 承担，怎样评价证据和推进工作由 Agent 判断。
 ---
 
 ## Contract
@@ -23,8 +23,7 @@ definition: "质量记录是一个 Change 的实施基线与逐次审查、优�
 
 按 [Apply 对首次记录和恢复核对位置的要求](element:apply)运行 `xirang quality baseline <change>`。首次记录时，在 `.quality.json` 中保存起点提交 `baseCommit`、分支名 `branchName` 和实际实施检出的绝对根目录 `checkoutRoot`，返回所记基线。
 
-- 默认起点是当前 HEAD。交接时已指定实现起点，用 `--base <commit>` 保留该起点。指定的提交必须可解析，且能核实是当前 HEAD 的 Git 祖先。CLI 不推断实现从何时开始。非 Git 环境、detached HEAD 或指定提交不符合条件时，拒绝记录并保留原件。
-- 从 [Snack（实现先行形成 Change）](element:snack) 交接时，若已有提交包含实现，用 `--base` 指定实现开始前的提交。只有未提交的实现时，沿用提交前的 HEAD。
+- 默认起点是当前 HEAD。已有提交包含本次实现时，用 `--base <commit>` 指定实现开始前的提交，即使同时还有未提交的改动。只有未提交的实现时，沿用提交前的 HEAD。指定的提交必须可解析，且能核实是当前 HEAD 的 Git 祖先。CLI 不推断实现从何时开始。非 Git 环境、detached HEAD 或指定提交不符合条件时，拒绝记录并保留原件。
 - 本 Change 目录和绑定的 Decision Record 以外若有未提交改动，列出路径并拒绝记录。经[用户同意纳入](element:apply)后，保持选定起点并指定 `--include-dirty`。原文件内容保持不变。
 - 在没有 Change 隔离记录的 linked worktree 中，须用 `--exchange-root <absolute-root>` 指定 [Agent Exchange](element:agent-exchange) 所属检出的绝对根目录，且属于同一仓库。已有隔离记录时，从中定位 Exchange；同时给出参数时，两者须一致。该参数只决定在哪里定位并初始化 Exchange，不改变 `checkoutRoot`。Exchange 归属标记位于原始项目根下，Change 标识保存在实施检出的 Change 目录中。
 
@@ -110,7 +109,7 @@ Optimizer 对交付内容负责。引用证据时按[路径规则](element:resul
 
 #### 已提交实现与尚未提交的文件
 
-Snack 接到 A → B → C，B 和 C 已包含实现。首次指定 `--base A`，另有未提交的 `src/a.ts`，命令列出路径并拒绝。用户同意纳入后，保留 `--base A` 并带 `--include-dirty` 重试，起点是 A，文件内容不变。指定不存在的提交或与 C 分叉的 D 不能建立基线。
+提交历史为 A → B → C，B 和 C 已包含本次实现。首次指定 `--base A`，另有未提交的 `src/a.ts`，命令列出路径并拒绝。用户同意纳入后，保留 `--base A` 并带 `--include-dirty` 重试，起点是 A，文件内容不变。指定不存在的提交或与 C 分叉的 D 不能建立基线。
 
 #### 同一提交上的两组意见和整体审查意见
 

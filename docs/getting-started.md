@@ -4,7 +4,7 @@ This guide explains how Xirang works after you've built and initialized it. For 
 
 ## How It Works
 
-Xirang helps you and your Agent agree on what to build, record that intent and assess the implementation against it. You can also reconcile an existing implementation with the Semantic Model through Snack.
+Xirang helps you and your Agent agree on what to build, record that intent and assess the implementation against it. If you already have some or all of the implementation, ask Propose to use it alongside your confirmed goals.
 
 **Default quick path:**
 

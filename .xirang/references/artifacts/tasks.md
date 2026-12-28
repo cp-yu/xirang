@@ -25,17 +25,17 @@ Follow the output of `xirang hooks --read tasks.before`.
 
 Every Change requires `tasks.md`.
 
-Start with the improvement goals in `proposal.md`. Use `design.md` and the applicable commitments of the Expected Semantic Model to identify the work needed to achieve and verify them.
+Start with the improvement goals in `proposal.md`. Use `design.md` and the Expected Semantic Model to identify the implementation and verification work for this Change. Include work already done for these improvements, even before the Change was created. Distinguish it from existing capabilities the solution simply reuses.
 
-Organize this work into implementation goals, each with a clear, verifiable outcome. Group the work by outcome, even when several components contribute. A goal may serve several improvements.
+Organize this work into implementation goals, each with a clear, verifiable outcome. Group the work by outcome, not by progress, even when several components contribute. A goal may serve several improvements.
 
-Propose drafts goals, leaving concrete files, test actions, commands and ordinary technical ordering to Apply. Preserve an order the user explicitly requires and record that constraint in the proposal or design.
+In Propose, draft new goals as pending and assess their completion during Propose Review. Leave concrete files, test actions, commands and ordinary technical ordering to Apply. Preserve an order the user explicitly requires and record that constraint in the proposal or design.
 
-Preserve existing corrections, refinements and skip decisions when revising `tasks.md`.
+When revising `tasks.md`, preserve existing goals and their dispositions, corrections, refinements and skip decisions. If a completed goal still holds, give additional scope its own goal.
 
 ### Implementation goals
 
-Start with `## Goals` and one or more `- [ ] G<n>: <goal>` entries, or use `## Goals: none` when there are no implementation goals.
+Start with `## Goals` and one or more `- [ ] G<n>: <goal>` entries, or use `## Goals: none` only when there is no implementation or verification work to record, past or pending.
 
 Include one or more nested references to what each goal delivers. Use any combination of:
 

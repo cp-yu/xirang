@@ -1,0 +1,9 @@
+relationships:
+  - operation: ADDED
+    source: propose
+    kind: consumes
+    target: agent-exchange
+  - operation: ADDED
+    source: apply
+    kind: consumes
+    target: agent-exchange

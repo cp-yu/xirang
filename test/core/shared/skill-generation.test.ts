@@ -7,9 +7,9 @@ import {
 
 describe('skill-generation', () => {
   describe('getSkillTemplates', () => {
-    it('should return all 6 workflow skill templates', () => {
+    it('should return all 5 workflow skill templates', () => {
       const templates = getSkillTemplates();
-      expect(templates).toHaveLength(6);
+      expect(templates).toHaveLength(5);
     });
 
     it('should have unique directory names', () => {
@@ -29,7 +29,7 @@ describe('skill-generation', () => {
       expect(dirNames).toContain('xirang-propose');
       expect(dirNames).toContain('xirang-build');
       expect(dirNames).not.toContain('xirang-bootstrap-arch');
-      expect(dirNames).toContain('xirang-snack');
+      expect(dirNames).not.toContain('xirang-snack');
       expect(dirNames).not.toContain('xirang-reviewer');
       expect(dirNames).not.toContain('xirang-optimizer');
       expect(dirNames).not.toContain('xirang-impact-sweeper');

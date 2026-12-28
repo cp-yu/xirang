@@ -7,7 +7,6 @@ const installedSkills = {
   apply: 'xirang-apply-change',
   archive: 'xirang-archive-change',
   build: 'xirang-build',
-  snack: 'xirang-snack',
 };
 
 describe('workflow manifest', () => {

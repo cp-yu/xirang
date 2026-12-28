@@ -9,7 +9,6 @@ Xirang's managed stage surface is skills-only.
 - `xirang-apply-change`
 - `xirang-archive-change`
 - `xirang-build`
-- `xirang-snack`
 
 The shared `xirang-common` skill provides the common foundation and stage selection; setup installs it alongside the stage skills.
 

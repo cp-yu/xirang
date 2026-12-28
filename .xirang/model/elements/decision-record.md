@@ -3,7 +3,7 @@ entity: element-declaration
 identity: decision-record
 kind: element
 parent: change
-definition: "Decision Record 是跨会话、跨阶段传递意图、决定、理由和适用范围的决策依据。它用条目、已确认的结构和模型基准表达当前设计，供形成、修订和核对 Change 或 Candidate 时使用。它独立于 Change 制品和 Semantic Model，不替代计划或规范。"
+definition: Decision Record 是跨会话、跨阶段传递意图、决定、理由和适用范围的决策依据。它用条目、已确认的结构和模型基准表达当前设计，供形成、修订和核对 Change 或 Candidate 时使用。它独立于 Change 制品和 Semantic Model，不替代计划或规范。
 ---
 
 ## Contract
@@ -104,7 +104,7 @@ Agent 在 Propose 和 Build 中，直接比对适用的完整确认依据和实�
 
 ### Section: 绑定与归档
 
-一份 `change` 记录至多绑定一个 Change，一个 Change 可以绑定多份记录。Agent 在 Propose 开始处理相应活动 Change 时，通过[绑定命令](element:decision-record-operations)建立绑定。[Snack](element:snack)（实现先行形成 Change）不绑定记录。`build` 记录不绑定 Change，其来源快照与活动记录的处置见 [Semantic Model Build](element:semantic-model-build)。
+一份 `change` 记录至多绑定一个 Change，一个 Change 可以绑定多份记录。Agent 在 Propose 开始处理相应活动 Change 时，通过[绑定命令](element:decision-record-operations)建立绑定。`build` 记录不绑定 Change，其来源快照与活动记录的处置见 [Semantic Model Build](element:semantic-model-build)。
 
 绑定只确定归属，不表示采纳或归档。切换阶段不改变绑定或活动状态，Agent 在 Explore 和 Propose 中仍可按确认规则更新。Change Plan 可以引用绑定记录，但记录不属于 Change 制品，不能补足计划或规范中遗漏的要求。Expected Semantic Model 只由 current Semantic Model 与 Semantic Delta 决定。
 

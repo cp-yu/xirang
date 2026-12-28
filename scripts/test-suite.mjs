@@ -34,7 +34,7 @@ export const groups = {
       'commands/artifact-workflow', 'commands/candidate-promote', 'commands/candidate-validate', 'commands/expected',
       'commands/quality', 'commands/record-json', 'commands/validate', 'core/archive', 'core/archive-branch-merge',
       'core/expected-model-writeback', 'core/quality/engine', 'integration/archive-workflow', 'integration/exchange',
-      'integration/record-workflow', 'integration/snack-workflow', 'integration/workspace-baseline',
+      'integration/record-workflow', 'integration/workspace-baseline',
     ],
   },
   'project-tooling': {
@@ -61,7 +61,7 @@ export const groups = {
       'core/templates/explore-template', 'core/templates/fragments/notation-consistency',
       'core/templates/fragments/xirang-fragments', 'core/templates/guidance-source', 'core/templates/manifest',
       'core/templates/optimizer-template', 'core/templates/propose-template', 'core/templates/reviewer-template',
-      'core/templates/semantic-model-consistency', 'core/templates/skill-templates-parity', 'core/templates/snack-template',
+      'core/templates/semantic-model-consistency', 'core/templates/skill-templates-parity',
       'core/templates/transforms', 'prompts/searchable-multi-select', 'skills/optimizer-skill-content',
       'skills/reviewer-skill-content', 'skills/reviewer-summary-schema', 'skills/semantic-model-consistency', 'ui/welcome-screen',
     ],

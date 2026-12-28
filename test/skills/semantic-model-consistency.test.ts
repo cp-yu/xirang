@@ -21,7 +21,6 @@ describe('generated Subagent semantic context', () => {
       '.pi/skills/xirang-build/SKILL.md',
       '.pi/skills/xirang-explore/SKILL.md',
       '.pi/skills/xirang-propose/SKILL.md',
-      '.pi/skills/xirang-snack/SKILL.md',
     ]) {
       const content = readFileSync(path.resolve(file), 'utf8');
       const decompositionEntry = 'xirang config project --read decomposition';
@@ -38,7 +37,6 @@ describe('generated Subagent semantic context', () => {
       '.pi/skills/xirang-build/SKILL.md',
       '.pi/skills/xirang-explore/SKILL.md',
       '.pi/skills/xirang-propose/SKILL.md',
-      '.pi/skills/xirang-snack/SKILL.md',
       '.pi/agents/xirang-optimizer.md',
       '.pi/agents/xirang-reviewer.md',
     ];

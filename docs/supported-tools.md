@@ -63,7 +63,6 @@ Xirang installs the fixed managed stage skills:
 - `xirang-apply-change`
 - `xirang-archive-change`
 - `xirang-build`
-- `xirang-snack`
 
 It also installs the shared `xirang-common` skill, which provides the common foundation and selects a stage from a natural-language request.
 
