@@ -5,13 +5,13 @@ Write the Semantic Model as a coherent description of the project as a whole. It
 
 When authoring a Semantic Delta, the Change determines what needs to evolve; the role of each Element in the resulting model determines how its content is organized, the level of detail it requires, and the emphasis it deserves.
 
-Work in both directions. From the top, at each level of abstraction, establish what the whole is responsible for and how its parts contribute. From the bottom, derive the concepts and rules that specific requirements share. Where a derived concept has no place in the structure, or the structure implies a responsibility that no requirement supports, reconsider both against the user's intent. Once the abstractions and how they relate are clear, use the hierarchy to express refinement and Relationships to express collaboration and constraints.
+Work in both directions. From the top, at each level of abstraction, establish what the whole is responsible for and how its parts contribute. From the bottom, derive the semantics that specific requirements share. Where derived semantics have no place in the structure, or the structure implies a responsibility that no requirement supports, reconsider both against the user's intent. Once the abstractions and how they relate are clear, use the hierarchy to express refinement and Relationships to express collaboration and constraints.
 
 When different abstractions fit the known requirements but would commit the product to materially different behavior, construct a scenario that tells them apart and decide by the user's intent. If that does not settle it, ask the user what should happen in that scenario.
 
-Build the Semantic Model through abstraction and composition. Identify the concepts, rules, and behaviors that the model already expresses and reuse them by reference. When relying on another Element's semantics, reference it using a Markdown link of the form `[label](element:<identity>)`. Choose a label that reads naturally in context and make clear how the referenced semantics apply.
+Build the Semantic Model through abstraction and composition. Identify the semantics that the model already expresses and reuse them by reference. When relying on another Element's semantics, reference it using a Markdown link of the form `[label](element:<identity>)`. Choose a label that reads naturally in context and make clear how the referenced semantics apply.
 
-When adding or changing a concept or rule, gather every statement the model already makes about the same matter. Compare them, including the conditions under which they require different outcomes, to separate what they share from what is specific to each. Consider whether what they share follows from a broader intent the model does not yet express.
+When adding or changing semantics, gather every statement the model already makes about the same matter. Compare them, including the conditions under which they require different outcomes, to separate what they share from what is specific to each. Consider whether what they share follows from a broader intent the model does not yet express.
 
 State each part once, where the readers who need it can find it. An Element can be found through its Definition in the outline and referenced directly, while a Section is reached only through its Element. Give a concept its own Element when it has its own meaning and boundaries and readers need to find or use it on its own. Otherwise, express it in the Contract of the most specific Element whose Definition covers everything it applies to. If none does, either a Definition is out of date or an abstraction is missing; resolve that first. Elsewhere, keep only what is specific to that Element.
 
@@ -31,11 +31,11 @@ Project decomposition guidance selects concrete dimensions and refinement depth 
 
 Trace each revision's direct and indirect effects across the Semantic Model, assess the affected content as a whole, and make the necessary updates.
 
-When revising a concept or mechanism, compare it in full with related concepts and mechanisms across the Semantic Model. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
+When revising semantics, compare them in full with related semantics across the Semantic Model, covering all the conditions, rules, and exceptions that together determine an outcome. Identify and consolidate everything they share, including what the Change leaves unchanged, within the same Change. Remove only the repetition, preserving what each Element adds.
 
 When presenting your work to the user, explain any model revisions beyond those needed to achieve the Change's improvement goals.
 
-Reuse existing wording, including the user's own, where it remains clear, accurate, and appropriate at the intended level of abstraction.
+Reuse existing wording, including the user's own, where it remains clear, accurate, and appropriate at the intended level of abstraction. Where it uses a different term for something the Semantic Model already names, substitute the model's term.
 
 Preserve all commitments that still apply, including their conditions, numbers, exceptions, timing, and confirmed examples.
 

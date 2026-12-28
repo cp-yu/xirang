@@ -31,7 +31,7 @@ import {
   type ToolSkillStatus,
 } from './shared/index.js';
 import { getAvailableTools } from './available-tools.js';
-import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
+import { installBuiltInExtensions, syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine, reportToolRefresh, requireToolDelivery } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
@@ -109,7 +109,7 @@ export class SetupCommand {
     await this.createDirectoryStructure(xirangPath, extendMode);
     await ensureExchange(projectPath);
 
-    await installGitExtension(projectPath);
+    await installBuiltInExtensions(projectPath);
     await syncHookDocumentation(projectPath);
     const { syncTools } = await batch.syncReferences();
     const results = await syncTools(true);

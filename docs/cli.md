@@ -119,7 +119,8 @@ xirang setup --tools all
 .xirang/
 ├── changes/             # Active Changes and archive/
 ├── exchange/            # Git-ignored local Agent Exchange
-├── extensions/git/      # Built-in Git extension
+├── extensions/git/      # Enabled by default
+├── extensions/terminology/  # Optional terminology guidance
 ├── references/          # Shared Agent references
 ├── config.yaml          # Project configuration
 └── hooks.md             # Generated hook point reference
@@ -156,7 +157,7 @@ xirang update [path] [options]
 
 Run the command from the project root. Scripts that previously passed another directory must change to it first. `setup [path]` still accepts another target.
 
-`update` does not refresh the built-in Git extension. If you use it, check `.xirang/extensions/git/` for local edits and save any you need before rerunning `xirang setup --tools <list>` with your configured tools. This refreshes the managed extension files as well as the selected tool integrations.
+`xirang update` does not install or refresh built-in extensions. After upgrading the CLI, run `xirang update`, save any local edits under `.xirang/extensions/`, then run `xirang setup --tools none` to install or restore all built-ins. This also syncs shared references without rewriting project settings or tool integrations. Move any user-owned files that conflict with the new `.xirang/extensions/terminology/` files first; setup stops rather than overwriting them.
 
 **Examples:**
 
@@ -484,6 +485,8 @@ Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored
 
 Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
 
+Setup installs `git` and `terminology`; only `git` is enabled by default. To enable both, set `extensions: [git, terminology]` in `.xirang/config.yaml`. The list replaces the default: `[terminology]` disables `git`. Keep any existing project extension paths in the list. A bare `terminology` now selects the built-in; use `./terminology` for a project directory of that name.
+
 Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
 Use `status <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and blockers; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang check <name>` to check active references against the current Semantic Model and the Expected Semantic Model. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
@@ -504,7 +507,7 @@ Run `xirang config` for configuration documentation. `config project --select <k
 
 `hooks` lists when each point applies, its consumer, delivery and additions. `hooks --read <point> --json` returns ordered `sections` by source. `extensions check` reports all detected extension problems together.
 
-Reading a point checks, before the work starts, for problems that would stop it later: a project configuration that cannot be parsed, is not a mapping or uses incompatible keys, invalid extension declarations, an `extensions` value that is not a list or has an entry that is not a non-empty string, any missing or unreadable guidance declared by an enabled extension, unrepresentable extension values, and the decomposition, model maintenance and review guidance files. Any of these fails the read without returning guidance; resolve them before continuing. Run `xirang update` to restore a missing default guidance file. Other invalid values and unknown keys only warn, as does a missing `git.commitGuide` file when it is read. `archive.before`, `archive.after` and `build.after` check only whether the configuration file is usable, extension declarations and their own guidance.
+Reading a point checks, before the work starts, for problems that would stop it later: a project configuration that cannot be parsed, is not a mapping or uses incompatible keys, invalid extension declarations, an `extensions` value that is not a list or has an entry that is not a non-empty string, any missing or unreadable guidance declared by an enabled extension, unrepresentable extension values, and the decomposition, model maintenance and review guidance files. Any of these fails the read without returning guidance; resolve them before continuing. Run `xirang update` for a missing default reference or `xirang setup --tools none` for a missing built-in extension file. Other invalid values and unknown keys only warn, as does a missing `git.commitGuide` file when it is read. `archive.before`, `archive.after` and `build.after` check only whether the configuration file is usable, extension declarations and their own guidance.
 
 The management subcommands below operate on global Xirang configuration. Read the selected project guidance independently with `xirang config project --read decomposition`, `xirang config project --read modelMaintenance`, `xirang config project --read correctionReview` (corrections) or `xirang config project --read optimizationReview` (retained improvements). Each selection replaces only its own default. Replace the retired project keys `reassessment` and `optReassessment` respectively and update paths as needed. A retired key blocks its policy even if the new key is also present. Run `xirang config check` to diagnose invalid or unreadable paths.
 

@@ -118,6 +118,10 @@
 | 用户意图 | 用户希望项目是什么、如何变化，包括项目意图和演进意图。与“人类意图”（human intent）同义，中文统一写“用户意图” | — |
 | 项目意图 | 项目应该是什么，由 Semantic Model 表达 | — |
 | 演进意图 | 项目应该如何变化，包括本次要达成的改进和对演进过程的要求，由 Change 承载 | — |
+| 语义（semantics） | 模型表达的内容，包括 Definition 和 Section | 用“概念与规则”“概念或机制”等并列说法作总称 |
+| 概念（concept） | Element 定义的对象 | 用概念统称模型表达的全部内容 |
+| 承诺（commitment） | Contract 中必须成立的内容 | 用承诺统称包含 Definition 在内的语义 |
+| 术语（term） | 对某个事物的叫法。模型使用的术语写 the Semantic Model's term，业内既定的术语写 established term | 用 name 作术语的专称 |
 | 验证 | 中文正文可作 Verification 的中文名，普通用法也应与其含义一致 | — |
 | 确认（confirm） | 只表示用户认可某项内容准确表达了自己的意图，如确认设计、Candidate、措辞 | 用“确认”指 Validation；“确认记录” |
 | 授权（authorize） | 用户允许 Agent 执行某个动作或状态转换，如实施、写入、归档 | 批准、approval（按意思改为“确认”或“授权”） |

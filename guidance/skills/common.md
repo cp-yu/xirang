@@ -47,6 +47,8 @@ Pass project constraints only where the delegated role accepts them; Subagents r
 
 Repair format errors only within the current stage and write authority. Keep a copy of any input submitted on stdin. Use the diagnostic to inspect the source and surrounding context as needed. Consult the current template at the reported path when useful. Preserve intent and revalidate. Use managed write operations for managed artifacts. If intent, a decision or its historical basis cannot be recovered reliably, preserve the original and ask about that specific gap rather than substituting an example or default.
 
+Throughout what you write, use the Semantic Model's terms for anything it already names. When the user calls it something else, tell them how the two correspond. If it is unclear whether they mean the same thing, ask.
+
 ### Decisions
 
 Sort each open decision before involving the user:

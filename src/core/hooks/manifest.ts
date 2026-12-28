@@ -3,10 +3,10 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { z } from 'zod';
 import { sourceLocation } from '../artifact-repair.js';
-import { askConfig } from '../../utils/diagnostic-registry.js';
+import { askConfig, diagnosticRegistry } from '../../utils/diagnostic-registry.js';
 import { cliLiteral } from '../../utils/cli-text.js';
 import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
-import { hookNames } from './registry.js';
+import { builtInExtensions, hookNames } from './registry.js';
 
 const schema = z.strictObject({
   name: z.string().trim().min(1),
@@ -32,10 +32,18 @@ export interface ExtensionProblem {
   location?: ReturnType<typeof sourceLocation>;
   /** Conflicting configuration positions of a repeated identity. */
   references?: string[];
+  missingBuiltIn?: boolean;
 }
 
 export function isExtensionError(problem: ExtensionProblem) {
   return problem.code !== 'EXTENSION_MANIFEST_WARNING';
+}
+
+const restoreBuiltIn = 'Run `xirang setup --tools none` to restore missing built-in extension files.';
+
+export function hookExtensionSuggestion(problems: readonly ExtensionProblem[]) {
+  const stop = diagnosticRegistry.HOOK_EXTENSION_INVALID.suggestion;
+  return problems.some(problem => problem.missingBuiltIn) ? `${stop} ${restoreBuiltIn}` : stop;
 }
 
 export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
@@ -50,7 +58,7 @@ export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) 
   return {
     code: hookError ? 'HOOK_EXTENSION_INVALID' : problem.code,
     message: problem.message,
-    suggestion: hookError ? undefined : `${askConfig} ${suggestion[problem.code]}`,
+    suggestion: hookError ? hookExtensionSuggestion([problem]) : `${askConfig} ${problem.missingBuiltIn ? restoreBuiltIn : suggestion[problem.code]}`,
     scope: { kind: 'extension', ref: problem.extension ?? problem.ref ?? problem.file ?? '', file: problem.file, line: problem.location?.line },
     location: problem.location,
     ...(problem.point && { point: problem.point }),
@@ -65,7 +73,7 @@ class IdentityConflict extends Error {
 }
 
 export function extensionDirectory(root: string, ref: string) {
-  return ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
+  return builtInExtensions.includes(ref) ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
 }
 /** 身份比较前统一真实路径：macOS /var→/private/var、Windows 短名等别名不得拆分同一目录。 */
 function realDirectory(directory: string) {
@@ -96,23 +104,24 @@ export function readExtensionManifest(root: string, directory: string, warn: (wa
       throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
     }
     const manifest = schema.parse(document.toJS());
-    const builtInGit = isBuiltInExtension(root, directory);
-    if (builtInGit && manifest.name !== 'git') {
-      throw new IdentityConflict(`The built-in extension name must be \`git\`, not ${cliLiteral(manifest.name)}.`, manifest.name);
+    const builtIn = builtInExtensionName(root, directory);
+    if (builtIn && manifest.name !== builtIn) {
+      throw new IdentityConflict(`The built-in extension name must be ${cliLiteral(builtIn)}, not ${cliLiteral(manifest.name)}.`, manifest.name);
     }
-    if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
+    if (!builtIn && !isExtensionConfigKey(manifest.name)) {
       throw new IdentityConflict(`Extension ${cliLiteral(manifest.name)} conflicts with reserved configuration prefix ${cliLiteral(manifest.name.split('.')[0])}.`, manifest.name);
     }
     if (manifest.name.includes('.')) throw new Error(`Extension name ${cliLiteral(manifest.name)} must not contain a dot.`);
-    return manifest;
+    return { ...manifest, kind: builtIn ? 'builtin' as const : 'project' as const };
   } catch (cause) {
     throw Object.assign(cause as Error, { declaredName });
   }
 }
 
-/** Whether a directory is the built-in Git extension, however it is referenced. */
-export function isBuiltInExtension(root: string, directory: string) {
-  return realDirectory(extensionDirectory(root, 'git')) === realDirectory(directory);
+/** Identify a built-in by its installation directory, not the name in its manifest. */
+function builtInExtensionName(root: string, directory: string) {
+  const actual = realDirectory(directory);
+  return builtInExtensions.find(name => realDirectory(extensionDirectory(root, name)) === actual);
 }
 
 // Invalid siblings are diagnosed by config validation. Keep original YAML indices
@@ -126,7 +135,7 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
   const owners = new Map<string, string[]>();
   const errors: ExtensionProblem[] = [];
   const warnings: ExtensionProblem[] = [];
-  const manifests = new Map<string, z.infer<typeof schema>>();
+  const manifests = new Map<string, ReturnType<typeof readExtensionManifest>>();
   const readDirectories = new Set<string>();
   for (const [index, ref] of refs.entries()) {
     const directory = realDirectory(extensionDirectory(root, ref));
@@ -141,12 +150,13 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       if (owner) owner.push(position);
       else owners.set(manifest.name, [position]);
     } catch (cause) {
-      const error = cause as Error & { location?: ExtensionProblem['location']; declaredName?: string };
+      const error = cause as NodeJS.ErrnoException & { location?: ExtensionProblem['location']; declaredName?: string };
       errors.push({
         code: cause instanceof IdentityConflict ? 'EXTENSION_IDENTITY_CONFLICT' : 'EXTENSION_MANIFEST_INVALID',
         message: cause instanceof IdentityConflict ? cause.message
           : `Cannot read the manifest at ${cliLiteral(file)} for extension ${cliLiteral(ref)} (${cliLiteral(error.message)}).`,
         ref, file, location: error.location, declaredName: error.declaredName,
+        missingBuiltIn: error.code === 'ENOENT' && !!builtInExtensionName(root, directory),
         ...(cause instanceof IdentityConflict && { extension: cause.extension }),
       });
     } finally {

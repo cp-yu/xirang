@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { loadHooks, renderHook } from '../../src/core/hooks/load.js';
 import { discoverExtensions, readExtensionManifest } from '../../src/core/hooks/manifest.js';
-import { installGitExtension } from '../../src/core/hooks/workspace.js';
+import { installBuiltInExtensions } from '../../src/core/hooks/workspace.js';
 import { SetupCommand } from '../../src/core/setup.js';
 import { UpdateCommand } from '../../src/core/update.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -78,6 +78,96 @@ it('installs readable Git hooks and projects the registration table to the docum
       expect(await fs.readFile(path.join(root, filename), 'utf8')).toContain(`xirang hooks --read ${point}`);
     }
   }
+});
+
+it('installs terminology but delivers its two files only at the five opted-in points', async () => {
+  await json(0, 'setup', '--tools', 'none');
+  const entry = ['explore.before', 'propose.before', 'build.before'];
+  const review = ['explore.self-review.before', 'propose.self-review.before'];
+  const points = [...entry, ...review];
+  const dir = path.join(root, '.xirang', 'extensions', 'terminology');
+  const checked = (await json(0, 'extensions', 'check', 'terminology')).data.checked;
+  expect(checked).toMatchObject([{ name: 'terminology', kind: 'builtin', dir }]);
+  expect(checked[0].hooks.sort()).toEqual([...points].sort());
+  const additions = async () => (await loadHooks(root)).sections;
+  expect((await project('extensions')).extensions).toEqual(['git']);
+  const disabled = await additions();
+  await configure(['git', 'terminology']);
+  const enabled = await additions();
+  for (const [point, sections] of enabled) {
+    if (!points.includes(point)) {
+      expect(sections).toEqual(disabled.get(point));
+      continue;
+    }
+    expect(disabled.get(point)).toEqual([]);
+    const file = entry.includes(point) ? 'terminology.md' : 'self-review.md';
+    const content = await fs.readFile(path.resolve('guidance', 'extensions', 'terminology', file), 'utf8');
+    expect(sections).toEqual([{ source: 'terminology', kind: 'extension', content: content.replaceAll('\r\n', '\n') }]);
+  }
+  await configure(['terminology']);
+  expect((await additions()).get('apply.before')).toEqual([]);
+  await configure(['git']);
+  expect(await additions()).toEqual(disabled);
+});
+
+it.each([
+  ['git', 'extension.yaml'], ['git', 'apply-before.md'],
+  ['terminology', 'extension.yaml'], ['terminology', 'self-review.md'],
+])('diagnoses and restores missing built-in %s/%s without changing the configuration', async (name, file) => {
+  const original = await configure(['git', 'terminology'], { context: 'Shared' });
+  await json(0, 'setup', '--tools', 'none');
+  const target = path.join(root, '.xirang', 'extensions', name, file);
+  const bytes = await fs.readFile(target);
+  await fs.unlink(target);
+  const commands = [['hooks', '--read', 'explore.before'], ['config', 'check'], ['extensions', 'check', name]];
+  for (const args of commands) {
+    const result = await json(1, ...args);
+    const error = result.diagnostics.find((issue: { scope: { file: string } }) => issue.scope.file === target);
+    expect(error?.suggestion).toContain('xirang setup --tools none');
+    if (args[0] === 'hooks') {
+      expect(error.suggestion).toContain('Do not continue');
+      expect(result).not.toHaveProperty('data');
+    }
+  }
+  await json(0, 'setup', '--tools', 'none');
+  expect(await fs.readFile(config, 'utf8')).toBe(original);
+  expect(await fs.readFile(target)).toEqual(bytes);
+  for (const args of commands) await json(0, ...args);
+});
+
+it('recognizes built-in namespaces without opening manifests for a core selection', async () => {
+  const extensions = ['git', 'terminology'];
+  const fields = { terminology: { mode: 'local' } };
+  await configure(extensions, fields);
+  const select = () => json(0, 'config', 'project', '--select', 'extensions');
+  expect(await select()).toEqual({ success: true, data: { extensions } });
+  await configure(extensions, { ...fields, typo: true });
+  expect((await select()).diagnostics).toMatchObject([{ code: 'CONFIG_ISSUES_OMITTED' }]);
+  await installBuiltInExtensions(root);
+  expect(await project('terminology.mode')).toEqual(fields);
+});
+
+it('distinguishes a same-named project extension from terminology and checks built-in aliases', async () => {
+  await json(0, 'setup', '--tools', 'none');
+  const dir = await declare('terminology', 'terminology', { 'explore.before': 'missing.md' });
+  const builtin = path.join(root, '.xirang', 'extensions', 'terminology');
+  expect((await json(0, 'extensions', 'check', 'terminology')).data.checked[0].dir).toBe(builtin);
+  const local = await json(1, 'extensions', 'check', './terminology');
+  expect(local.data.checked).toMatchObject([{ dir, kind: 'project' }]);
+  expect(local.diagnostics[0].suggestion).not.toContain('xirang setup');
+  await fs.writeFile(path.join(dir, 'missing.md'), 'Local');
+  await configure(['./terminology']);
+  expect((await json(0, 'hooks', '--read', 'explore.before')).data.sections).toMatchObject([{ content: 'Local' }]);
+  for (const ref of [builtin, './terminology']) {
+    await configure(['terminology', ref]);
+    expect((await json(1, 'extensions', 'check')).diagnostics).toMatchObject([{ code: 'EXTENSION_IDENTITY_CONFLICT' }]);
+  }
+  await declare(builtin, 'Other');
+  for (const ref of ['terminology', builtin]) {
+    expect((await json(1, 'extensions', 'check', ref)).diagnostics).toMatchObject([{ code: 'EXTENSION_IDENTITY_CONFLICT' }]);
+  }
+  await expect(installBuiltInExtensions(root)).rejects.toThrow('Cannot replace user-owned file');
+  expect(await fs.readFile(path.join(builtin, 'extension.yaml'), 'utf8')).toContain('name: Other');
 });
 
 it('updates documentation without installing a missing extension or changing project settings', async () => {
@@ -163,7 +253,7 @@ it('stops work at its start on problems that would stop it later, except where t
 
   // An unusable file is reported alone, and every hook read still asks to stop the work.
   await fs.rm(path.join(dir, 'missing.md'));
-  await installGitExtension(root);
+  await installBuiltInExtensions(root);
   for (const [source, code] of [['extensions: [one\n', 'CONFIG_UNREADABLE'], ['# empty\n', 'CONFIG_VALUE_INVALID'],
     ['reassessment: rules.md\n', 'CONFIG_KEY_UNKNOWN']]) {
     await fs.writeFile(config, source);
@@ -374,7 +464,7 @@ it.each([
 it.each([
   [[{ path: 'one' }], 'extensions.0'], [['git', 3], 'extensions.1'], [[''], 'extensions.0'], ['./one', 'extensions'], [null, 'extensions'],
 ])('does not start work without an extension that an invalid list value would have enabled: %j', async (extensions, ref) => {
-  await installGitExtension(root);
+  await installBuiltInExtensions(root);
   await declare('one', 'Valid');
   await installDefaultGuidance();
   await fs.writeFile(config, stringify({ extensions, hooks: { 'explore.before': ['inline'] } }));
@@ -475,7 +565,7 @@ it('aggregates conflicts, missing declarations and each missing hook guidance pa
 });
 
 it('resolves aliases of the built-in Git directory without giving away core fields', async () => {
-  await installGitExtension(root);
+  await installBuiltInExtensions(root);
   const git = path.join(root, '.xirang', 'extensions', 'git');
   const found = discoverExtensions(root, { extensions: ['git', git, './.xirang/extensions/git'] });
   expect(found.namespaces.has('git')).toBe(false);

@@ -37,9 +37,10 @@ Workflow delivery (points can be previewed at any time):
 Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.
 Reading a point fails when a configuration problem would stop later work; `archive.before`, `archive.after` and `build.after` check only what they need.
 
-Project configuration:
+Project configuration: enable both built-in extensions as shown below. The list replaces the default `[git]`;
+listing only `terminology` disables `git`. Append project directories such as `./my-extension` to the list.
 ```yaml
-extensions: [git, ./my-extension]
+extensions: [git, terminology]
 hooks:
   explore.before: ["Read the project brief."]
 ```

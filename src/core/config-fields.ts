@@ -1,6 +1,6 @@
 import { cliLiteral } from '../utils/cli-text.js';
 import { z } from 'zod';
-import { hookNames } from './hooks/registry.js';
+import { builtInExtensions, hookNames } from './hooks/registry.js';
 import { ProjectConfigSchema, fieldDefault } from './project-config-schema.js';
 
 export interface ProjectConfigField {
@@ -25,7 +25,7 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'git.commitGuide', description: 'Optional path to commit message guidance, relative to the project root directory, relative to the home directory (`~/`), or absolute.', scope: 'commit messages', reference: true, example: 'docs/commit-guide.md' },
   { path: 'git.merge.strategy', description: 'Select how Archive merges an isolated implementation checkout.', scope: 'Archive' },
   { path: 'git.branch.deleteAfterArchive', description: 'Select whether Archive deletes the completed Change branch.', scope: 'Archive' },
-  { path: 'extensions', description: 'Ordered extension names or directories; see `.xirang/hooks.md`.', scope: 'hook delivery' },
+  { path: 'extensions', description: `Ordered names or directories. Enable all built-ins with [${builtInExtensions.join(', ')}]. The list replaces [git]; omitting git disables it. See \`.xirang/hooks.md\`.`, scope: 'hook delivery' },
   { path: 'hooks', description: 'Project guidance appended after enabled extensions. Each point applies only to its own consumer; an empty list adds no guidance.', scope: 'matching hook point only', example: { 'proposal.before': ['State the verification method'] } },
 ];
 

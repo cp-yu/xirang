@@ -9,7 +9,7 @@ import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocu
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
 import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
-import { hookNames } from './hooks/registry.js';
+import { builtInExtensions, hookNames } from './hooks/registry.js';
 import {
   GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey,
   guidancePath, IGNORED_PROJECT_CONFIG_PATHS, incompatibleFields, retiredReviewFields, configValue, fieldDefault,
@@ -307,7 +307,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   if (!document || source === undefined || raw === undefined) return result;
   const refs = snapshot.config?.extensions;
   // Core queries and managed refreshes do not open extension manifests.
-  const deferExtensionFields = !ownership && refs?.some(ref => ref !== 'git');
+  const deferExtensionFields = !ownership && refs?.some(ref => !builtInExtensions.includes(ref));
   const ignoredAncestors = new WeakSet<object>();
   function keyOffset(parts: readonly PropertyKey[]) {
     if (!parts.length) return undefined;
@@ -366,7 +366,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!Object.hasOwn(schema.shape, key)) {
           if (!parts.length && (ownership?.conflicts.has(key) ||
-            (isExtensionConfigKey(key) && (deferExtensionFields || ownership?.namespaces.has(key))))) continue;
+            (isExtensionConfigKey(key) && (deferExtensionFields || (ownership ? ownership.namespaces.has(key) : refs?.includes(key)))))) continue;
           invalid(path, keys => `Unknown configuration field ${cliLiteral(keys.join('.'))}.`, 'CONFIG_KEY_UNKNOWN');
         } else visit(child, schema.shape[key], path);
       }
