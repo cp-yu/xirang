@@ -8,11 +8,9 @@ export type FrontmatterResult =
   | { ok: true; data: Record<string, unknown>; body: string; bodyStartLine: number }
   | { ok: false; code: 'UNIT_FRONTMATTER_MALFORMED'; message: string; body?: string };
 
-/** Key order per entity type; `operation` and `entity` are always emitted first. */
 const KEY_ORDER: Record<EntityType, readonly string[]> = {
-  'element-declaration': ['identity', 'kind', 'parent', 'definition'],
-  'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
-  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
+  'element-declaration': ['identity', 'parent', 'definition', 'tags', 'note'],
+  'relationship-kind': ['identity', 'definition'],
 };
 
 export function frontmatterKeys(entity: EntityType): readonly string[] {
@@ -114,7 +112,6 @@ function renderEntry(key: string, value: unknown): string {
 export function renderFrontmatter(entity: EntityType, values: Record<string, unknown>): string {
   let body = '';
   if (values.operation !== undefined) body += renderEntry('operation', values.operation);
-  body += renderEntry('entity', entity);
   for (const key of KEY_ORDER[entity]) {
     if (values[key] === undefined) continue;
     body += renderEntry(key, values[key]);

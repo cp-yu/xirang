@@ -731,7 +731,7 @@ describe('Xirang skeleton generation', () => {
   it('should not overwrite existing Semantic Model units in extend mode', async () => {
     const elements = path.join(testDir, '.xirang', 'model', 'elements');
     await fs.mkdir(elements, { recursive: true });
-    const existingContent = "---\nentity: element-declaration\nidentity: project.root\n---\n";
+    const existingContent = "---\nidentity: project.root\n---\n";
     await fs.writeFile(path.join(elements, 'project.root.md'), existingContent);
 
     const initCommand = new SetupCommand({ tools: 'claude' });
@@ -740,19 +740,17 @@ describe('Xirang skeleton generation', () => {
     expect(await fs.readFile(path.join(elements, 'project.root.md'), 'utf-8')).toBe(existingContent);
   });
 
-  it('does not inject non-root Element Kinds in extend mode', async () => {
+  it('does not create the retired partition in extend mode', async () => {
     const model = path.join(testDir, '.xirang', 'model');
     const metamodel = path.join(model, 'metamodel');
     const elements = path.join(model, 'elements');
-    await fs.mkdir(metamodel, { recursive: true });
     await fs.mkdir(elements, { recursive: true });
-    await fs.writeFile(path.join(metamodel, 'project.md'), '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n');
-    await fs.writeFile(path.join(elements, 'project.root.md'), '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Project\ndefinition: Existing project.\n---\n');
+    await fs.writeFile(path.join(elements, 'project.root.md'), '---\nidentity: project.root\nparent: null\ntitle: Project\ndefinition: Existing project.\n---\n\n## Contract\n\n### Section: Intent\n\nPreserve the project.\n');
 
     const setupCommand = new SetupCommand({ tools: 'none' });
     await setupCommand.execute(testDir);
 
-    await expect(fs.readdir(metamodel)).resolves.toEqual(['project.md']);
+    await expect(fs.stat(metamodel)).rejects.toMatchObject({ code: 'ENOENT' });
     const parsed = await parseSemanticModel(model);
     expect(parsed.diagnostics).toEqual([]);
     expect(validateSemanticModel(parsed.model)).toEqual([]);

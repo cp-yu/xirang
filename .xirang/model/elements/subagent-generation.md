@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: subagent-generation
-kind: capability
 parent: agent-workbench
 definition: "Subagent 制品是为 Reviewer、Optimizer 和 Experimenter 生成的 Agent 工具原生角色文件。它让各角色在独立上下文中取得职责、权限和交付要求，并保留用户为角色选择的 LLM。生成角色文件与发起委派、执行任务是不同的事情。"
 ---

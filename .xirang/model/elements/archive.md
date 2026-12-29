@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: archive
-kind: element
 parent: change-lifecycle
 definition: "Archive 是 Change Lifecycle 中由用户决定交付或放弃、结束 Change 活动状态的阶段。交付使 current Semantic Model 与 Semantic Delta 共同确定的项目意图生效；放弃只归档 Change 和绑定记录，不改变模型或实现。归档结果本身不说明实施和审查是否完成。"
 ---

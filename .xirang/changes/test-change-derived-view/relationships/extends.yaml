@@ -1,5 +1,5 @@
+identity: extends
 relationships:
   - operation: REMOVED
     source: git-extension
-    kind: extends
     target: apply

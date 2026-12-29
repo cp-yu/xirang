@@ -31,6 +31,7 @@ describe('Candidate initialization', () => {
     expect(result.active).toBe(true);
     expect(await exists(path.join(candidate, 'candidate.yaml'))).toBe(true);
     expect(await exists(path.join(candidate, 'build.md'))).toBe(true);
+    expect(await fs.readdir(candidate).then(files => files.sort())).toEqual(['build.md', 'candidate.yaml', 'elements', 'relationships']);
     for (const partition of PARTITIONS) await expect(fs.readdir(path.join(candidate, partition))).resolves.toEqual([]);
     expect(await exists(path.join(root, '.xirang', 'model'))).toBe(false);
   });
@@ -69,15 +70,18 @@ describe('Candidate initialization', () => {
 
   it('copies the current Semantic Model partitions byte-for-byte', async () => {
     const modelRoot = path.join(root, '.xirang', 'model');
-    await writeModel(modelRoot, minimalModel());
-    const before = await fs.readFile(path.join(modelRoot, 'elements', 'root.md'));
+    await writeModel(modelRoot, minimalModel({
+      elements: [{ identity: 'worker', parent: 'root' }],
+      relationshipKinds: [{ identity: 'invokes' }],
+      relationships: [{ source: 'root', kind: 'invokes', target: 'worker' }],
+    }));
+    const paths = ['elements/root.md', 'relationships/invokes.yaml'];
+    const before = await Promise.all(paths.map(file => fs.readFile(path.join(modelRoot, file))));
 
     await initializeCandidate(root, { kind: 'current' });
 
-    for (const partition of PARTITIONS) {
-      expect(await exists(path.join(root, '.xirang', 'candidate', partition))).toBe(true);
-    }
-    expect(await fs.readFile(path.join(root, '.xirang', 'candidate', 'elements', 'root.md'))).toEqual(before);
+    const candidate = path.join(root, '.xirang', 'candidate');
+    expect(await Promise.all(paths.map(file => fs.readFile(path.join(candidate, file))))).toEqual(before);
   });
 
   it.each(['current', 'path'] as const)('rejects a symlinked %s source root before publishing a Candidate', async (kind) => {
@@ -90,15 +94,39 @@ describe('Candidate initialization', () => {
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 
-  it('copies an explicitly specified three-partition source', async () => {
+  it('copies only the two partitions of the explicitly selected draft source', async () => {
     const source = path.join(root, 'baseline');
-    await writeModel(source, minimalModel());
+    await fs.mkdir(path.join(source, 'elements'), { recursive: true });
+    await fs.mkdir(path.join(source, 'metamodel'));
+    const draft = '---\nidentity: root\nparent: null\ndefinition: A draft without its Contract yet.\n---\n';
+    await fs.writeFile(path.join(source, 'elements', 'draft.md'), draft);
+    await fs.writeFile(path.join(source, 'metamodel', '.gitkeep'), '');
+    await fs.writeFile(path.join(source, 'build.md'), 'Not a Candidate source.\n');
 
     await initializeCandidate(root, { kind: 'path', path: source });
 
-    const metadata = await fs.readFile(path.join(root, '.xirang', 'candidate', 'candidate.yaml'), 'utf8');
+    const candidate = path.join(root, '.xirang', 'candidate');
+    await expect(fs.readFile(path.join(candidate, 'elements', 'draft.md'), 'utf8')).resolves.toBe(draft);
+    await expect(fs.readdir(path.join(candidate, 'relationships'))).resolves.toEqual([]);
+    await expect(fs.lstat(path.join(candidate, 'metamodel'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.readFile(path.join(candidate, 'build.md'), 'utf8')).resolves.toBe('\n');
+    const metadata = await fs.readFile(path.join(candidate, 'candidate.yaml'), 'utf8');
     expect(metadata).toContain('kind: path');
     expect(metadata).toContain('reference: baseline');
+  });
+
+  it('does not silently discard retired sources when initializing from an explicit path', async () => {
+    const source = path.join(root, 'baseline');
+    await fs.mkdir(path.join(source, 'metamodel', 'nested'), { recursive: true });
+    const old = path.join(source, 'metamodel', 'nested', 'root.md');
+    const bytes = '---\nentity: element-kind\nidentity: root\nroot: true\n---\n';
+    await fs.writeFile(old, bytes);
+
+    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toMatchObject({
+      issues: expect.arrayContaining([expect.objectContaining({ code: 'MODEL_PARTITION_RETIRED', path: 'metamodel/nested/root.md' })]),
+    });
+    await expect(fs.readdir(path.join(root, '.xirang'))).resolves.toEqual(['config.yaml']);
+    await expect(fs.readFile(old, 'utf8')).resolves.toBe(bytes);
   });
 
   it('refuses a source file whose name the Candidate directory cannot distinguish from another', async () => {
@@ -138,6 +166,18 @@ describe('Candidate initialization', () => {
 
     await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symbolic link/i);
     expect(await exists(path.join(root, '.xirang', 'candidate'))).toBe(false);
+  });
+
+  it('rejects a linked ancestor of the explicitly selected source', async () => {
+    const pathToSource = path.join(root, 'actual', 'model');
+    await writeModel(pathToSource, minimalModel());
+    const alias = path.join(root, 'alias');
+    await fs.symlink(path.dirname(pathToSource), alias, process.platform === 'win32' ? 'junction' : 'dir');
+
+    await expect(initializeCandidate(root, { kind: 'path', path: path.join(alias, 'model') })).rejects.toMatchObject({
+      code: 'CANDIDATE_PATH_INVALID', path: alias,
+    });
+    await expect(fs.readdir(path.join(root, '.xirang'))).resolves.toEqual(['config.yaml']);
   });
 
   it('rejects a symlinked partition root', async () => {

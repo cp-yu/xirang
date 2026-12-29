@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: workspace-and-configuration
-kind: capability
 parent: project.root
 definition: 工作区与配置是息壤建立和维护项目及工具环境的能力。工作区保存项目内容，项目配置表达本项目的设置和偏好，全局配置与命令补全服务于用户的工具环境。所选 Agent 工具通过 Agent 工作台取得适用于本项目的工作指导。环境就绪与项目是否已经建模是两件事。
 ---
@@ -42,7 +40,7 @@ Agent 在需要修改配置时才读取修改指导，不自动保存 LLM 的建
 
 #### 查询与总览采用同一个深度
 
-`architecture.outline.definitionDepth` 设为 4，查询得到 4，[模型总览](element:arch-outline)也默认显示到深度 4。缺少该字段时，两者都采用默认值，[配置校验](element:config-command)通过。值非法时，两者都告警并采用同一个回退值，其他合法配置仍可用，配置校验则报错。
+`model.outline.depth` 设为 4，查询得到 4，[模型总览](element:model-outline)也默认显示到深度 4。缺少该字段时，两者都采用默认值，[配置校验](element:config-command)通过。值非法时，两者都告警并采用同一个回退值，其他合法配置仍可用，配置校验则报错。
 
 #### 关闭扩展后仍可按阶段取得项目要求
 

@@ -51,7 +51,7 @@ describe('config command integration', () => {
     const result = await runCLI(['config'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).not.toContain('configVersion');
-    expect(result.stdout).toContain('architecture.outline.definitionDepth');
+    expect(result.stdout).toContain('model.outline.depth');
     expect(result.stdout).toContain('config check');
     expect(fs.existsSync(path.join(tempDir, '.xirang'))).toBe(false);
   });
@@ -64,6 +64,31 @@ describe('config command integration', () => {
     fs.writeFileSync(path.join(dir, 'review-after-corrections.md'), 'Corrections');
     fs.writeFileSync(path.join(dir, 'review-after-optimization.md'), 'Retained improvements');
   }
+
+  it.each([undefined, 0, 4])('projects only model.outline.depth when the old key is present (configured depth %s)', async depth => {
+    installDefaultPolicies();
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    const source = stringify({ extensions: [], architecture: { outline: { definitionDepth: 7 } },
+      ...(depth === undefined ? {} : { model: { outline: { depth } } }) });
+    fs.writeFileSync(file, source);
+    const selected = await runCLI(['config', 'project', '--select', 'model.outline.depth', '--json'], { cwd: tempDir });
+    expect(selected.exitCode).toBe(0);
+    expect(JSON.parse(selected.stdout).data).toEqual({ model: { outline: { depth: depth ?? 2 } } });
+    const effective = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    expect(effective.exitCode).toBe(0);
+    expect(JSON.parse(effective.stdout).data).not.toHaveProperty('architecture');
+    expect(JSON.parse(effective.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN',
+      level: 'warning', scope: expect.objectContaining({ ref: 'architecture' }) }));
+    const old = await runCLI(['config', 'project', '--select', 'architecture.outline.definitionDepth', '--json'], { cwd: tempDir });
+    expect(old.exitCode).toBe(1);
+    expect(JSON.parse(old.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_SELECTION_INVALID',
+      candidates: expect.arrayContaining(['model.outline.depth']) }));
+    const check = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(check.exitCode).toBe(1);
+    expect(JSON.parse(check.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN',
+      level: 'error', scope: expect.objectContaining({ ref: 'architecture' }) }));
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  });
 
   it('prints the selected guidance verbatim with its source and never falls back after a read failure', async () => {
     installDefaultPolicies();
@@ -410,7 +435,7 @@ describe('config command integration', () => {
     ['malformed', 'hooks: [', 'CONFIG_UNREADABLE'],
     ['non-object', '[]', 'CONFIG_VALUE_INVALID'],
     ['unknown key', 'configVersion: 3\n', 'CONFIG_KEY_UNKNOWN'],
-    ['bad values and reference', 'architecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'CONFIG_VALUE_INVALID'],
+    ['bad values and reference', 'model: { outline: { depth: -1 } }\ndecomposition: missing.md\n', 'CONFIG_VALUE_INVALID'],
   ])('reports %s configuration without creating or repairing files', async (_name, source, code) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
@@ -439,7 +464,7 @@ describe('config command integration', () => {
     if (_name === 'bad values and reference') {
       expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE',
         message: expect.stringMatching(/^Cannot read `decomposition` at `[^`]+` \(`[^`]+`\)\.$/) }));
-      expect(report.fields).toContainEqual(expect.objectContaining({ path: 'architecture.outline.definitionDepth', source: 'fallback', value: 2 }));
+      expect(report.fields).toContainEqual(expect.objectContaining({ path: 'model.outline.depth', source: 'fallback', value: 2 }));
     }
   });
 
@@ -1227,9 +1252,9 @@ hooks:
       correctionReview: '.xirang/references/quality/review-after-corrections.md',
       optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       decomposition: 'xirang-project-decomposition',
-      architecture: {
+      model: {
         outline: {
-          definitionDepth: 2,
+          depth: 2,
         },
       },
       extensions: ['git'],
@@ -1266,7 +1291,7 @@ hooks:
         optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       } : {}),
       git: { isolation: 'ask', merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
-      architecture: { outline: { definitionDepth: 2 } },
+      model: { outline: { depth: 2 } },
       hooks: {},
     });
     const text = await runProjectCommand();

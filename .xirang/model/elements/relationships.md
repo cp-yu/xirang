@@ -1,49 +1,41 @@
 ---
-entity: element-declaration
 identity: relationships
-kind: element
 parent: model-structure
-definition: "Relationships 是 Element 之间显式、有方向、以 Kind 区分的语义关系。它们表达父子层级无法表达的协作、依赖或约束。Relationship Kind 给出同类关系的共同含义，每条 Relationship 指明哪些 Element 以这种方式关联。"
+definition: Relationship 是 Element 之间显式、有方向的语义关系，表达父子层级无法表达的协作、依赖或约束。Relationship Kind 是项目为同类关系定义的词汇，每条 Relationship 指明哪些 Element 以这种方式关联。
 ---
 
 ## Contract
 
 ### Section: 以方向、端点和 Kind 确定关系
 
-两个 Element 之间有层级无法表达、需要明确写出的协作、依赖或约束时，用 Relationship 连接它们。每条 Relationship 只含三个字段，共同确定其方向、含义和 identity：
+每条 Relationship 的 identity 由 `source`、`kind`、`target` 共同确定，方向从 `source` 指向 `target`。在完整模型中，实例只写两个端点的 Element 标识，`kind` 取所在文件声明的 Relationship Kind 的 identity。实例不附加描述、备注或其他字段。父子层级已经表达的精化不另写为关系。
 
-| 字段 | 引用的标识 |
-|---|---|
-| `source` | 起点 Element 的 identity |
-| `kind` | [Metamodel](element:metamodel) 声明的 Relationship Kind 的 identity |
-| `target` | 终点 Element 的 identity |
-
-同一方向的两个端点可以有不同 Kind 的关系。不在关系上附加描述、备注或其他字段。三项中任一项改变，都表示移除原关系并新增另一条关系；[Semantic Delta](element:semantic-delta) 没有对单条 Relationship 的 `MODIFIED`。
-
-关系文件只包含 `relationships` 列表。文件名、路径和分组方式不参与标识或语义。同一批关系换到其他文件或按 Kind 重新分组，[模型比较](element:model-structure)不报告语义变化。
+同一方向的两个端点可以有不同 Kind 的关系。三项中任一项改变，都表示移除原关系并新增另一条关系；[Semantic Delta](element:semantic-delta) 没有对单条 Relationship 的 `MODIFIED`。
 
 ### Section: 关系词汇由项目声明
 
-项目在 Metamodel 中声明可用的 Relationship Kind。适用于同一 Kind 全部实例的共享语义写在该 Kind 的正文中。息壤不提供默认的 Relationship Kind。校验、查询和写作都以当前 Metamodel 声明的标识、共享语义和端点限制为准。
+息壤不为项目预设 Relationship Kind。项目在 `relationships/` 中用一份 YAML 文件声明一个 Kind，在顶层写 `identity` 和非空的 `definition`。定义说明关系含义、`source` 和 `target` 的角色以及适用于全部实例的共同约束。具体条件由有关 Element 的 Contract 说明。CLI 检查定义存在且非空，作者与审查者判断含义是否准确充分。
 
-[父子层级](element:hierarchical-elements)已经表达的语义不重复写成 Relationship。
-
-增删关系时，Agent 按[工作指导](element:guidance)从当前 Metamodel 取得可用的 Relationship Kind 及其共享语义。
+完整模型的同一文件用 `relationships` 列表给出全部实例。尚无实例时写 `relationships: []`。一个文件不混放多种 Kind，同一 Kind 不分散到多个文件。删除最后一条实例不删除声明。读取声明与[查询实例](element:direct-connections)彼此独立。
 
 ### Section: 校验整张关系图
 
-对 current Semantic Model 和 [Expected Semantic Model](element:expected-semantic-model) 采用相同的规则，检查全部关系的端点和 Kind、悬空引用、自环、重复与环路。
+按[完整模型的校验要求](element:model-structure)检查全部关系。
 
-- 两个端点都要能解析到相应的 Element，缺少任一端点均报错。起点和终点分别遵守 `sourceKinds` 和 `targetKinds` 的显式限制，未声明限制的一端默认开放。违反限制时，错误指出相应的关系和端点的 Kind。
+- 每条关系的 Kind 都要有声明，两个端点都要能解析到 Element。CLI 不按分类、标签、层级或文件位置限制端点资格。项目对关系使用的语义约束写在相应 Contract 或关系定义中，由作者与审查者判断。
 - `source`、`kind`、`target` 三项完全相同的关系重复，校验失败。
-- 全部 `precedes` 关系须构成有向无环图，端点可以是该关系允许的任何 Kind。项目声明了 `precedes` 这个 Relationship Kind 时，对两个端点都能解析且符合端点限制的全部 `precedes` 关系一起检查环路：无环时通过这项检查；有环时（包括自环）报错，沿环路依次列出各 Element 的稳定标识。
+- 项目声明了 `precedes` 时，全部可解析的 `precedes` 关系必须构成有向无环图。有环时（包括自环）报 `RELATIONSHIP_PRECEDES_CYCLE`，沿环路依次列出各 Element 的标识。该顺序检查不扩展到其他 Kind。
 
 ### Section: Key Examples
 
 #### 两种行为指向同一份信息
 
-项目声明了 `produces` 和 `consumes`，信息 Element 满足两者的终点约束，生产者和消费者分别满足起点约束。生产者 `produces` 这份信息，消费者 `consumes` 它，两条关系都通过校验。信息 Element 可以有自己的 Contract。
+项目定义了 `produces` 和 `consumes`，生产者产生一份信息，消费者使用它。二者以不同的关系指向同一信息 Element，都能通过校验。
 
 #### 同一对端点有两种关系
 
-项目声明的 Kind 允许 A `invokes` B，也允许 A `consumes` B。两条关系可以同时存在。再写一条 A `consumes` B，即使写在别的文件中，也因重复而失败。
+A `invokes` B，也可以 A `consumes` B。再写一条 A `consumes` B 则因重复而失败。另建文件再次声明 `consumes` 也会失败。
+
+#### 共同含义与具体条件
+
+`explore` 以 `invokes` 指向 `experimenter`。定义说明起点在适用条件下调用终点完成工作，不能据此推断每次 Explore 都必须委派实验。

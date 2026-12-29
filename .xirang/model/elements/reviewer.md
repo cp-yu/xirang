@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: reviewer
-kind: element
 parent: review
 definition: Reviewer 是在 Apply 中独立审查已提交工作的 Subagent。它从用户意图、Change、模型和项目证据判断实现的效果与风险，给出有依据的评价和建议。发现怎样处置、如何修正以及是否继续投入，由 Agent 决定。
 ---
@@ -20,7 +18,7 @@ Reviewer 自行取得适用的角色规则，只在本次 [Exchange](element:age
 
 ### Section: 从承诺追到受审实现
 
-取得公共基础与[模型读取](element:model-reading)指导后，先读完整的 [Change Plan](element:change-plan)，再按 `.xirang/references/model/expected.md` 从 [Expected Semantic Model](element:expected-semantic-model) 的默认总览开始，读取改动索引和委派范围内的预期内容。只有改动索引没有条目时，才判定 Expected Semantic Model 相对 current Semantic Model 没有实际改动。不能据此推断 Semantic Delta 没有 Entry。
+取得公共基础与[模型读取](element:model-reading)指导后，先读完整的 [Change Plan](element:change-plan)，再按 `.xirang/references/model/context.md` 从 [Expected Semantic Model](element:expected-semantic-model) 的默认总览开始，读取差异摘要和委派范围内的预期内容。只有差异摘要没有条目时，才判定 Expected Semantic Model 相对 current Semantic Model 没有实际改动。不能据此推断 Semantic Delta 没有 Entry。
 
 按[审查范围](element:review)识别当前提交应当达成的改进、应保留的行为和适用的约束。即使任务文件声明没有实施目标，完整审查仍从提案识别各项改进，结合约定方案和 Expected Semantic Model 核实成果。核实未跳过的实施目标与必要修正，不从跳过项的历史依据重新发起检查。分组指定的改进目标名称在提案中不存在或含混时，交回委派，不自行猜测。不重复 CLI 已完成的结构校验。
 

@@ -6,7 +6,7 @@ import { WritebackError, writebackExpectedModel } from '../core/expected-model-w
 export function registerDeltaCommand(program: Command): void {
   program.command('delta').description('Manage Semantic Delta content.')
     .command('writeback <change>')
-    .description('Write supported edits to the Expected Semantic Model from standard input back to the Semantic Delta source file.')
+    .description('Read a complete Expected Semantic Model file as UTF-8 on standard input and write only Element Definition, Section, tags and note edits back to its Semantic Delta source.')
     .requiredOption('--source <path>', 'Select the Semantic Delta source file from the editor projection.')
     .option('--json', 'Output as JSON.')
     .action(async (change: string, options: { source: string; json?: boolean }) => {

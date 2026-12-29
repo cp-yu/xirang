@@ -7,6 +7,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 import { readFileYaml } from '../model/frontmatter.js';
+import { retiredPartitionIssues } from '../model/parser.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { currentBaselineDiagnostics, readCurrentBaseline, requireWorkspaceSetup } from '../model/current-model.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
@@ -68,7 +69,8 @@ async function assertNoSymlinks(root: string): Promise<void> {
 }
 
 async function copySource(source: string, staging: string): Promise<void> {
-  await assertDirectory(source, 'Candidate source');
+  const retired = await retiredPartitionIssues(source);
+  if (retired.length) throw new ArtifactError(retired.map(formatLocatedIssue).join('\n'), retired);
   for (const partition of PARTITIONS) {
     const directory = path.join(source, partition);
     const destination = path.join(staging, partition);
@@ -128,8 +130,17 @@ async function resolveBaseline(
     return { kind: 'current', reference: '.xirang' };
   }
   const source = path.resolve(projectRoot, input.path);
+  const reference = toCanonicalProjectRelativePath(projectRoot, source);
+  const outsideProject = reference === '..' || reference.startsWith('../');
+  const sourceAnchor = outsideProject ? path.parse(source).root : projectRoot;
+  const ancestors = [sourceAnchor];
+  const fromAnchor = path.relative(sourceAnchor, source);
+  if (fromAnchor) {
+    for (const component of fromAnchor.split(path.sep)) ancestors.push(path.join(ancestors.at(-1)!, component));
+  }
+  await assertRegularDirectories(ancestors, 'CANDIDATE_PATH_INVALID', 'Candidate source');
   await copySource(source, staging);
-  return { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
+  return { kind: 'path', reference };
 }
 
 export async function initializeCandidate(
@@ -209,6 +220,7 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
+  await assertRegularDirectories([projectRoot, xirangRoot], 'CANDIDATE_PATH_INVALID', 'Candidate', true);
   await requireWorkspaceSetup(projectRoot);
   return candidateStatus(candidate, await historyStatus(projectRoot));
 }

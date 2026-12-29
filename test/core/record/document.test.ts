@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRecordPayload, parseDecisionRecord, parseRecordRouting, renderDecisionRecord } from '../../../src/core/record/document.js';
+import { normalizeRecordPayload, parseDecisionRecord, parseRecordForListing, parseRecordRouting, renderDecisionRecord } from '../../../src/core/record/document.js';
 import type { DecisionRecordDocument, DecisionRecordPayload } from '../../../src/core/record/types.js';
 
-const emptyStructure = { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] };
+const emptyStructure = { elements: [], relationships: [], relationshipKinds: [] };
 const payload: DecisionRecordPayload = {
-  schemaVersion: 5, context: 'build',
+  schemaVersion: 6, context: 'build',
   entries: [
     { identity: 'loan-limit', nature: 'normative', decision: 'accepted' as const, content: '最多借阅 5 本；闭馆日顺延。\n当前画像为 A、C 时，事件 ABC、ACD 可以入选；事件 AB 不行（缺少 C）。' },
     { identity: 'rationale', nature: 'informative', decision: 'accepted' as const, content: '用户要求保留的方案说明：explorationId 和 slug。' },
   ],
   structure: {
     elements: [
-      { identity: 'library', kind: 'module', parent: null, definition: '借阅服务。' },
-      { identity: 'fines', parent: 'library' },
+      { identity: 'library', parent: null, definition: '借阅服务。', tags: ['全量', 'Library'], note: '历史背景。\n不作承诺。' },
+      { identity: 'fines', parent: 'library', tags: [], note: '' },
       { identity: 'legacy', removed: true },
     ],
     relationships: [
       { source: 'library', kind: 'depends-on', target: 'fines' },
       { source: 'library', kind: 'depends-on', target: 'legacy', removed: true },
     ],
-    elementKinds: [{ identity: 'module', contract: 'required', parents: ['module'] }],
-    relationshipKinds: [{ identity: 'depends-on', sourceKinds: ['module'] }],
+    relationshipKinds: [{ identity: 'depends-on', definition: '依赖另一个 Element。' }],
   },
 };
 const document: DecisionRecordDocument = {
@@ -60,24 +59,39 @@ describe('Decision Record 文档', () => {
     }
   });
 
-  it.each([
-    ['contract: required', 'contractFormat', 'business-specification'],
-    ['definition: 借阅服务。', 'title', '""'],
-  ])('limits compatibility for stored %s to %s, not new input or arbitrary keys', (anchor, field, value) => {
-    const current = renderDecisionRecord(document);
-    expect(current).not.toContain(`${field}:`);
-    const source = current.replace(anchor, `${anchor}\n      ${field}: ${value}`);
-    const legacy = parseDecisionRecord(source);
-    expect(parseDecisionRecord(renderDecisionRecord(legacy))).toEqual(legacy);
-    expect(() => normalizeRecordPayload(legacy.payload)).toThrow(`unknown fields: \`${field}\``);
-    expect(() => parseDecisionRecord(source.replace(`${field}:`, 'format:'))).toThrow(/unknown fields: `format`/);
+  it('lists only a safely identified older version and header even when its payload is not usable', () => {
+    const current = renderDecisionRecord({ ...document, metadata: { ...document.metadata, change: 'example' }, payload: { ...payload, context: 'change', structure: emptyStructure } });
+    const old = current.slice(0, current.indexOf('schemaVersion:')) + '# comment\n{context: obsolete, schemaVersion: 5, entries: wrong}\n';
+    expect(parseRecordForListing(Buffer.from(old), 'old.md')).toEqual({
+      metadata: { ...document.metadata, change: 'example' }, unsupportedVersion: 5,
+    });
+    expect(() => parseDecisionRecord(old, 'old.md')).toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
+    for (const invalid of [
+      old.replace('schemaVersion: 5', 'schemaVersion: 5, schemaVersion: 6'),
+      old.replace('schemaVersion: 5', 'schemaVersion: "5"'),
+      old.replace('schemaVersion: 5', 'schemaVersion: 7'),
+      old.replace('schemaVersion: 5', 'schemaVersion: [5]'),
+      old.replace('change: example', 'change: [example]'),
+      old.replace('change: example', '&binding change: uncertain\n*binding : example'),
+      old.replace('context: obsolete, schemaVersion: 5', 'name: &ver schemaVersion, *ver : 6, schemaVersion: 5'),
+      old.replace('entity: decision-record', 'entity: unknown'),
+      old.replace('entries: wrong', 'entries: [wrong'),
+    ]) expect(() => parseRecordForListing(Buffer.from(invalid), 'old.md')).toThrow();
+  });
+
+  it('rejects retired fields in otherwise current stored records', () => {
+    const source = renderDecisionRecord(document);
+    expect(() => parseDecisionRecord(source.replace('definition: 借阅服务。', 'kind: module\n      definition: 借阅服务。')))
+      .toThrow(expect.objectContaining({ code: 'RECORD_PAYLOAD_INVALID', field: ['structure', 'elements', 0, 'kind'] }));
+    expect(() => parseDecisionRecord(source.replace('definition: 借阅服务。', 'title: example\n      definition: 借阅服务。')))
+      .toThrow(expect.objectContaining({ code: 'RECORD_PAYLOAD_INVALID', field: ['structure', 'elements', 0, 'title'] }));
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {
-    expect(normalizeRecordPayload({ schemaVersion: 5, context: 'build', entries: payload.entries }))
+    expect(normalizeRecordPayload({ schemaVersion: 6, context: 'build', entries: payload.entries }))
       .toEqual({ ...payload, structure: emptyStructure });
-    expect(normalizeRecordPayload({ schemaVersion: 5, context: 'build', structure: { elements: [{ identity: 'a', parent: null }] } }))
-      .toEqual({ schemaVersion: 5, context: 'build', entries: [], structure: { ...emptyStructure, elements: [{ identity: 'a', parent: null }] } });
+    expect(normalizeRecordPayload({ schemaVersion: 6, context: 'build', structure: { elements: [{ identity: 'a', parent: null }] } }))
+      .toEqual({ schemaVersion: 6, context: 'build', entries: [], structure: { ...emptyStructure, elements: [{ identity: 'a', parent: null }] } });
   });
 
   it.each([
@@ -98,7 +112,16 @@ describe('Decision Record 文档', () => {
     { ...payload, structure: { ...emptyStructure, elements: [{ identity: 'a', removed: false }] } },
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k' }] } },
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k', target: 'b' }, { source: 'a', kind: 'k', target: 'b' }] } },
-    { ...payload, structure: { ...emptyStructure, elementKinds: [{ identity: 'k', contract: 'maybe' }] } },
+    { ...payload, structure: { ...emptyStructure, elementKinds: [] } },
+    { ...payload, structure: { elements: [{ identity: 'a', tags: ['CLI', 'cli'] }] } },
+    { ...payload, structure: { elements: [{ identity: 'a', tags: [' '] }] } },
+    { ...payload, structure: { elements: [{ identity: 'a', tags: [1] }] } },
+    { ...payload, structure: { elements: [{ identity: 'a', tags: null }] } },
+    { ...payload, structure: { elements: [{ identity: 'a', note: null }] } },
+    { ...payload, structure: { elements: [{ identity: 'a', removed: true, tags: [] }] } },
+    { ...payload, structure: { relationshipKinds: [{ identity: 'k', definition: ' ' }] } },
+    { ...payload, structure: { relationshipKinds: [{ identity: 'k', removed: true, definition: 'Retired.' }] } },
+    { ...payload, structure: { relationshipKinds: [{ identity: 'k', sourceKinds: [] }] } },
     { ...payload, structure: { ...emptyStructure, relationshipKinds: [{ identity: 'k', unsupported: {} }] } },
     { ...payload, structure: { ...emptyStructure, unsupported: [] } },
   ])('拒绝非法、空或携带差量操作的记录 %#', value => {

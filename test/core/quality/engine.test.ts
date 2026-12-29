@@ -102,8 +102,8 @@ describe('quality single-file protocol', () => {
   function boundRecord(change: string | undefined, content: string) {
     return renderDecisionRecord({
       metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64), ...(change ? { change } : {}) },
-      payload: { schemaVersion: 5, context: 'change', entries: [{ identity: 'ruling', nature: 'normative', decision: 'accepted', content }],
-        structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] } },
+      payload: { schemaVersion: 6, context: 'change', entries: [{ identity: 'ruling', nature: 'normative', decision: 'accepted', content }],
+        structure: { elements: [], relationships: [], relationshipKinds: [] } },
     });
   }
 

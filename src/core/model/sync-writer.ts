@@ -3,19 +3,14 @@ import { CliError } from '../../utils/diagnostic-registry.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
 import { visibleFilename } from './paths.js';
-import { isMarkdownUnit, type ParsedModel } from './parser.js';
+import type { ParsedModel } from './parser.js';
 import {
-  serializeElementKindUnit,
+  compareRelationships,
   serializeElementUnit,
   serializeRelationshipContainer,
-  serializeRelationshipKindUnit,
 } from './serializer.js';
 import { MODEL_PATH_PREFIX } from './transaction.js';
 import type { EntityType, Relationship, SemanticModel } from './types.js';
-
-function containerKind(relativePath: string): string {
-  return relativePath.split('/').pop()!.replace(/\.[^.]*$/, '');
-}
 
 const unitPath = (file: string): string => cliLiteral(`${MODEL_PATH_PREFIX}/${file}`);
 
@@ -25,11 +20,6 @@ function pathConflict(reason: string): CliError {
 
 function sameTarget(first: string, second: string, file: string): CliError {
   return pathConflict(`${first} and ${second} both resolve to ${unitPath(file)}`);
-}
-
-function describeRelationships(items: readonly Relationship[]): string {
-  const owners = new Set(items.map(({ source, kind, target }) => `${source} -[${kind}]-> ${target}`));
-  return owners.size > 0 ? cliLiteral(`relationships ${[...owners].sort().join(', ')}`) : 'an empty Relationship container';
 }
 
 /**
@@ -75,41 +65,20 @@ export function writeMinimal(
     emit('element-declaration', identity, `elements/${visibleFilename(identity)}.md`, element, previousElements.get(identity), serializeElementUnit);
   }
 
-  const previousElementKinds = indexOriginals('element-kind', previous.model.elementKinds, item => item.identity);
-  for (const kind of expected.elementKinds) {
-    emit('element-kind', kind.identity, `metamodel/${visibleFilename(kind.identity)}.md`, kind, previousElementKinds.get(kind.identity), serializeElementKindUnit);
-  }
-
-  const previousRelationshipKinds = indexOriginals('relationship-kind', previous.model.relationshipKinds, item => item.identity);
-  for (const kind of expected.relationshipKinds) {
-    emit('relationship-kind', kind.identity, `metamodel/${visibleFilename(kind.identity)}.md`, kind, previousRelationshipKinds.get(kind.identity), serializeRelationshipKindUnit);
-  }
-
-  const containerOf = (relationship: Relationship): string =>
-    previous.index.moduleOfRelationship(relationship)?.path ?? `relationships/${visibleFilename(relationship.kind)}.yaml`;
-  const groups = new Map<string, Relationship[]>();
-  for (const [file, bytes] of current) {
-    if (!isMarkdownUnit(bytes.toString('utf8'))) groups.set(file, []);
-  }
-  for (const relationship of expected.relationships) {
-    const file = containerOf(relationship);
-    groups.set(file, [...(groups.get(file) ?? []), relationship]);
-  }
-  for (const [file, items] of groups) {
-    const kind = containerKind(file);
-    const before = previous.model.relationships.filter(item => containerOf(item) === file);
-    if (before.length > 0) {
-      const beforeKinds = new Set(before.map(item => item.kind));
-      const foreign = items.filter(item => !beforeKinds.has(item.kind));
-      if (foreign.length > 0) {
-        throw sameTarget(describeRelationships(before), describeRelationships(foreign), file);
-      }
+  const containers = (model: SemanticModel) => {
+    const groups = new Map<string, Relationship[]>();
+    for (const item of model.relationships) {
+      const group = groups.get(item.kind);
+      if (group) group.push(item);
+      else groups.set(item.kind, [item]);
     }
-    const next = serializeRelationshipContainer(kind, items);
-    const original = current.get(file);
-    claim(file, describeRelationships([...before, ...items]));
-    if (original && serializeRelationshipContainer(kind, before) === next) files.set(file, original);
-    else files.set(file, Buffer.from(next, 'utf8'));
+    return model.relationshipKinds.map(kind => ({ kind, items: (groups.get(kind.identity) ?? []).sort(compareRelationships) }));
+  };
+  const originals = indexOriginals('relationship-kind', containers(previous.model), item => item.kind.identity);
+  for (const group of containers(expected)) {
+    const { identity } = group.kind;
+    emit('relationship-kind', identity, `relationships/${visibleFilename(identity)}.yaml`, group, originals.get(identity),
+      ({ kind, items }) => serializeRelationshipContainer(kind, items));
   }
 
   for (const [target, owner] of claimed) {

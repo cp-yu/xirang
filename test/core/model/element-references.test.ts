@@ -29,17 +29,18 @@ describe('Element references in complete models', () => {
 
   it('checks Definition and each Section once per missing Element, not a same-named Kind', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'rule.D_1' }],
+      relationshipKinds: [{ identity: 'rule.D_1' }],
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
         sections: `## Contract\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));
-    const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toEqual({ scope: { model: 'current' }, valid: false, counts: { errors: 3, warnings: 0 } });
     expect(diagnostics).toHaveLength(3);
     for (const diagnostic of diagnostics) {
       expect(diagnostic).toMatchObject({ code, identity: 'owner', scope: { file: path.posix.join('elements', 'moved.md'), line: expect.any(Number) } });
+      expect(diagnostic).not.toHaveProperty('repair');
       expect(diagnostic.message).toContain('owner');
       expect(diagnostic.message).toContain('rule.D_1');
     }
@@ -49,10 +50,93 @@ describe('Element references in complete models', () => {
     }
   });
 
+  it.each([
+    ['note: updated', 'current', 5, code],
+    [`definition: "${link}"`, 'delta', 4, code],
+    ['tags: []', 'current', 3, 'ELEMENT_PARENT_UNKNOWN'],
+    ['parent: rule.D_1', 'delta', 4, 'ELEMENT_PARENT_UNKNOWN'],
+  ] as const)('locates a dangling reference after a partial edit (%s)', async (edit, source, line, problem) => {
+    await writeProjectModel(root, minimalModel({ elements: [
+      { identity: 'owner', fileName: 'original', ...(problem === code ? { definition: link } : { parent: 'rule.D_1' }) },
+      { identity: 'rule.D_1' },
+    ] }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/edit.md': `---\nidentity: owner\noperation: MODIFIED\n${edit}\n---\n`,
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+    });
+    const file = source === 'current' ? 'elements/original.md' : 'elements/edit.md';
+    for (const args of [['check', 'remove'], ['model', 'get-elements', 'owner', '--change', 'remove']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      expect(diagnostics).toMatchObject([{ code: problem, scope: { file, line } }]);
+      expect(diagnostics[0]).not.toHaveProperty('repair');
+      if (args[0] === 'check') expect(diagnostics[0].source).toBe(source);
+      else {
+        expect(diagnostics[0].scope.kind).toBe(source);
+        expect(data).toBeUndefined();
+      }
+    }
+  });
+
+  it('locates inherited and edited Sections independently of the Declaration', async () => {
+    await writeProjectModel(root, minimalModel({ elements: [
+      { identity: 'owner', sections: `## Contract\n\n### Section: Existing\n\nUse ${link}.` },
+      { identity: 'rule.D_1' },
+    ] }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/edit.md': `---\nidentity: owner\noperation: MODIFIED\nnote: new\n---\n\n## ADDED Sections\n\n${cases}`,
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+    });
+    const result = await runCLI(['check', 'remove', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { diagnostics } = JSON.parse(result.stdout);
+    expect(diagnostics).toMatchObject([
+      { code, source: 'current', scope: { file: 'elements/owner.md', line: 10 } },
+      { code, source: 'delta', scope: { file: 'elements/edit.md', line: 9 } },
+    ]);
+    for (const issue of diagnostics) expect(issue).not.toHaveProperty('repair');
+  });
+
+  it('attributes rejected entries to the Delta but inherited references to their original units', async () => {
+    await writeProjectModel(root, minimalModel({
+      elements: [{ identity: 'rule.D_1' }, { identity: 'owner', fileName: 'original', parent: 'rule.D_1',
+        definition: link, sections: `## Contract\n\n### Section: Rule\n\n${link}` }],
+      relationshipKinds: [{ identity: 'uses' }],
+      relationships: [{ source: 'owner', kind: 'uses', target: 'rule.D_1' }],
+    }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+      'elements/edit.md': '---\nidentity: owner\noperation: MODIFIED\nnote: edited\n---\n',
+      'elements/second.md': '---\nidentity: owner\noperation: MODIFIED\ntags: []\n---\n',
+      'elements/rejected.md': deltaElementUnit({ identity: 'owner', sections: '## ADDED Sections\n\n### Section: Rule\n\nNo reference.' }),
+      'relationships/duplicate.yaml': 'identity: uses\nrelationships:\n  - operation: ADDED\n    source: owner\n    target: rule.D_1\n',
+    });
+    for (const args of [['check', 'remove'], ['model', 'show-diff', '--change', 'remove']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      if (args[0] === 'model') expect(data).toBeUndefined();
+      const locations = diagnostics.map(({ code, scope, source }) => ({ code, source: source ?? scope.kind, ...scope }));
+      expect(locations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'DELTA_OPERATION_CONFLICT', source: 'delta', file: 'elements/second.md' }),
+        expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', source: 'delta', file: 'elements/rejected.md' }),
+        expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', source: 'delta', file: 'relationships/duplicate.yaml' }),
+        expect.objectContaining({ code: 'ELEMENT_PARENT_UNKNOWN', source: 'current', file: 'elements/original.md', line: 3 }),
+        expect.objectContaining({ code, source: 'current', file: 'elements/original.md', line: 5 }),
+        expect.objectContaining({ code, source: 'current', file: 'elements/original.md', line: 10 }),
+        expect.objectContaining({ code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', source: 'current', file: 'relationships/uses.yaml' }),
+      ]));
+    }
+  });
+
   it('ignores examples, titles, images, non-inline links and ordinary destinations', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'other', body: link }],
-      elements: [{ identity: 'owner', title: link, definition: `Example: \`${link}\` and <!-- ${link} -->.`,
+      relationshipKinds: [{ identity: 'other', definition: link }],
+      elements: [{ identity: 'owner', title: link, note: link, definition: `Example: \`${link}\` and <!-- ${link} -->.`,
         sections: [
           '## Contract', `### Section: ${link}`, 'The system MUST preserve these examples.',
           `##### ${link}`, `![diagram](element:rule.D_1) and \\${link} and <element:rule.D_1>`,
@@ -61,7 +145,7 @@ describe('Element references in complete models', () => {
           `#### ${link}`, `<!--\n${link}\n-->`,
         ].join('\n\n') }],
     }));
-    expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await runCLI(['model', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
   });
 
   it('validates Candidate against its own Elements rather than the current Semantic Model', async () => {
@@ -72,10 +156,13 @@ describe('Element references in complete models', () => {
     await fs.rm(path.join(root, '.xirang', 'candidate', 'elements', 'rule.D_1.md'));
     const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code, scope: expect.objectContaining({ file: path.posix.join('elements', 'consumer.md') }), message: expect.stringMatching(/consumer.*rule\.D_1/),
-    }));
-    expect((await runCLI(['arch', 'check'], { cwd: root })).exitCode).toBe(0);
+    const { diagnostics } = JSON.parse(result.stdout);
+    const issue = diagnostics.find(item => item.code === code);
+    expect(issue).toMatchObject({
+      code, scope: { file: 'elements/consumer.md', line: 5 }, message: expect.stringMatching(/consumer.*rule\.D_1/),
+    });
+    expect(issue).not.toHaveProperty('repair');
+    expect((await runCLI(['model', 'check'], { cwd: root })).exitCode).toBe(0);
   });
 
   it('rejects a dangling link in an edited case at the submitted source without replacing the Delta', async () => {
@@ -84,7 +171,9 @@ describe('Element references in complete models', () => {
     const directory = await writeChangeDelta(root, 'edit', { 'proposal.md': '## Why\n\nAdjust the cases.\n', 'elements/b.md': original });
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
-    await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
+    const write = writebackExpectedModel(root, 'edit', source, submitted);
+    await expect(write).rejects.not.toHaveProperty('diagnostics.0.repair');
+    await expect(write).rejects.toMatchObject({
       code: 'WRITEBACK_TARGET_INVALID', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });
     expect(await fs.readFile(path.join(directory, source), 'utf8')).toBe(original);
@@ -103,7 +192,7 @@ describe('Element references in complete models', () => {
     await writeChangeDelta(root, 'remove', {
       'proposal.md': '# Remove the shared rule',
       'elements/a.md': deltaElementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }, 'MODIFIED'),
-      'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
+      'elements/remove.md': '---\noperation: REMOVED\nidentity: rule.D_1\n---\n',
     });
     const result = await runCLI(['check', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);

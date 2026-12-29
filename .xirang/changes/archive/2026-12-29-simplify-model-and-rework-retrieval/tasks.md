@@ -1,0 +1,229 @@
+## Goals
+
+- [x] G1: 让两分区模型完整表达并校验每个 Element、关系定义和实例
+  - Proposal: 简化 Semantic Model
+  - Design: 先确定模型表达和交付边界
+  - Contract: `semantic-model` / Section "在各层完整表达项目意图"
+  - Contract: `model-structure` / Section "两个逻辑分区"
+  - Contract: `model-structure` / Section "标识、引用与文件定位"
+  - Contract: `model-structure` / Section "正文中的 Element 引用"
+  - Contract: `model-structure` / Section "用户元数据"
+  - Contract: `model-structure` / Section "写出与回读"
+  - Contract: `model-structure` / Section "怎样判断语义相同"
+  - Contract: `model-structure` / Section "始终保留完整的 Definition"
+  - Contract: `model-structure` / Section "在完整模型中校验"
+  - Contract: `model-structure` / Section "校验错误与警告"
+  - Contract: `model-structure` / Section "只读校验 current Semantic Model"
+  - Contract: `model-structure` / Section "Key Examples"
+  - Contract: `model-structure` / Section "三个逻辑分区"
+  - Contract: `metamodel` / Section "Kind 与实例共享的语义"
+  - Contract: `hierarchical-elements` / Section "联合声明与契约理解 Element"
+  - Contract: `hierarchical-elements` / Section "以父子关系逐层精化"
+  - Contract: `hierarchical-elements` / Section "语义的归属"
+  - Contract: `element-declaration` / Section "声明 Element 及其层级位置"
+  - Contract: `element-declaration` / Section "概念与名称保持一致"
+  - Contract: `element-declaration` / Section "Key Examples"
+  - Contract: `element-contract` / Section "Key Examples"
+  - Contract: `element-contract` / Section "本层承诺的完整性"
+  - Contract: `element-contract` / Section "按机制组织承诺"
+  - Contract: `element-contract` / Section "Markdown 结构与回读"
+  - Contract: `example` / Section "随 Section 一起修改"
+  - Contract: `relationships` / Section "以方向、端点和 Kind 确定关系"
+  - Contract: `relationships` / Section "关系词汇由项目声明"
+  - Contract: `relationships` / Section "校验整张关系图"
+  - Contract: `relationships` / Section "Key Examples"
+  - Verify: 按「简化 Semantic Model」验收条件核实读写、比较、指纹和诊断。有效内容能无损回读，分类不再决定根、层级、端点或 Contract；错分区、退役记法与缺少必需内容的模型不能被静默接受，合法空模型和辅助字段的不同状态仍可辨别。
+
+- [x] G2: 让 Change 从制品判断到交付都按同一份 Semantic Delta 得到完整、有效的结果
+  - Proposal: 简化 Semantic Model
+  - Design: 先确定模型表达和交付边界
+  - Contract: `semantic-delta` / Section "分区与操作的归属"
+  - Contract: `semantic-delta` / Section "关系声明与实例分别演进"
+  - Contract: `semantic-delta` / Section "操作类型与写出的内容"
+  - Contract: `semantic-delta` / Section "移除 Section 与移除 Element 的区别"
+  - Contract: `semantic-delta` / Section "联合校验的范围"
+  - Contract: `semantic-delta` / Section "Key Examples"
+  - Contract: `semantic-delta` / Section "三个分区怎样承载 Entry"
+  - Contract: `expected-semantic-model` / Section "完整预期语义与适用边界"
+  - Contract: `expected-semantic-model` / Section "取得与识别失败"
+  - Contract: `expected-semantic-model` / Section "Key Examples"
+  - Contract: `change` / Section "四项制品的依赖和完成判定"
+  - Contract: `change` / Section "选择校验范围"
+  - Contract: `change` / Section "校验的结论与诊断"
+  - Contract: `change` / Section "Key Examples"
+  - Contract: `change-lifecycle` / Section "查询活动 Change 的状态"
+  - Contract: `change-lifecycle` / Section "制品的依赖与齐备条件"
+  - Contract: `tasks-document` / Section "指明实施内容和完成依据"
+  - Contract: `tasks-document` / Section "实施目标的覆盖警告"
+  - Contract: `tasks-document` / Section "Key Examples"
+  - Contract: `semantic-delta-application` / Section "交付前核实完整模型"
+  - Contract: `semantic-delta-application` / Section "只写实际变化的单元"
+  - Contract: `semantic-delta-application` / Section "Key Examples"
+  - Verify: 核实声明、Section 和实例分别演进及组合后的结果、实施引用覆盖和错误归属。保留空正文或悬空依赖不能通过，修复已有空正文可以通过。按设计核实实际差异写入、竞争与失败恢复，不级联删除、漏写共用文件或改写无关内容。
+
+- [x] G3: 使 Candidate 的三步编写、独立审查、精确版本确认和提升适用于新模型
+  - Proposal: 简化 Semantic Model
+  - Design: 先确定模型表达和交付边界
+  - Contract: `semantic-model-build` / Section "继续已有的 Candidate 或确定起点"
+  - Contract: `semantic-model-build` / Section "编写前解决影响模型的选择"
+  - Contract: `semantic-model-build` / Section "按语义层编写完整模型"
+  - Contract: `semantic-model-build` / Section "校验后独立审查"
+  - Contract: `semantic-model-build` / Section "提升后的完成检查"
+  - Contract: `candidate` / Section "隔离模型与构建依据"
+  - Contract: `candidate` / Section "按明确的起点初始化"
+  - Contract: `candidate` / Section "只读校验完整的 Candidate"
+  - Contract: `candidate` / Section "审阅摘要与 current Semantic Model 的比较"
+  - Contract: `candidate` / Section "按确认的版本整体替换"
+  - Contract: `candidate` / Section "Key Examples"
+  - Verify: 核对分步检查、回溯、完整校验和独立审查的职责。用完整的两分区内容核实审阅摘要、比较与整体替换，确认版本漂移、不安全来源或中途失败不能绕过保护，记录快照、原件与历史按约定保留。
+
+- [x] G4: 让第 6 版 Decision Record 保真表达部分确认，并允许现存旧记录按需处理
+  - Proposal: 简化 Semantic Model
+  - Design: 让各使用方保留同一份语义
+  - Contract: `decision-record` / Section "记录的标识与格式"
+  - Contract: `decision-record` / Section "只记录已确认的结构"
+  - Contract: `decision-record` / Section "校验绑定记录的结构"
+  - Contract: `decision-record` / Section "Key Examples"
+  - Contract: `decision-record-operations` / Section "创建与格式校验"
+  - Contract: `decision-record-operations` / Section "列举与读取"
+  - Contract: `decision-record-operations` / Section "校验记录与比较结构"
+  - Contract: `decision-record-operations` / Section "Key Examples"
+  - Verify: 核对字段与三元组确认在更新、比较、Change 和 Candidate 中的结果。新旧混列不猜测正文，不放宽路径与绑定检查；普通操作不接受旧正文，逐份修复须保留原意、状态、有效结构与历史基准。
+
+- [x] G5: 建立息壤自身的新格式基准，保留原有语义与决策依据
+  - Proposal: 简化 Semantic Model
+  - Design: 本仓库的自举顺序和限制
+  - Verify: 对照迁移前的声明、层级、正文、关系及绑定内容，核实共同规范的去向、六种关系的含义与实例，确认没有提前应用本次语义变化、刷新历史基准或处理无关记录。区分临时不可用和最终未解决的缺口。
+
+- [x] G6: 统一两种模型来源，先提供独立的关系实例、关系声明和正文引用查询
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Contract: `model-reading` / Section "选择要读的模型"
+  - Contract: `direct-connections` / Section "直接参与和方向"
+  - Contract: `direct-connections` / Section "关系及其定义"
+  - Contract: `direct-connections` / Section "正文引用的位置"
+  - Contract: `direct-connections` / Section "Key Examples"
+  - Verify: 对照完整来源与实际输出，核实未改、已移除、合法空结果与无效模型的区别。直接查询只返回参与的连接，方向、种类、去重与引用位置准确，无实例的声明仍可读；关系实例和声明均能独立取得后才移除总览附加选项。
+
+- [x] G7: 让层级总览只展示定位与展开所需的内容，并统一项目深度配置
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Contract: `model-outline` / Section "从起点展开层级"
+  - Contract: `model-outline` / Section "呈现分支与全局规模"
+  - Contract: `model-outline` / Section "Key Examples"
+  - Contract: `arch-outline` / Section "从起点展开层级"
+  - Contract: `project-config` / Section "新建与更新"
+  - Contract: `project-config` / Section "Hook 的内容与作用范围"
+  - Contract: `project-config` / Section "Key Examples"
+  - Contract: `config-command` / Section "查询有效值"
+  - Contract: `workspace` / Section "工作区保存什么"
+  - Contract: `workspace` / Section "初始化与工具选择"
+  - Contract: `workspace` / Section "Key Examples"
+  - Contract: `workspace-and-configuration` / Section "Key Examples"
+  - Verify: 核实两种来源的祖先链、根正文、层级范围、隐藏数量与全局规模。总览不再附带连接、类别或辅助字段详情，旧选项不可用。项目创建、查询与校验使用同一深度含义，旧键不生效，也不自动转换。
+
+- [x] G8: 使 Agent 能按关键词与标签发现全部命中行，再按标识取得完整 Element
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Contract: `element-retrieval` / Section "按标识读取完整内容"
+  - Contract: `element-retrieval` / Section "关键词与标签筛选"
+  - Contract: `element-retrieval` / Section "结果范围与未命中"
+  - Contract: `element-retrieval` / Section "Key Examples"
+  - Contract: `arch-query` / Section "只读取指定的 Element"
+  - Contract: `arch-search` / Section "检索范围与排序"
+  - Verify: 核对字段、标签整值筛选与组合、完整行、次序、去重和显式行数限制。能二次筛选同一 Section 的多个命中；批量读取只返回指定对象的完整内容，未知项或无效来源不再产生部分结果。
+
+- [x] G9: 明确区分图邻域、直接连接与 Element 删除依赖
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Contract: `model-neighborhood` / Section "选择参与遍历的连接"
+  - Contract: `model-neighborhood` / Section "确定可达范围与距离"
+  - Contract: `model-neighborhood` / Section "返回完整诱导子图"
+  - Contract: `model-neighborhood` / Section "Key Examples"
+  - Contract: `arch-impact` / Section "选择分析范围"
+  - Contract: `element-removal-plan` / Section "一个 Element 的删除依赖"
+  - Contract: `element-removal-plan` / Section "对照活动 Change 判断处理进度"
+  - Contract: `element-removal-plan` / Section "计划与诊断"
+  - Contract: `element-removal-plan` / Section "Key Examples"
+  - Contract: `arch-plan-remove` / Section "一个 Element 的删除依赖"
+  - Verify: 核实多起点、零跳、混合遍历、方向和种类限制下的最短距离与完整子图，确认不再返回聚合影响或专门路径。删除计划仍能区分尚未分析、已处理与未解决的依赖，编译错误不能被误报为成功。
+
+- [x] G10: 把模型差异、差异摘要和完整快照从预期内容读取中分离
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Contract: `model-diff` / Section "比较范围与对象定位"
+  - Contract: `model-diff` / Section "差异摘要与计数"
+  - Contract: `model-diff` / Section "具体差异的原文与上下文"
+  - Contract: `model-diff` / Section "Key Examples"
+  - Contract: `model-snapshot` / Section "完整内容与来源"
+  - Contract: `model-snapshot` / Section "目标目录与写入失败"
+  - Contract: `model-snapshot` / Section "Key Examples"
+  - Contract: `expected-semantic-model` / Section "读取一个活动 Change 的预期内容"
+  - Contract: `expected-semantic-model` / Section "默认只列改动索引"
+  - Contract: `expected-semantic-model` / Section "按标识读取与展开全部改动"
+  - Contract: `expected-semantic-model` / Section "怎样比较改动前后的内容"
+  - Contract: `expected-semantic-model` / Section "无法确定模型或所选对象"
+  - Contract: `expected-semantic-model` / Section "导出完整快照"
+  - Contract: `change` / Section "列表和单项展示中的模型改动"
+  - Verify: 核实所选范围内的实际改动、对象消歧、计数、文本上下文、原文与空白，摘要与 Change 概况一致，无未改正文或旧的混合查询入口。两种快照均可完整回读，项目内外、文件名冲突、覆盖和失败清理符合设计。
+
+- [x] G11: 让外部工具按完整前后文件审阅并安全写回 Element 的受支持编辑
+  - Proposal: 简化 Semantic Model
+  - Design: 让各使用方保留同一份语义
+  - Contract: `semantic-delta` / Section "外部工具的读取与微调"
+  - Contract: `tasks-document` / Section "任务格式和引用的校验"
+  - Verify: 核实声明和实例共存时的完整投影，标签、备注的保留、删除与撤销，以及同时编辑 Definition 和 Section 的结果。不支持的改动有说明，校验失败不改原件，成功只更新选定来源，最后一次成功写入生效。
+
+- [x] G12: 让新模型、新命令及判断依据从每个适用的工作入口一致可得
+  - Proposal: 简化 Semantic Model
+  - Proposal: 重构模型检索体系
+  - Design: 让读者按问题选择入口
+  - Design: 让各使用方保留同一份语义
+  - Contract: `project.root` / Section "以用户意图驱动项目演进"
+  - Contract: `project.root` / Section "Key Examples"
+  - Contract: `model-authoring` / Section "从两个方向形成抽象"
+  - Contract: `model-authoring` / Section "修订受影响的内容"
+  - Contract: `model-authoring` / Section "编写 Contract"
+  - Contract: `model-authoring` / Section "形成和重组层级"
+  - Contract: `model-authoring` / Section "Key Examples"
+  - Contract: `model-reading` / Section "从总览找到负责的承诺"
+  - Contract: `model-reading` / Section "恢复整体理解与补读缺失内容"
+  - Contract: `model-reading` / Section "读取活动 Change 的预期内容"
+  - Contract: `model-reading` / Section "Key Examples"
+  - Contract: `guidance` / Section "公共基础"
+  - Contract: `guidance` / Section "写作、配置与记录的读取入口"
+  - Contract: `guidance` / Section "命令引用与核对"
+  - Contract: `guidance` / Section "表达与用户注意力"
+  - Contract: `guidance` / Section "Key Examples"
+  - Contract: `shared-references` / Section "内置文件的位置和清单"
+  - Contract: `shared-references` / Section "制品写作指导"
+  - Contract: `shared-references` / Section "更新时清理哪些文件"
+  - Contract: `shared-references` / Section "Key Examples"
+  - Contract: `change-authoring` / Section "完整表达 Expected Semantic Model"
+  - Contract: `explore` / Section "Key Examples"
+  - Contract: `apply` / Section "开始或恢复前核对整个 Change"
+  - Contract: `reviewer` / Section "从承诺追到受审实现"
+  - Contract: `optimizer` / Section "从当前实现独立调查"
+  - Contract: `evidence-and-diagnosis` / Section "Key Examples"
+  - Contract: `results-and-diagnostics` / Section "命令帮助"
+  - Contract: `results-and-diagnostics` / Section "Key Examples"
+  - Contract: `completion-command` / Section "项目中的动态建议"
+  - Contract: `completion-command` / Section "Key Examples"
+  - Verify: 按定稿和「共同效果」核实工作指导、术语、帮助、文档、模板、生成物与四种 Shell 补全。核对本层构成与协作、精化和独立价值的判断依据，确认不再要求单一维度、不依赖旧命令或独立的预期读取指导，角色仍能取得各自需要的完整依据；更新保留用户内容。提示词精确文本测试只用于协议标记、失败时必须停止的条件、禁止操作和明确退役的标记。
+
+- [x] G13: 同步活动示例的计划与 Delta，用配套的新工具和工作台验证本仓库及两项改进的共同效果
+  - Proposal: 简化 Semantic Model
+  - Proposal: 重构模型检索体系
+  - Design: 本仓库的自举顺序和限制
+  - Design: 共同效果
+  - Verify: 补齐自举延后的全部必要校验，核实本仓库基准、完整预期模型、实际差异、记录与配置一致，示例计划与 Delta 一致且仍活动、未完成。按「共同效果」核对仅新版的四次独立真实任务结果、判断依据和全任务成本，明确遗漏、误判及未验证范围。
+
+## Required Corrections
+
+- [x] R1: 在局部修改 Declaration 后，按实际提供引用字段的来源定位失效的 Definition 引用与父级引用，保持 Section 和 Relationship 独立定位。
+- [x] R2: 失效引用保留可靠位置，不附格式修复材料；真正的格式问题仍提供适用模板。
+- [x] R3: 详细文本差异区分无父级与名为 `null` 的父级，和差异摘要、JSON 一致。
+- [x] R4: 单独按完整标签查询时，多行标签也只占一行文本结果，保留标签原值与关键词逐行检索。
+- [x] R5: 清除 Propose 工作指导中与两分区记法冲突的旧说明，核对生成的 Agent 工作台。
+- [x] R6: 区分操作本身的错误与合成结果中的引用错误；冲突或前提失败的 Entry 不能成为沿用内容的来源。
+- [x] R7: 编辑器写回时按实际提交的完整 Element 定位可编辑字段及 Section 中的失效引用，不以临时生成的 Delta 行号代替，失败不写入。

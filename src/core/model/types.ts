@@ -1,32 +1,31 @@
 import { cliLiteral } from '../../utils/cli-text.js';
-export type EntityType =
-  | 'element-declaration'
-  | 'element-kind'
-  | 'relationship-kind';
-
-export type Partition = 'metamodel' | 'elements' | 'relationships';
-
-export const PARTITIONS: readonly Partition[] = ['elements', 'metamodel', 'relationships'];
+export type EntityType = 'element-declaration' | 'relationship-kind';
+export const PARTITIONS = ['elements', 'relationships'] as const;
+export type Partition = typeof PARTITIONS[number];
 export const IDENTITY_PATTERN = /^[A-Za-z0-9._-]+$/;
-
-export const ENTITY_TYPES: readonly EntityType[] = [
-  'element-declaration',
-  'element-kind',
-  'relationship-kind',
-];
-
-/** Default partition for each entity type; organization convention only. */
-export const DEFAULT_PARTITION: Record<EntityType, Partition> = {
-  'element-declaration': 'elements',
-  'element-kind': 'metamodel',
-  'relationship-kind': 'metamodel',
-};
 
 export interface ElementDeclaration {
   identity: string;
-  kind: string;
   parent: string | null;
   definition: string;
+  tags?: string[];
+  note?: string;
+}
+
+export function normalizedTags(tags: readonly string[]): string[] {
+  return tags.map(tag => tag.toLowerCase()).sort();
+}
+
+export function isTagSet(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(tag => typeof tag === 'string' && tag.trim())
+    && new Set(normalizedTags(value)).size === value.length;
+}
+
+export function tagsEqual(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.length !== b.length) return false;
+  const right = normalizedTags(b);
+  return normalizedTags(a).every((tag, i) => tag === right[i]);
 }
 
 export interface Section {
@@ -40,22 +39,9 @@ export interface ModelElement {
   sections: Section[];
 }
 
-export interface ElementKind {
-  identity: string;
-  contract: 'required' | 'optional';
-  root?: boolean;
-  parents?: string[];
-  children?: string[];
-  /** Semantics shared by every instance of the kind; empty when absent. */
-  body: string;
-}
-
 export interface RelationshipKind {
   identity: string;
-  sourceKinds?: string[];
-  targetKinds?: string[];
-  /** Semantics shared by every instance of the kind; empty when absent. */
-  body: string;
+  definition: string;
 }
 
 /** identity is the entire content. */
@@ -66,7 +52,6 @@ export interface Relationship {
 }
 
 export interface SemanticModel {
-  elementKinds: ElementKind[];
   relationshipKinds: RelationshipKind[];
   elements: ModelElement[];
   relationships: Relationship[];
@@ -139,11 +124,11 @@ export function publicModelDiagnostic(issue: ModelDiagnostic): ModelDiagnostic {
 export type DiagnosticEntity = EntityType | 'section' | 'relationship';
 
 export function emptySemanticModel(): SemanticModel {
-  return { elementKinds: [], relationshipKinds: [], elements: [], relationships: [] };
+  return { relationshipKinds: [], elements: [], relationships: [] };
 }
 
 export function isEmptySemanticModel(model: SemanticModel): boolean {
-  return !model.elements.length && !model.elementKinds.length && !model.relationshipKinds.length
+  return !model.elements.length && !model.relationshipKinds.length
     && !model.relationships.length;
 }
 

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: global-config
-kind: capability
 parent: workspace-and-configuration
 definition: "全局配置是用户环境中的工具设置和功能开关。它独立于任何项目，涵盖这些设置的存放位置、默认值、查询和修改。项目开发偏好属于项目配置。"
 ---

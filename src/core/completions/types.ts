@@ -28,6 +28,9 @@ export interface FlagDefinition {
    * Possible values for the flag (for completion suggestions)
    */
   values?: string[];
+
+  /** Project data to suggest as the option value. */
+  valueType?: 'change-id' | 'element-id';
 }
 
 /**
@@ -72,6 +75,7 @@ export interface CommandDefinition {
    * - undefined: No specific completion
    */
   positionalType?: 'change-id' | 'archive-change-id' | 'contract-id' | 'change-or-contract-id' | 'path' | 'shell' | 'text' | 'element-id';
+  singleElementArgument?: boolean;
   secondPositionalChoices?: readonly string[];
 }
 

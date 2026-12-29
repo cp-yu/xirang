@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: context-design-principles
-kind: element
 parent: project.root
 definition: 上下文内容设计原则是息壤为 Agent 与 Subagent 选取、组织和表达上下文信息时共同遵循的准则，要求兼顾充分性、注意力效率与自主性。它适用于提示词、参考指导、CLI 的输出与诊断、委派上下文和审查材料等为 LLM 完成工作而设计的信息，不约束用户项目的源代码和用户提供的原始内容。
 ---

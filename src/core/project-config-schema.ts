@@ -11,9 +11,9 @@ export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
   modelMaintenance: '.xirang/references/model/maintenance.md' as const,
   correctionReview: '.xirang/references/quality/review-after-corrections.md' as const,
   optimizationReview: '.xirang/references/quality/review-after-optimization.md' as const,
-  architecture: {
+  model: {
     outline: {
-      definitionDepth: 2,
+      depth: 2,
     },
   },
   extensions: ['git'],
@@ -83,20 +83,20 @@ export const ProjectConfigSchema = z.object({
     .optional()
     .describe('Project context injected into all artifact instructions'),
 
-  // Optional: Agent semantic-model outline projection
-  architecture: z
+  // Optional: Semantic Model outline settings
+  model: z
     .object({
       outline: z
         .object({
-          definitionDepth: z.number().int().min(0).optional().default(
-            PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth
+          depth: z.number().int().min(0).optional().default(
+            PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.model.outline.depth
           ),
         })
         .optional()
-        .default({ ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline }),
+        .default({ ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.model.outline }),
     })
     .optional()
-    .describe('Agent semantic-model outline projection settings'),
+    .describe('Semantic Model outline settings'),
 
   // Optional: git archive/merge policy
   git: z
@@ -136,7 +136,7 @@ export const retiredReviewFields = new Map<string, typeof GUIDANCE_FIELDS[number
 ]);
 export const incompatibleFields = [...retiredReviewFields.keys(), 'stageRules', 'rules', 'apply.defaultIsolation'];
 // Retired keys may not be reclaimed by an extension, including the former version key.
-const reservedPrefixes = new Set(['configVersion', ...incompatibleFields, ...IGNORED_PROJECT_CONFIG_PATHS].map(field => field.split('.')[0]));
+const reservedPrefixes = new Set(['architecture', 'configVersion', ...incompatibleFields, ...IGNORED_PROJECT_CONFIG_PATHS].map(field => field.split('.')[0]));
 
 export function isExtensionConfigKey(key: string) {
   const [prefix] = key.split('.');

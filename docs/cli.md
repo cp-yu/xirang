@@ -8,7 +8,7 @@ Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Status blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. [CLI conventions](cli-conventions.md) lists every field. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` shows the top three levels by default and includes the Project Root Contract when starting there, if present. Use `xirang arch outline <identity>` to expand a branch or `xirang arch outline --all` for the complete hierarchy. It accepts `--format text` or `--format markdown`; use `--json` for JSON output.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, and `cause` links a derived problem to its root. [CLI conventions](cli-conventions.md) lists every field. The optional `suggestion` provides guidance only when the problem and its effects are not enough to decide what to do. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -19,8 +19,8 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 | Category | Commands | Purpose |
 |----------|----------|---------|
 | **Setup** | `setup`, `update` | Set up and update Xirang in your project |
-| **Browsing** | `list`, `expected`, `show`, `arch` | Explore Changes and the Semantic Model |
-| **Checks** | `check`, `arch check` | Check Changes or the current Semantic Model |
+| **Browsing** | `list`, `show`, `model` | Explore Changes and the Semantic Model |
+| **Checks** | `check`, `xirang model check` | Check Changes or the current Semantic Model |
 | **Lifecycle** | `quality`, `archive` | Assign work, inspect results and archive Changes |
 | **Change management** | `status`, `new change`, `record`, `candidate` | Inspect Changes, Records and Candidates |
 | **Config** | `config`, `hooks`, `extensions check` | Inspect settings and guidance |
@@ -207,70 +207,53 @@ xirang list --long
 xirang list --json
 ```
 
-### `xirang expected`
-
-```bash
-xirang expected add-dark-mode
-xirang expected add-dark-mode ui --json
-xirang expected add-dark-mode --all
-xirang expected add-dark-mode --export ../dark-mode-snapshot --json
-```
-
-With only a Change name, `expected` lists changed `objects` without bodies. Each object has an `entity`, `identity` and `operation`; Relationships use `source`, `kind`, `target` instead of `identity`. For Elements, `change.declaration` lists changed fields and `change.sections` lists changed Section titles and operations.
-
-`counts` reports `objects`, `ADDED`, `MODIFIED`, `REMOVED` and `parentChanges`. The last counts added, removed and reparented Elements, not additional objects. Zero means the hierarchy is unchanged. Only these Elements have a `change.parent` entry:
-
-| Index line | `change.parent` |
-|---|---|
-| `+ parent: ui` | `{"after":"ui"}` |
-| `- parent: theme` | `{"before":"theme"}` |
-| `~ parent: theme -> ui` | `{"before":"theme","after":"ui"}` |
-
-A root Element's parent is `(none)` in text and `null` in JSON. An empty index has zero counts. A compilation error returns diagnostics instead of a partial result.
-
-Choose one of three alternatives to the index:
-
-- Pass identities for complete target content, including unchanged Sections.
-- `--all` expands all changed objects but lists unchanged Sections by title with `included: false`.
-- `--export <directory>` writes a snapshot of the complete Expected Semantic Model in the same three partitions as `.xirang/model/`. It includes unchanged content, not removed objects or previous versions. Use the declared identities, not filenames: long, reserved or case-conflicting names may use short aliases. Export again to a new directory after revising the Semantic Delta.
-
-In details, `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
-
-The export directory must be outside the project after resolving links. Keep it and its ancestors stable throughout the export. Relative paths start at the working directory. Missing directories are created; an existing destination must be empty. Compilation and directory checks precede writes. On a write failure, the command removes only what it created and reports paths it could not clean up. An interrupted export can be incomplete. Only use a successful result: text reports the Change and absolute `directory`, and JSON returns them as `data.change` and `data.directory`.
-
 ---
 
-### `xirang arch`
+### `xirang model`
 
-Read the current Semantic Model by default. These commands do not write to the project.
+**Upgrading an existing project:** Update the CLI and managed guidance together. There are no aliases or automatic model conversions. Before using existing models, Candidates or active Deltas, adapt them to the [two-partition notation](concepts.md#the-big-picture). Remove obsolete type fields and preserve applicable shared requirements in Contracts. Group each Relationship Kind and its instances in one YAML file. Replace the old outline depth setting with `model.outline.depth`. Check the configuration, current model and active Changes before continuing. Handle older Decision Records [individually when needed](#record-and-candidate-results); leave history intact.
 
-| Command | Result |
-|---------|--------|
-| `arch outline [identity] [--change <name>]` | Hierarchy with Definitions and the Project Root Contract when starting at the root |
-| `arch search <query>` | Elements whose identity, Definition or Section titles contain the text |
-| `arch query <element-ids...>` | Declarations of the given Elements; `--contract` adds their complete Contracts |
-| `arch impact <element-ids...>` | How the given Elements connect to others |
-| `arch plan-remove <element-id>` | What still depends on an Element you intend to remove |
-| `arch check` | Whether the current Semantic Model is valid |
-
-- `outline` names its source. Pass `--change <name>` on each call to read the valid Expected Semantic Model of an active Change. An invalid target fails without falling back. For expected details use `xirang expected <name> <identity>` instead of `arch query`.
-- `search` matches literal text and ignores case. It does not search Contract bodies. Exact identity matches come first. `--limit <n>` limits the matches returned, and the result still reports the total.
-- `query` accepts several identities at once and fails as a whole if any is unknown. The error suggests similar identities. The result does not include the hierarchy, Relationships or references.
-- `impact` lists ancestors, descendants, Relationships and Markdown links to the given Elements. `--depth <n>` sets the Relationship and descendant depth (default: 2), and `--paths` adds the edges and shortest paths. A connection does not mean the other Element must change.
-- `plan-remove` lists Relationships, references and descendants to resolve before removal. With `--change <name>`, it separates those the Change already handles from those still unresolved.
+[Model queries](commands.md#semantic-model-cli) read the current Semantic Model by default. Add `--change <name>` on every query to read the complete Expected Semantic Model, including unchanged content but not removed objects. All queries identify their source and accept `--json`. An invalid model or an unknown requested identity fails the whole query. `xirang model check` diagnoses the current model.
 
 ```bash
-xirang arch search "dark mode" --limit 5
-xirang arch query ui theme --contract
-xirang arch impact ui --depth 1 --paths
-xirang arch plan-remove theme --change add-dark-mode
+xirang model show-outline --change add-dark-mode
+xirang model show-outline ui --all-descendants --format markdown
+xirang model search-elements "dark mode" --limit 5
+xirang model get-elements ui theme --change add-dark-mode
+xirang model list-relationships --element ui --direction out --relationship-kind uses
+xirang model list-references --element theme --direction in
+xirang model list-relationship-kinds
+xirang model show-neighborhood ui --edges both --max-hops 2 --traversal-direction out
+xirang model plan-remove theme --change add-dark-mode
 ```
+
+Use `list-relationships` and `list-references` for direct connections. A neighborhood also shows connections among neighbors, not paths or an impact verdict. Zero hops keeps only the starts and connections between them. Kind filters apply before traversal, leave references intact and cannot be used with references alone. Hierarchy is not an edge type. Use `plan-remove` to distinguish unresolved dependencies from those handled by a Change. A failed compilation may still report reliable findings; it is not a successful plan.
+
+#### Compare models
+
+```bash
+xirang model show-diff --change add-dark-mode
+xirang model show-diff --change add-dark-mode ui --summary --json
+```
+
+Compare current and expected content. Omit identities for all actual changes, including directed Relationship triples. Select Elements or Relationship Kinds from either side by identity. Use `element:ui` or `relationship-kind:ui` for ambiguous names. Selection does not expand children or connections. Unchanged selections are marked `UNCHANGED` and do not count as changes.
+
+`--summary` gives operations, changed field names, Section titles and operations, parent changes and object counts without bodies. `parentChanges` counts additions, removals and moves of Elements. By default the command also shows added and removed content in full and modified lines with three lines of surrounding context. JSON includes complete original and new values for changed fields and Sections only. Use `get-elements` with `--change` for the resulting Contract.
+
+#### Export a complete snapshot
+
+```bash
+xirang model export-snapshot ../current-snapshot
+xirang model export-snapshot ../dark-mode-snapshot --change add-dark-mode --json
+```
+
+Snapshots reconstruct `elements/` and `relationships/`, including all unchanged semantics, not original file layout or unknown metadata. Only a successful export is complete. JSON returns `data.source` and the absolute `data.directory`. Use a new or empty directory outside the project after resolving links. Relative paths start at the working directory. Keep the path and ancestors stable. Validation, including portable filename and collision checks, precedes writes. Missing directories are created. On failure, the command removes only what it created and reports paths it could not clean up. An interrupted export may leave files.
 
 ---
 
 ### `xirang show`
 
-Display the Change overview and compiled object index followed by the proposal Markdown.
+Display the Change overview and diff summary followed by the proposal Markdown.
 
 ```
 xirang show [change-name] [options]
@@ -286,7 +269,7 @@ xirang show [change-name] [options]
 
 | Option | Description |
 |--------|-------------|
-| `--json` | Return the overview, object index and proposal |
+| `--json` | Return the overview, diff summary and proposal |
 | `--editor --json` | Return the editor projection by source file, including both model versions and the Plan |
 | `--no-interactive` | Disable prompts |
 
@@ -297,8 +280,8 @@ For the ordinary `show` command, JSON `data` contains:
 | `change` | Change identity |
 | `title` | Title derived from `proposal.md` |
 | `valid` | Whether the Semantic Delta compiles to a valid Expected Semantic Model |
-| `counts` | Same `objects`, `ADDED`, `MODIFIED`, `REMOVED` and `parentChanges` counts as `expected` |
-| `objects` | The same index as `expected` |
+| `counts` | Same `objects`, `ADDED`, `MODIFIED`, `REMOVED` and `parentChanges` counts as `xirang model show-diff --change <name> --summary` |
+| `objects` | The same diff summary as `xirang model show-diff --change <name> --summary` |
 | `proposal` | Original proposal text, or `null` if absent |
 
 Compiler warnings and errors appear in top-level `diagnostics`. Failed compilation exits nonzero and does not provide a usable target.
@@ -312,7 +295,7 @@ xirang show
 # Show the overview and proposal Markdown
 xirang show add-dark-mode
 
-# Show the compiled object index as JSON
+# Show the diff summary as JSON
 xirang show add-dark-mode --json
 ```
 
@@ -322,16 +305,16 @@ External tools can read the model before and after a Change and write small edit
 
 `xirang show <change> --editor --json` returns `change`, `title`, `valid`, `sources` and `plans`. It does not write files. `--editor` requires `--json`.
 
-- `sources` has one item per Semantic Delta file, with `path`, `entries`, `before` and `after`. `before` and `after` hold the complete text of the matching model file, including unchanged content. `before` is empty only when the model has no such file yet, and `after` only when the file is removed. Adding a Section to an existing Element still shows the whole file on both sides. A Relationship file shows every Relationship of that Kind.
+- `sources` has one item per Semantic Delta file, with `path`, `entries`, `before` and `after`. `before` and `after` hold the complete text of the matching model file, including unchanged content. `before` is empty only when the model has no such file yet, and `after` only when the file is removed. Adding a Section to an existing Element still shows the whole file on both sides. A Relationship file shows its Kind definition and every instance.
 - `entries` gives the `entity`, `operation` and `identity` of each change. Relationships use `source`, `kind` and `target` instead of `identity`.
 - `plans` contains the `proposal.md`, `design.md` and `tasks.md` files that exist.
 
 `xirang delta writeback <change> --source <path> --json` reads the complete edited `after` text from stdin. `--source` takes a `path` from `sources`.
 
-- Only the `definition` field and Contract Sections are written back. A changed Section becomes `MODIFIED`, a new one `ADDED` and a deleted one `REMOVED`. A renamed Section becomes a removal and an addition.
+- Only Element `definition`, `tags`, `note` and Contract Sections are written back. Tags compare as a case-insensitive set. Removing an optional field present in the current model writes `null`; undoing a field added only by the Change drops that addition. A changed Section becomes `MODIFIED`, a new one `ADDED` and a deleted one `REMOVED`. A renamed Section becomes a removal and an addition.
 - Other edits are ignored and listed in `ignored` as `{scope, name, reason}`. `scope` is `field` for a Declaration field and `source` for an edit to a file that does not hold an Element. In text mode, only ignored edits are printed.
 - `changed` reports whether the Delta file was rewritten. It is `false` when the text contains no supported change.
-- The command compiles and checks the whole Change before replacing the Delta file. The recompiled result must also reproduce the submitted `definition` and Sections, including Section order, so an edit that only reorders existing Sections is rejected. If the input, a check or the write fails, the file is left as it was. The current Semantic Model is never changed.
+- The command compiles and checks the whole Change before replacing the Delta file. The recompiled result must also reproduce the submitted supported fields and Sections, including Section order, so an edit that only reorders existing Sections is rejected. If the input, a check or the write fails, the file is left as it was. The current Semantic Model is never changed.
 - There is no version check. The last successful write wins.
 
 ---
@@ -340,7 +323,7 @@ External tools can read the model before and after a Change and write small edit
 
 ### `xirang check`
 
-Check an active Change; use `arch check` for the current Semantic Model.
+Check an active Change; use `xirang model check` for the current Semantic Model.
 
 ```
 xirang check [change] [options]
@@ -382,7 +365,7 @@ xirang check --all --json
 xirang check --all --strict --concurrency 12
 ```
 
-With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Use `xirang expected <change>` for the changed objects and object-level counts. Neither command writes to the project. Passing `check` does not establish readiness for Apply or prove the implementation works.
+With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Use `xirang model show-diff --change <change> --summary` for the changed objects and object-level counts. Neither command writes to the project. Passing `check` does not establish readiness for Apply or prove the implementation works.
 
 ---
 
@@ -481,7 +464,7 @@ Read `formation.status` (`ready` or `blocked`) for artifact readiness and `forma
 
 ### Artifact guidance and current state
 
-Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored, in Definition, Guidance, Template order. Setup and update generate these references from the packaged guidance sources. Reuse a reference already read in the current conversation. For current Element Kinds and Relationship Kinds, use `xirang arch outline --metamodel`.
+Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored, in Definition, Guidance, Template order. Setup and update generate these references from the packaged guidance sources. Reuse a reference already read in the current conversation. For Relationship Kind definitions, use `xirang model list-relationship-kinds`.
 
 Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
 
@@ -628,11 +611,11 @@ xirang completion uninstall
 
 ### Record and Candidate results
 
-`xirang candidate init` creates the active Candidate at `.xirang/candidate/`. Choose exactly one starting point: `--current` for the current Semantic Model, `--clean` for an empty model, or `--from <path>` for the three partitions in another directory. It fails if a Candidate already exists.
+`xirang candidate init` creates the active Candidate at `.xirang/candidate/`. Choose exactly one starting point: `--current` for the current Semantic Model, `--clean` for an empty model, or `--from <path>` for the two partitions in another directory. It fails if a Candidate already exists.
 
 `xirang record rename <filename> <new-filename>` renames an active Record. `xirang record discard <filename>` deletes one. Neither asks for confirmation, so the Agent needs your authorization first.
 
-Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` header and `schemaVersion: 5` YAML body (`context`, `entries`, `structure`); older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
+Record identity is its exact contained filename, including case. Agent edits use structured CLI operations. A Decision Record must use the current `entity: decision-record` header and `schemaVersion: 6` YAML body (`context`, `entries`, `structure`); older or malformed documents are rejected without being rewritten. Format diagnostics point to the applicable current template: `record.md` for a complete document, `record-create.yaml` for create input, or `record-update.yaml` for an update patch. JSON diagnostics expose the path as `repair.templatePath`.
 
 ```bash
 xirang record create design.md --from payload.json --json
@@ -655,7 +638,7 @@ Binding sets ownership only: a Change can have several active Records, and each 
 
 Review any impact on decisions before running `record update <filename> --refresh-baseline`. Ordinary edits, binding, renaming and format repair leave the baseline intact. Refresh alone preserves decisions; combine it with `--from <patch>` or pipe a patch to update both atomically. An invalid patch fails the whole operation. Refresh omits `baseCommit` when no Git commit is available.
 
-For an active v4 Record, read `xirang record repair <filename> --json`. Prepare a complete v5 document without `relatedIdentities` or the trailing snapshot, preserving the original fingerprint, binding, context, entries and structure. Do not invent a commit. Submit it with `xirang record repair <filename> --digest <digest> --from <candidate>`. Review the current model before refreshing a historical fingerprint. Do not rewrite archived Records or reviewed Build snapshots.
+`xirang record list` can identify older versions with reliable headers. It reports the filename, `unsupportedVersion` and binding, not entry counts or context. Normal reads and edits reject unsupported versions. Only when needed, obtain that Record with `xirang record repair <filename> --json`. Prepare a complete v6 document preserving decisions, status, confirmed structure, context, binding and the original historical baseline. If any cannot be preserved, stop and consult the user. Submit it with `xirang record repair <filename> --digest <digest> --from <candidate>`. Do not refresh the baseline as part of repair or rewrite historical copies.
 
 `xirang check example --json` compares every confirmed structure field in every bound Decision Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 

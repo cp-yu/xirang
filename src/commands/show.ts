@@ -2,20 +2,13 @@ import { diagnostic, reportIssue, reportDiagnostic, resultData, setExitCode } fr
 import { cliLiteral } from '../utils/cli-text.js';
 import { projectChangePlan } from '../core/change-plan.js';
 import path from 'path';
-import { compileChangeDelta, projectedDeltaEntries } from '../core/change-compiler.js';
-import type { DeltaEntry } from '../core/model/delta.js';
-import { relationshipFromIdentity, type Relationship } from '../core/model/types.js';
-import { serializeSemanticModel } from '../core/model/serializer.js';
+import { compileChangeDelta } from '../core/change-compiler.js';
+import { projectEditorSources } from '../core/editor-projection.js';
 import { CHANGE_LEGEND, changeCounts, changeObjects, renderChangeIndex, renderCounts } from '../core/change-diff-renderer.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import { isInteractive } from '../utils/interactive.js';
 import { nearestMatches } from '../utils/match.js';
 import { getAvailableChanges } from './workflow/shared.js';
-
-type ReviewEntry = { entity: Exclude<DeltaEntry['entity'], 'relationship'>; identity: string; operation: DeltaEntry['operation'] } | (Relationship & {
-  entity: 'relationship';
-  operation: DeltaEntry['operation'];
-});
 
 interface ShowOptions {
   json?: boolean;
@@ -68,30 +61,10 @@ export class ShowCommand {
       return;
     }
     if (options.editor) {
-      const common = { change: itemName, title: compiled.title, valid: compiled.valid };
-      const before = serializeSemanticModel(result.base.model);
-      const after = serializeSemanticModel(compiled.target);
-      const entries = projectedDeltaEntries(result);
-      const sources = result.sources.map(source => {
-        const paths = new Set(source.entities.map(({ entity, identity }) => {
-          const host = identity.split('#')[0];
-          if (entity === 'relationship') return `relationships/${relationshipFromIdentity(identity).kind}.yaml`;
-          if (entity === 'element-kind' || entity === 'relationship-kind') return `metamodel/${host}.md`;
-          return `elements/${host}.md`;
-        }));
-        return {
-          path: source.path,
-          entries: source.navigationOnly ? [] : source.entities.flatMap(({ entity, identity }): ReviewEntry[] => {
-            const operation = entries.find(entry => entry.entity === entity && entry.identity === identity)?.operation;
-            if (!operation) return [];
-            if (entity !== 'relationship') return [{ entity, identity, operation }];
-            return [{ entity, operation, ...relationshipFromIdentity(identity) }];
-          }),
-          before: [...paths].map(file => before.get(file)?.toString('utf8') ?? '').join('\n\n'),
-          after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
-        };
+      resultData({
+        change: itemName, title: compiled.title, valid: compiled.valid,
+        sources: projectEditorSources(result, compiled.target), plans: plan.plans,
       });
-      resultData({ ...common, sources, plans: plan.plans });
       return;
     }
 

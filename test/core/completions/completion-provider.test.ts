@@ -123,19 +123,19 @@ describe('CompletionProvider', () => {
       await writeContracts(testDir, ['contract-1', 'contract-2']);
 
       const contractElementIds = await provider.getContractElementIds();
-      expect(contractElementIds).toEqual(['contract-1', 'contract-2']);
+      expect(contractElementIds).toEqual(['contract-1', 'contract-2', 'root']);
     });
 
     it('should cache results for the TTL duration', async () => {
       await writeContracts(testDir, ['contract-1']);
 
       const firstResult = await provider.getContractElementIds();
-      expect(firstResult).toEqual(['contract-1']);
+      expect(firstResult).toEqual(['contract-1', 'root']);
 
       await writeContracts(testDir, ['contract-1', 'contract-2']);
 
       const secondResult = await provider.getContractElementIds();
-      expect(secondResult).toEqual(['contract-1']);
+      expect(secondResult).toEqual(['contract-1', 'root']);
     });
 
     it('should refresh cache after TTL expires', async () => {
@@ -143,7 +143,7 @@ describe('CompletionProvider', () => {
       await writeContracts(testDir, ['contract-1']);
 
       const firstResult = await shortTTLProvider.getContractElementIds();
-      expect(firstResult).toEqual(['contract-1']);
+      expect(firstResult).toEqual(['contract-1', 'root']);
 
       await writeContracts(testDir, ['contract-1', 'contract-2']);
 
@@ -151,7 +151,7 @@ describe('CompletionProvider', () => {
       await new Promise(resolve => setTimeout(resolve, 60));
 
       const secondResult = await shortTTLProvider.getContractElementIds();
-      expect(secondResult).toEqual(['contract-1', 'contract-2']);
+      expect(secondResult).toEqual(['contract-1', 'contract-2', 'root']);
     });
   });
 
@@ -169,7 +169,7 @@ describe('CompletionProvider', () => {
       const result = await provider.getAllIds();
       expect(result).toEqual({
         changeIds: ['my-change'],
-        contractElementIds: ['my-contract'],
+        contractElementIds: ['my-contract', 'root'],
       });
     });
 

@@ -14,9 +14,9 @@ describe('Propose Review', () => {
     }
   });
 
-  it('delivers target reading through a separate Propose dependency', () => {
+  it('delivers target reading through the shared model context', () => {
     const skill = getXirangProposeSkillTemplate();
-    const path = 'references/model/expected.md';
+    const path = 'references/model/context.md';
     const target = skill.referenceDependencies?.find(file => file.path === path);
     expect(skill.instructions).toContain(`.xirang/${path}`);
     expect(target?.content).toBeTruthy();

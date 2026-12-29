@@ -1,9 +1,7 @@
 ---
-entity: element-declaration
 identity: semantic-delta-application
-kind: capability
 parent: archive
-definition: "应用 Semantic Delta 是交付一个 Change 时，将它确定的 Expected Semantic Model 写入 current Semantic Model 的能力。它负责核实写入依据、只改动有差异的模型单元，并在本次交付失败时恢复原件。选择 Change、取得授权和移动归档制品属于 Archive。"
+definition: 应用 Semantic Delta 是交付一个 Change 时，将它确定的 Expected Semantic Model 写入 current Semantic Model 的能力。它负责核实写入依据、只改动有差异的模型单元，并在本次交付失败时恢复原件。选择 Change、取得授权和移动归档制品属于 Archive。
 ---
 
 ## Contract
@@ -14,7 +12,7 @@ definition: "应用 Semantic Delta 是交付一个 Change 时，将它确定的 
 
 基准是实际交付的检出目录中的 current Semantic Model。按 [Semantic Delta 的基准和合成规则](element:semantic-delta)核实基准与合成结果，任一不合格都拒绝交付。
 
-写入前，对照同一份基准处理三个分区的全部 Entry，按实体类别和 identity 找出实际差异。交付与只读 Change 校验共用 Delta 的记法、操作类型和 identity 规则，都对完整的 [Expected Semantic Model](element:expected-semantic-model) 联合校验 Metamodel、层级、契约策略和引用。Section 的解释和正文校验范围与预览一致。
+写入前，对照同一份基准处理两个分区的全部 Entry，按实体类别和 identity 找出实际差异。交付与只读 Change 校验共用 Delta 的记法、操作类型和 identity 规则，都对完整的 [Expected Semantic Model](element:expected-semantic-model) 联合校验声明、层级、关系、每份 Contract 和引用。Section 的解释和正文校验范围与预览一致。
 
 交付时逐个核对 Entry 的前提，以下两种情况视为已经生效：
 
@@ -39,7 +37,7 @@ definition: "应用 Semantic Delta 是交付一个 Change 时，将它确定的 
 
 - 新建 Contract 时，保留预览所用的[语言要求和原文标记](element:writing)，包括规范标题、identity 和代码记号。不向无关 Section 添加内容。
 - Section 写入作者的 Markdown 原文，不是校验时提取的文字。交付后回读的 Section 和示例与预览一致。
-- 按 [Delta 的移除规则](element:semantic-delta)决定写回剩余的 Contract、只写 Declaration，还是删除整个 Element 单元。
+- 按 [Delta 的移除规则](element:semantic-delta)写回完整的 Element 或删除整个文件。关系声明和实例按同一 Kind 共同写回，保留未改的定义或实例，移除最后一个实例仍写出空列表；只有声明和全部实例都移除才删除文件。
 
 ### Section: 本次交付失败时恢复模型
 
@@ -51,15 +49,15 @@ definition: "应用 Semantic Delta 是交付一个 Change 时，将它确定的 
 
 #### 模型已写入而 Change 仍活动
 
-一个仍活动的 Change 所新增的单元已经写入，内容与预期相同。`xirang check` 和 `xirang expected` 都报告重复新增。交付通过其余检查后，只归档，不重写模型文件。若这个 Change 还修改了另一个文件里的 Section，交付只写入后一个文件。若同一 identity 下已有的内容与新增内容不同，则报告冲突，不写入也不归档。
+一个仍活动的 Change 所新增的单元已经写入，内容与预期相同。`xirang check <change>` 和 `xirang model show-diff --change <name>` 都报告重复新增。交付通过其余检查后，只归档，不重写模型文件。若这个 Change 还修改了另一个文件里的 Section，交付只写入后一个文件。若同一 identity 下已有的内容与新增内容不同，则报告冲突，不写入也不归档。
 
 #### 同名与同路径
 
-一个 Element 与一个 Kind 同名，写入不同路径时分别保留。若实际映射到同一路径，写入前就报告二者和冲突路径。
+一个 Element 与一个 Relationship Kind 同名，写入不同路径时分别保留。若实际映射到同一路径，写入前就报告二者和冲突路径。
 
 #### 第一个 Change 的完整性
 
-项目已初始化，尚无模型目录。同一 Delta 声明了项目自己的根 Kind 和唯一的 Project Root。预览成功但不写模型。通过交付检查后，只凭实际写入的单元就能读回完整模型，无需空分区。非空的结果若无根、有两个根或引用不存在的 Kind，交付失败，Change 仍活动，模型目录仍不存在。
+项目已初始化，尚无模型目录。同一 Delta 声明了定义和 Contract 完整的唯一 Project Root。预览成功但不写模型。通过交付检查后，只凭实际写入的单元就能读回完整模型，无需空分区。非空的结果若无根、有两个根或引用不存在的 Relationship Kind，交付失败，Change 仍活动，模型目录仍不存在。
 
 #### 准备后其他进程创建了空目录
 

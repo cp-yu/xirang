@@ -172,7 +172,9 @@ compdef _xirang xirang
     const lines: string[] = [];
 
     lines.push(`${funcName}() {`);
-    lines.push('  _arguments \\');
+    const hasDynamicOptions = subcmd.flags.some(flag => flag.valueType);
+    if (hasDynamicOptions) lines.push('  typeset -A opt_args');
+    lines.push(`  _arguments${hasDynamicOptions ? ' -S' : ''} \\`);
 
     // Add flags
     for (const flag of subcmd.flags) {
@@ -181,8 +183,11 @@ compdef _xirang xirang
 
     // Add positional argument completion
     if (subcmd.acceptsPositional) {
-      const positionalSpec = this.generatePositionalSpec(subcmd.positionalType);
-      if (subcmd.secondPositionalChoices) {
+      const positionalSpec = hasDynamicOptions && subcmd.positionalType === 'text'
+        ? "'*: :_nothing'" : this.generatePositionalSpec(subcmd.positionalType);
+      if (subcmd.singleElementArgument) {
+        lines.push('    ' + positionalSpec.replace("'*:", "'1:"));
+      } else if (subcmd.secondPositionalChoices) {
         lines.push('    ' + positionalSpec.replace("'*:", "'1:") + ' \\');
         lines.push(`    '2: :(${subcmd.secondPositionalChoices.map(value => this.escapeValue(value)).join(' ')})'`);
       } else {
@@ -213,13 +218,19 @@ compdef _xirang xirang
       parts.push(`'--${flag.name}`);
     }
 
+    // Value-taking model options accept both --option value and --option=value.
+    if (flag.valueType) parts.push('=');
+
     // Add description
     const escapedDesc = this.escapeDescription(flag.description);
     parts.push(`[${escapedDesc}]`);
 
     // Add value completion if flag takes a value
     if (flag.takesValue) {
-      if (flag.values && flag.values.length > 0) {
+      if (flag.valueType) {
+        const helper = flag.valueType === 'change-id' ? '_xirang_complete_changes' : '_xirang_complete_current_elements';
+        parts.push(`:value:${helper}`);
+      } else if (flag.values && flag.values.length > 0) {
         // Provide specific value completions
         const valueList = flag.values.map(v => this.escapeValue(v)).join(' ');
         parts.push(`:value:(${valueList})`);
@@ -246,6 +257,8 @@ compdef _xirang xirang
         return "'*: :_xirang_complete_archive_changes'";
       case 'contract-id':
         return "'*: :_xirang_complete_contracts'";
+      case 'element-id':
+        return "'*: :_xirang_complete_current_elements'";
       case 'change-or-contract-id':
         return "'*: :_xirang_complete_items'";
       case 'path':

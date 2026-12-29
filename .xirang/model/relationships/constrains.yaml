@@ -1,16 +1,9 @@
+identity: constrains
+definition: source 对 target 的行为、结果或可作出的选择施加约束。
 relationships:
   - source: change-plan
-    kind: constrains
     target: apply
-  - source: metamodel
-    kind: constrains
-    target: hierarchical-elements
-  - source: metamodel
-    kind: constrains
-    target: relationships
   - source: semantic-delta
-    kind: constrains
     target: apply
   - source: user
-    kind: constrains
     target: agent

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: optimization
-kind: element
 parent: apply
 definition: "Optimization（优化）是 Apply 中在保持约定成果和项目行为的前提下改善实现质量的可选工作。Agent 根据完整审查后的实际情况决定是否投入，Optimizer 独立调查并按委派提出建议或完成改进。修正已有偏差和改变目标语义与优化分开处理。"
 ---

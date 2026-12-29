@@ -11,9 +11,9 @@ export interface NormalizedProjectConfig {
   modelMaintenance?: string;
   correctionReview?: string;
   optimizationReview?: string;
-  architecture: {
+  model: {
     outline: {
-      definitionDepth: number;
+      depth: number;
     };
   };
   extensions: string[];
@@ -36,11 +36,11 @@ function normalizeString(value: string | undefined): string | undefined {
 }
 
 export function normalizeProjectConfig(config: ProjectConfig | null): NormalizedProjectConfig {
-  const architecture = {
+  const model = {
     outline: {
-      definitionDepth:
-        config?.architecture?.outline?.definitionDepth
-        ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline.definitionDepth,
+      depth:
+        config?.model?.outline?.depth
+        ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.model.outline.depth,
     },
   };
 
@@ -55,7 +55,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
   };
 
   if (!config) {
-    return { schema: 'semantic-model', architecture, extensions, hooks, git };
+    return { schema: 'semantic-model', model, extensions, hooks, git };
   }
 
 
@@ -68,7 +68,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     modelMaintenance: config.modelMaintenance,
     correctionReview: config.correctionReview,
     optimizationReview: config.optimizationReview,
-    architecture,
+    model,
     extensions,
     hooks,
     git,

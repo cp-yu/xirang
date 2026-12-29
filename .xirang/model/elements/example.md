@@ -1,9 +1,7 @@
 ---
-entity: element-declaration
 identity: example
-kind: element
 parent: element-contract
-definition: "Example 是 Element Contract 中用具体条件、动作与可观察结果说明或补足规则的示例。它用来确定仅靠规则还说不清的边界，与规则共同确定承诺。示例是可选的正文内容，不是独立的模型结构。"
+definition: Example 是 Element Contract 中用具体条件、动作与可观察结果说明或补足规则的示例。它用来确定仅靠规则还说不清的边界，与规则共同确定承诺。示例是可选的正文内容，不是独立的模型结构。
 ---
 
 ## Contract
@@ -26,6 +24,6 @@ definition: "Example 是 Element Contract 中用具体条件、动作与可观�
 
 - 首次建立这一 Section，用 `ADDED`，写出全部内容。
 - 前后都有这一 Section，用 `MODIFIED`，写出改动后的完整内容。
-- 移除全部示例并删除这一 Section，用 `REMOVED`，只列原有标题。移除后的 Contract 仍须符合 [Element Kind 的要求](element:metamodel)。
+- 移除全部示例并删除这一 Section，用 `REMOVED`，只列原有标题。移除后的 [Contract](element:element-contract) 仍须至少有一个具有规范内容的 Section。
 
 不为单个示例创建 Semantic Delta Entry，语义差异也只在 [Section](element:section) 层级呈现。

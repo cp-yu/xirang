@@ -7,7 +7,7 @@ import { attachValidationRepair } from './repair.js';
 import { validateSemanticModel } from './validator.js';
 import type { YamlWarningSink } from './frontmatter.js';
 import { modelRoot } from './paths.js';
-import { publicModelDiagnostic, type ModelDiagnostic } from './types.js';
+import { DIAGNOSTIC_UNIT, publicModelDiagnostic, type ModelDiagnostic } from './types.js';
 
 async function directoryExists(directory: string): Promise<boolean> {
   const stat = await fs.lstat(directory).catch((error: NodeJS.ErrnoException) => {
@@ -67,16 +67,17 @@ export async function readCurrentBaseline(projectRoot: string, onWarning?: YamlW
 
 /** Directory absence carries no semantic meaning in an initialized workspace. */
 export function currentBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<typeof readCurrentBaseline>>, 'parsed'>): ModelDiagnostic[] {
-  return parsedModelDiagnostics(parsed, parsed.diagnostics);
+  return parsedModelDiagnostics(parsed, parsed.diagnostics, false);
 }
 
-export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = []): ModelDiagnostic[] {
-  const issues = validateSemanticModel(parsed.model, sourceIssues);
+export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = [], checkBodies = true): ModelDiagnostic[] {
+  const issues = validateSemanticModel(parsed.model, sourceIssues, undefined, checkBodies);
   for (const issue of issues) {
     if (!issue.entity || !issue.identity) continue;
-    const path = sourceModuleOf(parsed.index, issue.entity, issue.identity)?.path;
+    const owner = issue[DIAGNOSTIC_UNIT] ?? { entity: issue.entity, identity: issue.identity };
+    const path = sourceModuleOf(parsed.index, owner.entity, owner.identity)?.path;
     if (path) {
-      if (issue.entity === 'relationship') issue.path = path;
+      issue.path = path;
       attachValidationRepair(issue, path, parsed.sources?.get(path), false);
     }
   }

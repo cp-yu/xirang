@@ -8,6 +8,7 @@ import { introspectCommands } from '../core/completions/introspect.js';
 import { detectShell, SupportedShell } from '../utils/shell-detection.js';
 import { CompletionProvider } from '../core/completions/completion-provider.js';
 import { listArchiveChoices, listDatedArchiveChoices } from '../core/archive-paths.js';
+import { workspaceDirectoryExists } from '../core/project-config-path.js';
 
 interface GenerateOptions {
   shell?: string;
@@ -267,6 +268,10 @@ export class CompletionCommand {
     const add = (value: string) => isJsonOutput() ? suggestions.push(value) : console.log(value);
 
     try {
+      if (!workspaceDirectoryExists(path.join(process.cwd(), XIRANG_DIR_NAME))) {
+        setExitCode(1);
+        return;
+      }
       switch (type) {
         case 'changes': {
           const changeIds = await this.completionProvider.getChangeIds();

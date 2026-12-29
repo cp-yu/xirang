@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: results-and-diagnostics
-kind: element
 parent: context-design-principles
 definition: 结果与诊断是所有 `xirang` 命令向 Agent 和用户返回结果、错误、警告与后续指引时共同遵循的要求，包括怎样判断调用成功、怎样标明不完整、怎样说明问题，以及何时可以询问用户。各命令返回什么内容，由它所操作的对象规定。
 ---
@@ -68,6 +66,8 @@ JSON 模式不进入选择、确认、人工输入或编辑器，即使在终端
 
 ### Section: 命令帮助
 
+命令名称表达操作及其对象，优先让 Agent 准确判断何时调用，不以命令最短为目标。[工作指导](element:guidance)补充不能从名称与帮助直接判断的工作要求和决策依据。
+
 命令帮助统一通过 `--help` 取得，没有单独的 `help` 命令。`xirang --help` 显示命令名 `xirang` 并列出顶层命令，命令组的 `--help` 列出子命令，具体命令的 `--help` 给出用法、选项与输入要求。帮助只说明命令本身的用法、输入要求、CLI 会校验的条件和结果约定，包括适用的退出码与诊断。何时执行某项工作、怎样处理用户裁定和失败，由[工作指导](element:guidance)说明。
 
 ### Section: 语言与命名
@@ -116,8 +116,8 @@ Agent 通过 stdin 提交的内容含非法字节。诊断指明来源是 stdin 
 
 #### 查看命令帮助
 
-`xirang arch --help` 列出 `arch` 的子命令。`xirang quality import --help` 给出用法、所需的委派编号和导入条件；何时发起审查、如何处理发现，由工作指导说明。
+`xirang model --help` 列出 `model` 的子命令。`xirang quality import --help` 给出用法、所需的委派编号和导入条件；何时发起审查、如何处理发现，由工作指导说明。
 
 #### 校验类命令
 
-`xirang arch check --json` 在有效模型上返回成功和有效的结论，以及检查范围和错误、警告的数量。Change 由 `xirang check demo` 校验。
+`xirang model check --json` 在有效模型上返回成功和有效的结论，以及检查范围和错误、警告的数量。Change 由 `xirang check demo` 校验。

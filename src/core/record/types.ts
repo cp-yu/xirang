@@ -1,4 +1,5 @@
 export const DECISION_RECORD_ENTITY = 'decision-record' as const;
+export const RECORD_SCHEMA_VERSION = 6;
 
 export interface RecordEntry {
   identity: string;
@@ -9,9 +10,10 @@ export interface RecordEntry {
 
 export interface RecordElement {
   identity: string;
-  kind?: string;
   parent?: string | null;
   definition?: string;
+  tags?: string[];
+  note?: string;
   removed?: true;
 }
 
@@ -22,31 +24,20 @@ export interface RecordRelationship {
   removed?: true;
 }
 
-export interface RecordElementKind {
-  identity: string;
-  contract?: 'required' | 'optional';
-  root?: boolean;
-  parents?: string[];
-  children?: string[];
-  removed?: true;
-}
-
 export interface RecordRelationshipKind {
   identity: string;
-  sourceKinds?: string[];
-  targetKinds?: string[];
+  definition?: string;
   removed?: true;
 }
 
 export interface RecordStructure {
   elements: RecordElement[];
   relationships: RecordRelationship[];
-  elementKinds: RecordElementKind[];
   relationshipKinds: RecordRelationshipKind[];
 }
 
 export interface DecisionRecordPayload {
-  schemaVersion: 5;
+  schemaVersion: typeof RECORD_SCHEMA_VERSION;
   context: 'build' | 'change';
   entries: RecordEntry[];
   structure: RecordStructure;
@@ -59,7 +50,6 @@ export type DecisionRecordInput = Omit<DecisionRecordPayload, 'entries' | 'struc
 export type StructureRef =
   | { element: string }
   | { relationship: { source: string; kind: string; target: string } }
-  | { elementKind: string }
   | { relationshipKind: string };
 
 export interface RecordPatch {
@@ -68,13 +58,11 @@ export interface RecordPatch {
     upsert?: {
       elements?: Array<RecordElement & { clear?: string[] }>;
       relationships?: RecordRelationship[];
-      elementKinds?: Array<RecordElementKind & { clear?: string[] }>;
       relationshipKinds?: Array<RecordRelationshipKind & { clear?: string[] }>;
     };
     withdraw?: {
       elements?: string[];
       relationships?: Array<{ source: string; kind: string; target: string }>;
-      elementKinds?: string[];
       relationshipKinds?: string[];
     };
   };
@@ -126,7 +114,6 @@ export interface RecordSummary {
   decisions: Record<RecordEntry['decision'], number>;
   elements: number;
   relationships: number;
-  elementKinds: number;
   relationshipKinds: number;
 }
 

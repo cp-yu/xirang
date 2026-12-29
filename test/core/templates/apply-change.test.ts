@@ -56,14 +56,8 @@ describe('apply change workflow template', () => {
 
   it('delivers target model navigation from Apply', () => {
     const apply = getApplyChangeSkillTemplate();
-    expect(projectReferenceRoutes(apply.instructions)).toContain('.xirang/references/model/expected.md');
-    expect(workflowReference(apply, 'model/expected')).toContain('xirang expected <change>');
-  });
-
-  it('projects model navigation commands and paths', () => {
-    const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
-    expect(preparation).toContain('xirang arch query');
-    expect(preparation).not.toContain('project.xirang.code-map.yaml');
+    expect(projectReferenceRoutes(apply.instructions)).toContain('.xirang/references/model/context.md');
+    expect(apply.referenceDependencies?.map(file => file.path)).toContain('references/model/context.md');
   });
 
   it('links the output reference only from the stage skill', () => {
@@ -74,12 +68,5 @@ describe('apply change workflow template', () => {
   it('includes the shared Review reference among early Review routes', () => {
     const earlyReview = workflowReference(getApplyChangeSkillTemplate(), 'apply/implementation');
     expect(projectReferenceRoutes(earlyReview)).toContain('.xirang/references/quality/review.md');
-  });
-
-  it('projects bounded model query commands', () => {
-    const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
-
-    expect(preparation).toContain('--contract');
-    expect(preparation).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
 });

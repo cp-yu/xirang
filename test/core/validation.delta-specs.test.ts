@@ -17,7 +17,7 @@ describe('complete target delta Specs', () => {
   it('accepts examples written as plain headings in a MODIFIED Section', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
     const changeDir = await writeChangeDelta(tempDir, 'change', {
-      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n'
+      'elements/auth.id.md': '---\noperation: MODIFIED\nidentity: auth.id\nparent: root\ndefinition: Auth\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
         + '#### Existing path\n- **WHEN** valid credentials are supplied\n- **THEN** login succeeds\n\n'
         + '#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n',
@@ -31,7 +31,7 @@ describe('complete target delta Specs', () => {
   it('reports notation issues at the Element delta unit path', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
     const changeDir = await writeChangeDelta(tempDir, 'change', {
-      'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n'
+      'elements/auth.id.md': '---\noperation: MODIFIED\nidentity: auth.id\nparent: root\ndefinition: Auth\n---\n\n'
         + '## RENAMED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
         + '#### Existing path\n- **WHEN** x\n- **THEN** y\n',
     });
@@ -39,7 +39,7 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 10, message: expect.any(String),
+      { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 8, message: expect.any(String),
         suggestion: expect.stringContaining('`## REMOVED Sections`'),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration-modified.md') }) },
     );
@@ -47,16 +47,16 @@ describe('complete target delta Specs', () => {
 
   it('does not skip independent notation checks when supplied partial diagnostics', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
-    const unit = (id: string) => `---\nentity: element-declaration\nidentity: ${id}\n---\n## RENAMED Sections\n`;
+    const unit = (id: string) => `---\nidentity: ${id}\n---\n## RENAMED Sections\n`;
     const units = { 'elements/a.md': unit('a'), 'elements/b.md': unit('b') };
     const changeDir = await writeChangeDelta(tempDir, 'change', units);
     const validator = new Validator();
     const reportedDiagnostics = [{
-      level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
+      level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: 'elements/a.md', line: 4, source: 'delta', message: 'Reported',
     }] as const;
     for (const files of [undefined, new Map(Object.entries(units))]) {
       const report = await validator.validateChangeDeltaSpecs(changeDir, { files, reportedDiagnostics });
-      expect(report.issues).toEqual([expect.objectContaining({ path: 'elements/b.md', line: 5 })]);
+      expect(report.issues).toEqual([expect.objectContaining({ path: 'elements/b.md', line: 4 })]);
     }
   });
 
@@ -64,7 +64,7 @@ describe('complete target delta Specs', () => {
     const model = (examples: string): SemanticModel => ({
       ...emptySemanticModel(),
       elements: [{
-        declaration: { identity: 'auth.id', kind: 'capability', parent: 'root', definition: 'Auth' },
+        declaration: { identity: 'auth.id', parent: 'root', definition: 'Auth' },
         sections: [{ name: 'Login', body: `The system SHALL support login.\n\n${examples}` }],
       }],
     });

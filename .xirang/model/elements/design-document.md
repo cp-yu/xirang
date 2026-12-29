@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: design-document
-kind: element
 parent: change-plan
 definition: Design 是 Change Plan 中说明解决方案和验收标准的文档。它把 Proposal 中的改进目标与实施联系起来，说明如何达成改进、方案为何可取、怎样判定成果。具体测试工作属于 Apply。
 ---

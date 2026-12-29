@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: change-plan
-kind: element
 parent: change
 definition: "Change Plan 是 Change 中表达本次演进意图、解决方案与落实安排的部分。它让用户判断为什么值得改、要改成什么样，让实施者理解如何改、为何这样改及如何判定成果。项目持续遵守的规范由 Expected Semantic Model 表达。"
 ---

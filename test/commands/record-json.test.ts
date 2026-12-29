@@ -20,7 +20,7 @@ describe('Record results and diagnostics', () => {
   async function create() {
     await fs.mkdir(path.join(root, '.xirang'));
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
-    const payload = await input('payload.json', { schemaVersion: 5, context: 'build', entries: ['A', 'B', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
+    const payload = await input('payload.json', { schemaVersion: 6, context: 'build', entries: ['A', 'B', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
     const result = await runCLI(['record', 'create', 'design.md', '--from', payload, '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ success: true });
@@ -97,7 +97,7 @@ describe('Record results and diagnostics', () => {
   it('lists bound and unbound Records with decision counts but no content', async () => {
     await writeProjectModel(root, minimalModel());
     await fs.mkdir(path.join(root, '.xirang', 'changes', 'example'), { recursive: true });
-    const payload = await input('payload.json', { schemaVersion: 5, context: 'change', entries: ['accepted', 'pending', 'accepted'].map((decision, index) => ({
+    const payload = await input('payload.json', { schemaVersion: 6, context: 'change', entries: ['accepted', 'pending', 'accepted'].map((decision, index) => ({
       decision, identity: `entry-${index}`, nature: 'normative', content: 'Not requested',
     })) });
     const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
@@ -189,11 +189,11 @@ describe('Record results and diagnostics', () => {
       elements: [{ identity: 'a' }, { identity: 'b' }],
       relationshipKinds: [{ identity: 'uses' }], relationships: [relationship],
     }));
-    const payload = await input('scope.json', { schemaVersion: 5, context: 'change', structure: { relationships: [relationship] } });
+    const payload = await input('scope.json', { schemaVersion: 6, context: 'change', structure: { relationships: [relationship] } });
     const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
     expect((await run('create', filename, '--from', payload)).exitCode).toBe(0);
     const model = path.join(root, '.xirang', 'model');
-    await fs.rm(path.join(model, 'relationships', 'uses.yaml'));
+    await fs.writeFile(path.join(model, 'relationships', 'uses.yaml'), 'identity: uses\ndefinition: Uses.\nrelationships: []\n');
     await fs.rm(path.join(model, 'elements', 'b.md'));
     const status = JSON.parse((await run('status', filename)).stdout);
     expect(status.data).toEqual({ filename, modelChanged: true });
@@ -223,7 +223,7 @@ describe('Record results and diagnostics', () => {
     expect(message).toContain(file + ': Merge sources');
     expect(path.basename(repair.templatePath)).toBe('record-' + kind + '.yaml');
     const template = parseYaml(await fs.readFile(repair.templatePath, 'utf8'));
-    if (kind === 'create') expect(template).toMatchObject({ schemaVersion: 5, context: 'change', entries: [expect.objectContaining({ identity: 'example' })] });
+    if (kind === 'create') expect(template).toMatchObject({ schemaVersion: 6, context: 'change', entries: [expect.objectContaining({ identity: 'example' })] });
     else expect(template).toMatchObject({ entries: { upsert: [expect.objectContaining({ identity: 'example' })] } });
   });
 
@@ -243,7 +243,7 @@ describe('Record results and diagnostics', () => {
     await create();
     const file = path.join(root, 'input.yaml');
     const entry = '{identity: A, nature: normative, <<: {decision: invalid}, content: PRIVATE}';
-    const data = kind === 'create' ? 'schemaVersion: 5\ncontext: build\nentries: [' + entry + ']'
+    const data = kind === 'create' ? 'schemaVersion: 6\ncontext: build\nentries: [' + entry + ']'
       : 'entries: {upsert: [' + entry + ']}';
     await fs.writeFile(file, '%YAML 1.1\n---\n' + data);
     for (const json of [true, false]) {
@@ -261,15 +261,18 @@ describe('Record results and diagnostics', () => {
   it('reports the version of a complete v4 document, not a framing error', async () => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');
-    const source = (await fs.readFile(file, 'utf8')).replace('schemaVersion: 5', 'schemaVersion: 4\nrelatedIdentities: []')
+    const source = (await fs.readFile(file, 'utf8')).replace('schemaVersion: 6', 'schemaVersion: 4\nrelatedIdentities: []')
       + '<!-- XIRANG:SEMANTIC_MODEL_BASELINE\nmodelState: absent\nobjects: {}\n-->\n';
     await fs.writeFile(file, source);
-    for (const action of ['show', 'status', 'check', 'list']) {
-      const result = await runCLI(['record', action, ...(action === 'list' ? [] : ['design.md']), '--json'], { cwd: root });
+    const listing = await runCLI(['record', 'list', '--json'], { cwd: root });
+    expect(listing.exitCode).toBe(0);
+    expect(JSON.parse(listing.stdout).data.records).toEqual([{ filename: 'design.md', unsupportedVersion: 4, binding: { state: 'unbound' } }]);
+    for (const action of ['show', 'status', 'check']) {
+      const result = await runCLI(['record', action, 'design.md', '--json'], { cwd: root });
       expect(result.exitCode).toBe(1);
       const { code, repair } = JSON.parse(result.stdout).diagnostics[0];
       expect(code).toBe('RECORD_VERSION_UNSUPPORTED');
-      expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(5);
+      expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(6);
       expect(await fs.readFile(file, 'utf8')).toBe(source);
     }
   });
@@ -300,7 +303,7 @@ describe('Record results and diagnostics', () => {
       }
       expect(repair.field).toEqual(['entries', 0, 'decision']);
       expect(result.stdout + result.stderr).not.toContain('keep this comment');
-      expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(5);
+      expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(6);
     }
     const missing = source.replace(line + '\r\n', '');
     await fs.writeFile(file, missing);
@@ -313,12 +316,11 @@ describe('Record results and diagnostics', () => {
   it.each([
     ['entries', 'nature: normative, decision: accepted, content: private'],
     ['elements', 'definition: private'],
-    ['elementKinds', 'parents: [private]'],
-    ['relationshipKinds', 'sourceKinds: [private]'],
+    ['relationshipKinds', 'definition: private'],
   ])('locates the duplicate identity in %s', async (field, extra) => {
     await create();
     const item = '{identity: same, ' + extra + '}';
-    const source = 'schemaVersion: 5\ncontext: build\n' + (field === 'entries' ? '' : 'structure:\n  ')
+    const source = 'schemaVersion: 6\ncontext: build\n' + (field === 'entries' ? '' : 'structure:\n  ')
       + field + ': [' + item + ', ' + item + ']\n';
     const file = path.join(root, 'input.yaml');
     await fs.writeFile(file, source);
@@ -437,7 +439,7 @@ describe('Record results and diagnostics', () => {
           repair: { templatePath: expect.stringContaining('record.md') } });
         expect(failure).not.toHaveProperty('repair.fragment');
       }
-      const known = Buffer.from([...header, 'schemaVersion: 5 # private', ...body].join(eol));
+      const known = Buffer.from([...header, 'schemaVersion: 6 # private', ...body].join(eol));
       expect(() => parse(known, 'sample.md')).toThrow(expect.objectContaining({
         message: expect.stringContaining('sample.md:4'), repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }),
       }));
@@ -459,7 +461,7 @@ describe('Record results and diagnostics', () => {
     },
   );
 
-  it.each(['elements', 'elementKinds', 'relationshipKinds', 'relationships'])(
+  it.each(['elements', 'relationshipKinds', 'relationships'])(
     'rejects complex Record patch values with field evidence in %s', async type => {
       await create();
       const record = path.join(root, '.xirang/records/design.md');
@@ -483,7 +485,7 @@ describe('Record results and diagnostics', () => {
     const record = path.join(root, '.xirang/records/design.md');
     const file = op === 'show' ? record : path.join(root, 'input.yaml');
     const item = '{identity: A, nature: normative, decision: accepted, content: &prior "PRIVATE note", *prior : 1}';
-    const yaml = op === 'update' ? 'entries:\n  upsert:\n    - ' + item : 'schemaVersion: 5\ncontext: build\nentries:\n  - ' + item;
+    const yaml = op === 'update' ? 'entries:\n  upsert:\n    - ' + item : 'schemaVersion: 6\ncontext: build\nentries:\n  - ' + item;
     const source = op === 'show' ? recordTemplate('document').replace(/schemaVersion:[\s\S]*$/, yaml + '\n') : yaml;
     await fs.writeFile(file, source);
     const before = await fs.readFile(record);
@@ -500,7 +502,7 @@ describe('Record results and diagnostics', () => {
     await expect(fs.stat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it.each(['elements', 'elementKinds', 'relationshipKinds'])('keeps aliased entry content out of %s clear diagnostics', async type => {
+  it.each(['elements', 'relationshipKinds'])('keeps aliased entry content out of %s clear diagnostics', async type => {
     await create();
     const record = path.join(root, '.xirang/records/design.md');
     const before = await fs.readFile(record);
@@ -546,21 +548,21 @@ describe('Record results and diagnostics', () => {
       expect(JSON.parse(missing.stdout).diagnostics[0].repair.templatePath).toContain('record-create.yaml');
       expect(missing.stdout + missing.stderr).not.toMatch(/private|secret/);
     }
-    await fs.writeFile(file, 'schemaVersion: 5\ncontext: build\nentries:\n  - identity: A\n    nature: normative\n    content: keep # private');
+    await fs.writeFile(file, 'schemaVersion: 6\ncontext: build\nentries:\n  - identity: A\n    nature: normative\n    content: keep # private');
     const missingDecision = await invoke('create');
     expect(JSON.parse(missingDecision.stdout).diagnostics[0].repair).toMatchObject({ field: ['entries', 0, 'decision'] });
     expect(missingDecision.stdout + missingDecision.stderr).not.toContain('private');
-    await fs.writeFile(file, 'schemaVersion: 5\ncontext: change\nentries: [\n');
+    await fs.writeFile(file, 'schemaVersion: 6\ncontext: change\nentries: [\n');
     const createError = JSON.parse((await invoke('create')).stdout).diagnostics[0];
     expect(createError.repair.templatePath).toContain('record-create.yaml');
     await fs.writeFile(file, 'entries: {one: # private-note\n');
     const brokenMap = await invoke('create');
     expect(JSON.parse(brokenMap.stdout).diagnostics[0].repair).toMatchObject({ templatePath: expect.stringContaining('record-create.yaml') });
     expect(brokenMap.stdout + brokenMap.stderr).not.toContain('private-note');
-    await fs.writeFile(file, 'schemaVersion: 5\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
-    const missingKind = JSON.parse((await invoke('create')).stdout).diagnostics[0];
-    expect(missingKind.code).toBe('RECORD_STRUCTURE_INVALID');
-    expect(missingKind).not.toHaveProperty('repair');
+    await fs.writeFile(file, 'schemaVersion: 6\ncontext: change\nstructure:\n  elements: [{identity: foo, parent: unknown}]\n');
+    const missingParent = JSON.parse((await invoke('create')).stdout).diagnostics[0];
+    expect(missingParent.code).toBe('RECORD_STRUCTURE_INVALID');
+    expect(missingParent).not.toHaveProperty('repair');
   });
 
   it.each(['\n', '\r\n', '\r'])('isolates Record fields in inline mappings and metadata with %j', async eol => {
@@ -633,57 +635,87 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('RECORD_SOURCE_CHANGED');
   });
 
-  it.each([false, true])('keeps historical Element titles in storage only (json=%s)', async json => {
-    await writeProjectModel(root, minimalModel());
-    const name = 'legacy.md';
-    const file = path.join(root, '.xirang', 'records', name);
-    const run = async (...args: string[]) => {
-      const result = await runCLI(['record', ...args, ...(json ? ['--json'] : [])], { cwd: root });
-      expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-      return json ? JSON.parse(result.stdout).data : parseYaml(result.stdout);
-    };
-    const confirmed = { identity: 'root', kind: 'project' };
-    await run('create', name, '--from', await input('create.json', {
-      schemaVersion: 5, context: 'change', structure: { elements: [confirmed] },
-      entries: [{ identity: 'keep', nature: 'normative', decision: 'accepted', content: 'Keep this decision.' }],
-    }));
-    const legacy = (await fs.readFile(file, 'utf8')).replace('kind: project', 'kind: project\n      title: Historical');
-    await fs.writeFile(file, legacy);
-    expect((await run('show', name)).structure.elements).toEqual([confirmed]);
-    expect(await fs.readFile(file, 'utf8')).toEqual(legacy);
-    const patch = await input('update.json', { structure: { upsert: { elements: [{ identity: 'root', parent: null }] } } });
-    await run('update', name, '--from', patch, '--diff');
-    expect(await fs.readFile(file, 'utf8')).toContain('title: Historical');
-    const withdraw = await input('withdraw.json', { structure: { withdraw: { elements: ['root'] } } });
-    const result = await run('update', name, '--from', withdraw, '--diff');
-    expect(result.diff.structure.withdrawn).toEqual([{ ref: { element: 'root' }, before: { ...confirmed, parent: null } }]);
+  it('lists v6 and v5 together without trusting or rewriting either old body', async () => {
+    await create();
+    const records = path.join(root, '.xirang', 'records');
+    const original = await fs.readFile(path.join(records, 'design.md'), 'utf8');
+    const old = original.slice(0, original.indexOf('schemaVersion:')) + 'schemaVersion: 5\ncontext: unknown\nentries: not-a-list\n';
+    const unbound = path.join(records, 'old-design.md'), bound = path.join(records, 'old-feature.md');
+    const boundBody = old.replace('entity: decision-record', 'entity: decision-record\nchange: my-feature');
+    await fs.writeFile(unbound, old);
+    await fs.writeFile(bound, boundBody);
+    await fs.mkdir(path.join(root, '.xirang/changes/my-feature'), { recursive: true });
+    const run = (...args: string[]) => runCLI(['record', ...args], { cwd: root });
+    const listing = await run('list', '--json');
+    expect(listing.exitCode).toBe(0);
+    expect(JSON.parse(listing.stdout).data.records).toEqual([
+      { filename: 'design.md', context: 'build', binding: { state: 'unbound' }, entries: { accepted: 3, excluded: 0, pending: 0 } },
+      { filename: 'old-design.md', unsupportedVersion: 5, binding: { state: 'unbound' } },
+      { filename: 'old-feature.md', unsupportedVersion: 5, binding: { state: 'bound', change: 'my-feature' } },
+    ]);
+    expect((await run('list')).stdout.trimEnd().split('\n').slice(1)).toEqual([
+      'old-design.md  unsupported version (5)  unbound', 'old-feature.md  unsupported version (5)  bound:my-feature',
+    ]);
+    for (const args of [
+      ['show', 'old-feature.md'], ['status', 'old-feature.md'], ['check', 'old-feature.md'],
+      ['update', 'old-feature.md', '--refresh-baseline'], ['bind', 'old-design.md', '--change', 'my-feature'],
+      ['rename', 'old-feature.md', 'renamed.md'], ['discard', 'old-feature.md'],
+    ]) {
+      const rejected = await run(...args, '--json');
+      expect(rejected.exitCode).toBe(1);
+      expect(JSON.parse(rejected.stdout).diagnostics[0].code).toBe('RECORD_VERSION_UNSUPPORTED');
+    }
+    expect((await fs.readdir(records)).sort()).toEqual(['design.md', 'old-design.md', 'old-feature.md']);
+    expect(await fs.readFile(unbound, 'utf8')).toBe(old);
+    expect(await fs.readFile(bound, 'utf8')).toBe(boundBody);
+    await fs.writeFile(bound, boundBody.replace('change: my-feature', 'change: [unreliable]'));
+    const rejected = await run('list', '--json');
+    expect(rejected.exitCode).toBe(1);
+    expect(JSON.parse(rejected.stdout).diagnostics[0]).toMatchObject({ code: 'RECORD_METADATA_INVALID', scope: { ref: 'old-feature.md' } });
+  });
+
+  it('does not rewrite a record on an equivalent tag update and compares auxiliary values as confirmed', async () => {
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'leaf', tags: ['SECOND', 'First'], note: 'Keep this note.' }] }));
+    const initial = await input('initial.json', {
+      schemaVersion: 6, context: 'change', structure: { elements: [{ identity: 'leaf', tags: ['First', 'Second'], note: 'Keep this note.' }] },
+    });
+    const record = path.join(root, '.xirang/records/scope.md');
+    const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
+    expect((await run('create', 'scope.md', '--from', initial)).exitCode).toBe(0);
+    await fs.appendFile(record, '# keep the original spelling, order, and comments\n');
+    const original = await fs.readFile(record);
+    const patch = await input('patch.json', { structure: { upsert: { elements: [{ identity: 'leaf', tags: ['second', 'FIRST'] }] } } });
+    const updated = await run('update', 'scope.md', '--from', patch, '--diff');
+    expect(updated.exitCode).toBe(0);
+    expect(JSON.parse(updated.stdout).data).toEqual({
+      diff: { entries: { added: [], modified: [], removed: [] }, structure: { added: [], modified: [], withdrawn: [] } },
+      derived: [{ ref: { element: 'leaf' }, status: 'unchanged' }],
+    });
+    expect(await fs.readFile(record)).toEqual(original);
   });
 
   it('migrates a bound v4 Record without refreshing its baseline or accepting changes to the design', async () => {
-    await writeProjectModel(root, minimalModel());
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child' }], relationshipKinds: [{ identity: 'uses' }] }));
     await fs.mkdir(path.join(root, '.xirang/changes/example'), { recursive: true });
     const payload = await input('design.yaml', {
-      schemaVersion: 5, context: 'change',
+      schemaVersion: 6, context: 'change',
       entries: ['accepted', 'pending', 'excluded'].map(decision => ({ identity: decision, decision, nature: 'normative', content: 'keep' })),
-      structure: { elements: [{ identity: 'root', kind: 'project' }] },
+      structure: { elements: [{ identity: 'root', parent: null, definition: 'Project root definition.' }], relationshipKinds: [{ identity: 'uses' }], relationships: [{ source: 'root', kind: 'uses', target: 'child' }] },
     });
     const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
     const name = 'design.md';
     const file = path.join(root, '.xirang/records', name);
     expect((await run('create', name, '--from', payload)).exitCode).toBe(0);
-    const created = await fs.readFile(file, 'utf8');
-    expect(created).not.toContain('title:');
-    await fs.writeFile(file, created.replace('kind: project', 'kind: project\n      title: Project'));
     expect((await run('bind', name, '--change', 'example')).exitCode).toBe(0);
     const valid = await fs.readFile(file, 'utf8');
     const modelFile = path.join(root, '.xirang/model/elements/root.md');
-    await fs.writeFile(modelFile, (await fs.readFile(modelFile, 'utf8')).replace(/^title:.*\n/m, ''));
     const oldModel = await run('status', name);
     expect(JSON.parse(oldModel.stdout).data).toMatchObject({ modelChanged: false });
-    await fs.writeFile(modelFile, elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
+    await fs.writeFile(modelFile, elementUnit({ identity: 'root', parent: null, definition: 'Updated' }));
     const changed = await run('status', name);
     expect(JSON.parse(changed.stdout).data).toEqual({ filename: name, modelChanged: true });
-    const broken = (valid.replace('schemaVersion: 5', 'schemaVersion: 4\nrelatedIdentities: [root]')
+    const broken = (valid.replace('schemaVersion: 6', 'schemaVersion: 4\nrelatedIdentities: [root]')
+      .replace('structure:\n', 'structure:\n  elementKinds: []\n').replace('parent: null', 'parent: null\n      title: Historical')
       + '<!-- XIRANG:SEMANTIC_MODEL_BASELINE\nmodelState: present\nobjects: {element:root: {}}\n-->\n').replaceAll('\n', '\r\n');
     await fs.writeFile(file, broken);
     const { source, digest } = JSON.parse((await run('repair', name)).stdout).data;
@@ -694,10 +726,10 @@ describe('Record results and diagnostics', () => {
       return run('repair', name, '--digest', digest, '--from', candidateFile);
     };
     expect(JSON.parse((await submit('entries: []')).stdout).diagnostics[0].repair.templatePath).toContain('record.md');
-    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stdout).diagnostics[0].code).toBe('RECORD_STRUCTURE_INVALID');
+    expect(JSON.parse((await submit(valid.replace('kind: uses', 'kind: missing'))).stdout).diagnostics[0].code).toBe('RECORD_STRUCTURE_INVALID');
     for (const [field, replacement] of [
       ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
-      ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],
+      ['content: keep', 'content: lost'], ['definition: Project root definition.', 'definition: Different'], ['target: child', 'target: root'],
       [parseDecisionRecord(valid).metadata.semanticModelFingerprint, 'f'.repeat(64)], ['entity: decision-record', 'entity: decision-record\nbaseCommit: ' + 'a'.repeat(40)],
     ]) {
       const candidate = valid.replace(field, replacement);

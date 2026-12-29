@@ -1,0 +1,8 @@
+identity: constrains
+relationships:
+  - operation: REMOVED
+    source: metamodel
+    target: hierarchical-elements
+  - operation: REMOVED
+    source: metamodel
+    target: relationships

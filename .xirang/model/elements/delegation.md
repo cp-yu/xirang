@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: delegation
-kind: capability
 parent: apply
 definition: "委派是 Agent 在 Apply 中把一项审查或优化工作指定给 Subagent 的安排。它把工作范围、依据和交付位置关联到活动 Change 的实施基线与实际提交，使双方能在不同检出中找到并核实同一次工作。它提供改动路径和接续依据，授权与流程选择由 Agent 判断，正式交付事实由质量记录保存。"
 ---

@@ -15,7 +15,6 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'update': 'path',
   'check': 'change-id',
   'status': 'change-id',
-  'expected': 'change-id',
   'show': 'change-id',
   'archive': 'archive-change-id',
 
@@ -46,12 +45,14 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'config.set': 'text',
   'config.unset': 'text',
 
-  // arch subcommands
-  'arch.query': 'element-id',
-  'arch.outline': 'element-id',
-  'arch.search': 'text',
-  'arch.impact': 'element-id',
-  'arch.plan-remove': 'element-id',
+  // model subcommands
+  'model.show-outline': 'element-id',
+  'model.get-elements': 'element-id',
+  'model.search-elements': 'text',
+  'model.show-neighborhood': 'element-id',
+  'model.plan-remove': 'element-id',
+  'model.show-diff': 'text',
+  'model.export-snapshot': 'path',
 
   'extensions.check': 'path',
 

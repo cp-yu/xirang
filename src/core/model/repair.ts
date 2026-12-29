@@ -1,5 +1,4 @@
 import { yamlLocator, yamlPosition } from '../yaml-diagnostic.js';
-import { ENTITY_TYPES, type EntityType } from './types.js';
 import { artifactRepair } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
 import { extractContractSection, parseDeltaSpec } from '../parsers/section-blocks.js';
@@ -9,12 +8,11 @@ export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'entity' | 'omi
   const group = delta ? 'delta' : 'model';
   const header = content && (delta || !issue.entity) ? splitFrontmatter(content, '', null) : undefined;
   const data = header?.ok ? header.data : undefined;
-  const entity = issue.entity ?? issue.omittedOwner?.entity
-    ?? (ENTITY_TYPES.includes(data?.entity as EntityType) ? data?.entity as EntityType : undefined);
+  const entity = issue.entity ?? issue.omittedOwner?.entity;
   if (!entity) return group + '.md';
   if (delta && (entity === 'element-declaration' || entity === 'section')
     && (data?.operation ?? issue.omittedOwner?.operation) !== 'ADDED') return 'delta-element-declaration-modified.md';
-  if (entity === 'relationship') return group + '-relationship.yaml';
+  if (entity === 'relationship' || entity === 'relationship-kind') return group + '-relationship.yaml';
   return group + '-' + (entity === 'section' ? 'element-declaration' : entity) + '.md';
 }
 
@@ -35,11 +33,9 @@ export function attachValidationRepair(
   if (!field && !contract) return;
   issue.path = path;
   const header = splitFrontmatter(content ?? '', path, null);
-  const entity = sourceEntity ?? (header.ok && header.data.entity === 'element-kind' ? 'element-kind' : undefined);
-  const kind = entity === 'element-kind';
-  const template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
+  const entity = sourceEntity ?? issue.entity;
   if (content && header.ok) {
-    if (contract && !kind) {
+    if (contract) {
       const plan = delta ? parseDeltaSpec(header.body) : undefined;
       const parts = delta ? undefined : extractContractSection(header.body);
       const blocks = plan ? [...plan.added, ...plan.modified] : parts?.bodyBlocks ?? [];
@@ -56,8 +52,22 @@ export function attachValidationRepair(
       if (position.line) issue.line = position.line;
       location = position.location;
     }
+  } else if (field && content && (entity === 'relationship-kind' || entity === 'relationship')) {
+    const position = yamlPosition(content, field);
+    if (position.line) issue.line = position.line;
+    location = position.location;
   }
-  issue.repair = artifactRepair(template, undefined, field, location);
+  // A source position alone does not imply a notation problem (e.g. a dangling reference).
+  switch (issue.code) {
+    case 'IDENTITY_INVALID':
+    case 'ELEMENT_CONTRACT_MISSING':
+    case 'SECTION_NAME_DUPLICATE':
+    case 'SECTION_EMPTY':
+    case 'CONTRACT_ROUNDTRIP_MISMATCH': {
+      const template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
+      issue.repair = artifactRepair(template, undefined, field, location);
+    }
+  }
 }
 
 export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {
@@ -82,7 +92,7 @@ export function attachModelRepairs(issues: (RepairIssue & { level: string })[], 
       if (position.line) issue.line = position.line;
       location = position.location;
     }
-    const entity = field?.[0] === 'relationships' && closing < 0 ? 'relationship' : issue.entity ?? issue.omittedOwner?.entity;
+    const entity = issue.path.startsWith('relationships/') ? 'relationship' : issue.path.startsWith('elements/') ? 'element-declaration' : issue.entity ?? issue.omittedOwner?.entity;
     const template = templates.get(entity) ?? modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta);
     templates.set(entity, template);
     issue.repair = artifactRepair(template, undefined, field, location);

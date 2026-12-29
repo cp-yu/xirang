@@ -10,19 +10,19 @@ const bytes = value => Buffer.byteLength(value);
 const unit = (entity, identity, rest) => `---\nentity: ${entity}\nidentity: ${identity}\n${rest}\n---\n`;
 async function fixture(legacy) {
   await rm(path.join(root, '.xirang'), { recursive: true, force: true });
-  for (const partition of ['metamodel', 'elements', 'relationships']) await mkdir(path.join(root, '.xirang/model', partition), { recursive: true });
-  await writeFile(path.join(root, '.xirang/model/metamodel/project.md'), unit('element-kind', 'project', 'contract: optional\nroot: true'));
-  await writeFile(path.join(root, '.xirang/model/elements/root.md'), unit('element-declaration', 'root', 'kind: project\nparent: null\ntitle: Root\ndefinition: A measured project root.') + (legacy ? '' : '## Contract\n\n### Section: Intent\n\nRoot SHALL preserve the intent.\n'));
+  for (const partition of legacy ? ['metamodel', 'elements', 'relationships'] : ['elements', 'relationships']) await mkdir(path.join(root, '.xirang/model', partition), { recursive: true });
+  if (legacy) await writeFile(path.join(root, '.xirang/model/metamodel/project.md'), unit('element-kind', 'project', 'contract: optional\nroot: true'));
+  await writeFile(path.join(root, '.xirang/model/elements/root.md'), legacy ? unit('element-declaration', 'root', 'kind: project\nparent: null\ntitle: Root\ndefinition: A measured project root.') : '---\nidentity: root\nparent: null\ndefinition: A measured project root.\n---\n\n## Contract\n\n### Section: Intent\n\nRoot SHALL preserve the intent.\n');
   if (legacy) await mkdir(path.join(root, '.xirang/model/views'));
   const change = path.join(root, '.xirang/changes/sample');
   await mkdir(path.join(change, 'elements'), { recursive: true });
   await writeFile(path.join(change, 'proposal.md'), '## Why\n\nA representative CLI context measurement.\n\n## What Changes\n\n- Update root intent.\n');
   await writeFile(path.join(change, 'design.md'), '## Context\n\nPreserve the confirmed scope.\n');
   await writeFile(path.join(change, 'tasks.md'), '## Goals\n\n- [ ] G1: Implement the confirmed root intent\n  - Contract: `root` / Section "Intent"\n  - Verify: The confirmed outcome is observable.\n');
-  await writeFile(path.join(change, 'elements/root.md'), unit('element-declaration', 'root', 'operation: MODIFIED\nkind: project\nparent: null\ntitle: Root\ndefinition: The complete measured target scope.'));
+  await writeFile(path.join(change, 'elements/root.md'), legacy ? unit('element-declaration', 'root', 'operation: MODIFIED\nkind: project\nparent: null\ntitle: Root\ndefinition: The complete measured target scope.') : '---\nidentity: root\noperation: MODIFIED\ndefinition: The complete measured target scope.\n---\n');
   await writeFile(path.join(root, '.xirang/config.yaml'), legacy ? 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nrules:\n  proposal: [State the concrete motivation.]\n  specs: [Preserve conditions and observable outcomes.]\n  design: [Explain consequential decisions.]\n  tasks: [Use goal-level verification directions.]\napply:\n  defaultIsolation: branch\n' : 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nextensions: []\n');
   const entries = Array.from({ length: 10 }, (_, i) => ({ identity: `E${i + 1}`, nature: 'normative', decision: 'accepted', content: `Confirmed behavior ${i + 1}: preserve its conditions, exceptions, timing and observable results.\nThe example succeeds with all required inputs and fails when a required input is absent.` }));
-  await writeFile(path.join(root, 'payload.json'), JSON.stringify({ schemaVersion: legacy ? 4 : 5, context: 'change', entries }));
+  await writeFile(path.join(root, 'payload.json'), JSON.stringify({ schemaVersion: legacy ? 4 : 6, context: 'change', entries }));
   await writeFile(path.join(root, 'patch.json'), JSON.stringify({ entries: { upsert: [{ ...entries[1], content: entries[1].content + '\nA newly confirmed exception preserves the original scope.' }] } }));
 }
 async function measure(tree, legacy) {
@@ -45,7 +45,7 @@ async function measure(tree, legacy) {
     steps.push({ group, file: relative, stdout: 0, stderr: 0, reads: content.length });
   }
   await cli('single-config', legacy ? ['config', 'project', '--json'] : ['config', 'project', '--select', 'proseLanguage', '--select', 'git.isolation', '--json']);
-  await cli('single-query', ['arch', 'query', 'root', '--contract', '--json']);
+  await cli('single-query', legacy ? ['arch', 'query', 'root', '--contract', '--json'] : ['model', 'get-elements', 'root', '--json']);
   await cli('single-validation', [check, ...selection, '--json']);
   await cli('propose', ['status', ...selection, '--json']);
   await load('propose', '.pi/skills/xirang-propose/SKILL.md');
@@ -61,7 +61,7 @@ async function measure(tree, legacy) {
     await load('propose', '.xirang/references/propose/closing.md');
   }
   await cli('propose', [check, ...selection, '--json']);
-  if (!legacy) await cli('propose', ['expected', 'sample', '--json']);
+  if (!legacy) await cli('propose', ['model', 'show-diff', '--change', 'sample', '--summary', '--json']);
   await load('apply', '.pi/skills/xirang-apply-change/SKILL.md');
   if (legacy) await load('apply', '.xirang/references/xirang-apply-step-1-preparation.md');
   await cli('apply', ['status', ...selection, '--json']);

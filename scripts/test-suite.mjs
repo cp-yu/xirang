@@ -31,7 +31,7 @@ export const groups = {
       'integration/validate-command', 'utils/change-utils', 'utils/record-discovery-isolation', 'utils/task-progress',
     ],
     heavy: [
-      'commands/artifact-workflow', 'commands/candidate-promote', 'commands/candidate-validate', 'commands/expected',
+      'commands/artifact-workflow', 'commands/candidate-promote', 'commands/candidate-validate', 'commands/model-comparison',
       'commands/quality', 'commands/record-json', 'commands/validate', 'core/archive', 'core/archive-branch-merge',
       'core/expected-model-writeback', 'core/quality/engine', 'integration/archive-workflow', 'integration/exchange',
       'integration/record-workflow', 'integration/workspace-baseline',
@@ -49,10 +49,10 @@ export const groups = {
   },
   'architecture': {
     light: [
-      'commands/arch-outline', 'commands/arch-plan-remove', 'commands/arch-query', 'commands/arch-search',
+      'commands/model-retrieval', 'commands/model-plan-remove',
       'unit/utils/architecture-validator',
     ],
-    heavy: ['commands/arch-impact', 'integration/arch-command'],
+    heavy: ['commands/model-connections', 'integration/model-command'],
   },
   'agent-workbench': {
     light: [
@@ -84,7 +84,7 @@ export const groups = {
 
 const adapter = 'integration/nvim-writeback';
 const consumers = new Set([
-  adapter, 'commands/arch-impact', 'commands/expected', 'commands/output', 'core/expected-model-writeback',
+  adapter, 'integration/model-command', 'commands/model-comparison', 'commands/output', 'core/expected-model-writeback',
   'integration/archive-workflow', 'integration/commit-guide', 'integration/hooks-command',
   'integration/record-workflow', 'integration/workspace-baseline',
   // Source imports can also follow a diagnostic to a generated repair template.

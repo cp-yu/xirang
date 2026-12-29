@@ -22,14 +22,15 @@ describe('Expected Model text writeback', () => {
   const relative = path.join('elements', 'custom-name.md');
   const sourceId = path.posix.join('elements', 'custom-name.md');
   const ignoredFields = (...names: string[]) => names.map(name => ({ scope: 'field', name, reason: expect.any(String) }));
+  const item = { identity: 'item', sections:
+    '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' };
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-writeback-'));
-    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
-      '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
+    await writeProjectModel(root, minimalModel({ elements: [item] }));
     original = deltaElementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', {
       'elements/custom-name.md': original,
-      'elements/other.md': '---\nentity: element-declaration\nidentity: other\nkind: capability\nparent: root\ndefinition: Other definition.\noperation: ADDED\n---\n',
+      'elements/other.md': deltaElementUnit({ identity: 'other', definition: 'Other definition.' }, 'ADDED'),
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Demo\n');
     source = path.join(directory, relative);
@@ -60,7 +61,7 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(source, 'utf8')).toBe(invalid);
   });
 
-  it('saves Definition and visible context edits, ignores structural fields and preserves other sources and the current Semantic Model', async () => {
+  it('saves Definition, tags, note and Section edits together and preserves other sources and the current Semantic Model', async () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Adjust the visible plan',
       '  - Contract: `item` / Section "Existing"',
@@ -72,23 +73,69 @@ describe('Expected Model text writeback', () => {
     const other = await fs.readFile(otherPath, 'utf8');
     const target = await expected();
     target.declaration.definition = 'Adjusted definition.';
+    target.declaration.tags = ['Reviewed', 'Release'];
+    target.declaration.note = 'First line.  \nSecond line. ';
     target.declaration.identity = 'ignored-identity';
     target.declaration.parent = 'missing-parent';
     target.sections[1].body = 'Item SHALL adjust previously unchanged context.';
-    const input = serializeElementUnit(target).replace('entity: element-declaration', 'entity: element-kind');
+    const input = serializeElementUnit(target).replace('identity: ignored-identity', 'entity: relationship-kind\nidentity: ignored-identity');
     const result = await writebackExpectedModel(root, 'demo', relative, input);
     expect(result).toEqual({ source: sourceId, changed: true, ignored: ignoredFields('entity', 'identity', 'parent') });
     const actual = await expected();
-    expect(actual.declaration).toMatchObject({ identity: 'item', parent: 'root', definition: 'Adjusted definition.' });
+    expect(actual.declaration).toMatchObject({ identity: 'item', parent: 'root', definition: 'Adjusted definition.',
+      tags: target.declaration.tags, note: target.declaration.note });
     expect(actual.sections[1].body).toBe(target.sections[1].body);
     expect((await compileChangeDelta(root, 'demo')).delta.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ entity: 'element-declaration', identity: 'item', operation: 'MODIFIED',
-        target: { identity: 'item', definition: 'Adjusted definition.' } }),
+        target: { identity: 'item', definition: 'Adjusted definition.', tags: target.declaration.tags, note: target.declaration.note } }),
       expect.objectContaining({ identity: 'item#Existing', operation: 'MODIFIED' }),
       expect.objectContaining({ identity: 'item#Context', operation: 'MODIFIED' }),
     ]));
     expect(await fs.readFile(otherPath, 'utf8')).toBe(other);
     expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(current);
+  });
+
+  it('distinguishes deleting current metadata from replacing tags with an empty set', async () => {
+    const baseline = path.join(root, '.xirang', 'model', 'elements', 'item.md');
+    const authored = (await fs.readFile(baseline, 'utf8')).replace('\n---\n', '\ntags: [Current]\nnote: Current note.\n---\n');
+    await fs.writeFile(baseline, authored);
+    const target = await expected();
+    target.declaration.tags = [];
+    delete target.declaration.note;
+    const write = () => writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
+    await expect(write()).resolves.toMatchObject({ changed: true });
+    const header = async () => splitFrontmatter(await fs.readFile(source, 'utf8'));
+    expect(await header()).toMatchObject({ ok: true, data: { identity: 'item', operation: 'MODIFIED', tags: [], note: null } });
+    expect((await expected()).declaration).toHaveProperty('tags', []);
+    expect((await expected()).declaration).not.toHaveProperty('note');
+
+    delete target.declaration.tags;
+    await expect(write()).resolves.toMatchObject({ changed: true });
+    expect(await header()).toMatchObject({ ok: true, data: { identity: 'item', operation: 'MODIFIED', tags: null, note: null } });
+    expect((await expected()).declaration).not.toHaveProperty('tags');
+    expect(await fs.readFile(baseline, 'utf8')).toBe(authored);
+  });
+
+  it('keeps equivalent tags unchanged and drops additions when a stale complete edit removes them', async () => {
+    const stale = await expected();
+    const target = structuredClone(stale);
+    target.declaration.tags = ['Reviewed', 'Release'];
+    target.declaration.note = 'New note.';
+    const write = (value: ModelElement) => writebackExpectedModel(root, 'demo', relative, serializeElementUnit(value));
+    await expect(write(target)).resolves.toMatchObject({ changed: true });
+    const saved = await fs.readFile(source, 'utf8');
+    target.declaration.tags = ['release', 'REVIEWED'];
+    await expect(write(target)).resolves.toMatchObject({ changed: false });
+    expect(await fs.readFile(source, 'utf8')).toBe(saved);
+    target.sections[1].body = 'Updated Section.';
+    await expect(write(target)).resolves.toMatchObject({ changed: true });
+    expect((await expected()).declaration.tags).toEqual(['Reviewed', 'Release']);
+
+    await expect(write(stale)).resolves.toMatchObject({ changed: true });
+    expect(await expected()).toEqual(stale);
+    expect(splitFrontmatter(await fs.readFile(source, 'utf8'))).toMatchObject({ ok: true, data: { identity: 'item' } });
+    expect((await compileChangeDelta(root, 'demo')).delta.entries).not.toContainEqual(
+      expect.objectContaining({ identity: 'item', entity: 'element-declaration' }));
   });
 
   async function rejected(input: Buffer | string, code: string) {
@@ -108,6 +155,17 @@ describe('Expected Model text writeback', () => {
     expect(response.success).toBe(status === 0);
     return response;
   }
+
+  it('locates invalid references in the submitted Definition and Section, not the generated Delta', async () => {
+    const submitted = [
+      '---', 'identity: item', 'parent: root', '', '# First comment', '# Second comment',
+      'definition: See [missing](element:ghost).', '---', '## Contract', '',
+      '### Section: Existing', '', 'See [missing](element:ghost).',
+    ].join('\n');
+    const diagnostics = await rejected(submitted, 'WRITEBACK_TARGET_INVALID');
+    expect(diagnostics).toMatchObject([7, 11].map(line => ({ code: 'ELEMENT_REFERENCE_UNKNOWN', path: 'stdin', line })));
+    for (const issue of diagnostics) expect(issue).not.toHaveProperty('repair');
+  });
 
   it('pipes the review projection through the CLI and rejects invalid bytes without replacing the saved result', async () => {
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
@@ -133,7 +191,7 @@ describe('Expected Model text writeback', () => {
   it.each([
     ['definition: ', 'element-declaration'], ['Item SHALL ', 'relationship-kind'], ['identity: ', 'element-declaration'],
   ])('rejects malformed stdin bytes after %s with submitted entity %s', async (prefix, entity) => {
-    const text = serializeElementUnit(await expected()).replace('entity: element-declaration', 'entity: ' + entity);
+    const text = serializeElementUnit(await expected()).replace('identity: item', `entity: ${entity}\nidentity: item`);
     const offset = text.indexOf(prefix) + prefix.length;
     expect(offset).toBeGreaterThan(prefix.length);
     const input = Buffer.concat([Buffer.from(text.slice(0, offset)), Buffer.from([255]), Buffer.from(text.slice(offset))]);
@@ -180,10 +238,10 @@ describe('Expected Model text writeback', () => {
     const write = (input: string) => spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative],
       { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
     expect(write(text)).toMatchObject({ status: 0, stdout: '', stderr: '' });
-    const ignored = write(text.replace('identity: item', 'identity: ignored').replace('kind: capability', 'kind: ignored'));
+    const ignored = write(text.replace('identity: item', 'identity: ignored').replace('parent: root', 'parent: ignored'));
     expect(ignored).toMatchObject({ status: 0, stderr: '' });
     expect(ignored.stdout.trim().split('\n')).toEqual([
-      expect.stringMatching(/^Ignored field `identity`: .+/), expect.stringMatching(/^Ignored field `kind`: .+/),
+      expect.stringMatching(/^Ignored field `identity`: .+/), expect.stringMatching(/^Ignored field `parent`: .+/),
     ]);
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
@@ -192,6 +250,7 @@ describe('Expected Model text writeback', () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Verify a separate rule',
       '  - Contract: `item` / Section "Context"',
+      '  - Contract: `other` / Section "Default"',
       '  - Verify: The context rule remains observable.', '',
     ].join('\n'));
     const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
@@ -212,9 +271,9 @@ describe('Expected Model text writeback', () => {
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, 'demo.md'), renderDecisionRecord({
       metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64), change: 'demo' },
-      payload: { schemaVersion: 5, context: 'change', entries: [], structure: {
+      payload: { schemaVersion: 6, context: 'change', entries: [], structure: {
         elements: [{ identity: 'item', definition: target.declaration.definition }],
-        elementKinds: [], relationshipKinds: [], relationships: [],
+        relationshipKinds: [], relationships: [],
       } },
     }));
     const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
@@ -237,8 +296,7 @@ describe('Expected Model text writeback', () => {
     const marker = '### Section: Context';
     const header = serializeElementUnit(target).split(marker)[0];
     const submitted = entity === 'element-declaration' ? header : header
-      .replace('entity: element-declaration', 'entity: element-kind\ncontractFormat: business-specification')
-      .replace('identity: item', 'identity: ignored');
+      .replace('identity: item', 'entity: element-kind\ncontractFormat: business-specification\nidentity: ignored');
     const input = (submitted + marker + '\n' + body + '\n').replaceAll('\n', '\r\n');
     const line = input.slice(0, input.lastIndexOf(fragment)).split('\n').length;
     const legacy = '- [ ] [code_fix] Fix this';
@@ -296,7 +354,7 @@ describe('Expected Model text writeback', () => {
     target.sections = [section('Renamed', 'Item SHALL have planned text.'), section('New', 'Item SHALL add behavior.')];
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     let result = await compileChangeDelta(root, 'demo');
-    expect(result.delta.entries.filter(entry => entry.entity === 'section').map(({ identity, operation }) => ({ identity, operation }))).toEqual([
+    expect(result.delta.entries.filter(entry => entry.entity === 'section' && entry.identity.startsWith('item#')).map(({ identity, operation }) => ({ identity, operation }))).toEqual([
       { identity: 'item#Renamed', operation: 'ADDED' }, { identity: 'item#New', operation: 'ADDED' },
       { identity: 'item#Existing', operation: 'REMOVED' }, { identity: 'item#Context', operation: 'REMOVED' },
     ]);
@@ -307,7 +365,7 @@ describe('Expected Model text writeback', () => {
     expect(result.delta.entries.find(entry => entry.identity === 'item#Renamed')).toMatchObject({ operation: 'ADDED', target: next.sections[0] });
     next.sections = [section('Existing', 'Item SHALL keep text.'), section('Context', 'Item SHALL keep context.')];
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(next));
-    expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.entity === 'section'))
+    expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.entity === 'section' && entry.identity.startsWith('item#')))
       .toEqual([expect.objectContaining({ identity: 'item#Existing', operation: 'MODIFIED' })]);
   });
 
@@ -327,12 +385,14 @@ describe('Expected Model text writeback', () => {
     const result = await compileChangeDelta(root, 'demo');
     const target = structuredClone(result.compiled.target!.elements.find(item => item.declaration.identity === 'other')!);
     target.declaration.definition = 'Adjusted new element.';
-    target.sections = [section('New', 'Other SHALL work.')];
+    const required = target.sections[0];
+    target.sections.push(section('New', 'Other SHALL work.'));
     await writebackExpectedModel(root, 'demo', path.join('elements', 'other.md'), serializeElementUnit(target));
-    target.sections = [];
+    target.sections.pop();
     await writebackExpectedModel(root, 'demo', path.join('elements', 'other.md'), serializeElementUnit(target));
     expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.identity.startsWith('other')))
-      .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'ADDED', target: target.declaration })]);
+      .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'ADDED', target: target.declaration }),
+        expect.objectContaining({ entity: 'section', operation: 'ADDED', target: required })]);
   });
 
   it('last successful save replaces supported text and unsupported-only save leaves bytes unchanged', async () => {
@@ -344,11 +404,16 @@ describe('Expected Model text writeback', () => {
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(second));
     expect((await expected()).declaration.definition).toBe('Last saved text.');
     const before = await fs.readFile(source, 'utf8');
-    second.declaration.kind = 'unknown-kind';
     second.declaration.parent = 'other';
-    expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(second)))
-      .toEqual({ source: sourceId, changed: false, ignored: ignoredFields('kind', 'parent') });
+    const unsupported = serializeElementUnit(second).replace('parent: other', 'parent: other\nowner: draft');
+    expect(await writebackExpectedModel(root, 'demo', relative, unsupported))
+      .toEqual({ source: sourceId, changed: false, ignored: ignoredFields('parent', 'owner') });
     expect(await fs.readFile(source, 'utf8')).toBe(before);
+  });
+
+  it.each(['tags: [Release, release]', 'note: [not, a, string]'])('rejects invalid submitted metadata %s without changing the Delta', async field => {
+    const input = serializeElementUnit(await expected()).replace('\n---\n', `\n${field}\n---\n`);
+    await rejected(input, 'INPUT_INVALID');
   });
 
   it('rejects malformed or invalid supported text without changing the Delta', async () => {
@@ -441,7 +506,7 @@ describe('Expected Model text writeback', () => {
     expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).toMatchObject({ changed: true });
     expect(await expected()).toEqual(target);
     const placeholder = await fs.readFile(source, 'utf8');
-    expect(splitFrontmatter(placeholder)).toMatchObject({ ok: true, data: { entity: 'element-declaration', identity: 'item' }, body: '' });
+    expect(splitFrontmatter(placeholder)).toMatchObject({ ok: true, data: { identity: 'item' }, body: '' });
     expect(await fs.readFile(externalPath, 'utf8')).toBe(external);
 
     target.sections[0].body = 'Item SHALL save from the Declaration source.';
@@ -482,13 +547,13 @@ describe('Expected Model text writeback', () => {
 
   it('keeps entity types distinct when another source uses the same identity', async () => {
     const directory = path.dirname(path.dirname(source));
-    const kind = '---\nentity: element-kind\nidentity: item\ncontract: optional\noperation: ADDED\n---\n';
-    await writeChangeDelta(root, 'demo', { 'metamodel/item.md': kind });
+    const kind = 'identity: item\noperation: ADDED\ndefinition: References the item.\n';
+    await writeChangeDelta(root, 'demo', { 'relationships/item.yaml': kind });
     const target = await expected();
     target.declaration.definition = 'Adjusted definition.';
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect((await expected()).declaration.definition).toBe(target.declaration.definition);
-    expect(await fs.readFile(path.join(directory, 'metamodel', 'item.md'), 'utf8')).toBe(kind);
+    expect(await fs.readFile(path.join(directory, 'relationships', 'item.yaml'), 'utf8')).toBe(kind);
   });
 
   it('stores example edits in the host Section body and treats their deletion as Section modification', async () => {
@@ -504,8 +569,7 @@ describe('Expected Model text writeback', () => {
   });
 
   it('keeps unsupported Declaration changes already present in the Expected model', async () => {
-    await fs.writeFile(source, original.replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration')
-      .replace('identity: item', 'identity: item\nparent: other'));
+    await fs.writeFile(source, original.replace('identity: item', 'operation: MODIFIED\nidentity: item\nparent: other'));
     const target = await expected();
     target.declaration.parent = 'root';
     target.declaration.definition = 'Adjusted definition.';
@@ -514,34 +578,28 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(source, 'utf8')).toContain('parent: other');
   });
 
-  it('ignores edits to non-Element entities and retains their existing Delta bytes', async () => {
+  it('reports relationship container edits as ignored and keeps every existing entry', async () => {
     const directory = path.dirname(path.dirname(source));
-    const files = {
-      'metamodel/custom-kind.md': '---\nentity: element-kind\nidentity: capability\noperation: MODIFIED\ncontract: optional\n---\nPlanned kind semantics.\n',
-      'metamodel/custom-relationship.md': '---\nentity: relationship-kind\nidentity: uses\noperation: ADDED\n---\n',
-      'relationships/custom.yaml': 'relationships:\n  - source: root\n    kind: uses\n    target: item\n    operation: ADDED\n',
-    };
-    await writeChangeDelta(root, 'demo', files);
+    await writeProjectModel(root, minimalModel({
+      elements: [item], relationshipKinds: [{ identity: 'uses', definition: 'Uses the target.' }],
+      relationships: [{ source: 'root', kind: 'uses', target: 'item' }],
+    }));
+    const relativePath = 'relationships/custom.yaml';
+    const content = ['identity: uses', 'operation: MODIFIED', 'definition: Uses resources from the target.',
+      'relationships:', '  - source: other', '    target: item', '    operation: ADDED', ''].join('\n');
+    await writeChangeDelta(root, 'demo', { [relativePath]: content });
     const compiled = await compileChangeDelta(root, 'demo');
     expect(compiled.compiled.valid).toBe(true);
-    const projection = serializeSemanticModel(compiled.compiled.target!);
-    for (const [relativePath, projectedPath, marker] of [
-      ['metamodel/custom-kind.md', 'metamodel/capability.md', 'entity: element-kind'],
-      ['metamodel/custom-relationship.md', 'metamodel/uses.md', 'entity: relationship-kind'],
-      ['relationships/custom.yaml', 'relationships/uses.yaml', 'relationships:'],
-    ]) {
-      const text = projection.get(projectedPath)!.toString('utf8');
-      expect(await writebackExpectedModel(root, 'demo', relativePath, text)).toEqual({ source: relativePath, changed: false, ignored: [] });
-      expect(await writebackExpectedModel(root, 'demo', relativePath, `${text}ignored edit`))
-        .toEqual({ source: relativePath, changed: false, ignored: [{ scope: 'source', name: relativePath, reason: expect.any(String) }] });
-      const invalid = Buffer.concat([Buffer.from('---\nentity: element-declaration\n---\n'), Buffer.from([255])]);
-      await expect(writebackExpectedModel(root, 'demo', relativePath, invalid)).rejects.toMatchObject({
-        code: 'INPUT_INVALID', diagnostics: [{ path: 'stdin', line: 4, repair: {
-          templatePath: expect.stringContaining(marker === 'relationships:' ? 'relationship.yaml' : marker.slice(8) + '.md'),
-        } }],
-      });
-      expect(await fs.readFile(path.join(directory, relativePath), 'utf8')).toBe(files[relativePath as keyof typeof files]);
-    }
+    const text = serializeSemanticModel(compiled.compiled.target!).get('relationships/uses.yaml')!.toString('utf8');
+    expect(await writebackExpectedModel(root, 'demo', relativePath, text)).toEqual({ source: relativePath, changed: false, ignored: [] });
+    const edited = text.replace('Uses resources from the target.', 'Edited definition.').replace('source: root', 'source: item');
+    expect(await writebackExpectedModel(root, 'demo', relativePath, edited))
+      .toEqual({ source: relativePath, changed: false, ignored: [{ scope: 'source', name: relativePath, reason: expect.any(String) }] });
+    const invalid = Buffer.concat([Buffer.from('identity: uses\ndefinition: text\n'), Buffer.from([255])]);
+    await expect(writebackExpectedModel(root, 'demo', relativePath, invalid)).rejects.toMatchObject({
+      code: 'INPUT_INVALID', diagnostics: [{ path: 'stdin', line: 3, repair: { templatePath: expect.stringContaining('model-relationship.yaml') } }],
+    });
+    expect(await fs.readFile(path.join(directory, relativePath), 'utf8')).toBe(content);
   });
 
   it('keeps original bytes and cleans temporary files when replacement fails', async () => {

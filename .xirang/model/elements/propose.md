@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: propose
-kind: element
 parent: change-lifecycle
 definition: Propose 是在实现之前、期间或之后形成或修订完整 Change 的阶段。它依据已确认的设计，把本次演进的约定与项目长期遵守的要求分别写入 Change Plan 和 Semantic Delta，并审查两者能否共同表达和落实用户意图。设计探索属于 Explore，实施与独立审查属于 Apply。
 ---

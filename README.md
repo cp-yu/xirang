@@ -9,22 +9,21 @@
 
 # Xirang
 
-Xirang is a human-intent programming framework for Agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
+Xirang is a human-intent programming framework for Agent-driven software development. A Semantic Model expresses project intent through Elements, their Contracts and typed Relationships. A Change describes how the project should evolve.
 
 ## Core Model
 
 ```text
 .xirang/
 ├── model/
-│   ├── metamodel/        # Element Kinds and Relationship Kinds
 │   ├── elements/         # Element Declarations and Contracts
-│   └── relationships/    # Relationships between Elements
+│   └── relationships/    # Relationship Kind definitions and instances
 ├── changes/              # Change Plans and Semantic Deltas
 ├── references/           # Managed Agent workbench references
 └── config.yaml           # Project configuration
 ```
 
-Every Element has a stable `identity` and a Kind declared in the Metamodel. Its Element Contract is the `## Contract` body of its `elements/` unit. A complete Change consists of a Change Plan (`proposal.md`, `design.md`, `tasks.md`) for the intended improvements and how to deliver them, and a Semantic Delta for changes to the enduring requirements. An empty Semantic Delta is marked by `.delta-noop`.
+Every Element has a stable `identity`, a `definition` and a position in the hierarchy. Its Element Contract is the `## Contract` body of its `elements/` unit. A complete Change consists of a Change Plan (`proposal.md`, `design.md`, `tasks.md`) for the intended improvements and how to deliver them, and a Semantic Delta for changes to the enduring requirements. An empty Semantic Delta is marked by `.delta-noop`.
 
 ## Requirements
 
@@ -66,12 +65,14 @@ Tool-specific invocation syntax is documented in [Supported Tools](docs/supporte
 xirang list
 xirang show <change>
 xirang check --all --strict
-xirang arch outline
-xirang arch outline <element-id> --depth 1
-xirang arch outline --all --json
-xirang arch impact <element-id> --depth 2 --json
-xirang arch query <element-id> --contract --json
-xirang arch check
+xirang model show-outline
+xirang model show-outline <element-id> --depth 1
+xirang model search-elements "timeout" --tag retry
+xirang model get-elements <element-id> --change <change> --json
+xirang model list-relationships --element <element-id>
+xirang model show-neighborhood <element-id> --max-hops 2 --json
+xirang model show-diff --change <change> --summary
+xirang model check
 ```
 
 There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary Semantic Model preview command. External or legacy material can only be used as user-approved evidence for a Semantic Model Build or as an explicit Candidate starting point.

@@ -29,7 +29,7 @@ type MaterializedProjectConfigDefaults = Pick<ProjectConfig, 'schema'> &
   Partial<Pick<ProjectConfig, 'proseLanguage'>> & {
     decomposition: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition;
     modelMaintenance: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.modelMaintenance;
-    architecture: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture;
+    model: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.model;
     extensions: string[];
     git: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git;
   };
@@ -38,9 +38,9 @@ function cloneFunctionalDefaults() {
   return {
     decomposition: PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition,
     modelMaintenance: PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.modelMaintenance,
-    architecture: {
+    model: {
       outline: {
-        ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline,
+        ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.model.outline,
       },
     },
     extensions: [...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions],
@@ -201,8 +201,8 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
     if (Object.hasOwn(raw, retired)) delete config[current];
   }
   const defaults = cloneFunctionalDefaults();
-  if (raw.architecture !== undefined) {
-    config.architecture = fields.architecture.safeParse(raw.architecture).data ?? defaults.architecture;
+  if (raw.model !== undefined) {
+    config.model = fields.model.safeParse(raw.model).data ?? defaults.model;
   }
   const git: NonNullable<ProjectConfig['git']> = defaults.git;
   config.git = git;

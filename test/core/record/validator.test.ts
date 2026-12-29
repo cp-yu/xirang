@@ -29,16 +29,15 @@ describe('Record 上下文读取', () => {
     const empty = await fingerprint();
     await fs.mkdir(path.join(root, '.xirang/model/elements'), { recursive: true });
     expect(await fingerprint()).toBe(empty);
-    const write = (parents: string[], sections: string[]) => writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'component', parents }],
-      elements: [{ identity: 'item', sections: '## Contract\n\n' + sections.map(name => `### Section: ${name}\n\n${name} content.`).join('\n\n') }],
+    const write = (tags: string[], sections: string[]) => writeProjectModel(root, minimalModel({
+      elements: [{ identity: 'item', tags, sections: '## Contract\n\n' + sections.map(name => `### Section: ${name}\n\n${name} content.`).join('\n\n') }],
     }));
     await write(['project', 'domain'], ['One', 'Two']);
     const initial = await fingerprint();
     expect(initial).not.toBe(empty);
-    await write(['domain', 'project'], ['One', 'Two']);
+    await write(['DOMAIN', 'Project'], ['One', 'Two']);
     expect(await fingerprint()).toBe(initial);
-    await write(['domain', 'project'], ['Two', 'One']);
+    await write(['DOMAIN', 'Project'], ['Two', 'One']);
     expect(await fingerprint()).not.toBe(initial);
   });
 
@@ -48,7 +47,7 @@ describe('Record 上下文读取', () => {
     const valid = await readRecordSemanticContext(root);
     expect(valid.model?.elements[0].declaration.identity).toBe('root');
     const file = path.join(root, '.xirang', 'model', 'elements', 'root.md');
-    for (const bad of ['---\ninvalid: [\n', elementUnit({ identity: 'root', kind: 'ghost', parent: null })]) {
+    for (const bad of ['---\ninvalid: [\n', elementUnit({ identity: 'root', parent: null, sections: '' })]) {
       await fs.writeFile(file, bad);
       await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MODEL_INVALID' });
       expect(await fs.readFile(file, 'utf8')).toBe(bad);

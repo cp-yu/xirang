@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: explore
-kind: element
 parent: change-lifecycle
 definition: Explore 是 Change Lifecycle 中澄清用户意图、判断改进的价值与范围、确认设计的阶段。独立探索形成供用户审阅和 Propose 复用的 Design Summary；从 Propose 或 Apply 返回探索时，解决发起阶段遇到的设计问题及其影响。编写 Change 和实施改动属于后续阶段。
 ---
@@ -166,7 +164,7 @@ Agent 主动维护待定的问题、假设与建议。默认值的推导遵循 [
 
 #### 恢复对整个模型的理解
 
-上下文压缩后丢失了整体理解，Agent 重读适用模型的默认总览，补查所需依据。若问题涉及全局关系与 Kind，可以按需取得完整层级、Relationship 和 Metamodel。
+上下文压缩后丢失了整体理解，Agent 重读适用模型的默认总览，补查所需依据。若问题涉及全局关系与定义，可以按需取得完整层级，独立查阅 Relationship 和 Relationship Kind。
 
 #### 已有承诺回答了兼容问题
 

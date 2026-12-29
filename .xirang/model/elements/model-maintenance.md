@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: model-maintenance
-kind: element
 parent: semantic-model
 definition: 模型动态维护是随 Change 保持并改善 Semantic Model 质量的活动。Agent 结合演进后的项目意图和未来使用者的需要，判断已有的抽象、职责归属、层级、关系与内容组织是否仍然合适，决定本次应当怎样改善。它通过 Change 演进已有模型，独立于 Semantic Model Build。
 ---

@@ -128,7 +128,7 @@ try {
   const replacements = [
     ['id: tasks', 'id: renamed-tasks'],
     [/(id: tasks[\s\S]*?requires:\r?\n) +-[^\n]*\n/, '$1'],
-    ['{elements,metamodel,relationships}/**/*', 'relationships/**/*'],
+    ['{elements,relationships}/**/*', 'relationships/**/*'],
     ['completionMarker: .delta-noop', 'completionMarker: .wrong-marker'],
     ['generates: tasks.md', 'generates: other.md'],
   ];

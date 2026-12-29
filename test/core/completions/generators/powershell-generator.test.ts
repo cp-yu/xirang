@@ -47,7 +47,7 @@ describe('PowerShellGenerator', () => {
 
 			const script = generator.generate(commands);
 
-			expect(script).toContain('Register-ArgumentCompleter -CommandName xirang');
+			expect(script).toContain('Register-ArgumentCompleter -Native -CommandName xirang');
 			expect(script).toContain('-ScriptBlock $xirangCompleter');
 		});
 

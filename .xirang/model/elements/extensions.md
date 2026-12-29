@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: extensions
-kind: capability
 parent: guidance
 definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工作指导的能力。内置扩展、项目扩展与项目直接写入的指导共用一套挂接点和送达规则。这里规定如何声明、启用、合并、查询和校验扩展，具体追加什么由各扩展和项目决定。
 ---

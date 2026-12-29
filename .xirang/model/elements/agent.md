@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: agent
-kind: element
 parent: project.root
 definition: Agent 是与用户交互、统筹授权范围内全部工作的执行者。它依据用户决定、Semantic Model、Change 和项目证据组织工作，按需委派 Subagent 并处理结果。关键裁决与授权属于用户，确定性操作由 CLI 提供。
 ---

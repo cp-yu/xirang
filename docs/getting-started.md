@@ -21,7 +21,6 @@ Start with Propose when the design is ready; use Explore first if a design quest
 ```
 .xirang/
 ├── model/              # The Semantic Model
-│   ├── metamodel/      # Element Kinds and Relationship Kinds
 │   ├── elements/       # Element Declarations with their Contracts
 │   └── relationships/  # Typed Relationships between Elements
 ├── changes/            # Active Changes and archive history
@@ -30,7 +29,6 @@ Start with Propose when the design is ready; use Explore first if a design quest
 │       ├── proposal.md # Change Plan
 │       ├── design.md
 │       ├── tasks.md
-│       ├── metamodel/  # Semantic Delta (only partitions with changes)
 │       ├── elements/
 │       └── relationships/
 ├── references/         # Shared Agent workbench references
@@ -41,9 +39,9 @@ Start with Propose when the design is ready; use Explore first if a design quest
 
 **Three key directories:**
 
-- **`model/`** - The three-partition Semantic Model: `metamodel/` (Element and Relationship Kinds), `elements/` (Element Declarations and their Contracts), and `relationships/`. Each Markdown unit declares its `entity` and stable `identity` in frontmatter; file positions are organizational only.
+- **`model/`** - The Semantic Model: `elements/` holds Markdown Declarations and Contracts, `relationships/` holds YAML definitions and instances grouped by Relationship Kind. Both partitions allow subdirectories. Identity comes from `identity`, not the filename.
 
-- **`changes/`** - Each complete Change under `.xirang/changes/<name>/` includes the Change Plan and a Semantic Delta. The Delta uses `ADDED`, `MODIFIED` and `REMOVED` operations across the three partitions, or `.delta-noop` if no semantic change is needed. The current Semantic Model and the Delta together determine the Expected Semantic Model.
+- **`changes/`** - Each complete Change under `.xirang/changes/<name>/` includes the Change Plan and a Semantic Delta. The Delta uses `ADDED`, `MODIFIED` and `REMOVED` operations across the two partitions, or `.delta-noop` if no semantic change is needed. The current Semantic Model and the Delta together determine the Expected Semantic Model.
 
 - **`candidate/`** - Optional active Candidate from a Semantic Model Build. It can be promoted atomically into the Semantic Model.
 
@@ -55,7 +53,7 @@ A complete Change contains these artifacts:
 |----------|---------|
 | `proposal.md` | Why the improvements matter, their scope and impact |
 | `design.md` | Solution, constraints and Acceptance Criteria |
-| `metamodel/`, `elements/`, `relationships/` | Semantic Delta units with `ADDED`, `MODIFIED` or `REMOVED` operations; use `.delta-noop` instead for an empty Delta |
+| `elements/`, `relationships/` | Semantic Delta units with `ADDED`, `MODIFIED` or `REMOVED` operations; use `.delta-noop` instead for an empty Delta |
 | `tasks.md` | Implementation goals, verification directions and any Required Corrections |
 
 **Artifact dependencies:**
@@ -76,7 +74,6 @@ Delta units use `## ADDED/MODIFIED/REMOVED Sections` headings for Section change
 
 ```markdown
 ---
-entity: element-declaration
 identity: auth
 ---
 
@@ -156,7 +153,6 @@ Start with a dark system theme and no saved choice. Choose light, navigate to an
 
 ```markdown
 ---
-entity: element-declaration
 identity: ui
 ---
 
@@ -221,8 +217,8 @@ xirang show add-dark-mode
 xirang check add-dark-mode
 
 # Inspect the changed objects or read all target Sections of the ui Element
-xirang expected add-dark-mode
-xirang expected add-dark-mode ui
+xirang model show-diff --change add-dark-mode --summary
+xirang model get-elements ui --change add-dark-mode
 ```
 
 CLI checks do not establish that the implementation meets the requirements (Verification) or works for users in its intended context (Validation). Apply assesses both with evidence; an independent Reviewer grounds findings in the reviewed commit and follows relevant callers and dependencies, even when their files are unchanged. See [Stage Sequences](workflows.md#standard-change) for Review and delivery conditions.

@@ -1,4 +1,4 @@
-import { CompletionGenerator, CommandDefinition, FlagDefinition } from '../types.js';
+import { CompletionGenerator, CommandDefinition } from '../types.js';
 import { BASH_DYNAMIC_HELPERS } from '../templates/bash-templates.js';
 
 /**
@@ -59,8 +59,14 @@ _xirang_completion() {
   for ((j=0; j<=cword; j++)); do
     word="\${words[j]}"
     if ((j > 0)) && [[ -n $word && $line == "$word"* ]]; then
-      # The cursor is still inside an argument, not at a new position.
-      if ((j == cword)); then return 0; fi
+      # Readline can split an inline model option value at the equals sign.
+      if ((j == cword)); then
+        if [[ "\${args[1]}" == model && "\${args[\${#args[@]}-1]}" == @(--change=|--element=) ]]; then
+          args[\${#args[@]}-1]="\${args[\${#args[@]}-1]%=}"
+          break
+        fi
+        return 0
+      fi
       args[\${#args[@]}-1]+="$word"
     elif ((j < cword)) && [[ $word != --no-color ]]; then
       args+=("$word")
@@ -146,9 +152,31 @@ complete -F _xirang_completion xirang
   private generateArgumentCompletion(cmd: CommandDefinition, indent: string): string[] {
     const lines: string[] = [];
 
+    const dynamicFlags = cmd.flags.filter(flag => flag.valueType);
+    if (dynamicFlags.length) {
+      const valuedFlags = cmd.flags.filter(flag => flag.takesValue)
+        .flatMap(flag => [`--${flag.name}`, ...(flag.short ? [`-${flag.short}`] : [])]);
+      lines.push(`${indent}local awaiting= after_options= change_selected= n=0`);
+      lines.push(`${indent}_xirang_scan_model_arguments ${valuedFlags.join(' ')}`);
+      const inlineFlags = dynamicFlags.map(flag => `--${flag.name}=*`).join('|');
+      lines.push(`${indent}local value_prefix=`);
+      lines.push(`${indent}if [[ -z $awaiting && -z $after_options && $cur == @(${inlineFlags}) ]]; then`);
+      lines.push(`${indent}  awaiting="\${cur%%=*}"; value_prefix="$awaiting="; cur="\${cur#*=}"`);
+      lines.push(`${indent}fi`);
+      lines.push(`${indent}if [[ -n $awaiting ]]; then`);
+      for (const flag of dynamicFlags) {
+        const guard = flag.valueType === 'element-id' ? ' && -z $change_selected' : '';
+        const helper = flag.valueType === 'element-id' ? '_xirang_complete_contracts' : '_xirang_complete_changes';
+        lines.push(`${indent}  if [[ $awaiting == --${flag.name}${guard} ]]; then ${helper}; fi`);
+      }
+      lines.push(`${indent}  if [[ -n $value_prefix && \${#COMPREPLY[@]} -gt 0 ]]; then COMPREPLY=("\${COMPREPLY[@]/#/$value_prefix}"); fi`);
+      lines.push(`${indent}  return 0`);
+      lines.push(`${indent}fi`);
+    }
+
     // Check for flag completion
     if (cmd.flags.length > 0) {
-      lines.push(`${indent}if [[ "$cur" == -* ]]; then`);
+      lines.push(`${indent}if [[ "$cur" == -*${dynamicFlags.length ? ' && -z $after_options' : ''} ]]; then`);
       const flags = cmd.flags.map(f => {
         const parts: string[] = [];
         if (f.short) parts.push(`-${f.short}`);
@@ -180,7 +208,12 @@ complete -F _xirang_completion xirang
         lines.push(`${indent}  return 0`);
         lines.push(`${indent}fi`);
       }
-      lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
+      if (cmd.positionalType === 'element-id') {
+        const remaining = cmd.singleElementArgument ? ' && $n -eq 0' : '';
+        lines.push(`${indent}if [[ -z $change_selected${remaining} ]]; then _xirang_complete_contracts; fi`);
+      } else {
+        lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
+      }
     }
 
     return lines;

@@ -10,18 +10,44 @@ describe('completion of the registered CLI', () => {
   const sub = (parent: string, name: string) => top(parent).subcommands!.find(c => c.name === name)!;
 
   it('uses distinct providers for active Changes, archive history and Element identities', () => {
-    for (const name of ['check', 'status', 'show', 'expected']) {
+    for (const name of ['check', 'status', 'show']) {
       expect(top(name)).toMatchObject({ acceptsPositional: true, positionalType: 'change-id' });
     }
     expect(top('archive').positionalType).toBe('archive-change-id');
-    expect(sub('arch', 'impact').positionalType).toBe('element-id');
+    for (const name of ['get-elements', 'show-neighborhood']) {
+      expect(sub('model', name)).toMatchObject({ acceptsPositional: true, positionalType: 'element-id' });
+      expect(sub('model', name).singleElementArgument).toBeUndefined();
+    }
+    for (const name of ['show-outline', 'plan-remove']) {
+      expect(sub('model', name)).toMatchObject({ positionalType: 'element-id', singleElementArgument: true });
+    }
+    expect(sub('model', 'show-diff').positionalType).toBe('text');
+    expect(sub('model', 'export-snapshot').positionalType).toBe('path');
+    expect(sub('model', 'search-elements').positionalType).toBe('text');
     expect(sub('completion', 'generate').positionalType).toBe('shell');
-    expect(sub('arch', 'check').acceptsPositional).toBe(false);
+    expect(sub('model', 'check').acceptsPositional).toBe(false);
+  });
+
+  it('only attaches dynamic model options to registered value arguments', () => {
+    const dynamic = top('model').subcommands!.flatMap(command => command.flags.flatMap(flag =>
+      flag.valueType ? [`${command.name}.${flag.name}:${flag.valueType}`] : []));
+    expect(dynamic.sort()).toEqual([
+      'export-snapshot.change:change-id',
+      'get-elements.change:change-id',
+      'list-references.change:change-id', 'list-references.element:element-id',
+      'list-relationship-kinds.change:change-id',
+      'list-relationships.change:change-id', 'list-relationships.element:element-id',
+      'plan-remove.change:change-id',
+      'search-elements.change:change-id',
+      'show-diff.change:change-id',
+      'show-neighborhood.change:change-id',
+      'show-outline.change:change-id',
+    ]);
   });
 
   it('discovers the live options at the right level without shadow commands', () => {
     const names = commands.map(cmd => cmd.name);
-    for (const name of ['workspace', 'verify', 'check-delta', 'bootstrap', 'migrate', 'contract', '__complete']) {
+    for (const name of ['arch', 'expected', 'workspace', 'verify', 'check-delta', 'bootstrap', 'migrate', 'contract', '__complete']) {
       expect(names).not.toContain(name);
     }
     expect(top('config').flags.map(f => f.name)).not.toContain('scope');

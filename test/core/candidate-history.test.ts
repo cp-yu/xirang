@@ -15,8 +15,7 @@ describe('Candidate build history', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-history-'));
     await writeProjectModel(root, {
-      elementKinds: [{ identity: 'project', root: true }],
-      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate history test project.' }],
+      elements: [{ identity: 'project.root', parent: null, definition: 'Candidate history test project.' }],
     });
   });
 
@@ -49,7 +48,7 @@ describe('Candidate build history', () => {
   it('retains every successful build history entry', async () => {
     await initializeCandidate(root, { kind: 'current' });
     const source = await createRecord(root, 'history-source.md', {
-      schemaVersion: 5, context: 'build',
+      schemaVersion: 6, context: 'build',
       entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve history without promoting provenance.' }],
     }, await readRecordSemanticContext(root));
     await fs.mkdir(path.join(root, '.xirang', 'candidate', 'records'));
@@ -61,7 +60,7 @@ describe('Candidate build history', () => {
 
     expect(await fs.readFile(path.join(root, promoted.historyPath, 'records', 'history-source.md'))).toEqual(source.bytes);
 
-    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'metamodel', 'relationships']);
+    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'relationships']);
     await initializeCandidate(root, { kind: 'current' });
     await expect(fs.access(path.join(root, '.xirang', 'candidate', 'records', 'history-source.md'))).rejects.toMatchObject({ code: 'ENOENT' });
     const second = await validateCandidate(root);

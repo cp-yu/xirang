@@ -53,8 +53,8 @@ export interface SemanticDirectoryTransactionOptions {
   postWrite?: () => Promise<void>;
 }
 
-// Version 2 only replaces the three current Semantic Model partitions.
-const SEMANTIC_DIRECTORY_JOURNAL_VERSION = 2;
+// A three-partition journal cannot be safely recovered using the two-partition layout.
+export const SEMANTIC_DIRECTORY_JOURNAL_VERSION = 3;
 
 interface SemanticDirectoryTransactionJournal {
   schemaVersion: typeof SEMANTIC_DIRECTORY_JOURNAL_VERSION;

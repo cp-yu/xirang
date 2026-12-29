@@ -47,7 +47,7 @@ describe('xirang-build workflow', () => {
         authorityEvidence: [expect.any(String)],
         correction: expect.any(String),
       }],
-      coverage: { metamodel: true, elements: true, relationships: true, build: true, authority: true },
+      coverage: { elements: true, relationships: true, build: true, authority: true },
     });
   });
 });

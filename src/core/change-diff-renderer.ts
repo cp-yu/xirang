@@ -3,7 +3,7 @@ import { relationshipLabel, type ElementDeclaration, type Relationship, type Sec
 import type { ChangeDiff, ChangeDiffEntry, DiffOperation } from './semantic-diff.js';
 
 /**
- * Object-level view of a Change Diff, shared by `expected` and `show`.
+ * Object-level view of a Change Diff, shared by `model show-diff` and `show`.
  * A Section belongs to its host Element, so it never counts as an object of its own.
  */
 export interface SectionChange {
@@ -11,6 +11,7 @@ export interface SectionChange {
   operation: DiffOperation;
   /** Current Section text; only MODIFIED and REMOVED Sections carry it. */
   before?: string;
+  after?: string;
 }
 
 export interface ElementChangeObject {
@@ -22,15 +23,15 @@ export interface ElementChangeObject {
     parent?: { before?: string | null; after?: string | null };
     sections: SectionChange[];
     /** Current values of the listed declaration fields that existed before this Change. */
-    before?: Record<string, unknown>;
+    before?: Record<string, unknown>; after?: Record<string, unknown>;
   };
 }
 
 export interface FieldChangeObject {
-  entity: 'element-kind' | 'relationship-kind';
+  entity: 'relationship-kind';
   identity: string;
   operation: DiffOperation;
-  change: { fields: string[]; before?: Record<string, unknown> };
+  change: { fields: string[]; before?: Record<string, unknown>; after?: Record<string, unknown> };
 }
 
 export interface RelationshipChangeObject extends Relationship {
@@ -48,13 +49,7 @@ export interface ChangeCounts {
   parentChanges: number;
 }
 
-const ENTITY_ORDER = ['element', 'element-kind', 'relationship-kind', 'relationship'] as const;
-const ENTITY_OF_KIND = {
-  'element-declaration': 'element',
-  'element-kind': 'element-kind',
-  'relationship-kind': 'relationship-kind',
-} as const;
-
+const ENTITY_ORDER = ['element', 'relationship-kind', 'relationship'] as const;
 const MARK: Record<DiffOperation, string> = { ADDED: '+', MODIFIED: '~', REMOVED: '-' };
 export const CHANGE_LEGEND = '+ added, ~ modified, - removed; no bodies';
 
@@ -67,23 +62,21 @@ export function sectionContent(section: Section): string {
   return serializeSection(section).split('\n').slice(1).join('\n').replace(/^\n/, '');
 }
 
-export const DECLARATION_FIELDS = ['kind', 'parent', 'definition'] as const;
+export const DECLARATION_FIELDS = ['parent', 'definition', 'tags', 'note'] as const;
 
-function fieldChanges(entry: ChangeDiffEntry, withBefore: boolean) {
-  const properties = (entry.children ?? []).filter(child => child.kind === 'property');
-  const keyOf = (child: ChangeDiffEntry) => child.identity.slice(entry.identity.length + 1);
-  if (entry.operation === 'MODIFIED') {
-    const fields = properties.map(keyOf);
-    const before = Object.fromEntries(properties.filter(child => child.before !== undefined).map(child => [keyOf(child), child.before]));
-    return { fields, before: withBefore && Object.keys(before).length ? before : undefined };
-  }
-  const value = (entry.operation === 'ADDED' ? entry.after : entry.before) as Record<string, unknown>;
-  const fields = Object.keys(value).filter(key => key !== 'identity');
-  const before = entry.operation === 'REMOVED' ? Object.fromEntries(fields.map(key => [key, value[key]])) : undefined;
-  return { fields, before: withBefore ? before : undefined };
+function fieldChanges(entry: ChangeDiffEntry, details: boolean) {
+  const fields = entry.operation === 'MODIFIED'
+    ? (entry.children ?? []).map(child => child.identity.slice(entry.identity.length + 1))
+    : Object.keys((entry.after ?? entry.before) as object).filter(key => key !== 'identity');
+  const values = (side: unknown) => {
+    if (!details || !side) return;
+    const present = fields.filter(key => Object.hasOwn(side, key));
+    if (present.length) return Object.fromEntries(present.map(key => [key, (side as Record<string, unknown>)[key]]));
+  };
+  return { fields, before: values(entry.before), after: values(entry.after) };
 }
 
-function build(diff: ChangeDiff, withBefore: boolean): ChangeObject[] {
+function build(diff: ChangeDiff, details: boolean): ChangeObject[] {
   const objects: ChangeObject[] = [];
   const elements = new Map<string, ElementChangeObject>();
   const hostOf = (identity: string) => identity.slice(0, identity.indexOf('#'));
@@ -103,7 +96,7 @@ function build(diff: ChangeDiff, withBefore: boolean): ChangeObject[] {
     } else if (entry.kind === 'element-declaration') {
       const object = element(entry.identity, entry.operation);
       object.operation = entry.operation;
-      const { fields, before } = fieldChanges(entry, withBefore);
+      const { fields, before, after } = fieldChanges(entry, details);
       object.change.declaration = DECLARATION_FIELDS.filter(field => fields.includes(field));
       if (fields.includes('parent')) {
         object.change.parent = {
@@ -112,6 +105,7 @@ function build(diff: ChangeDiff, withBefore: boolean): ChangeObject[] {
         };
       }
       if (before) object.change.before = before;
+      if (after) object.change.after = after;
     } else if (entry.kind === 'section') {
       // A Section whose only difference is its position is shifted by a sibling, not changed.
       if (entry.operation === 'MODIFIED' && !(entry.children ?? []).some(child => child.identity !== `${entry.identity}.position`)) continue;
@@ -120,14 +114,15 @@ function build(diff: ChangeDiff, withBefore: boolean): ChangeObject[] {
       const title = entry.identity.slice(host.length + 1);
       object.change.sections.push({
         title, operation: entry.operation,
-        ...(withBefore && entry.operation !== 'ADDED' && entry.before !== undefined ? { before: sectionContent(entry.before as Section) } : {}),
+        ...(details && entry.after !== undefined ? { after: sectionContent(entry.after as Section) } : {}),
+        ...(details && entry.operation !== 'ADDED' && entry.before !== undefined ? { before: sectionContent(entry.before as Section) } : {}),
       });
-    } else if (entry.kind in ENTITY_OF_KIND) {
-      const { fields, before } = fieldChanges(entry, withBefore);
+    } else if (entry.kind === 'relationship-kind') {
+      const { fields, before, after } = fieldChanges(entry, details);
       objects.push({
-        entity: ENTITY_OF_KIND[entry.kind as keyof typeof ENTITY_OF_KIND] as FieldChangeObject['entity'],
+        entity: entry.kind,
         identity: entry.identity, operation: entry.operation,
-        change: { fields, ...(before ? { before } : {}) },
+        change: { fields, ...(before ? { before } : {}), ...(after ? { after } : {}) },
       });
     }
   }
@@ -141,8 +136,8 @@ export function changeObjects(diff: ChangeDiff): ChangeObject[] {
   return build(diff, false);
 }
 
-/** The same objects, with the current text of every modified or removed field and Section. */
-export function changeObjectsWithBefore(diff: ChangeDiff): ChangeObject[] {
+/** The same objects, with both sides of each changed field and Section. */
+export function changeObjectsWithDetails(diff: ChangeDiff): ChangeObject[] {
   return build(diff, true);
 }
 

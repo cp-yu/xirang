@@ -6,14 +6,12 @@ import { parseSemanticModel, readModelTree } from '../../../src/core/model/parse
 import { serializeSemanticModel } from '../../../src/core/model/serializer.js';
 import { writeMinimal } from '../../../src/core/model/sync-writer.js';
 import { validateSemanticModel } from '../../../src/core/model/validator.js';
-import type { SemanticModel } from '../../../src/core/model/types.js';
+import { normalizeSemanticModel as normalizeForComparison } from '../../../src/core/semantic-diff.js';
 import { createModelRoot } from './fixtures.js';
 
 const CAP_A = [
   '---',
-  'entity: element-declaration',
   'identity: cap.a',
-  'kind: capability',
   'parent: root',
   'title: A',
   'definition: First capability',
@@ -44,23 +42,17 @@ const CAP_A = [
 ].join('\n');
 
 const MODEL: Record<string, string> = {
-  'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n\nThe project root kind.\n',
-  'metamodel/domain.md': '---\nentity: element-kind\nidentity: domain\ncontract: optional\n---\n',
-  'metamodel/capability.md': '---\nentity: element-kind\nidentity: capability\ncontract: required\nparents:\n  - project\n---\n\nA capability of the project.\n',
-  'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\ntargetKinds:\n  - capability\n---\n',
-  'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
+  'elements/root.md': '---\nidentity: root\nparent: null\ntitle: Root\ndefinition: Project root\n---\n\n## Contract\n\n### Section: Intent\n\nDefines the project.\n',
   'elements/cap.a.md': CAP_A,
-  'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Contract\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
-  'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
+  'elements/cap.b.md': '---\nidentity: cap.b\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Contract\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
+  'relationships/invokes.yaml': 'identity: invokes\ndefinition: Relates.\nrelationships:\n  - source: cap.a\n    target: cap.b\n',
 };
 
 const DELTA: Record<string, string> = {
   'elements/cap.a.md': [
     '---',
     'operation: MODIFIED',
-    'entity: element-declaration',
     'identity: cap.a',
-    'kind: capability',
     'parent: root',
     'definition: First capability revised',
     '---',
@@ -83,9 +75,7 @@ const DELTA: Record<string, string> = {
   'elements/cap.c.md': [
     '---',
     'operation: ADDED',
-    'entity: element-declaration',
     'identity: cap.c',
-    'kind: capability',
     'parent: root',
     'definition: Third capability',
     '---',
@@ -101,7 +91,7 @@ const DELTA: Record<string, string> = {
     '- THEN it holds',
     '',
   ].join('\n'),
-  'relationships/invokes.yaml': 'relationships:\n  - operation: ADDED\n    source: cap.b\n    kind: invokes\n    target: cap.c\n',
+  'relationships/invokes.yaml': 'identity: invokes\nrelationships:\n  - operation: ADDED\n    source: cap.b\n    target: cap.c\n',
 };
 
 async function applyTree(root: string, tree: Map<string, Buffer>): Promise<void> {
@@ -112,29 +102,6 @@ async function applyTree(root: string, tree: Map<string, Buffer>): Promise<void>
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, bytes);
   }
-}
-
-/** Sorts collections and set-semantic list fields; keeps Section order. */
-function normalizeForComparison(model: SemanticModel): SemanticModel {
-  const sortStrings = (values?: string[]): string[] | undefined => values && [...values].sort();
-  const byIdentity = <T extends { identity: string }>(items: T[]): T[] =>
-    [...items].sort((left, right) => (left.identity < right.identity ? -1 : 1));
-  return {
-    elements: [...model.elements].sort((left, right) =>
-      (left.declaration.identity < right.declaration.identity ? -1 : 1)),
-    elementKinds: byIdentity(model.elementKinds).map(kind => ({
-      ...kind,
-      ...(kind.parents ? { parents: sortStrings(kind.parents)! } : {}),
-      ...(kind.children ? { children: sortStrings(kind.children)! } : {}),
-    })),
-    relationshipKinds: byIdentity(model.relationshipKinds).map(kind => ({
-      ...kind,
-      ...(kind.sourceKinds ? { sourceKinds: sortStrings(kind.sourceKinds)! } : {}),
-      ...(kind.targetKinds ? { targetKinds: sortStrings(kind.targetKinds)! } : {}),
-    })),
-    relationships: [...model.relationships].sort((left, right) =>
-      (`${left.source}${left.kind}${left.target}` < `${right.source}${right.kind}${right.target}` ? -1 : 1)),
-  };
 }
 
 describe('kernel pipeline end to end', () => {
@@ -160,7 +127,7 @@ describe('kernel pipeline end to end', () => {
     const rewritten = [...new Set([...before.keys(), ...tree.keys()])].sort()
       .filter(file => !(before.get(file)?.equals(tree.get(file) ?? Buffer.alloc(0)) ?? false));
     expect(rewritten).toEqual(['elements/cap.a.md', 'elements/cap.c.md', 'relationships/invokes.yaml']);
-    expect(tree.get('metamodel/capability.md')!.equals(before.get('metamodel/capability.md')!)).toBe(true);
+    expect(tree.get('elements/root.md')!.equals(before.get('elements/root.md')!)).toBe(true);
     expect(tree.get('elements/cap.a.md')!.toString('utf8')).not.toContain('title:');
     expect(tree.get('elements/cap.c.md')!.toString('utf8')).not.toContain('title:');
 
@@ -186,10 +153,6 @@ describe('kernel pipeline end to end', () => {
       'elements/9-b.md': MODEL['elements/cap.b.md'],
       'elements/nested/deep/0-a.md': MODEL['elements/cap.a.md'],
       'elements/root-unit.md': MODEL['elements/root.md'],
-      'metamodel/zzz-capability.md': MODEL['metamodel/capability.md'],
-      'metamodel/domain-kind.md': MODEL['metamodel/domain.md'],
-      'metamodel/aaa-project.md': MODEL['metamodel/project.md'],
-      'metamodel/invokes-kind.md': MODEL['metamodel/invokes.md'],
       'relationships/everything.yaml': MODEL['relationships/invokes.yaml'],
     }));
 
@@ -199,14 +162,11 @@ describe('kernel pipeline end to end', () => {
   });
 
   it('treats set-semantic list field order as non-semantic', async () => {
-    const swapped = await parseSemanticModel(await createModelRoot({
-      ...MODEL,
-      'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\n  - project\ntargetKinds:\n  - capability\n---\n',
+    const withTags = async (tags: string) => parseSemanticModel(await createModelRoot({
+      ...MODEL, 'elements/cap.a.md': CAP_A.replace('identity:', `tags: ${tags}\nidentity:`),
     }));
-    const reversed = await parseSemanticModel(await createModelRoot({
-      ...MODEL,
-      'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - project\n  - capability\ntargetKinds:\n  - capability\n---\n',
-    }));
+    const swapped = await withTags('[a, B]');
+    const reversed = await withTags('[b, A]');
     expect(reversed.model).not.toEqual(swapped.model);
     expect(normalizeForComparison(reversed.model)).toEqual(normalizeForComparison(swapped.model));
   });

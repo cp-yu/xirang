@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: agent-exchange
-kind: capability
 parent: change
 definition: "Agent Exchange 是原始项目根下按 Change 隔离的本地协作空间。它让 Agent 和 Subagent 跨检出、跨会话交接委派上下文、原始交付和工作资料，移除工作树后仍能找到这些资料。它的本地归档独立于 Change 的正式归档，正式意见由质量记录保存。"
 ---

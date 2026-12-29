@@ -32,7 +32,7 @@ Use this shared foundation before Xirang work.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required.
+Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Every Element has a Declaration and a Contract. The Declaration gives the Element's identity, Definition and place in the hierarchy. The Contract specifies what must hold at that level of abstraction.
 
 When the Change Plan references a Decision Record, read the referenced content with `xirang record show <name>.md`, optionally selecting entries with `--entry <identity>`.
 
@@ -87,7 +87,7 @@ Before working on or evaluating a Change's implementation, including its support
 
 ## Evaluate and verify
 
-Read the Change Plan from the assigned checkout. Follow `.xirang/references/model/expected.md` to read the target semantics.
+Read the Change Plan from the assigned checkout. Start with the default outline of the Expected Semantic Model and read the target semantics for your assignment.
 
 Read prior optimization results only from `related` in your assignment context. Do not open the Change's `.quality.json`, even if it appears in the changed-files list, because it also contains Review opinions.
 

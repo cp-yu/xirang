@@ -101,13 +101,12 @@ async function restoreFrozenCandidate(
   activeCandidate: string,
   frozenCandidate: string,
 ): Promise<void> {
-  if (!await exists(frozenCandidate)) return;
-  const source = frozenCandidate;
+  if (!await assertRegularDirectories([frozenCandidate], 'CANDIDATE_PATH_INVALID', 'Candidate recovery', true)) return;
   if (await exists(activeCandidate)) {
-    await preserveRecoveredCandidate(projectRoot, stagingRoot, source);
+    await preserveRecoveredCandidate(projectRoot, stagingRoot, frozenCandidate);
     return;
   }
-  await fs.rename(source, activeCandidate);
+  await fs.rename(frozenCandidate, activeCandidate);
 }
 
 async function writePromotionMarker(stagingRoot: string, marker: CandidatePromotionMarker): Promise<void> {
@@ -124,13 +123,18 @@ async function cleanupPromotion(stagingRoot: string): Promise<void> {
 }
 
 async function recoverCandidatePromotion(projectRoot: string, stagingRoot: string): Promise<void> {
-  const markerSource = await fs.readFile(path.join(stagingRoot, CANDIDATE_PROMOTION_MARKER), 'utf8')
-    .catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null;
-      throw error;
+  const markerPath = path.join(stagingRoot, CANDIDATE_PROMOTION_MARKER);
+  const markerStat = await fs.lstat(markerPath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!markerStat) return cleanupPromotion(stagingRoot);
+  if (!markerStat.isFile()) {
+    throw Object.assign(new Error(`Invalid Candidate recovery marker path ${cliLiteral(markerPath)}.`), {
+      code: 'CANDIDATE_PATH_INVALID', path: markerPath,
     });
-  if (markerSource === null) return cleanupPromotion(stagingRoot);
-  const marker = JSON.parse(markerSource) as CandidatePromotionMarker;
+  }
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8')) as CandidatePromotionMarker;
   if (marker.schemaVersion !== 1 || !/^\.xirang\/history\/builds\/[^/]+$/.test(marker.historyPath)) {
     throw new Error(`Invalid Candidate promotion recovery marker in ${cliLiteral(stagingRoot)}.`);
   }
@@ -180,10 +184,13 @@ async function recoverPending(projectRoot: string, xirangRoot: string): Promise<
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  const pending = entries.filter(entry => entry.isDirectory() && entry.name.startsWith('.candidate-promotion-'))
+  const pending = entries.filter(entry => entry.name.startsWith('.candidate-promotion-'))
     .map(entry => path.join(xirangRoot, entry.name)).sort(compareUtf8Bytes);
   // A prior cleanup may already have removed the promotion marker, so check the journal on its own.
-  for (const stagingRoot of pending) await readSemanticDirectoryJournal(stagingRoot);
+  for (const stagingRoot of pending) {
+    await assertRegularDirectories([stagingRoot], 'CANDIDATE_PATH_INVALID', 'Candidate recovery');
+    await readSemanticDirectoryJournal(stagingRoot);
+  }
   for (const stagingRoot of pending) await recoverCandidatePromotion(projectRoot, stagingRoot);
 }
 

@@ -1,4 +1,4 @@
-import type { Command, Option } from 'commander';
+import type { Command } from 'commander';
 import type { CommandDefinition, FlagDefinition } from './types.js';
 import { POSITIONAL_TYPE_MAP, SECOND_POSITIONAL_CHOICES } from './positional-types.js';
 
@@ -68,12 +68,16 @@ export function introspectCommands(
       // Extract possible values from argChoices
       const values = (option as any).argChoices as string[] | undefined;
 
+      const valueType = takesValue && parentPath === 'model'
+        ? flagName === 'change' ? 'change-id' : flagName === 'element' ? 'element-id' : undefined
+        : undefined;
       flags.push({
         name: flagName,
         short: shortFlag,
         description: option.description || '',
         takesValue,
         values,
+        ...(valueType && { valueType }),
       });
     }
 
@@ -95,6 +99,7 @@ export function introspectCommands(
       subcommands,
       acceptsPositional,
       positionalType,
+      ...(positionalType === 'element-id' && !cmd.registeredArguments[0]?.variadic && { singleElementArgument: true }),
       secondPositionalChoices: cmd.registeredArguments.length > 1 ? SECOND_POSITIONAL_CHOICES[commandPath] : undefined,
     });
   }

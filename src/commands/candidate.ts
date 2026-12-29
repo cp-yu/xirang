@@ -85,7 +85,7 @@ export function registerCandidateCommand(program: Command): void {
     .description('Create an isolated workspace for the active Candidate.')
     .addOption(new Option('--current', 'Start from the current Semantic Model.').conflicts(['clean', 'from']))
     .addOption(new Option('--clean', 'Start from an empty model.').conflicts(['current', 'from']))
-    .addOption(new Option('--from <path>', 'Copy the three Semantic Model partitions from the specified directory.').conflicts(['current', 'clean']))
+    .addOption(new Option('--from <path>', 'Copy the two Semantic Model partitions from the specified directory.').conflicts(['current', 'clean']))
     .action(async (options: { current?: boolean; clean?: boolean; from?: string }) => {
       await initializeCandidate(process.cwd(), baselineFromOptions(options));
     });

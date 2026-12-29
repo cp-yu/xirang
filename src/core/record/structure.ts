@@ -1,6 +1,6 @@
 import { cliLiteral } from '../../utils/cli-text.js';
 import { canonicalJson } from '../semantic-diff.js';
-import type { Relationship, SemanticModel } from '../model/types.js';
+import { tagsEqual, type Relationship, type SemanticModel } from '../model/types.js';
 import { atRecordField } from './diagnostics.js';
 import {
   exactKeys, fail, identity, isEmptyRecordStructure, normalizeRecordEntry, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
@@ -14,10 +14,7 @@ import type {
 type StructureKey = keyof RecordStructure;
 type Item = Record<string, unknown>;
 
-const REF_NAME: Record<StructureKey, 'element' | 'relationship' | 'elementKind' | 'relationshipKind'> = {
-  elements: 'element', relationships: 'relationship', elementKinds: 'elementKind', relationshipKinds: 'relationshipKind',
-};
-const ORDER_INSENSITIVE = new Set(['parents', 'children', 'sourceKinds', 'targetKinds']);
+const DECLARATION_REF = { elements: 'element', relationshipKinds: 'relationshipKind' } as const;
 
 export class RecordStructureError extends Error {
   readonly code = 'RECORD_STRUCTURE_INVALID';
@@ -31,7 +28,7 @@ export class RecordStructureError extends Error {
 export function structureRef(type: StructureKey, item: Item): StructureRef {
   return type === 'relationships'
     ? { relationship: { source: item.source as string, kind: item.kind as string, target: item.target as string } }
-    : { [REF_NAME[type]]: item.identity } as StructureRef;
+    : { [DECLARATION_REF[type]]: item.identity } as StructureRef;
 }
 
 export function relationshipLabel({ source, kind, target }: Relationship): string {
@@ -76,7 +73,8 @@ function mergeItem(type: StructureKey, existing: Item | undefined, incoming: Ite
   if (type === 'relationships') return incoming;
   const merged: Item = { ...existing, ...incoming };
   for (const field of clear as string[]) delete merged[field];
-  return normalizeStructureItem(type, merged, 'stored');
+  if (existing && 'tags' in incoming && structureFieldEqual('tags', existing.tags, incoming.tags)) merged.tags = existing.tags;
+  return normalizeStructureItem(type, merged);
 }
 
 function applyStructure(structure: RecordStructure, raw: unknown): RecordStructure {
@@ -106,7 +104,7 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
     const withdrawn = atRecordField(['withdraw'], () => list(withdraw[type], `structure.withdraw.${type}`));
     withdrawn.forEach((raw, i) => atRecordField(['withdraw', type, i], () => {
       const target = type === 'relationships'
-        ? normalizeStructureItem(type, raw)
+        ? normalizeStructureItem(type, raw, 'withdraw')
         : { identity: identity(raw, `structure.withdraw.${type}`) };
       const key = structureKey(type, target);
       if (upserted.has(key)) fail('RECORD_PATCH_CONFLICT', `${type} cannot be upserted and withdrawn in one patch: ${key}`);
@@ -119,7 +117,7 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
   return next as unknown as RecordStructure;
 }
 
-/** Applies a partial update; untouched entries and structure objects stay byte-identical. */
+/** Applies a partial update without changing unmentioned confirmations. */
 export function applyRecordPatch(payload: DecisionRecordPayload, raw: unknown): DecisionRecordPayload {
   const patch = record(raw, 'patch');
   try {
@@ -139,22 +137,19 @@ export function applyRecordPatch(payload: DecisionRecordPayload, raw: unknown): 
     ...payload,
     entries: patch.entries === undefined ? payload.entries : guard('entries', () => applyEntries(payload.entries, patch.entries)),
     structure: patch.structure === undefined ? payload.structure : guard('structure', () => applyStructure(payload.structure, patch.structure)),
-  }, 'stored');
+  });
 }
 
 function fieldsOf(type: StructureKey): string[] {
   return ['removed', ...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field))];
 }
 
-/** Keep historical titles on disk, never in the current confirmations or their diff. */
-export function confirmedStructure(structure: RecordStructure): RecordStructure {
-  const elements = structure.elements.map(({ title: _title, ...fields }: RecordStructure['elements'][number] & { title?: unknown }) => fields);
-  return { ...structure, elements };
+function structureFieldEqual(field: string, a: unknown, b: unknown): boolean {
+  if (field === 'tags') return tagsEqual(a as string[] | undefined, b as string[] | undefined);
+  return a === b;
 }
 
 export function diffStructure(before: RecordStructure, after: RecordStructure): StructureDiff {
-  before = confirmedStructure(before);
-  after = confirmedStructure(after);
   const result: StructureDiff = { added: [], modified: [], withdrawn: [] };
   for (const type of STRUCTURE_KEYS) {
     const previous = new Map((before[type] as unknown as Item[]).map(item => [structureKey(type, item), item]));
@@ -165,7 +160,7 @@ export function diffStructure(before: RecordStructure, after: RecordStructure): 
       const changedFields = [], addedFields = [], clearedFields = [];
       for (const field of fieldsOf(type)) {
         if (field in old && field in item) {
-          if (canonicalJson(old[field]) !== canonicalJson(item[field])) changedFields.push({ field, before: old[field], after: item[field] });
+          if (!structureFieldEqual(field, old[field], item[field])) changedFields.push({ field, before: old[field], after: item[field] });
         } else if (field in item) addedFields.push({ field, after: item[field] });
         else if (field in old) clearedFields.push({ field, before: old[field] });
       }
@@ -182,18 +177,11 @@ function modelObjects(model: SemanticModel): Record<StructureKey, Map<string, It
   return {
     elements: new Map(model.elements.map(item => [item.declaration.identity, { ...item.declaration }])),
     relationships: new Map(model.relationships.map(item => [structureKey('relationships', { ...item }), { ...item }])),
-    elementKinds: new Map(model.elementKinds.map(item => [item.identity, { ...item, root: item.root === true }])),
     relationshipKinds: new Map(model.relationshipKinds.map(item => [item.identity, { ...item }])),
   };
 }
 
-function comparable(field: string, value: unknown): string {
-  if (field === 'root') return canonicalJson(value === true);
-  if (ORDER_INSENSITIVE.has(field) && Array.isArray(value)) return canonicalJson([...value].sort());
-  return canonicalJson(value ?? null);
-}
-
-/** Compares confirmed structure fields with a model; stored compatibility fields are not confirmations. */
+/** Compares only the fields confirmed in the record. */
 export function compareStructure(structure: RecordStructure, model: SemanticModel | null): DerivedStructureObject[] {
   if (isEmptyRecordStructure(structure)) return [];
   const objects = model ? modelObjects(model) : null;
@@ -205,7 +193,7 @@ export function compareStructure(structure: RecordStructure, model: SemanticMode
       if (item.removed === true) { result.push({ ref, status: current ? 'removed' : 'unchanged' }); continue; }
       if (!current) { result.push({ ref, status: 'added' }); continue; }
       const fields = fieldsOf(type).filter(field => field !== 'removed' && field in item
-        && comparable(field, item[field]) !== comparable(field, current[field]))
+        && !structureFieldEqual(field, item[field], current[field]))
         .map(field => ({ field, record: item[field], model: current[field] ?? null }));
       result.push(fields.length ? { ref, status: 'modified', fields } : { ref, status: 'unchanged' });
     }
@@ -228,55 +216,37 @@ export function recordTargetIssues(structure: RecordStructure, model: SemanticMo
   return issues;
 }
 
-function available(type: StructureKey, structure: RecordStructure, objects = new Map<string, Item>()): Map<string, Item> {
-  for (const item of structure[type] as unknown as Item[]) {
-    const key = structureKey(type, item);
-    if (item.removed === true) objects.delete(key);
-    else objects.set(key, { ...objects.get(key), ...item });
+function available(confirmed: RecordStructure['elements'] | RecordStructure['relationshipKinds'], current: string[]): Set<string> {
+  const identities = new Set(current);
+  for (const { identity, removed } of confirmed) {
+    if (removed) identities.delete(identity);
+    else identities.add(identity);
   }
-  return objects;
+  return identities;
 }
 
 /** Deterministic reference checks against the current model plus non-removed record objects. */
 export function validateRecordStructure(structure: RecordStructure, model: SemanticModel | null): RecordStructureDiagnostic[] {
   if (isEmptyRecordStructure(structure)) return [];
   const diagnostics: RecordStructureDiagnostic[] = [];
-  const objects = model ? modelObjects(model) : null;
-  const elements = available('elements', structure, objects?.elements);
-  const elementKinds = available('elementKinds', structure, objects?.elementKinds);
-  const relationshipKinds = available('relationshipKinds', structure, objects?.relationshipKinds);
-  const report = (type: StructureKey, item: Item, code: string, field: string, message: string) => {
-    const ref = structureRef(type, item);
-    diagnostics.push({ code, message, field, ...('relationship' in ref ? ref : { identity: item.identity as string }) });
-  };
-  for (const item of structure.elements as unknown as Item[]) {
-    if (item.removed === true) continue;
-    if (item.kind !== undefined && !elementKinds.has(item.kind as string)) {
-      report('elements', item, 'ELEMENT_KIND_UNKNOWN', 'kind', `Element Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
-    }
-    if (item.parent === null) {
-      const kind = elementKinds.get((elements.get(item.identity as string)?.kind ?? '') as string);
-      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_MISSING', 'parent', `Element Kind ${cliLiteral(String(kind.identity))} does not allow a Project Root.`);
-    } else if (item.parent !== undefined && !elements.has(item.parent as string)) {
-      report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Parent Element ${cliLiteral(String(item.parent))} is not in the current Semantic Model or Decision Record.`);
+  const elements = available(structure.elements, model?.elements.map(item => item.declaration.identity) ?? []);
+  const relationshipKinds = available(structure.relationshipKinds, model?.relationshipKinds.map(item => item.identity) ?? []);
+  for (const { identity, parent, removed } of structure.elements) {
+    if (!removed && parent !== undefined && parent !== null && !elements.has(parent)) {
+      diagnostics.push({ code: 'ELEMENT_PARENT_UNKNOWN', identity, field: 'parent', message: `Parent Element ${cliLiteral(parent)} is not in the current Semantic Model or Decision Record.` });
     }
   }
-  for (const item of structure.relationships as unknown as Item[]) {
-    if (item.removed === true) continue;
-    for (const field of ['source', 'target']) {
-      if (!elements.has(item[field] as string)) report('relationships', item, 'RELATIONSHIP_ENDPOINT_UNKNOWN', field, `Relationship endpoint ${cliLiteral(String(item[field]))} is not in the current Semantic Model or Decision Record.`);
+  for (const { source, kind, target, removed } of structure.relationships) {
+    if (removed) continue;
+    const relationship = { source, kind, target };
+    for (const field of ['source', 'target'] as const) {
+      if (!elements.has(relationship[field])) diagnostics.push({
+        code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', relationship, field, message: `Relationship endpoint ${cliLiteral(relationship[field])} is not in the current Semantic Model or Decision Record.`,
+      });
     }
-    if (!relationshipKinds.has(item.kind as string)) report('relationships', item, 'RELATIONSHIP_KIND_UNKNOWN', 'kind', `Relationship Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
-  }
-  const kindRefs: Array<[StructureKey, string[]]> = [['elementKinds', ['parents', 'children']], ['relationshipKinds', ['sourceKinds', 'targetKinds']]];
-  for (const [type, fields] of kindRefs) {
-    for (const item of structure[type] as unknown as Item[]) {
-      if (item.removed === true) continue;
-      for (const field of fields) {
-        const missing = ((item[field] ?? []) as string[]).filter(kind => !elementKinds.has(kind));
-        if (missing.length) report(type, item, 'ELEMENT_KIND_UNKNOWN', field, `Element Kinds ${missing.map(cliLiteral).join(', ')} are not in the Metamodel or Decision Record.`);
-      }
-    }
+    if (!relationshipKinds.has(kind)) diagnostics.push({
+      code: 'RELATIONSHIP_KIND_UNKNOWN', relationship, field: 'kind', message: `Relationship Kind ${cliLiteral(kind)} is not in the current Semantic Model or Decision Record.`,
+    });
   }
   return diagnostics;
 }
@@ -301,7 +271,6 @@ export function summarizeRecord(payload: DecisionRecordPayload): RecordSummary {
     decisions,
     elements: payload.structure.elements.length,
     relationships: payload.structure.relationships.length,
-    elementKinds: payload.structure.elementKinds.length,
     relationshipKinds: payload.structure.relationshipKinds.length,
   };
 }

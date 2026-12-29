@@ -1,7 +1,8 @@
+identity: invokes
+definition: |-
+  source 在适用条件下调用 target 完成特定工作。这不表示每次都必须调用，具体条件由相应的 Contract 规定。
 relationships:
   - source: apply
-    kind: invokes
     target: experimenter
   - source: explore
-    kind: invokes
     target: experimenter

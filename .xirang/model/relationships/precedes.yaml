@@ -1,13 +1,12 @@
+identity: precedes
+definition: |-
+  source 在规定的工作顺序中先于 target。这不表示每个阶段都是必经阶段，也不禁止工作过程中回到之前的阶段。
 relationships:
   - source: apply
-    kind: precedes
     target: archive
   - source: explore
-    kind: precedes
     target: propose
   - source: propose
-    kind: precedes
     target: apply
   - source: review
-    kind: precedes
     target: optimization

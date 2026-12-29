@@ -4,7 +4,7 @@ description: >-
   Send the project root, Change name and assignmentId of the Review Context you created. Include any additional context the Reviewer needs.
 mode: workspace-write
 referenceDependencies:
-  - references/model/expected.md
+  - references/model/context.md
   - references/debugging/diagnosis.md
   - references/implementation/code-retirement.md
   - references/implementation/coding.md
@@ -35,9 +35,9 @@ Locate the subject in your Review Context. For a group, match each assigned name
 
 ## Independent evidence review
 
-Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the change index and the target semantics within your assigned scope.
+Read the Change Plan. Start with the default outline of the Expected Semantic Model, then read the diff summary and the target semantics within your assigned scope.
 
-An empty change index means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
+An empty diff summary means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
 
 Use the Verification and Validation guidance to independently identify what the current commit must deliver and preserve within the assigned scope. Assess whether the evidence demonstrates that the implementation meets those requirements and fulfills the user's intent.
 

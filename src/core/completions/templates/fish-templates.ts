@@ -47,6 +47,21 @@ function __fish_xirang_contracts
     end
 end
 
+function __fish_xirang_current_elements
+    set -l mode $argv[1]
+    set -e argv[1]
+    set -l tokens (__fish_xirang_tokens)
+    if test "$mode" = option; and test "$tokens[-1]" = --element
+        set -e tokens[-1]
+    end
+    argparse -i $argv -- $tokens[4..-1] 2>/dev/null; or return 1
+    set -q _flag_change; and return 1
+    if test "$mode" = first; and test (count $argv) -ne 0
+        return 1
+    end
+    __fish_xirang_contracts
+end
+
 function __fish_xirang_items
     __fish_xirang_changes
     __fish_xirang_contracts

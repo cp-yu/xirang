@@ -10,7 +10,7 @@ import {
   readSemanticTree,
   recoverSemanticDirectoryTransaction,
   semanticTreeFingerprint,
-  SEMANTIC_DIRECTORY_JOURNAL,
+  SEMANTIC_DIRECTORY_JOURNAL, SEMANTIC_DIRECTORY_JOURNAL_VERSION,
   SEMANTIC_PARTITIONS,
   type PreparedSyncManifestEntry,
 } from '../../src/core/model/transaction.js';
@@ -39,9 +39,8 @@ async function createProject(files: Record<string, string> = {}): Promise<string
 }
 
 const MODEL_FILES = {
-  '.xirang/model/metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-  '.xirang/model/elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\n---\n',
-  '.xirang/model/relationships/invokes.yaml': 'relationships: []\n',
+  '.xirang/model/elements/root.md': '---\nidentity: root\n---\n',
+  '.xirang/model/relationships/invokes.yaml': 'identity: invokes\ndefinition: Invokes.\nrelationships: []\n',
 };
 
 describe('semantic partitions', () => {
@@ -56,7 +55,7 @@ describe('semantic partitions', () => {
 
     const baseline = semanticTreeFingerprint(tree);
     await fs.writeFile(path.join(root, '.xirang', 'model', 'relationships', 'invokes.yaml'),
-      'relationships:\n  - source: root\n    kind: invokes\n    target: root\n', 'utf8');
+      'identity: invokes\ndefinition: Invokes.\nrelationships:\n  - source: root\n    target: root\n', 'utf8');
     const changed = await readSemanticTree(root);
     expect(semanticTreeFingerprint(changed)).not.toBe(baseline);
     expect(buildManifest(tree, changed).map(entry => entry.path)).toEqual(['.xirang/model/relationships/invokes.yaml']);
@@ -83,7 +82,7 @@ describe('semantic partitions', () => {
         path: '.xirang/model/elements/root.md',
         action: 'write',
         preimage: before.get('.xirang/model/elements/root.md')!,
-        postimage: Buffer.from('---\nentity: element-declaration\nidentity: root\nkind: project\ntitle: New\n---\n'),
+        postimage: Buffer.from('---\nidentity: root\ntitle: New\n---\n'),
       },
       { path: '.xirang/model/relationships/boom.yaml', action: 'write', preimage: null, postimage: Buffer.from('x') },
     ];
@@ -109,7 +108,7 @@ describe('semantic partitions', () => {
       await fs.mkdir(path.join(staging, partition), { recursive: true });
     }
     await fs.writeFile(path.join(staging, 'relationships', 'invokes.yaml'),
-      'relationships:\n  - source: root\n    kind: invokes\n    target: root\n', 'utf8');
+      'identity: invokes\ndefinition: Invokes.\nrelationships:\n  - source: root\n    target: root\n', 'utf8');
 
     await expect(applySemanticDirectoryTransaction(root, fingerprint, staging, {
       cleanup: false,
@@ -149,7 +148,7 @@ describe('semantic partitions', () => {
       await fs.rename(path.join(root, '.xirang', 'model', partition), path.join(backup, partition));
     }
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: SEMANTIC_DIRECTORY_JOURNAL_VERSION,
       state: 'prepared',
       semanticModelFingerprint: fingerprint,
       targetFingerprint: fingerprint,

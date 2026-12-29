@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: experimenter
-kind: element
 parent: subagents
 definition: Experimenter 是通过实验回答方案可行性问题的 Subagent。它独立选择求证方法，给出可复核的观察和分析，供 Explore 继续判断方案。实验与正式实施、用户对设计的确认相互独立。
 ---

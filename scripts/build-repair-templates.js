@@ -6,19 +6,16 @@ import { serializeConfig } from '../dist/core/config-prompts.js';
 import { recordTemplate } from '../dist/core/record/document.js';
 import { renderFrontmatter } from '../dist/core/model/frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from '../dist/core/model/serializer.js';
-import { ENTITY_TYPES } from '../dist/core/model/types.js';
 
 const BUILD_TEMPLATE = '# Build\n\n## Authorized scope\n\n## Authority order\n\n## Current requirements\n\n## Explicit exclusions\n\n## Record decision\n';
 
 function modelTemplate(entity, delta) {
   const fields = { ...(delta && { operation: 'ADDED' }), identity: 'example' };
   if (entity === 'relationship') {
-    const yaml = serializeRelationshipContainer('uses', [{ source: 'client', kind: 'uses', target: 'service' }]);
-    return delta ? yaml + '    operation: ADDED\n' : yaml;
+    const yaml = serializeRelationshipContainer({ identity: 'uses', definition: 'The source uses the target service.' }, [{ source: 'client', kind: 'uses', target: 'service' }]);
+    return delta ? 'operation: ADDED\n' + yaml + '    operation: ADDED\n' : yaml;
   }
-  if (entity === 'relationship-kind') return renderFrontmatter(entity, fields);
-  if (entity === 'element-kind') return renderFrontmatter('element-kind', { ...fields, contract: 'required' });
-  const header = renderFrontmatter('element-declaration', { ...fields, kind: 'element', parent: 'project', definition: 'Retain records.' });
+  const header = renderFrontmatter('element-declaration', { ...fields, parent: 'project', definition: 'Retain records.' });
   const section = serializeSection({ name: 'Record retention', body: 'The system retains the record.' });
   return header + (delta ? '\n## ADDED Sections' : '\n## Contract') + '\n\n' + section.trimEnd() + '\n';
 }
@@ -40,7 +37,7 @@ for (const name of ['proposal.md', 'design.md', 'tasks.md']) {
 }
 for (const group of ['model', 'delta']) {
   const choices = [];
-  for (const entity of [...ENTITY_TYPES, 'relationship']) {
+  for (const entity of ['element-declaration', 'relationship']) {
     const file = group + '-' + entity + (entity === 'relationship' ? '.yaml' : '.md');
     emit(file, modelTemplate(entity, group === 'delta'));
     choices.push('- [' + entity + '](' + file + ')');

@@ -1,4 +1,5 @@
 import { getActiveChangeIds, getContractElementIds } from '../../utils/item-discovery.js';
+import { validateChangeName } from '../../utils/change-utils.js';
 
 interface CacheEntry<T> {
   data: T;
@@ -24,7 +25,7 @@ export class CompletionProvider {
       return this.changeCache.data;
     }
 
-    const changeIds = await getActiveChangeIds(this.projectRoot);
+    const changeIds = (await getActiveChangeIds(this.projectRoot)).filter(id => validateChangeName(id).valid);
     this.changeCache = { data: changeIds, timestamp: now };
     return changeIds;
   }

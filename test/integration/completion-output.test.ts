@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runCLI } from '../helpers/run-cli.js';
+import { deltaElementUnit, minimalModel, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('real completion installer output', () => {
   let home: string;
@@ -16,13 +17,31 @@ describe('real completion installer output', () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  it('offers the current architecture and assignment commands', async () => {
-    const result = await runCLI(['completion', 'generate', 'fish']);
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(result.stdout).toMatch(/-a 'outline'/);
-    expect(result.stdout).not.toMatch(/-a '(view|export|snapshot|workspace|review-check|opt-check)'/);
-    expect(result.stdout).toMatch(/-a 'assign'/);
-    expect(result.stdout).toMatch(/-a 'changed-files'/);
+  it('only serves current-model identifiers and ordinary active Changes to the completion protocol', async () => {
+    const outside = path.join(home, 'elsewhere');
+    const active = path.join(home, '.xirang', 'changes', 'demo-active');
+    const history = path.join(home, '.xirang', 'changes', 'archive', 'demo-old');
+    const noProposal = path.join(home, '.xirang', 'changes', 'demo-incomplete');
+    const invalidName = path.join(home, '.xirang', 'changes', 'Demo Invalid');
+    const root = { identity: 'current-element', parent: null, sections: '## Contract\n\n### Section: Rule\nAlways applies.\n' };
+    await writeProjectModel(home, { ...minimalModel(), elements: [root] });
+    await writeModel(path.join(home, '.xirang', 'candidate'), { ...minimalModel(), elements: [{ ...root, identity: 'candidate-element' }] });
+    for (const dir of [active, history, noProposal, invalidName, outside]) await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(active, 'proposal.md'), '# Active Change\n');
+    await fs.writeFile(path.join(history, 'proposal.md'), '# Archived Change\n');
+    await fs.writeFile(path.join(invalidName, 'proposal.md'), '# Invalid Change name\n');
+    const delta = path.join(active, 'elements');
+    await fs.mkdir(delta);
+    await fs.writeFile(path.join(delta, 'delta-only.md'), deltaElementUnit({ identity: 'delta-only', parent: root.identity,
+      sections: '## ADDED Sections\n\n### Section: Rule\nAlways applies.\n' }, 'ADDED'));
+    await fs.writeFile(path.join(delta, 'broken.md'), '---\nidentity: [broken\n');
+
+    const options = { cwd: home };
+    expect(await runCLI(['__complete', 'contracts'], options)).toMatchObject({ exitCode: 0, stdout: 'current-element\tElement Contract\n', stderr: '' });
+    expect(await runCLI(['__complete', 'changes'], options)).toMatchObject({ exitCode: 0, stdout: 'demo-active\tactive Change\n', stderr: '' });
+    for (const type of ['changes', 'contracts']) {
+      expect(await runCLI(['__complete', type], { cwd: outside })).toMatchObject({ exitCode: 1, stdout: '', stderr: '' });
+    }
   });
 
   it.for(['bash', 'fish'])('routes %s completion by command and argument rather than fixed word offsets', async (shell, context) => {
@@ -47,7 +66,7 @@ describe('real completion installer output', () => {
     ` : `
       complete -C 'xirang --no-color quality --no-color assign demo r'
       complete -C 'xirang quality assign --project-root=/tmp demo o'
-      complete -C 'xirang --no-color arch check --'
+      complete -C 'xirang --no-color model check --'
     `;
     const script = path.join(home, `probe.${shell}`);
     await fs.writeFile(script, generated.stdout + '\n' + probe);
@@ -57,6 +76,57 @@ describe('real completion installer output', () => {
     expect(result.status, result.stderr).toBe(0);
     const words = result.stdout.trim().split(/\r?\n/).map(line => line.split('\t')[0]);
     expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
+  });
+
+  it.for(['bash', 'fish', 'pwsh'])('offers only applicable model candidates through %s completion', async (shell, context) => {
+    const version = spawnSync(shell, ['--version']);
+    if (version.error && (version.error as NodeJS.ErrnoException).code === 'ENOENT') return context.skip();
+    expect(version.error).toBeUndefined();
+    const generated = await runCLI(['completion', 'generate', shell === 'pwsh' ? 'powershell' : shell]);
+    expect(generated.exitCode, generated.stderr).toBe(0);
+    // The hidden CLI protocol is covered separately. A native command on PATH supplies predictable
+    // replies so this test isolates interpretation by the generated shell script.
+    if (process.platform === 'win32') {
+      await fs.writeFile(path.join(home, 'xirang.cmd'), '@echo off\nif "%2"=="contracts" echo current-element\nif "%2"=="changes" echo demo-active\n');
+    } else {
+      await fs.writeFile(path.join(home, 'xirang'), '#!/bin/sh\ncase "$2" in\ncontracts) printf "current-element\\tElement Contract\\n" ;;\nchanges) printf "demo-active\\tactive Change\\n" ;;\nesac\n', { mode: 0o755 });
+    }
+    const cases = [
+      ['model get-el', 'get-elements'],
+      ['model get-elements --ch', '--change'],
+      ['model get-elements already-typed curr', 'current-element'],
+      ['model list-references --element curr', 'current-element'],
+      ['model show-outline --depth 0 curr', 'current-element'],
+      ['model show-outline already-typed curr', ''],
+      ['model get-elements --change dem', 'demo-active'],
+      ['model get-elements --change demo-active curr', ''],
+      ['model get-elements --change=demo-active curr', ''],
+      ['model list-relationships --change demo-active --element curr', ''],
+      ['model list-references --direction curr', ''],
+      ['model show-diff --change demo-active curr', ''],
+      ['model show-diff --change dem', 'demo-active'],
+    ];
+    const lines = cases.map(([command]) => `xirang ${command}`);
+    const shellProbe = {
+      bash: `probe() {
+        COMP_LINE=$1
+        shift
+        COMP_WORDS=("$@")
+        COMP_CWORD=$(($# - 1))
+        _xirang_completion
+        printf '<%s>\\n' "\${COMPREPLY[*]}"
+      }\n${lines.map(line => `probe '${line}' ${line.replace('=', ' = ')}`).join('\n')}`,
+      fish: lines.map(line => `printf '<%s>\\n' (complete -C '${line}' | string split -f1 \\t | string join ' ')`).join('\n'),
+      pwsh: lines.map(line => `$line = '${line}'; '<' + ((TabExpansion2 -InputScript $line -CursorColumn $line.Length).CompletionMatches.CompletionText -join ' ') + '>'`).join('\n'),
+    }[shell];
+    const script = path.join(home, `probe.${shell === 'pwsh' ? 'ps1' : shell}`);
+    await fs.writeFile(script, generated.stdout + '\n' + shellProbe);
+    const args = { bash: ['--noprofile', '--norc'], fish: ['--no-config'], pwsh: ['-NoProfile', '-NonInteractive', '-File'] }[shell];
+    const result = spawnSync(shell, [...args!, script], {
+      cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home, BASH_ENV: '', PATH: `${home}${path.delimiter}${process.env.PATH}` },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim().split(/\r?\n/)).toEqual(cases.map(([, candidate]) => `<${candidate}>`));
   });
 
   it('loads the literal POSIX path rather than its PowerShell separator alias', async context => {
@@ -120,7 +190,7 @@ describe('real completion installer output', () => {
     expect(JSON.parse(refused.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'CONFIRMATION_REQUIRED' }] });
     await expect(fs.readFile(JSON.parse(installed.stdout).data.installedPath, 'utf8')).resolves.toBe(script);
     expect(script).toMatch(/\bcompletion\b/);
-    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed|reached)\b/i);
+    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed)\b/i);
     for (const word of ['skip-opt', 'changed-files', 'editor', 'files', 'current', 'clean', 'inventory', 'comparison', 'structure', 'refresh-baseline']) {
       expect(script).toContain(word);
     }
