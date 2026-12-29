@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: apply
-kind: element
 parent: change-lifecycle
 definition: Apply 是 Change Lifecycle 中把已授权的 Change 落实为项目成果、组织独立审查并判断实施是否完成的阶段。Agent 在这里结合项目现状实施已定方案，验证各项改进与共同效果，处理发现并按需组织优化。设计探索与修订 Change 分属 Explore 和 Propose，应用 Semantic Delta 和归档属于 Archive。
 ---

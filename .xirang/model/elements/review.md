@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: review
-kind: element
 parent: apply
 definition: Review（审查）是 Apply 中对已提交工作及其证据的独立评价。它既判断各项改进及其共同效果能否满足用户需要，也查明实现是否符合约定、还有哪些风险和证据缺口。Reviewer 提供独立意见，Agent 组织审查、处理发现，并判断已有结论在后续改动后是否仍然成立。
 ---

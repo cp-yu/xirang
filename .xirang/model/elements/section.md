@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: section
-kind: element
 parent: element-contract
 definition: Section 是 Element Contract 中表达一个可独立演进的机制或一组相关规则的规范节。它把决定结果的条件、行为和保证放在一起，是 Semantic Delta 直接修改 Contract 的最小单位。内部的子标题只组织正文。
 ---

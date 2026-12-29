@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: subagents
-kind: element
 parent: agent
 definition: Subagent 是由 Agent 委派、在独立上下文中完成特定任务并返回结果的执行者。Reviewer 提供独立评价，Optimizer 检查或实施行为保持改进，Experimenter 通过实验回答可行性问题。结果如何用于整体工作由 Agent 判断。
 ---

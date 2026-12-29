@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: reviewer
-kind: element
 parent: review
 definition: Reviewer 是在 Apply 中独立审查已提交工作的 Subagent。它从用户意图、Change、模型和项目证据判断实现的效果与风险，给出有依据的评价和建议。发现怎样处置、如何修正以及是否继续投入，由 Agent 决定。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: change-authoring
-kind: element
 parent: writing
 definition: Change 写作是把已确认的意图写成一个完整 Change 的方法，包括怎样分析影响、内容归入哪份制品、按什么次序编写，以及怎样修订已有的 Change。从意图或已有实现形成 Change 时都适用。Semantic Delta 中的模型内容怎样表达由模型写作规定，各制品包含什么由该制品规定。
 ---

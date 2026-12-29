@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: change-lifecycle
-kind: element
 parent: change
 definition: Change Lifecycle 是一个 Change 从探索到交付或放弃的整个过程。Explore 澄清意图与设计，Propose 在实现之前、期间或之后形成或修订完整 Change，Apply 实施、验证并组织审查，Archive 交付或放弃。进入一个阶段就是把授权扩大到这个阶段的工作，在授权范围内可以往返。制品是否齐备、实施进度和独立审查情况分别反映这个过程的不同方面。
 ---

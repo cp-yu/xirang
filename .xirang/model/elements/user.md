@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: user
-kind: element
 parent: project.root
 definition: "用户是表达并确认用户意图、作出关键授权的人。用户决定项目应该是什么、如何变化，Agent 与 CLI 在授权范围内落实这些决定。"
 ---

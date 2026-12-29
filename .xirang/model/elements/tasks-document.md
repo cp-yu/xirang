@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: tasks-document
-kind: element
 parent: change-plan
 definition: Tasks 是 Change Plan 中安排实施目标、跟踪必要修正和记录工作处置的文档。Proposal 说明要达成哪些改进，实施目标说明为取得或验证这些成果做了什么、还要做什么、依据什么判断完成。任务记录本身不是完成的证据。
 ---

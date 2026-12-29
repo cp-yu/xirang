@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: shared-references
-kind: capability
 parent: agent-workbench
 definition: 共享 Reference 是项目内各 Agent 工具按需读取的专项指导文件。它让不同入口共用同一份内容，也让项目可以另选自己的方法或模板。文件按工作主题分组，公共基础与阶段入口由 skill 提供。
 ---

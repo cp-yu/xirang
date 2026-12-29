@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: semantic-model-build
-kind: element
 parent: semantic-model
 definition: "Semantic Model Build 是依据用户授权的范围和权威来源，构建或重建整个 Semantic Model 的过程。Agent 在隔离的 Candidate 中表达项目意图，经校验、独立语义审查和用户对精确版本的确认后，用它整体替换 current Semantic Model。Build 独立于通过 Change 演进模型的过程。"
 ---

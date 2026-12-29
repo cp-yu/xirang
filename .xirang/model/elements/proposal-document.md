@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: proposal-document
-kind: element
 parent: change-plan
 definition: "Proposal 是 Change Plan 中说明一次演进的价值、改进目标、范围及影响的文档。它让用户判断提议是否符合意图，为实施和审查指明要达成的改进。具体解决方案由 Design 说明。"
 ---

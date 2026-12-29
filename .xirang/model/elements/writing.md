@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: writing
-kind: element
 parent: guidance
 definition: 写作是编写 Semantic Model、Change 制品与 Decision Record 时共同遵循的要求，使内容脱离讨论过程仍能读懂，同一事物沿用同一个术语，修订之后仍然准确。怎样表达模型的语义由模型写作规定，怎样形成一个 Change 由 Change 写作规定，单份文档包含什么、怎样算有效由该文档规定。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: expected-semantic-model
-kind: element
 parent: semantic-delta
 definition: "Expected Semantic Model 是 current Semantic Model 与一个活动 Change 的 Semantic Delta 共同确定的完整模型。它表达该 Change 交付后项目应该是什么，供用户和 Agent 查看改动、理解改动后的语义或检索整个模型。它是从两者推导的结果，不是另一份 Change 制品。"
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: semantic-model
-kind: element
 parent: project.root
 definition: Semantic Model 是项目意图的完整结构化规范表达。它在不同抽象层级表达项目应该是什么，包括项目的设计原则、概念、职责、关系、行为与约束。它让用户以更少的注意力理解、讨论和决策项目，让 Agent 据此理解项目、形成和判断方案、实现、验证和演进项目，使项目成果与项目意图保持一致。一次演进要改变什么、怎样落实由 Change 说明。
 ---

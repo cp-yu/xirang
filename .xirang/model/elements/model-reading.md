@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: model-reading
-kind: element
 parent: semantic-model
 definition: 模型读取是 Agent 与 Subagent 从工作目标出发，在适用的 Semantic Model 及其明确指向的规范中发现、取得和辨识项目知识的过程。它包括建立整体认识、按当前判断展开内容、补足依据，以及评价知识获取的充分性与成本。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: terminology-extension
-kind: capability
 parent: extensions
 definition: 术语扩展是让 Agent 在形成设计和模型时采用业内既定术语的可选内置扩展。它在请用户确认内容之前为口语和自造的说法选定术语，在 Explore 和 Propose 自查之前找出本次用到的术语与业内叫法的差异，由用户决定是否更换。与模型已有的术语保持一致是写作的共同要求，不属于这个扩展。
 ---

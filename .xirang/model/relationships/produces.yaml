@@ -1,7 +1,8 @@
+identity: produces
+definition: |-
+  source 在履行职责时产生、建立或更新 target。
 relationships:
   - source: archive
-    kind: produces
     target: semantic-model
   - source: workspace
-    kind: produces
     target: agent-exchange

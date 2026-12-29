@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: arch-search
-kind: capability
 parent: model-reading
 definition: "arch search 是从 current Semantic Model 中按字面查找 Element 的能力。它用 identity、Definition 和 Section 标题中的命中证据帮助读者选择要读的 Element，不检索 Contract 正文，也不替读者判断语义是否相关。"
 ---

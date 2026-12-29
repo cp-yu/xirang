@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: arch-plan-remove
-kind: capability
 parent: model-reading
 definition: "arch plan-remove 是删除一个 Element 前的只读依赖分析。它说明在不级联删除的前提下，哪些后代、关系和正文引用需要显式处理，也能对照一个活动 Change 区分已经处理与尚未解决的依赖。计划本身既不执行删除，也不证明模型有效。"
 ---

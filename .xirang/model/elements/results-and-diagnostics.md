@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: results-and-diagnostics
-kind: element
 parent: context-design-principles
 definition: 结果与诊断是所有 `xirang` 命令向 Agent 和用户返回结果、错误、警告与后续指引时共同遵循的要求，包括怎样判断调用成功、怎样标明不完整、怎样说明问题，以及何时可以询问用户。各命令返回什么内容，由它所操作的对象规定。
 ---

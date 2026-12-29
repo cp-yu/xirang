@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: skill-generation
-kind: capability
 parent: agent-workbench
 definition: Skill 是安装到 Agent 工具中的入口指导。公共入口提供各阶段共用的依据和 Agent 的行动规则，阶段入口说明当前工作并指向按需读取的专项指导。Subagent 在独立上下文中使用自己的角色文件。
 ---

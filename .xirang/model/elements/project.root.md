@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: project.root
-kind: project
 parent: null
 definition: "息壤（Xirang）是面向 Agent、以结构化用户意图驱动项目构建与持续演进的开发框架。Semantic Model 表达项目应该是什么，Change 承载用户授权的演进意图。两者使 Agent 能基于统一的项目认知探索需求、形成方案、实现代码、组织独立审查并按授权归档 Change。"
 ---

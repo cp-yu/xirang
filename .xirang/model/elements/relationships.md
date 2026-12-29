@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: relationships
-kind: element
 parent: model-structure
 definition: "Relationships 是 Element 之间显式、有方向、以 Kind 区分的语义关系。它们表达父子层级无法表达的协作、依赖或约束。Relationship Kind 给出同类关系的共同含义，每条 Relationship 指明哪些 Element 以这种方式关联。"
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: project-config
-kind: capability
 parent: workspace-and-configuration
 definition: 项目配置是一个项目的共同背景、操作策略和在指定环节生效的工作要求。它为 CLI、Agent 与 Subagent 提供一致的有效值，规定每项设置适用于什么工作，以及用户和 Agent 怎样维护这些设置。项目的长期产品要求属于 Semantic Model，用户环境中的工具设置属于全局配置。
 ---

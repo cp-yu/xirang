@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: workspace-and-configuration
-kind: capability
 parent: project.root
 definition: 工作区与配置是息壤建立和维护项目及工具环境的能力。工作区保存项目内容，项目配置表达本项目的设置和偏好，全局配置与命令补全服务于用户的工具环境。所选 Agent 工具通过 Agent 工作台取得适用于本项目的工作指导。环境就绪与项目是否已经建模是两件事。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: explore
-kind: element
 parent: change-lifecycle
 definition: Explore 是 Change Lifecycle 中澄清用户意图、判断改进的价值与范围、确认设计的阶段。独立探索形成供用户审阅和 Propose 复用的 Design Summary；从 Propose 或 Apply 返回探索时，解决发起阶段遇到的设计问题及其影响。编写 Change 和实施改动属于后续阶段。
 ---

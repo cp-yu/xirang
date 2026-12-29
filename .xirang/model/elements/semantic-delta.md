@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: semantic-delta
-kind: element
 parent: change
 definition: Semantic Delta 是一个 Change 相对 current Semantic Model 声明的一组 Semantic Delta Entry。它表达模型内容或组织的变化，与 current Semantic Model 共同确定唯一的 Expected Semantic Model。本次演进的理由、方案和落实安排属于 Change Plan。
 ---

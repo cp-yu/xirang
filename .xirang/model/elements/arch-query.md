@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: arch-query
-kind: capability
 parent: model-reading
 definition: "arch query 是按稳定 identity 读取 current Semantic Model 中指定 Element 完整语义的能力。它提供完整的 Element Declaration 和 Contract 状态，也可提供 Element 自己的完整 Contract。发现相邻的 Element 属于影响分析。"
 ---

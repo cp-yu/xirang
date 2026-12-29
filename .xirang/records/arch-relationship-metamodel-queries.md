@@ -4,7 +4,7 @@ entity: decision-record
 semanticModelFingerprint: a5bdfd87aa03c99b4b6ccb054991f03202df400a1b11cde7767b183a5df6014e
 baseCommit: ff282c954893c4708dabd15053e310106b169f6e
 ---
-schemaVersion: 5
+schemaVersion: 6
 context: change
 entries:
   - identity: separate-queries
@@ -1056,5 +1056,4 @@ structure:
       kind: constrains
       target: relationships
       removed: true
-  elementKinds: []
   relationshipKinds: []

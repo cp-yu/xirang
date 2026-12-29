@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: element-declaration
-kind: element
 parent: hierarchical-elements
 definition: "Element Declaration 是对一个 Element 的标识、Kind、层级位置和概念内涵的完整声明。它让读者无需展开 Contract 就能辨认这个概念、理解对它的引用，并判断是否需要继续阅读这一分支。Element 在本层承担的规范义务属于 Element Contract。"
 ---

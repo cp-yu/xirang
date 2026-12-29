@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: evidence-and-diagnosis
-kind: element
 parent: apply
 definition: 取证与诊断是 Agent、Reviewer 和 Optimizer 在 Apply 中判断实现与证据、追查故障原因的方法。它把项目承诺和用户需要落实到可观察的结果，据此判断怎样验证、哪些测试值得保留、问题出在哪项职责，以及职责变动时哪些行为应当保留或移除。怎样处置发现和决定复审由相应活动规定。
 ---

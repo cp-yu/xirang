@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: guidance
-kind: element
 parent: project.root
 definition: 工作指导是息壤为 Agent 和 Subagent 履行各自职责提供的知识与行动指引。它按执行者和当前工作组织，使执行者从自己的入口就能取得作判断和采取行动所需的依据。各阶段与 Subagent 的职责决定指导的内容，Agent 工作台把这些内容提供给不同的 Agent 工具。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: workspace
-kind: capability
 parent: workspace-and-configuration
 definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，是息壤定位项目、保存模型和 Change、提供项目配置与共享指导的地方。初始化建立项目所需的目录和所选工具的 Agent 工作台，更新维护已有工作区的受管内容。编写项目语义和自行修改用户内容不属于这两项操作。
 ---

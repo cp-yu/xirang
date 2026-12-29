@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: element-contract
-kind: element
 parent: hierarchical-elements
 definition: "Element Contract 是 Element 在一个模型状态中、在自身抽象层级上的完整规范性语义。它说明该 Element 承担的职责、给出的保证、遵循的约束与表现的行为，供读者判断承诺是否兑现。概念本身由 Declaration 定义，变化过程由 Change 说明。"
 ---

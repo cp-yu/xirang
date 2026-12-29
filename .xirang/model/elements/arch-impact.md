@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: arch-impact
-kind: capability
 parent: model-reading
 definition: "arch impact 是在 current Semantic Model 中查找指定 Element 周围影响范围的能力。它分别呈现层级中的精化、一定跳数内的 Relationship 和直接引用这些 Element 的位置，为 Agent 分析影响提供依据。哪些内容需要修改或验证，取决于具体改动。"
 ---

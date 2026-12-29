@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: agent-workbench
-kind: capability
 parent: guidance
 definition: Agent 工作台是息壤为项目所选 Agent 工具生成和同步的 skill、Subagent 制品与共享 reference。它让各工具用自己的调用方式和文件格式提供同一套工作指导，维护项目内的入口、依赖和受管文件。工作台提供指导，不代替用户、Agent 或 Subagent 作判断或执行工作。
 ---

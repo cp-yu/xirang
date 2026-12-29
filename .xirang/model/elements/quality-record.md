@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: quality-record
-kind: capability
 parent: apply
 definition: 质量记录是一个 Change 的实施基线与逐次审查、优化结果的正式历史。它把每份原始交付关联到实际委派、范围与提交，使本地资料丢失后仍能追溯独立意见。任务进度由任务文件记录，实现历史与恢复由 Git 承担，怎样评价证据和推进工作由 Agent 判断。
 ---

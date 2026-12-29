@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: git-extension
-kind: capability
 parent: extensions
 definition: Git 扩展是为 Apply 提供代码隔离策略、为 Archive 后的合并与清理提供指导的内置扩展。隔离记录把实施所用的方式和原始分支传给归档后的工作。实施基线、提交和审查由核心规则规定。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: hierarchical-elements
-kind: element
 parent: model-structure
 definition: Hierarchical Elements 是从 Project Root 开始逐层精化的项目抽象结构。每个 Element 表达项目在某一层级上可以独立理解的概念。父子关系说明较具体的概念怎样细化上层抽象，其他协作、依赖与约束由 Relationships 表达。
 ---

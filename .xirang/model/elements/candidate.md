@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: candidate
-kind: element
 parent: semantic-model-build
 definition: "Candidate Semantic Model 是 Semantic Model Build 中在隔离工作区编写、供独立审查和用户确认的完整模型。它把项目结构和 Element Contract 一起表达，是整体替换 current Semantic Model 的依据。初始化信息、本次构建依据和决策记录快照随 Candidate 一起接受检查，但不属于提升后的模型。"
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: semantic-delta-application
-kind: capability
 parent: archive
 definition: "应用 Semantic Delta 是交付一个 Change 时，将它确定的 Expected Semantic Model 写入 current Semantic Model 的能力。它负责核实写入依据、只改动有差异的模型单元，并在本次交付失败时恢复原件。选择 Change、取得授权和移动归档制品属于 Archive。"
 ---

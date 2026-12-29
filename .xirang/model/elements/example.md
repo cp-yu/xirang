@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: example
-kind: element
 parent: element-contract
 definition: "Example 是 Element Contract 中用具体条件、动作与可观察结果说明或补足规则的示例。它用来确定仅靠规则还说不清的边界，与规则共同确定承诺。示例是可选的正文内容，不是独立的模型结构。"
 ---

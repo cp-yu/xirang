@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: completion-command
-kind: capability
 parent: workspace-and-configuration
 definition: "命令补全是息壤为 Zsh、Bash、Fish 和 PowerShell 提供的 `xirang` 输入辅助。补全脚本提供命令、选项和参数建议，在项目中还能按参数的用途查找 Change 和 Element。脚本的生成、安装和卸载由息壤负责，怎样触发、展示和选择建议由各 shell 负责。"
 ---

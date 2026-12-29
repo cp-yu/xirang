@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: arch-outline
-kind: capability
 parent: model-reading
 definition: 模型总览是 `xirang arch outline` 对 current Semantic Model 或指定 Change 的 Expected Semantic Model 的层级呈现。读者从层级中的 Definition 了解项目组成，选择要展开的分支。以 Project Root 为起点时，总览也提供它的完整 Contract。
 ---

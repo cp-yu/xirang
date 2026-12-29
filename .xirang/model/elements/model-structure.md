@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: model-structure
-kind: element
 parent: semantic-model
 definition: "模型结构是 Semantic Model 的组成方式和有效性规则。它说明 Metamodel、按层级组织的 Element 与显式的 Relationship 怎样共同表达一个模型，怎样标识和引用其中的内容，以及怎样保存、比较和校验整个模型。怎样组织项目意图由模型写作说明，如何取得所需内容由模型读取说明。"
 ---

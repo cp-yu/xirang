@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: metamodel
-kind: element
 parent: model-structure
 definition: "Metamodel 是项目为 Semantic Model 定义的可扩展语义记法。它声明 Element Kind 与 Relationship Kind，集中表达同一 Kind 的实例共享的语义，以及契约、层级和关系端点的约束。具体的 Element 及其相互关系属于使用这些记法的模型内容。"
 ---

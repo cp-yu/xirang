@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: optimizer
-kind: element
 parent: optimization
 definition: Optimizer 是在 Apply 中独立寻找并验证实现改进的 Subagent。只读检查给出改进机会和依据，改进委派还包括在保持行为的前提下修改实现与测试、验证和提交。改变项目意图或纠正已有偏差不属于优化权限。
 ---

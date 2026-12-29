@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: config-command
-kind: capability
 parent: project-config
 definition: 项目配置的命令是用户和 Agent 了解可配置内容、查询当前有效值、读取所选指导和校验项目配置的只读入口。查询回答这次工作应使用什么，校验说明配置能否使用、每项值从哪里来、影响哪些工作。修改项目配置和管理全局配置各有自己的入口。
 ---

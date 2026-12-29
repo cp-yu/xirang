@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: decision-record
-kind: element
 parent: change
 definition: Decision Record 是跨会话、跨阶段传递意图、决定、理由和适用范围的决策依据。它用条目、已确认的结构和模型基准表达当前设计，供形成、修订和核对 Change 或 Candidate 时使用。它独立于 Change 制品和 Semantic Model，不替代计划或规范。
 ---

@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: decision-record-operations
-kind: capability
 parent: decision-record
 definition: "Decision Record 的命令（Decision Record Operations）是 CLI 按文件名管理活动记录的能力。它支持查询和局部维护记录、绑定 Change、校验格式与结构引用、判断模型变化和保留原意的格式修复。语义核对、Change 归档和 Candidate 提升不属于这些命令。"
 ---
