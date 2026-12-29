@@ -37,8 +37,8 @@ export interface CompileChangeOptions {
   allowAlreadyApplied?: boolean;
   onYamlWarning?: (issue: ChangeDiagnostic) => void;
   deltaFiles?: ReadonlyMap<string, string>;
-  /** A complete edited unit before its Sections were regrouped into Delta operations. */
-  contractInput?: { identity: string; path: string; content: string };
+  /** The editor submits a complete Element, not the temporary Delta compiled from it. */
+  editedElement?: { identity: string; path: string; content: string; editableFields: ReadonlySet<string> };
   deltaReadDiagnostics?: readonly ModelDiagnostic[];
 }
 
@@ -132,7 +132,7 @@ function omitUncertainCurrentUnits(model: SemanticModel, uncertain: ReadonlySet<
   };
 }
 
-function determinateOperations(delta: SemanticDelta, diagnostics: ModelDiagnostic[], uncertain: ReadonlySet<string>): SemanticDelta {
+function determinateOperations(delta: SemanticDelta, diagnostics: ModelDiagnostic[], uncertain: ReadonlySet<string> = new Set()): SemanticDelta {
   const unreadableHosts = new Set(diagnostics.flatMap(({ omittedOwner }) =>
     omittedOwner?.entity === 'element-declaration' && omittedOwner.identity ? [omittedOwner.identity] : []));
   const blocked = new Set(diagnostics.flatMap(item => {
@@ -242,22 +242,29 @@ function omitUnwritableEntries(delta: SemanticDelta, issues: ModelDiagnostic[]):
     || (issue.entity === 'element-declaration' && entry.entity === 'section' && entry.identity.split('#', 1)[0] === issue.identity))) };
 }
 
-function targetIssueSources({ model: base, index }: ParsedModel, target: SemanticModel, delta: SemanticDelta, issues: ModelDiagnostic[]): Array<{
-  issue: ModelDiagnostic; cause?: DeltaEntry; currentPath?: string;
+/** Only accepted entries can own a result diagnostic. Operations themselves use their authored sources. */
+function targetIssueSources(base: SemanticModel, target: SemanticModel, accepted: SemanticDelta, issues: ModelDiagnostic[]): Array<{
+  issue: ModelDiagnostic; cause?: DeltaEntry;
 }> {
   const before = new Map(base.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const after = new Map(target.elements.map(({ declaration }) => [declaration.identity, declaration]));
-  const entries = new Map(delta.entries.map(entry => [identityKey(entry.entity, entry.identity), entry]));
+  const entries = new Map(accepted.entries.map(entry => [identityKey(entry.entity, entry.identity), entry]));
   return issues.flatMap(issue => {
-    const { entity, identity } = issue[DIAGNOSTIC_UNIT] ?? issue;
-    const field = issue[DIAGNOSTIC_SOURCE_PATH]?.[0];
-    if (entity === 'element-declaration' && identity && field !== undefined) {
-      const edit = entries.get(identityKey(entity, identity));
-      if (edit?.operation === 'MODIFIED' && !Object.hasOwn(edit.target as object, field)) {
-        return [{ issue, currentPath: index.moduleOf(entity, identity)?.path }];
+    if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') {
+      const { entity, identity } = issue[DIAGNOSTIC_UNIT] ?? issue;
+      if (!entity || !identity) return [{ issue }];
+      if (issue.code === 'ELEMENT_CONTRACT_MISSING') {
+        const removal = accepted.entries.find(entry => entry.entity === 'section' && entry.operation === 'REMOVED'
+          && entry.identity.startsWith(identity + '#') && currentValue(base, entry) !== undefined);
+        if (removal) return [{ issue, cause: removal }];
       }
+      const cause = entries.get(identityKey(entity, identity));
+      const field = issue[DIAGNOSTIC_SOURCE_PATH]?.[0];
+      if (cause?.operation === 'MODIFIED' && field !== undefined && !Object.hasOwn(cause.target as object, field)) {
+        return [{ issue }];
+      }
+      return [{ issue, cause }];
     }
-    if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') return [{ issue }];
     const missing = issue.code === 'PROJECT_ROOT_MISSING';
     const roots = missing ? before : after;
     const causes = new Set<DeltaEntry>();
@@ -274,7 +281,7 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
     }
     if (causes.size) return [...causes].map(cause => ({ issue: { ...issue, identity: cause.identity }, cause }));
     if (inherited.length) return inherited.map(identity => ({
-      issue: { ...issue, identity, entity: 'element-declaration' as const }, currentPath: index.moduleOf('element-declaration', identity)?.path,
+      issue: { ...issue, identity, entity: 'element-declaration' as const },
     }));
     return [{ issue }];
   });
@@ -366,16 +373,10 @@ export async function compileChangeDelta(
   }
   const retained = new Set(previewDelta.entries);
   const mayOmitSection = sectionUncertainty(base, previewModel, inputIssues, parsed.delta.entries.filter(entry => !retained.has(entry)));
-  const targetIssues = targetIssueSources(base, applied.expected, determinateDelta,
+  // Resolve preconditions after the delivery-only exception for already applied entries.
+  const accepted = determinateOperations(determinateDelta, applicationIssues);
+  const targetIssues = targetIssueSources(base.model, applied.expected, accepted,
     validateSemanticModel(applied.expected, [...base.diagnostics, ...inputIssues], mayOmitSection));
-  const sourceOf = (item: ModelDiagnostic) => {
-    if (item.code === 'ELEMENT_CONTRACT_MISSING' && item.identity) {
-      const removal = determinateDelta.entries.find(entry => entry.entity === 'section' && entry.operation === 'REMOVED'
-        && entry.identity.startsWith(item.identity + '#') && currentValue(base.model, entry) !== undefined);
-      if (removal) return locate(base.index, parsed.sources, item, removal);
-    }
-    return locate(base.index, parsed.sources, item);
-  };
   // Preserve target diagnostics for unchanged defects, but do not let a Delta
   // silently repair an invalid baseline and pass as an ordinary Change.
   const currentIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'error')
@@ -388,10 +389,12 @@ export async function compileChangeDelta(
     attachValidationRepair(item, location.path, content, delta);
     return toChangeDiagnostic(item, location);
   };
-  const targetIssue = (item: ModelDiagnostic, location = sourceOf(item)) => {
-    const input = options.contractInput;
+  const targetIssue = (item: ModelDiagnostic, location = locate(base.index, parsed.sources, item)) => {
+    const input = options.editedElement;
+    const field = item[DIAGNOSTIC_SOURCE_PATH]?.[0];
     const host = item.entity === 'section' ? item.identity?.split('#', 1)[0] : item.identity;
-    if (input && item[DIAGNOSTIC_CONTRACT] && host === input.identity) {
+    if (input && host === input.identity && (item[DIAGNOSTIC_CONTRACT]
+      || (item.entity === 'element-declaration' && typeof field === 'string' && input.editableFields.has(field)))) {
       attachValidationRepair(item, input.path, input.content, false, 'element-declaration');
       return toChangeDiagnostic(item, { path: input.path });
     }
@@ -399,15 +402,14 @@ export async function compileChangeDelta(
   };
   const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const inputDiagnostics = inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' }));
-  const applicationDiagnostics = applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item)));
+  const applicationDiagnostics = applicationIssues.map(item => toChangeDiagnostic(item, locate(base.index, parsed.sources, item)));
   const diagnostics = [
     ...plan.diagnostics,
     ...currentIssues.map(item => validationIssue(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'current' })),
     ...inputDiagnostics,
     ...applicationDiagnostics,
-    ...targetIssues.map(({ issue, cause, currentPath }) => targetIssue(issue, currentPath ? { path: currentPath, source: 'current' }
-      : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
+    ...targetIssues.map(({ issue, cause }) => targetIssue(issue, locate(base.index, cause ? parsed.sources : [], issue, cause))),
     ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
   ];
   const valid = diagnostics.every(item => item.level !== 'error');

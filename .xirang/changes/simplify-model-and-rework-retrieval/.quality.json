@@ -107,6 +107,69 @@
           "recommendation": "建议修正①–④并作范围明确的复审，重点复核部分声明的来源及修复材料、文本与 JSON 的一致性和无效来源不输出部分模型。保留现有自举和示例边界，不提前交付。跨平台及子级链接边界按上述限制披露；无需以更多 Agent 试跑替代确定性反例。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "simplify-model-and-rework-retrieval",
+        "changeInstanceId": "c54ef8d1-aa79-456f-84a2-90c1193dc760",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "ff282c954893c4708dabd15053e310106b169f6e",
+          "branchName": "simplify-model-and-rework-retrieval",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/apply-notes.md",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "修正依据、复现、验证与限制"
+            },
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/corrections/probe.log",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "原引用、完整标签及链接探针"
+            },
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/corrections/parent.log",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "双向父级变化及摘要和 JSON"
+            },
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/corrections/f-test",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "完整本地测试"
+            },
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/corrections/f-nvim",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "Neovim 集成"
+            },
+            {
+              "path": ".xirang/exchange/simplify-model-and-rework-retrieval/corrections/acceptance.log",
+              "commit": "f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e",
+              "description": "快照回读、工作台入口与活动示例联合验证"
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1–R5：失效引用的实际来源与修复边界、父级差异和标签整值的文本保真、Propose 工作台分区说明",
+          "basis": "针对第一轮四项发现和同因路径，以及自查发现的旧三分区措辞，检查修正效果、跨入口回归、原审查结论是否仍适用。核实共享校验仍为真正的格式问题提供模板，读取失败不泄漏部分模型。子项链接沿用普通文件边界，不扩大来源。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "受审 f9d7eb9cee25f6d049c0095ee2cdc03ffce1a31e。对照 quality status --history 中第 1 号完整审查（71eef30b333fbcff86c7102031fca0575147eba4）及至 HEAD 的 14 个变动文件，原四个具体反例已修正，R5 也成立；但 R1/R2 要求的真实来源和可靠位置仍有两处可复现偏差，尚不宜判定全部修正完成。未发现本轮引入新的模型写入或数据丢失问题。\n\nR1/R2 的已验证部分：src/core/change-compiler.ts:245–260,339–348,369–410、src/core/model/validator.ts:91–98、element-references.ts:69–81 现在区分成功应用的 MODIFIED 是否显式提供 definition 或 parent。src/core/model/repair.ts:27–70 将定位与模板分开，:77–99 保留解析修复。独立复跑首轮两个 CLI 探针，输出与 corrections/probe.log、parent.log 逐字一致。另在外部临时项目同时移除父级和引用目标、修改其他声明字段并混合当前与新增的无效关系，check 和预期查询正确区分 current 第 3、4 行及两份关系容器；引用失效不带模板，get-elements/show-outline 的 JSON 无 data，show-diff 的文本 stdout 为空。改为非法 parent 类型或只有注释的 Section，仍返回正确行号与 delta-element-declaration-modified.md。test/core/model/element-references.test.ts:30–101,118–147、test/core/change-compiler.test.ts:116–126、test/core/list.test.ts:331–346、test/commands/output.test.ts:745–775,931–943 还覆盖同值显式重写、混合 Section、Candidate、列表警告和真实格式错误。符合 results-and-diagnostics「定位格式错误」的修复材料边界。\n\n一、R1 仍将未生效的操作当作引用来源（首轮①同因分支，修正不完整）。tasks.md R1、G2 以及 semantic-delta「操作类型与写出的内容」「定位和修正无效的 Entry」要求不从冲突操作中取一个，并指出引用方实际来源。独立 CLI 复现：合法基准根 r，b 的父级为 r，elements/original.md 中 a 的第 3 行 parent: b、第 4 行 definition 引用 [bee](element:b)。删除 b，另以 edit.md 仅 MODIFIED a.note 时，两条失效引用正确定位到 current；再用 second.md 单独 MODIFIED a.tags，check demo --json 和 model show-diff --change demo --json 正确报 DELTA_OPERATION_CONFLICT，却把两条引用都指向 delta:elements/edit.md，丢失行号。该文件不含 parent 或 definition。另一对照：基准 a#rule 引用 b，删除 b 并以不含引用的正文重复 ADDED 已存在的 rule；check 和 get-elements 都指出重复新增，又把沿用的引用错误指向被拒 Section 的标题行。src/core/change-compiler.ts:135–150,350–354 排除了冲突操作，src/core/model/delta.ts:408–413,433–435 拒绝重复新增；但 change-compiler.ts:245–260 仅对存在的 MODIFIED 特判，其余在 :369–378,409–410 回落到 :63–77 查询所有 parsed.sources，把未参与合成的同名操作当成出处。现有局改测试中各操作均能生效，无法发现这一差别。失败仍被阻断、没有部分模型，风险是引导排错者修改无关文件。\n\n二、编辑器提交的 Definition 失效引用指向未落盘的临时 Delta（首轮未覆盖的既有漏项，并非本轮新回归）。按 tasks.md R1/R2、G11，semantic-delta「外部工具的读取与微调」「定位和修正无效的 Entry」及 results-and-diagnostics「诊断」，应保留实际输入及可靠位置。用合法根 a 和只有三行的 elements/only.md（---、identity: a、---）运行 show demo --editor --json，在 after 的 identity 后插入空行和两行 YAML 注释，将第 7 行改为 definition: See [missing](element:ghost).，经 stdin 交给 delta writeback demo --source elements/only.md。文本与 JSON 均报 ELEMENT_REFERENCE_UNKNOWN，位置却是 delta:elements/only.md:4；原文件根本没有第 4 行。换成只改 note 的已存 Delta，所指行恰为 note。对照改 Section 正确定位 stdin 标题。两种失败均退出 1、不附模板，原文件字节不变。src/core/expected-model-writeback.ts:201–231 将拟写 Delta 放入内存并同时传入实际 stdin，src/core/change-compiler.ts:385–399 只有 DIAGNOSTIC_CONTRACT 走 stdin，而 src/core/model/element-references.ts:76–80 对 Definition 标的是字段路径，导致位置取自重新序列化的中间文本。旧提交 change-compiler.ts:376–389 已有此分支。test/core/model/element-references.test.ts:135–147 只验证提交 Section；test/core/expected-model-writeback.test.ts:159–206,283–302 检查输入格式和 Contract，不足以证明提交 Definition 的语义错误也定位正确。\n\nR3、R4：src/commands/model/comparison.ts:60–85 以不可能成为合法标识的 (none) 表示空父级，具体差异两侧与摘要、JSON 一致；src/commands/model/elements.ts:42–52,63–74 只在纯标签文本展示时使用 JSON 字符串表示。实测当前和预期模型的多行标签都只占一个结果行，整值匹配保留大小写原文，组合关键词仍命中第 2 行。test/commands/model-comparison.test.ts:23–34、model-retrieval.test.ts:71–81 覆盖原边界。符合 model-diff「具体差异的原文与上下文」及 element-retrieval「关键词与标签筛选」。\n\nR5：直接阅读 guidance/skills/propose.md:39–45 和已生成的 .pi/skills/xirang-propose/SKILL.md:34–40,93–95,117–121，权限不变，不再说三个分区。由 .xirang/references/propose/drafting.md:30–37 和 revision.md:6–11 均能到达 artifacts/semantic-delta.md:24–48，明确 elements 与 relationships，符合 model-structure「两个逻辑分区」。git grep -nEi '(three[ -]partition|three (semantic )?(model )?partitions|三个分区|三分区)' HEAD -- guidance .pi/skills .pi/agents .xirang/references definitions src 仅命中 src/core/model/transaction.ts:56 的旧日志说明，并非现行指导。\n\n证据与范围：bin/xirang.js:1–5 使用本地构建，内存编译比对 184 个 JS 一致；check --all 通过 3/3，预期差异摘要与首轮一致。复核 corrections/f-test（2812 通过、6 跳过）、f-nvim（1 通过）、acceptance.log，支持原审查对正常流程、示例及快照的判断，不覆盖上述两种故障组合。原四次 Agent 试验结论仍限于原题，未重跑；未在 Windows、macOS、Fish、Zsh、PowerShell 实跑。子项链接仍按普通文件边界排除，未扩大来源。",
+          "recommendation": "建议保留已通过的修正，补齐两处定位后再作针对性核对。对合成结果的诊断按实际生效的字段、Section 或关系选源，把冲突及前提失败的操作自身诊断与沿用内容的诊断分开；对写回时由 stdin 提供的 Definition 按实际提交文本定位，不将临时生成的行号标作现存文件位置。建议在现有回归中加入冲突局改与删除并存、重复新增 Section、提交 Definition 与 Section 的对照，断言文本与 JSON 来源、行号、无多余模板、失败无部分读取且不写原件。无需重跑 Agent 评价。",
+          "subject": "R1–R5：失效引用的实际来源与修复边界、父级差异和标签整值的文本保真、Propose 工作台分区说明"
+        }
+      }
     }
   ],
   "opt": null

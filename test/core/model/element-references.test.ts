@@ -100,6 +100,39 @@ describe('Element references in complete models', () => {
     for (const issue of diagnostics) expect(issue).not.toHaveProperty('repair');
   });
 
+  it('attributes rejected entries to the Delta but inherited references to their original units', async () => {
+    await writeProjectModel(root, minimalModel({
+      elements: [{ identity: 'rule.D_1' }, { identity: 'owner', fileName: 'original', parent: 'rule.D_1',
+        definition: link, sections: `## Contract\n\n### Section: Rule\n\n${link}` }],
+      relationshipKinds: [{ identity: 'uses' }],
+      relationships: [{ source: 'owner', kind: 'uses', target: 'rule.D_1' }],
+    }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+      'elements/edit.md': '---\nidentity: owner\noperation: MODIFIED\nnote: edited\n---\n',
+      'elements/second.md': '---\nidentity: owner\noperation: MODIFIED\ntags: []\n---\n',
+      'elements/rejected.md': deltaElementUnit({ identity: 'owner', sections: '## ADDED Sections\n\n### Section: Rule\n\nNo reference.' }),
+      'relationships/duplicate.yaml': 'identity: uses\nrelationships:\n  - operation: ADDED\n    source: owner\n    target: rule.D_1\n',
+    });
+    for (const args of [['check', 'remove'], ['model', 'show-diff', '--change', 'remove']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      if (args[0] === 'model') expect(data).toBeUndefined();
+      const locations = diagnostics.map(({ code, scope, source }) => ({ code, source: source ?? scope.kind, ...scope }));
+      expect(locations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'DELTA_OPERATION_CONFLICT', source: 'delta', file: 'elements/second.md' }),
+        expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', source: 'delta', file: 'elements/rejected.md' }),
+        expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', source: 'delta', file: 'relationships/duplicate.yaml' }),
+        expect.objectContaining({ code: 'ELEMENT_PARENT_UNKNOWN', source: 'current', file: 'elements/original.md', line: 3 }),
+        expect.objectContaining({ code, source: 'current', file: 'elements/original.md', line: 5 }),
+        expect.objectContaining({ code, source: 'current', file: 'elements/original.md', line: 10 }),
+        expect.objectContaining({ code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', source: 'current', file: 'relationships/uses.yaml' }),
+      ]));
+    }
+  });
+
   it('ignores examples, titles, images, non-inline links and ordinary destinations', async () => {
     await writeProjectModel(root, minimalModel({
       relationshipKinds: [{ identity: 'other', definition: link }],

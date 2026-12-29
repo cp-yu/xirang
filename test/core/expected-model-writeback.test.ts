@@ -156,6 +156,17 @@ describe('Expected Model text writeback', () => {
     return response;
   }
 
+  it('locates invalid references in the submitted Definition and Section, not the generated Delta', async () => {
+    const submitted = [
+      '---', 'identity: item', 'parent: root', '', '# First comment', '# Second comment',
+      'definition: See [missing](element:ghost).', '---', '## Contract', '',
+      '### Section: Existing', '', 'See [missing](element:ghost).',
+    ].join('\n');
+    const diagnostics = await rejected(submitted, 'WRITEBACK_TARGET_INVALID');
+    expect(diagnostics).toMatchObject([7, 11].map(line => ({ code: 'ELEMENT_REFERENCE_UNKNOWN', path: 'stdin', line })));
+    for (const issue of diagnostics) expect(issue).not.toHaveProperty('repair');
+  });
+
   it('pipes the review projection through the CLI and rejects invalid bytes without replacing the saved result', async () => {
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
     const review = spawnSync(process.execPath, [cli, 'show', 'demo', '--editor', '--json'],

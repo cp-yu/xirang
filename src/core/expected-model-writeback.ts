@@ -218,7 +218,7 @@ export async function writebackExpectedModel(
   const content = serializeDelta(edited, localEntries);
   files.set(sourcePath, content);
   const { change: candidate, notation } = await new Validator().compileAndValidateDelta(root, change, {
-    base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
+    base: current.base, deltaFiles: files, editedElement: { identity, path: 'stdin', content: text, editableFields },
   });
   const tasks = await readChangeTasks(directory);
   const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
