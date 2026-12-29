@@ -338,7 +338,10 @@ Regular text that should be ignored
       expect(JSON.parse(result.stdout)).toMatchObject({
         success: true,
         data: { changes: [{ name: 'broken', valid: false, changedObjects: null, status: 'not-started', goals: { pendingIds: ['G1'] } }] },
-        diagnostics: [expect.objectContaining({ level: 'warning', affects: ['changes'], scope: { kind: 'change', ref: 'broken', file: expect.any(String) } })],
+        diagnostics: [{
+          code: 'ELEMENT_PARENT_UNKNOWN', level: 'warning', affects: ['changes'], source: 'delta',
+          scope: { kind: 'change', ref: 'broken', file: 'elements/ghost.md', line: 4 },
+        }],
       });
     });
 
