@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "ff282c954893c4708dabd15053e310106b169f6e",
+    "branchName": "simplify-model-and-rework-retrieval",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "simplify-model-and-rework-retrieval",
+  "reviews": [],
+  "opt": null
+}
