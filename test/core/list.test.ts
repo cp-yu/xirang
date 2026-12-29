@@ -4,7 +4,7 @@ import path from 'path';
 import os from 'os';
 import { ListCommand } from '../../src/core/list.js';
 import { writeBaselineFixture } from '../helpers/quality-fixture.js';
-import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 function goals(...marks: string[]): string {
@@ -276,10 +276,7 @@ Regular text that should be ignored
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       const changeDir = await writeChangeDelta(tempDir, 'demo', {
         ...(warning ? { 'elements/broken.md': '---\nidentity: [bad\n---\n' } : {}),
-        'elements/auth.md': [
-          '---', 'operation: ADDED', 'entity: element-declaration', 'identity: auth', 'kind: capability', 'parent: root',
-          'definition: Authentication capability.', '---', '',
-        ].join('\n'),
+        'elements/auth.md': deltaElementUnit({ identity: 'auth', definition: 'Authentication capability.' }, 'ADDED'),
       });
       await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Add Auth\n\n## Why\nTest.\n\n## What Changes\nAdd auth.\n');
       await fs.writeFile(path.join(changeDir, 'tasks.md'), goals('x', ' '));
@@ -315,9 +312,9 @@ Regular text that should be ignored
       const changeDir = await writeChangeDelta(tempDir, 'edit-auth', {
         'proposal.md': '## Why\nAlign the authentication limits.\n\n### Section: Out of the Semantic Delta\n',
         [path.join('specs', 'legacy', 'spec.md')]: '## ADDED Sections\n\n### Section: Also out of the Semantic Delta\n',
-        'elements/auth.md': '---\nentity: element-declaration\nidentity: auth\noperation: MODIFIED\ndefinition: Authentication of users.\n---\n\n'
+        'elements/auth.md': '---\nidentity: auth\noperation: MODIFIED\ndefinition: Authentication of users.\n---\n\n'
           + '## MODIFIED Sections\n\n### Section: Rules\nAuth SHALL verify.\n\n### Section: Limits\nAuth SHALL throttle.\n',
-        'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: auth\n    kind: invokes\n    target: billing\n',
+        'relationships/invokes.yaml': 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: auth\n    target: billing\n',
       });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), goals('x'));
       // One Element (declaration + two Sections) and one Relationship are two objects.
@@ -333,7 +330,7 @@ Regular text that should be ignored
 
     it('lists an uncompilable Change with valid:false and null changedObjects while other fields remain', async () => {
       const changeDir = await writeChangeDelta(tempDir, 'broken', {
-        'elements/ghost.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: ghost\nkind: capability\nparent: missing\ndefinition: Ghost.\n---\n',
+        'elements/ghost.md': deltaElementUnit({ identity: 'ghost', parent: 'missing' }, 'ADDED'),
       });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), goals(' '));
       const result = await runCLI(['list', '--json'], { cwd: tempDir });

@@ -12,13 +12,12 @@ import { UpdateCommand } from '../core/update.js';
 import { ListCommand } from '../core/list.js';
 import { ArchiveCommand, type ArchiveOptions } from '../core/archive.js';
 import { ValidateCommand } from '../commands/validate.js';
-import { expectedCommand } from '../commands/expected.js';
 import { ShowCommand } from '../commands/show.js';
 import { CompletionCommand } from '../commands/completion.js';
 import { registerConfigCommand } from '../commands/config.js';
 import { registerQualityCommand } from '../commands/quality.js';
 import { registerHooksCommand } from '../commands/hooks.js';
-import { registerArchCommand } from '../commands/arch/index.js';
+import { registerModelCommand } from '../commands/model/index.js';
 import { registerCandidateCommand } from '../commands/candidate.js';
 import { registerRecordCommand } from '../commands/record.js';
 import { registerDeltaCommand } from '../commands/delta.js';
@@ -28,8 +27,8 @@ const require = createRequire(import.meta.url);
 const { version } = require('../../package.json');
 
 const projectCommands = new Set([
-  'update', 'quality', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
-  'list', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
+  'update', 'quality', 'hooks', 'extensions', 'model', 'candidate', 'record', 'delta',
+  'list', 'archive', 'config project', 'config check', 'check', 'show', 'status', 'new',
 ]);
 
 async function requireProjectRoot(root: string) {
@@ -130,7 +129,7 @@ function createProgram(): Command {
 
   registerQualityCommand(program);
   registerHooksCommand(program);
-  registerArchCommand(program);
+  registerModelCommand(program);
   registerCandidateCommand(program);
   registerRecordCommand(program);
   registerDeltaCommand(program);
@@ -170,13 +169,6 @@ function createProgram(): Command {
     .action(async (changeName, options) => {
       await new ValidateCommand().execute(changeName, options);
     });
-
-  program.command('expected <change> [identities...]')
-    .description('List changed objects, read selected objects or export the Expected Semantic Model.')
-    .option('--all', 'Read all changed objects in the Expected Semantic Model.')
-    .option('--export <directory>', 'Write a complete snapshot to a new or empty directory outside the project.')
-    .option('--json', 'Output as JSON.')
-    .action(expectedCommand);
 
   // Top-level show command
   program

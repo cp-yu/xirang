@@ -13,5 +13,5 @@ export const VALIDATION_MESSAGES = {
 
   // Specific next steps for required corrections
   GUIDE_NO_DELTAS:
-    'Add Semantic Delta entries under `elements/`, `metamodel/`, or `relationships/`. Use `## ADDED Sections`, `## MODIFIED Sections` or `## REMOVED Sections` for Element Contract entries. Run `xirang expected <change>` to inspect the Change’s affected objects.',
+    'Add Semantic Delta entries under `elements/` or `relationships/`. Use `## ADDED Sections`, `## MODIFIED Sections` or `## REMOVED Sections` for Element Contract entries. Run `xirang model show-diff --change <name> --summary` to inspect the Change’s affected objects.',
 } as const;

@@ -4,7 +4,7 @@ import { attachModelRepairs } from './repair.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
-import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
+import { frontmatterKeys, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
   atMappingKey,
   malformedSectionHeader,
@@ -12,7 +12,7 @@ import {
   parseRelationshipContainer,
   parseSectionBlock,
   parseUnit,
-  readEntity,
+  retiredPartitionIssue,
   readRelationship,
 } from './parser.js';
 import {
@@ -25,7 +25,7 @@ import {
   type DeltaOperation,
   readDeltaOperation,
   type ElementDeclaration,
-  type ElementKind,
+  tagsEqual,
   type EntityType,
   type ModelDiagnostic,
   type ModelElement,
@@ -80,21 +80,17 @@ function sectionEntry(operation: Operation, element: string, section: Section): 
   return { operation, entity: 'section', identity: `${element}#${section.name}`, target: section };
 }
 
-const REMOVED_FIELDS = new Set(['operation', 'entity', 'identity']);
+const REMOVED_FIELDS = new Set(['operation', 'identity']);
 
 type DeltaHeader = Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>;
 
 function checkRemovedContent(file: string, entity: EntityType, identity: string, split: DeltaHeader, diagnostics: ModelDiagnostic[]): void {
   const issue = () => ({ ...error('DELTA_REMOVED_CONTENT_UNEXPECTED', file,
     `A \`REMOVED\` Entry for ${cliLiteral(entity)} ${cliLiteral(identity)} contains more than its identity.`, identity, entity),
-    suggestion: 'Keep only `operation`, `entity` and `identity` in the frontmatter.' });
+    suggestion: 'Keep only `operation` and `identity` in the frontmatter.' });
   for (const key of Object.keys(split.data)) {
     if (!REMOVED_FIELDS.has(key)) diagnostics.push(atMappingKey(issue(), diagnosticKeySource(split.data, key)));
   }
-  // An Element unit may also hold independent Section operations in its body.
-  if (entity === 'element-declaration') return;
-  const first = split.body.split('\n').findIndex(line => !isMarkdownBlank(line));
-  if (first >= 0) diagnostics.push({ ...issue(), line: split.bodyStartLine + first });
 }
 
 /** Line-addressed syntax findings shared by notation validation and compilation. */
@@ -159,35 +155,32 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
     diagnostics.push({ ...error(split.code, file, split.message), omittedOwner: {} });
     return;
   }
-  const entity = readEntity(split.data);
+  const entity = 'element-declaration';
   const identity = split.data.identity;
   // A removal may not have an entity in the target model to validate.
-  if (entity && typeof identity === 'string' && identity !== '' && !IDENTITY_PATTERN.test(identity)) {
+  if (typeof identity === 'string' && identity !== '' && !IDENTITY_PATTERN.test(identity)) {
     diagnostics.push(atSource(error('IDENTITY_INVALID', file, `Invalid identity for unit of type ${cliLiteral(entity)}.`, undefined, entity), 'identity'));
     return;
   }
   const start = diagnostics.length;
   parseFrontmatterEntry(file, split, entries, diagnostics);
-  if (entity === 'element-declaration' && split.data.operation === undefined) {
+  if (split.data.operation === undefined) {
     for (const issue of diagnostics.slice(start)) issue.declarationContextOnly = true;
   }
-  if (!entity || typeof identity !== 'string' || identity === '') {
+  if (typeof identity !== 'string' || identity === '') {
     const omittedOwner = omittedUnitOwner(split.data, 'delta');
     for (const issue of diagnostics.slice(start)) issue.omittedOwner = omittedOwner;
     return;
   }
-  // Section ownership depends on the unit type and identity, not on a valid Declaration edit.
-  if (entity === 'element-declaration') {
-    parseElementSections(file, identity, split.body, split.bodyStartLine, entries, diagnostics);
-    if (split.data.operation === undefined && !entries.length && diagnostics.length === start) return identity;
-  }
+  parseElementSections(file, identity, split.body, split.bodyStartLine, entries, diagnostics);
+  if (split.data.operation === undefined && !entries.length && diagnostics.length === start) return identity;
 }
 
 function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaEntry[], diagnostics: ModelDiagnostic[]): void {
-  const { data, body } = split;
+  const { data } = split;
   const operation = readDeltaOperation(data.operation);
   const partial = operation === 'MODIFIED';
-  const outcome = parseUnit(file, data, data.entity === 'element-declaration' ? '' : body, split.bodyStartLine, partial);
+  const outcome = parseUnit(file, data, '', split.bodyStartLine, partial);
   if (Array.isArray(outcome)) {
     diagnostics.push(...outcome);
     return;
@@ -198,23 +191,23 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaE
     entries.push({ operation, entity, identity });
     return;
   }
-  const locator = entity === 'element-declaration' && data.operation === undefined;
+  const locator = data.operation === undefined;
   const fields = frontmatterKeys(entity);
-  const allowed = ['operation', 'entity', ...fields];
+  const allowed = ['operation', ...fields];
   const start = diagnostics.length;
   for (const key of Object.keys(data)) {
     const source = diagnosticKeySource(data, key);
     let issue: ModelDiagnostic | undefined;
-    if (entity === 'element-declaration' && key === 'summary') {
-      const retired = outcome.diagnostics.find(issue => issue.code === 'ELEMENT_SUMMARY_RETIRED')!;
+    if (['summary', 'kind', 'entity'].includes(key)) {
+      const retired = outcome.diagnostics.find(issue => issue.code === `ELEMENT_${key.toUpperCase()}_RETIRED`)!;
       issue = { ...retired, entity };
     } else if (!allowed.includes(key)) {
       issue = {
         ...error('DELTA_FIELD_UNSUPPORTED', file,
           `Unsupported field ${cliLiteral(source.field)} in ${cliLiteral(entity)} ${cliLiteral(identity)}.`, identity, entity),
-        suggestion: `Remove the field or use an allowed field: ${(locator ? ['entity', 'identity'] : allowed).map(cliLiteral).join(', ')}.`,
+        suggestion: `Remove the field or use an allowed field: ${(locator ? ['identity'] : allowed).map(cliLiteral).join(', ')}.`,
       };
-    } else if (locator && key !== 'identity' && key !== 'entity') {
+    } else if (locator && key !== 'identity') {
       issue = {
         ...error('DELTA_OPERATION_MISSING', file,
           `Element ${cliLiteral(identity)} has no operation for field ${cliLiteral(source.field)}.`, identity, entity),
@@ -230,24 +223,38 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entries: DeltaE
     return;
   }
   diagnostics.push(...outcome.diagnostics.map(item => ({ ...item, entity })));
-  const unit = outcome.element?.declaration ?? outcome.elementKind ?? outcome.relationshipKind!;
-  // The model parser supplies defaults for absent fields. Only authored keys belong to a patch.
-  const target = partial ? Object.fromEntries([
-    ...fields.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]),
-    ...('body' in unit && unit.body ? [['body', unit.body]] : []),
-  ]) : unit;
+  if (outcome.diagnostics.length) return;
+  const target = partial ? Object.fromEntries(fields.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]))
+    : outcome.element.declaration;
   entries.push({ operation, entity, identity, target });
 }
 
-function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], onWarning?: YamlWarningSink): void {
-  const container = parseRelationshipContainer(file, content, onWarning);
-  diagnostics.push(...container.diagnostics.map(issue => container.recognized ? issue : { ...issue, omittedOwner: {} }));
-  if (!container.entries.length && !container.diagnostics.length) {
-    diagnostics.push(atSource(error('DELTA_OPERATION_BLOCK_EMPTY', file, 'The Semantic Delta container has no Relationship entries.'), 'relationships'));
+function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], owners: Map<string, string>, onWarning?: YamlWarningSink): void {
+  const container = parseRelationshipContainer(file, content, onWarning, true);
+  const { data } = container;
+  const entity = 'relationship-kind';
+  const start = diagnostics.length;
+  diagnostics.push(...container.diagnostics.map(issue => ({ ...issue, entity: 'relationship-kind' as const })));
+  if (typeof data?.identity !== 'string' || !IDENTITY_PATTERN.test(data.identity)) return;
+  const { identity, definition } = data;
+  const first = owners.get(identity);
+  if (first) diagnostics.push(error('DELTA_OPERATION_CONFLICT', file,
+    `Keep all changes to Relationship Kind ${cliLiteral(identity)} in one file; first declared in ${cliLiteral(first)}.`, identity, entity));
+  owners.set(identity, file);
+  const operation = readDeltaOperation(data.operation);
+  if (!operation && data.operation !== undefined) {
+    diagnostics.push(atSource(error('DELTA_OPERATION_INVALID', file, 'Expected ADDED, MODIFIED or REMOVED.', identity, entity), 'operation'));
+  } else if (definition !== undefined && (!operation || operation === 'REMOVED')) {
+    diagnostics.push(atSource(error(operation ? 'DELTA_REMOVED_CONTENT_UNEXPECTED' : 'DELTA_OPERATION_MISSING', file,
+      'Supply definition only when adding or modifying the Relationship Kind declaration.', identity, entity), 'definition'));
+  } else if (operation && diagnostics.length === start) {
+    entries.push({ operation, entity, identity, ...(operation === 'REMOVED' ? {} : { target: { identity, definition } }) });
+  } else if (!operation && !container.entries.length && diagnostics.length === start) {
+    diagnostics.push(atSource(error('DELTA_OPERATION_BLOCK_EMPTY', file, 'Supply a declaration change or Relationship entries.'), 'relationships'));
   }
   for (const item of container.entries) {
     const { entry, line } = item;
-    const relationship = readRelationship(file, item);
+    const relationship = readRelationship(file, item, true);
     if ('level' in relationship) {
       diagnostics.push(relationship);
       continue;
@@ -310,14 +317,19 @@ function detectConflicts(units: DeltaUnit[], diagnostics: ModelDiagnostic[]): vo
 
 export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, onWarning?: YamlWarningSink): ParsedDelta {
   const units: DeltaUnit[] = [];
+  const owners = new Map<string, string>();
   const sources: ParsedDelta['sources'] = [];
   const diagnostics: ModelDiagnostic[] = [];
   for (const [file, content] of [...files].sort(([left], [right]) => compareUtf8Bytes(left, right))) {
     const entries: DeltaEntry[] = [];
     const start = diagnostics.length;
     let locator: string | undefined;
-    if (normalizeLineEndings(content).startsWith('---\n')) locator = parseDeltaUnit(file, content, entries, diagnostics, onWarning);
-    else parseDeltaContainer(file, content, entries, diagnostics, onWarning);
+    if (file.startsWith('elements/')) locator = parseDeltaUnit(file, content, entries, diagnostics, onWarning);
+    else if (file.startsWith('relationships/')) parseDeltaContainer(file, content, entries, diagnostics, owners, onWarning);
+    else {
+      if (file.startsWith('metamodel/') && !file.endsWith('/.gitkeep')) diagnostics.push(retiredPartitionIssue(file));
+      continue;
+    }
     if (diagnostics.length > start) attachModelRepairs(diagnostics.slice(start), content, true);
     // A Declaration edit must not change the order of additions split across files.
     const first = entries.find(entry => entry.entity === 'section') ?? entries[0];
@@ -334,7 +346,6 @@ export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, onWa
 
 interface ApplyState {
   elements: Map<string, ModelElement>;
-  elementKinds: Map<string, ElementKind>;
   relationshipKinds: Map<string, RelationshipKind>;
   relationships: Map<string, Relationship>;
   /** element identities whose state entry is already an independent copy owned by this apply */
@@ -344,7 +355,6 @@ interface ApplyState {
 function cloneState(base: SemanticModel): ApplyState {
   return {
     elements: new Map(base.elements.map(item => [item.declaration.identity, item])),
-    elementKinds: new Map(base.elementKinds.map(item => [item.identity, item])),
     relationshipKinds: new Map(base.relationshipKinds.map(item => [item.identity, item])),
     relationships: new Map(base.relationships.map(item => [relationshipIdentity(item), item])),
     ownedElements: new Set(),
@@ -371,13 +381,12 @@ const missingTargetCode = {
   REMOVED: 'DELTA_REMOVED_TARGET_MISSING',
 } satisfies Record<Operation, string>;
 
-/** A Kind patch may delete optional fields. A null Element parent instead denotes the Project Root. */
-function unitTarget(entry: DeltaEntry, current: unknown): unknown {
-  if (entry.operation === 'ADDED') return entry.target;
-  const next = { ...current as object, ...entry.target as Record<string, unknown> };
-  if (entry.entity !== 'element-declaration') {
-    for (const key of Object.keys(next)) if (next[key] === null) delete next[key];
-  }
+/** Keep the spelling of unchanged tags; only explicit null removes an optional field. */
+function declarationTarget(entry: DeltaEntry, current?: ElementDeclaration): ElementDeclaration {
+  const next = { ...current, ...entry.target as ElementDeclaration };
+  if (next.note === null) delete next.note;
+  if (next.tags === null) delete next.tags;
+  else if (current?.tags && tagsEqual(current.tags, next.tags)) next.tags = current.tags;
   return next;
 }
 
@@ -417,7 +426,6 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
   }
 
   const collection: Map<string, unknown> = entry.entity === 'element-declaration' ? state.elements
-    : entry.entity === 'element-kind' ? state.elementKinds
       : entry.entity === 'relationship-kind' ? state.relationshipKinds
         : state.relationships;
   const exists = collection.has(entry.identity);
@@ -435,10 +443,10 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
   else if (entry.entity === 'element-declaration') {
     const previous = state.elements.get(entry.identity);
     state.elements.set(entry.identity, {
-      declaration: unitTarget(entry, previous?.declaration) as ElementDeclaration,
+      declaration: declarationTarget(entry, previous?.declaration),
       sections: previous?.sections ?? [],
     });
-  } else collection.set(entry.identity, unitTarget(entry, collection.get(entry.identity)));
+  } else collection.set(entry.identity, entry.target);
   touched.add(entry.identity);
 }
 
@@ -465,7 +473,6 @@ export function applySemanticDelta(base: SemanticModel, delta: SemanticDelta): D
   for (const entry of removals) applyEntry(state, entry, touched, diagnostics);
   return {
     expected: {
-      elementKinds: [...state.elementKinds.values()],
       relationshipKinds: [...state.relationshipKinds.values()],
       elements: [...state.elements.values()],
       relationships: [...state.relationships.values()],

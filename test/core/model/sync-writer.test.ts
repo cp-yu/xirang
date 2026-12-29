@@ -10,9 +10,7 @@ import { createModelRoot } from './fixtures.js';
 const HAND_WRITTEN = [
   '---',
   'identity: cap.b',
-  'entity: element-declaration',
   'definition: Hand written definition.',
-  'kind: capability',
   'parent: root',
   'title: B',
   '---',
@@ -27,15 +25,11 @@ const HAND_WRITTEN = [
 ].join('\n');
 
 const FILES: Record<string, string> = {
-  'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-  'metamodel/capability.md': '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n',
-  'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\n---\n',
-  'metamodel/uses.md': '---\nentity: relationship-kind\nidentity: uses\n---\n',
-  'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
-  'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: A\ndefinition: Capability A definition.\n---\n',
+  'elements/root.md': '---\nidentity: root\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
+  'elements/cap.a.md': '---\nidentity: cap.a\nparent: root\ntitle: A\ndefinition: Capability A definition.\n---\n',
   'elements/hand-written.md': HAND_WRITTEN,
-  'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
-  'relationships/uses.yaml': 'relationships:\n  - source: cap.b\n    kind: uses\n    target: cap.a\n',
+  'relationships/invokes.yaml': 'identity: invokes\ndefinition: Relates.\nrelationships:\n  - source: cap.a\n    target: cap.b\n',
+  'relationships/uses.yaml': 'identity: uses\ndefinition: Relates.\nrelationships:\n  - source: cap.b\n    target: cap.a\n',
 };
 
 async function prepare(): Promise<{ root: string }> {
@@ -56,7 +50,7 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'A changed, complete definition.\n\nIts second paragraph remains intact.' },
+        target: { identity: 'cap.a', parent: 'root', definition: 'A changed, complete definition.\n\nIts second paragraph remains intact.' },
       }],
     });
 
@@ -75,7 +69,7 @@ describe('writeMinimal', () => {
     const { root } = await prepare();
     const previous = await parseSemanticModel(root);
     const path = 'elements/cap.a.md';
-    const edited = FILES[path].replace('entity:', 'operation: MODIFIED\nentity:').replace('title: A', 'title: Replacement');
+    const edited = FILES[path].replace('identity:', 'operation: MODIFIED\nidentity:').replace('title: A', 'title: Replacement');
     const { delta, diagnostics } = parseSemanticDeltaFiles(new Map([[path, edited]]));
     expect(diagnostics).toMatchObject([{ code: 'DELTA_FIELD_UNSUPPORTED' }]);
     const applied = applySemanticDelta(previous.model, delta);
@@ -110,9 +104,9 @@ describe('writeMinimal', () => {
     const after = writeMinimal(before, previous, applied.expected);
     expect(changedPaths(before, after)).toEqual(['relationships/invokes.yaml']);
     expect(after.get('relationships/invokes.yaml')!.toString('utf8')).toBe([
-      'relationships:',
-      '  - source: cap.a', '    kind: invokes', '    target: cap.b',
-      '  - source: cap.b', '    kind: invokes', '    target: cap.a',
+      'identity: invokes', 'definition: Relates.', 'relationships:',
+      '  - source: cap.a', '    target: cap.b',
+      '  - source: cap.b', '    target: cap.a',
       '',
     ].join('\n'));
   });
@@ -125,7 +119,7 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Capability A definition.' },
+        target: { identity: 'cap.a', parent: 'root', definition: 'Capability A definition.' },
       }],
     });
     const after = writeMinimal(await readModelTree(root), previous, applied.expected);
@@ -141,7 +135,7 @@ describe('writeMinimal', () => {
         operation: 'ADDED',
         entity: 'element-declaration',
         identity: 'cap.c',
-        target: { identity: 'cap.c', kind: 'capability', parent: 'root', definition: 'Capability C definition.' },
+        target: { identity: 'cap.c', parent: 'root', definition: 'Capability C definition.' },
       }],
     });
     const after = writeMinimal(await readModelTree(root), previous, applied.expected);
@@ -166,12 +160,11 @@ describe('writeMinimal', () => {
       .toEqual([{ name: 'New rule', body: 'SHALL hold.' }]);
   });
 
-  it('materializes same-identity element and element-kind units side by side', async () => {
+  it('materializes same-identity Element and Relationship Kind units side by side', async () => {
     const root = await createModelRoot({
-      'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-      'metamodel/implementation.md': '---\nentity: element-kind\nidentity: implementation\ncontract: optional\n---\n',
-      'elements/project.root.md': '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
-      'elements/implementation.md': '---\nentity: element-declaration\nidentity: implementation\nkind: implementation\nparent: project.root\ntitle: Implementation\ndefinition: Implementation axis definition.\n---\n',
+      'elements/project.root.md': '---\nidentity: project.root\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
+      'relationships/implementation.yaml': 'identity: implementation\ndefinition: Implements.\nrelationships: []\n',
+      'elements/implementation.md': '---\nidentity: implementation\nparent: project.root\ntitle: Implementation\ndefinition: Implementation axis definition.\n---\n',
     });
     const previous = await parseSemanticModel(root);
     const applied = applySemanticDelta(previous.model, {
@@ -179,26 +172,24 @@ describe('writeMinimal', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'project.root',
-        target: { identity: 'project.root', kind: 'project', parent: null, definition: 'Updated root project definition.' },
+        target: { identity: 'project.root', parent: null, definition: 'Updated root project definition.' },
       }],
     });
     const before = await readModelTree(root);
     const after = writeMinimal(before, previous, applied.expected);
 
     expect(after.has('elements/implementation.md')).toBe(true);
-    expect(after.has('metamodel/implementation.md')).toBe(true);
+    expect(after.has('relationships/implementation.yaml')).toBe(true);
     expect(changedPaths(before, after)).toEqual(['elements/project.root.md']);
     const reparsed = parseSemanticModelFiles([...after].map(([key, value]) => [key, value.toString('utf8')] as const));
     expect(reparsed.model.elements.map(item => item.declaration.identity)).toContain('implementation');
-    expect(reparsed.model.elementKinds.map(item => item.identity)).toContain('implementation');
+    expect(reparsed.model.relationshipKinds.map(item => item.identity)).toContain('implementation');
   });
 
   it('fails when two units claim the same target path', async () => {
     const root = await createModelRoot({
-      'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-      'elements/project.root.md': '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
-      // element-kind `x` 寄存在 element `x` 的默认目标路径
-      'elements/x.md': '---\nentity: element-kind\nidentity: x\ncontract: optional\n---\n',
+      'elements/project.root.md': '---\nidentity: project.root\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
+      'elements/x.md': '---\nidentity: y\nparent: project.root\ndefinition: Existing.\n---\n',
     });
     const previous = await parseSemanticModel(root);
     const applied = applySemanticDelta(previous.model, {
@@ -206,7 +197,7 @@ describe('writeMinimal', () => {
         operation: 'ADDED',
         entity: 'element-declaration',
         identity: 'x',
-        target: { identity: 'x', kind: 'project', parent: 'project.root', definition: 'Element X definition.' },
+        target: { identity: 'x', parent: 'project.root', definition: 'Element X definition.' },
       }],
     });
     const before = await readModelTree(root);
@@ -214,7 +205,7 @@ describe('writeMinimal', () => {
 
     expect(write).toThrow('elements/x.md');
     expect(write).toThrow('element-declaration x');
-    expect(write).toThrow('element-kind x');
+    expect(write).toThrow('element-declaration y');
   });
 });
 
@@ -222,7 +213,7 @@ describe('difference output', () => {
   it('includes complete Definition changes in property diff and fingerprint', () => {
     const before = emptySemanticModel();
     before.elements.push({
-      declaration: { identity: 'a', kind: 'k', parent: null, definition: 'Original definition.' },
+      declaration: { identity: 'a', parent: null, definition: 'Original definition.' },
       sections: [],
     });
     const after = structuredClone(before);
@@ -245,7 +236,7 @@ describe('difference output', () => {
     const target = {
       ...empty,
       elements: [{
-        declaration: { identity: 'a', kind: 'k', parent: null, definition: 'Element A definition.' },
+        declaration: { identity: 'a', parent: null, definition: 'Element A definition.' },
         sections: [],
       }],
     };
@@ -258,21 +249,17 @@ describe('difference output', () => {
     expect(Object.keys(diff.summary).sort()).toEqual(['ADDED', 'MODIFIED', 'REMOVED', 'total']);
   });
 
-  it('is unaffected by how relationships are grouped into containers', async () => {
-    const split = await parseSemanticModel(await createModelRoot(FILES));
-    const withoutContainers = Object.fromEntries(
-      Object.entries(FILES).filter(([key]) => !key.startsWith('relationships/')),
-    );
-    const merged = await parseSemanticModel(await createModelRoot({
-      ...withoutContainers,
-      'relationships/all.yaml': [
-        'relationships:',
-        '  - source: cap.a', '    kind: invokes', '    target: cap.b',
-        '  - source: cap.b', '    kind: uses', '    target: cap.a',
-        '',
-      ].join('\n'),
-    }));
-    expect(new Set(merged.model.relationships.map(item => relationshipIdentity(item))))
-      .toEqual(new Set(split.model.relationships.map(item => relationshipIdentity(item))));
+  it('keeps custom locations when both definition and instances change', async () => {
+    const { ['relationships/invokes.yaml']: source, ...rest } = FILES;
+    const path = 'relationships/nested/custom.yaml';
+    const root = await createModelRoot({ ...rest, [path]: source });
+    const previous = await parseSemanticModel(root);
+    const expected = structuredClone(previous.model);
+    expected.relationshipKinds.find(k => k.identity === 'invokes')!.definition = 'Calls.';
+    expected.relationships = expected.relationships.filter(r => r.kind !== 'invokes');
+    const before = await readModelTree(root);
+    const after = writeMinimal(before, previous, expected);
+    expect(changedPaths(before, after)).toEqual([path]);
+    expect(after.get(path)!.toString()).toBe('identity: invokes\ndefinition: Calls.\nrelationships: []\n');
   });
 });

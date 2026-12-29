@@ -13,14 +13,9 @@ describe('compileChange', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-change-compiler-'));
     await writeProjectModel(root, {
-      elementKinds: [
-        { identity: 'project', root: true, children: ['capability'] },
-        { identity: 'domain' },
-        { identity: 'capability', parents: ['project', 'capability'] },
-      ],
       relationshipKinds: [{ identity: 'invokes' }],
       elements: [
-        { identity: 'project.root', kind: 'project', parent: null, title: 'Root', definition: 'Root' },
+        { identity: 'project.root', parent: null, title: 'Root', definition: 'Root' },
         { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary', sections: OLD_CONTRACT },
         { identity: 'old.child', parent: 'old.id', title: 'Child', definition: 'Child summary' },
         { identity: 'consumer.id', parent: 'project.root', title: 'Consumer', definition: 'Consumer summary' },
@@ -45,7 +40,7 @@ describe('compileChange', () => {
 
   it('compiles Declaration and Contract deltas from one immutable current Semantic Model snapshot', async () => {
     await writeChangeDelta(root, 'change-a', {
-      'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ndefinition: Changed summary\n---\n\n'
+      'elements/old.id.md': '---\noperation: MODIFIED\nidentity: old.id\nparent: project.root\ndefinition: Changed summary\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n',
     });
 
@@ -63,7 +58,7 @@ describe('compileChange', () => {
   });
 
   it.each([
-    ['kind: "bad kind"', 'ELEMENT_KIND_FIELD_INVALID'],
+    ['tags: [bad, BAD]', 'ELEMENT_TAGS_INVALID'],
     ['parent: invalid/parent', 'ELEMENT_PARENT_INVALID'],
     ['summary: legacy', 'ELEMENT_SUMMARY_RETIRED'],
     ['definition: 100', 'ELEMENT_DEFINITION_MISSING'],
@@ -92,7 +87,7 @@ describe('compileChange', () => {
   });
 
   it.each([
-    ['definition: ""', 'ELEMENT_DEFINITION_MISSING'], ['kind: [invalid]', 'ELEMENT_KIND_FIELD_INVALID'],
+    ['definition: ""', 'ELEMENT_DEFINITION_MISSING'], ['tags: [null]', 'ELEMENT_TAGS_INVALID'],
   ])('does not let a Section-only header error (%s) veto another source’s Declaration operation', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
     const renamed = deltaElementUnit({ ...host, definition: 'Renamed concept.' }, 'MODIFIED');
@@ -112,7 +107,7 @@ describe('compileChange', () => {
   });
 
   it('does not present an incomplete baseline as a complete target even without an addition', async () => {
-    await fs.writeFile(path.join(root, '.xirang/model/metamodel/opaque.md'), '---\nentity: element-declaration\ntitle: [\n---\n');
+    await fs.writeFile(path.join(root, '.xirang/model/elements/opaque.md'), '---\ntitle: [\n---\n');
     const result = await compileChange(root, 'partial', { deltaFiles: new Map() });
     expect(result.valid).toBe(false);
     expect(result.target).toBeNull();
@@ -121,7 +116,7 @@ describe('compileChange', () => {
   it('resolves a locator without operations only against existing or newly added Elements', async () => {
     const deltaFiles = new Map([['elements/locator.md', deltaElementUnit({ identity: 'new' })]]);
     const missing = await compileChange(root, 'locator', { deltaFiles });
-    expect(missing.diagnostics).toMatchObject([{ code: 'DELTA_MODIFIED_TARGET_MISSING', identity: 'new', line: 3 }]);
+    expect(missing.diagnostics).toMatchObject([{ code: 'DELTA_MODIFIED_TARGET_MISSING', identity: 'new', line: 2 }]);
     deltaFiles.set('elements/new.md', deltaElementUnit({ identity: 'new', parent: 'project.root' }, 'ADDED'));
     expect((await compileChange(root, 'locator', { deltaFiles })).valid).toBe(true);
     deltaFiles.clear();
@@ -132,8 +127,8 @@ describe('compileChange', () => {
   it('reports identity precondition failures against the current Semantic Model', async () => {
     await writeChangeDelta(root, 'broken', {
       'elements/00-navigation.md': deltaElementUnit({ identity: 'old.id' }),
-      'elements/old.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ndefinition: Duplicate\n---\n',
-      'elements/ghost.id.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: ghost.id\n---\n',
+      'elements/old.id.md': '---\noperation: ADDED\nidentity: old.id\nparent: project.root\ndefinition: Duplicate\n---\n',
+      'elements/ghost.id.md': '---\noperation: REMOVED\nidentity: ghost.id\n---\n',
     });
 
     const result = await compileChange(root, 'broken');
@@ -147,7 +142,7 @@ describe('compileChange', () => {
 
   it('locates diagnostics at the actual storage unit, never a fixed partition prefix', async () => {
     await writeChangeDelta(root, 'orphan', {
-      'elements/old.id.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old.id\n---\n',
+      'elements/old.id.md': '---\noperation: REMOVED\nidentity: old.id\n---\n',
     });
 
     const result = await compileChange(root, 'orphan');
@@ -161,12 +156,12 @@ describe('compileChange', () => {
   it('keeps entity-precise already-applied suppression across same-identity entries', async () => {
     await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true, force: true });
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'x' }],
-      elements: [{ identity: 'x', kind: 'x', parent: 'root', title: 'X', definition: 'Element X base.' }],
+      relationshipKinds: [{ identity: 'x' }],
+      elements: [{ identity: 'x', parent: 'root', title: 'X', definition: 'Element X base.' }],
     }));
     await writeChangeDelta(root, 'sup', {
-      'elements/x.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: x\nkind: x\nparent: root\ndefinition: Element X changed.\n---\n',
-      'metamodel/x.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: x\ncontract: optional\n---\n',
+      'elements/x.md': '---\noperation: ADDED\nidentity: x\nparent: root\ndefinition: Element X changed.\n---\n',
+      'relationships/x.yaml': 'operation: MODIFIED\nidentity: x\ndefinition: Changed.\n',
     });
 
     const result = await compileChange(root, 'sup', { allowAlreadyApplied: true });
@@ -179,29 +174,28 @@ describe('compileChange', () => {
 
   it('locates element diagnostics at the element unit when a kind shares the identity', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'implementation' }],
-      elements: [{ identity: 'implementation', kind: 'implementation', parent: 'root', title: 'Implementation', definition: 'Implementation axis' }],
+      relationshipKinds: [{ identity: 'implementation' }],
+      elements: [{ identity: 'implementation', parent: 'root', title: 'Implementation', definition: 'Implementation axis' }],
     }));
     await writeChangeDelta(root, 'axis', {
-      'metamodel/00-kind.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: implementation\ncontract: optional\n---\n',
-      'elements/nested/axis.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: implementation\nkind: implementation\nparent: null\ndefinition: Implementation axis\n---\n',
+      'relationships/00-kind.yaml': 'operation: MODIFIED\nidentity: implementation\ndefinition: Changed.\n',
+      'elements/nested/axis.md': '---\noperation: MODIFIED\nidentity: implementation\nparent: unknown\ndefinition: Implementation axis\n---\n',
     });
 
     const result = await compileChange(root, 'axis');
 
     expect(result.valid).toBe(false);
-    const missingParent = result.diagnostics.find(item => item.code === 'ELEMENT_PARENT_MISSING');
+    const missingParent = result.diagnostics.find(item => item.code === 'ELEMENT_PARENT_UNKNOWN');
     expect(missingParent?.identity).toBe('implementation');
     expect(missingParent?.path).toBe('elements/nested/axis.md');
   });
 
   it('validates the Expected Semantic Model, not just the delta', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'contracted', contract: 'required', parents: ['project'] }],
-      elements: [{ identity: 'old.id', kind: 'contracted', parent: 'root', sections: OLD_CONTRACT }],
+      elements: [{ identity: 'old.id', parent: 'root', sections: OLD_CONTRACT }],
     }));
     await writeChangeDelta(root, 'remove-contract', {
-      'elements/remove-rule.md': deltaElementUnit({ identity: 'old.id', kind: 'contracted', parent: 'root',
+      'elements/remove-rule.md': deltaElementUnit({ identity: 'old.id', parent: 'root',
         sections: '## REMOVED Sections\n\n### Section: Old behavior\n' }),
     });
 
@@ -215,7 +209,7 @@ describe('compileChange', () => {
 
   it('removes an Element together with its Contract in one Expected model', async () => {
     await writeChangeDelta(root, 'remove-obsolete', {
-      'elements/old.child.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old.child\n---\n',
+      'elements/old.child.md': '---\noperation: REMOVED\nidentity: old.child\n---\n',
     });
 
     const result = await compileChange(root, 'remove-obsolete');
@@ -228,7 +222,7 @@ describe('compileChange', () => {
 
   it('derives property entries and Section-level example changes by comparing the current and Expected Semantic Models', async () => {
     await writeChangeDelta(root, 'detail', {
-      'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ndefinition: Changed summary\n---\n\n'
+      'elements/old.id.md': '---\noperation: MODIFIED\nidentity: old.id\nparent: project.root\ndefinition: Changed summary\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n'
         + '#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n\n'
         + '#### New acceptanceCase\n- **WHEN** new\n- **THEN** result\n',
@@ -248,7 +242,7 @@ describe('compileChange', () => {
     expect(JSON.stringify(result.diff)).not.toContain('acceptance-case');
   });
 
-  it('checks only the ADDED or MODIFIED Sections it materializes', async () => {
+  it('checks all surviving Sections and permits fixing an inherited empty body', async () => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
     const current = '## Contract\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: current }));
@@ -258,7 +252,10 @@ describe('compileChange', () => {
       await writeChangeDelta(root, 'scoped-prose', { [file]: deltaElementUnit({ ...declaration, sections }) });
       return compileChange(root, 'scoped-prose');
     };
-    expect((await compile(modifyA)).diagnostics).toEqual([]);
+    expect((await compile(modifyA)).diagnostics).toEqual([
+      expect.objectContaining({ code: 'SECTION_EMPTY', source: 'current', path: 'elements/old.id.md', identity: 'old.id#B' }),
+    ]);
+    expect((await compile(`${modifyA}\n\n### Section: B\n\nFixed.`)).diagnostics).toEqual([]);
     expect((await compile(`${modifyA}\n\n### Section: B\n\n<!-- Still not written. -->`)).diagnostics).toEqual([
       expect.objectContaining({ level: 'error', code: 'SECTION_EMPTY', path: file, identity: 'old.id#B', message: expect.stringContaining('is empty') }),
     ]);
@@ -292,13 +289,6 @@ describe('compileChange', () => {
     expect(element.sections.find(section => section.name === name)?.body).toBe(`Policy text.\n\n#### ${caseName}\n\nThe result MUST be observable.`);
   });
 
-  it.each([['relationship-kind', 'project'], ['element-kind', 'invokes']])('attributes a cross-Kind collision to the added %s', async (entity, id) => {
-    const file = 'metamodel/nested/conflict.md';
-    const unit = `---\nentity: ${entity}\nidentity: ${id}\noperation: ADDED\n${entity === 'element-kind' ? 'contract: optional\n' : ''}---\n`;
-    const result = await compileChange(root, 'kind-collision', { deltaFiles: new Map([[file, unit]]) });
-    expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'IDENTITY_DUPLICATE', identity: id, source: 'delta', path: file })]);
-  });
-
   it.each([['<!-- Not written yet. -->', false], ['Read the guide.', true]])('checks the content of an already-applied Section addition (%s)', async (body, valid) => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
     const section = `### Section: Read\n\n${body}`;
@@ -312,7 +302,7 @@ describe('compileChange', () => {
 
   it('treats an already-synced change as applied when allowAlreadyApplied is set', async () => {
     await writeChangeDelta(root, 'applied', {
-      'elements/old.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ndefinition: Old summary\n---\n',
+      'elements/old.id.md': '---\noperation: ADDED\nidentity: old.id\nparent: project.root\ndefinition: Old summary\n---\n',
     });
 
     expect((await compileChange(root, 'applied')).diagnostics.map(item => item.code))

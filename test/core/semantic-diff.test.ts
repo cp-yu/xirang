@@ -3,17 +3,17 @@ import { parseSemanticModelFiles } from '../../src/core/model/parser.js';
 import { createSemanticDiff, semanticModelFingerprint } from '../../src/core/semantic-diff.js';
 
 describe('Semantic Model comparison', () => {
-  it('ignores legacy presentation fields in Kind comparison and fingerprints', () => {
+  it('ignores user metadata in comparison and fingerprints', () => {
     const model = (elementMetadata = '', relationshipMetadata = '') => {
       const parsed = parseSemanticModelFiles([
-        ['metamodel/service.md', `---\nentity: element-kind\nidentity: service\ncontract: optional\n${elementMetadata}---\n`],
-        ['metamodel/uses.md', `---\nentity: relationship-kind\nidentity: uses\n${relationshipMetadata}---\n`],
+        ['elements/service.md', `---\nidentity: service\ndefinition: Service.\n${elementMetadata}---\n`],
+        ['relationships/uses.yaml', `identity: uses\ndefinition: Uses.\nrelationships: []\n${relationshipMetadata}`],
       ]);
       expect(parsed.diagnostics).toEqual([]);
       return parsed.model;
     };
-    const base = model('nodePresentation: { color: blue }\n', 'presentation: { color: red }\n');
-    const target = model('nodePresentation: ignored\n');
+    const base = model('tags: [A, b]\nnodePresentation: { color: blue }\n', 'presentation: { color: red }\n');
+    const target = model('tags: [B, a]\nnodePresentation: ignored\n');
     const currentFingerprint = semanticModelFingerprint(base);
     const changeFingerprint = semanticModelFingerprint(target);
     expect(changeFingerprint).toBe(currentFingerprint);

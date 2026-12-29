@@ -31,7 +31,7 @@ it('does not advertise feedback in root help', async () => {
   expect(help.stdout).not.toMatch(/\bfeedback\b/i);
 });
 
-it.each(['validate', 'arch validate', 'candidate validate', 'record validate'])(
+it.each(['validate', 'model validate', 'candidate validate', 'record validate'])(
   'does not dispatch the retired %s command', async command => {
     const result = await runCLI(command.split(' '));
     expect(result.exitCode).not.toBe(0);

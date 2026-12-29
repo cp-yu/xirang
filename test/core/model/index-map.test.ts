@@ -5,9 +5,7 @@ import { createModelRoot } from './fixtures.js';
 
 const UNIT = [
   '---',
-  'entity: element-declaration',
   'identity: cap.reader',
-  'kind: capability',
   'parent: domain.architecture',
   'title: Reader',
   'definition: Reads source modules',
@@ -15,7 +13,7 @@ const UNIT = [
   '',
 ].join('\n');
 
-const CONTAINER = 'relationships:\n  - source: cap.reader\n    kind: invokes\n    target: cap.writer\n';
+const CONTAINER = 'identity: invokes\ndefinition: Calls.\nrelationships:\n  - source: cap.reader\n    target: cap.writer\n';
 
 describe('createModelIndex', () => {
   it('resolves modules by identity and by relationship triple', () => {
@@ -30,33 +28,23 @@ describe('createModelIndex', () => {
     expect(index.moduleOf('element-declaration', 'missing')).toBeUndefined();
     expect(index.moduleOfRelationship({ source: 'a', kind: 'invokes', target: 'b' })).toEqual(container);
     expect(index.moduleOfRelationship({ source: 'a', kind: 'uses', target: 'b' })).toBeUndefined();
-    expect(index.organizationWarnings()).toEqual([]);
   });
 
   it('scopes module lookup by entity type', () => {
     const elementModule = { partition: 'elements' as const, path: 'elements/a.md' };
-    const kindModule = { partition: 'metamodel' as const, path: 'metamodel/a.md' };
+    const kindModule = { partition: 'relationships' as const, path: 'relationships/a.yaml' };
     const index = createModelIndex(
       [
         { identity: 'a', declared: 'element-declaration', module: elementModule },
-        { identity: 'a', declared: 'element-kind', module: kindModule },
+        { identity: 'a', declared: 'relationship-kind', module: kindModule },
       ],
       [],
     );
 
     expect(index.moduleOf('element-declaration', 'a')).toEqual(elementModule);
-    expect(index.moduleOf('element-kind', 'a')).toEqual(kindModule);
+    expect(index.moduleOf('relationship-kind', 'a')).toEqual(kindModule);
   });
 
-  it('reports entries whose partition does not match their entity type', () => {
-    const index = createModelIndex(
-      [{ identity: 'uses', declared: 'relationship-kind', module: { partition: 'elements', path: 'elements/uses.md' } }],
-      [],
-    );
-    expect(index.organizationWarnings()).toEqual([
-      { identity: 'uses', declared: 'relationship-kind', partition: 'elements', path: 'elements/uses.md' },
-    ]);
-  });
 });
 
 describe('parsed model index', () => {

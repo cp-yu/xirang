@@ -514,12 +514,12 @@ describe('Candidate validation', () => {
     expect(result.comparison).toEqual({ baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' });
     const errors = result.diagnostics.filter(item => item.code === 'UNIT_ENCODING_INVALID');
     expect(errors).toMatchObject([
-      { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
-      { path: file, source: 'current', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
+      { path: file, line: 2, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } },
+      { path: file, source: 'current', line: 3, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } },
     ]);
     const text = await runCLI(['candidate', 'check'], { cwd: root });
     const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
-    for (const message of ['candidate:elements/project.root.md:2', 'current:elements/project.root.md:3', 'model.md']) {
+    for (const message of ['candidate:elements/project.root.md:2', 'current:elements/project.root.md:3', 'model-element-declaration.md']) {
       expect(text.stderr).toContain(message);
       expect(promotion).toContain(message);
     }
@@ -708,7 +708,7 @@ describe('Candidate validation', () => {
     const response = JSON.parse(result.stdout);
     expect(response.data).toEqual({ valid: false, counts: { candidate: expect.any(Number), current: 0 } });
     expect(response.diagnostics).toContainEqual(expect.objectContaining({
-      level: 'error', code: 'UNIT_PARTITION_MISMATCH', scope: expect.objectContaining({ file: 'relationships/project.root.md' }),
+      level: 'error', code: 'UNIT_MALFORMED', scope: expect.objectContaining({ file: 'relationships/project.root.md' }),
     }));
   });
 

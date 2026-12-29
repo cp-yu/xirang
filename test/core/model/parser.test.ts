@@ -2,23 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parseSemanticModel, readModelTree } from '../../../src/core/model/parser.js';
 import { createModelRoot } from './fixtures.js';
 
-const ROOT_KIND = [
-  '---',
-  'entity: element-kind',
-  'identity: project',
-  'contract: optional',
-  'root: true',
-  '---',
-  '',
-  'The single root of the project.',
-  '',
-].join('\n');
-
 const CAPABILITY = [
   '---',
-  'entity: element-declaration',
   'identity: cap.reader',
-  'kind: capability',
   'parent: domain.architecture',
   'title: Reader',
   'definition: Reads source modules and defines the reader boundary.',
@@ -46,33 +32,24 @@ const CAPABILITY = [
 ].join('\n');
 
 const RELATIONSHIPS = [
-  'relationships:',
+  'identity: invokes', 'definition: Call edges.', 'custom: true', 'relationships:',
   '  - source: cap.reader',
-  '    kind: invokes',
   '    target: cap.writer',
   '  - source: cap.writer',
-  '    kind: invokes',
   '    target: cap.reader',
   '',
 ].join('\n');
 
 describe('parseSemanticModel', () => {
-  it('parses all three partitions', async () => {
+  it('parses both partitions', async () => {
     const root = await createModelRoot({
-      'metamodel/project.md': ROOT_KIND,
-      'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\n---\n\nCall edges.\n',
       'elements/cap.reader.md': CAPABILITY,
       'relationships/invokes.yaml': RELATIONSHIPS,
     });
 
     const parsed = await parseSemanticModel(root);
     expect(parsed.diagnostics).toEqual([]);
-    expect(parsed.model.elementKinds).toEqual([
-      { identity: 'project', contract: 'optional', root: true, body: 'The single root of the project.' },
-    ]);
-    expect(parsed.model.relationshipKinds).toEqual([
-      { identity: 'invokes', sourceKinds: ['capability'], body: 'Call edges.' },
-    ]);
+    expect(parsed.model.relationshipKinds).toEqual([{ identity: 'invokes', definition: 'Call edges.' }]);
     expect(parsed.model.relationships).toEqual([
       { source: 'cap.reader', kind: 'invokes', target: 'cap.writer' },
       { source: 'cap.writer', kind: 'invokes', target: 'cap.reader' },
@@ -81,7 +58,6 @@ describe('parseSemanticModel', () => {
 
   it('ignores dotfiles in partitions so VCS placeholders never break parsing', async () => {
     const root = await createModelRoot({
-      'metamodel/project.md': ROOT_KIND,
       'elements/cap.reader.md': CAPABILITY,
       'elements/.gitkeep': '',
       'relationships/.DS_Store': '\u0000\u0000',
@@ -108,7 +84,6 @@ describe('parseSemanticModel', () => {
 
     expect(element.declaration).toEqual({
       identity: 'cap.reader',
-      kind: 'capability',
       parent: 'domain.architecture',
       definition: 'Reads source modules and defines the reader boundary.',
     });
@@ -133,8 +108,8 @@ describe('parseSemanticModel', () => {
 
   it('treats a missing or null parent as the Project Root', async () => {
     const root = await createModelRoot({
-      'elements/a.md': '---\nentity: element-declaration\nidentity: a\nkind: project\ntitle: A\ndefinition: Project A.\n---\n',
-      'elements/b.md': '---\nentity: element-declaration\nidentity: b\nkind: project\nparent: null\ntitle: B\ndefinition: Project B.\n---\n',
+      'elements/a.md': '---\nidentity: a\ntitle: A\ndefinition: Project A.\n---\n',
+      'elements/b.md': '---\nidentity: b\nparent: null\ntitle: B\ndefinition: Project B.\n---\n',
     });
     const parents = (await parseSemanticModel(root)).model.elements.map(item => item.declaration.parent);
     expect(parents).toEqual([null, null]);
@@ -142,9 +117,9 @@ describe('parseSemanticModel', () => {
 
   it('rejects legacy summary and an empty definition explicitly', async () => {
     const root = await createModelRoot({
-      'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: project\ntitle: Legacy\nsummary: Old text\n---\n',
-      'elements/both.md': '---\nentity: element-declaration\nidentity: both\nkind: project\ntitle: Both\ndefinition: Current text\nsummary: Old text\n---\n',
-      'elements/empty.md': '---\nentity: element-declaration\nidentity: empty\nkind: project\ntitle: Empty\ndefinition: "  "\n---\n',
+      'elements/legacy.md': '---\nidentity: legacy\ntitle: Legacy\nsummary: Old text\n---\n',
+      'elements/both.md': '---\nidentity: both\ntitle: Both\ndefinition: Current text\nsummary: Old text\n---\n',
+      'elements/empty.md': '---\nidentity: empty\ntitle: Empty\ndefinition: "  "\n---\n',
     });
 
     const diagnostics = (await parseSemanticModel(root)).diagnostics;
@@ -158,22 +133,27 @@ describe('parseSemanticModel', () => {
     expect((await parseSemanticModel(root)).model.relationships).toHaveLength(2);
   });
 
-  it('determines entity type from the entry, not from the partition', async () => {
-    const root = await createModelRoot({ 'elements/project.md': ROOT_KIND });
-    const parsed = await parseSemanticModel(root);
-
-    expect(parsed.diagnostics).toEqual([{
-      level: 'warning',
-      code: 'UNIT_PARTITION_MISMATCH',
-      entity: 'element-kind',
-      path: 'elements/project.md',
-      message: 'Unit `project` of type `element-kind` is stored in `elements` instead of `metamodel`.',
-      identity: 'project',
-    }]);
-    expect(parsed.model.elementKinds.map(item => item.identity)).toEqual(['project']);
-    expect(parsed.index.organizationWarnings()).toEqual([
-      { identity: 'project', declared: 'element-kind', partition: 'elements', path: 'elements/project.md' },
+  it('does not reinterpret misplaced or retired units', async () => {
+    const root = await createModelRoot({
+      'elements/a.md': RELATIONSHIPS, 'relationships/a.yaml': CAPABILITY,
+      'metamodel/nested/k.md': CAPABILITY, 'metamodel/.gitkeep': '',
+    });
+    const parsed = await parseSemanticModel(root, true);
+    expect(parsed.diagnostics.map(issue => issue.path).sort()).toEqual([
+      'elements/a.md', 'metamodel/nested/k.md', 'relationships/a.yaml',
     ]);
+    expect(parsed.model).toEqual({ elements: [], relationships: [], relationshipKinds: [] });
+  });
+
+  it.each([
+    ['kind: project', 'ELEMENT_KIND_RETIRED'], ['entity: element-declaration', 'ELEMENT_ENTITY_RETIRED'],
+    ['tags: [A, a]', 'ELEMENT_TAGS_INVALID'], ['tags: [""]', 'ELEMENT_TAGS_INVALID'],
+    ['tags: [true]', 'ELEMENT_TAGS_INVALID'], ['tags: null', 'ELEMENT_TAGS_INVALID'],
+    ['note: [one]', 'ELEMENT_NOTE_INVALID'],
+  ])('rejects %s at its source', async (field, code) => {
+    const source = CAPABILITY.replace('identity:', `${field}\nidentity:`);
+    const parsed = await parseSemanticModel(await createModelRoot({ 'elements/test.md': source }));
+    expect(parsed.diagnostics).toMatchObject([{ code, line: 2, path: 'elements/test.md' }]);
   });
 
   it('ignores file names when resolving identities', async () => {
@@ -183,21 +163,20 @@ describe('parseSemanticModel', () => {
     expect(parsed.index.moduleOf('element-declaration', 'cap.reader')?.path).toBe('elements/completely-unrelated-name.md');
   });
 
-  it('accepts an element sharing its identity with an element kind', async () => {
+  it('accepts an element sharing its identity with a Relationship Kind', async () => {
     const root = await createModelRoot({
-      'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-      'metamodel/implementation.md': '---\nentity: element-kind\nidentity: implementation\ncontract: optional\n---\n',
-      'elements/project.root.md': '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
-      'elements/implementation.md': '---\nentity: element-declaration\nidentity: implementation\nkind: implementation\nparent: project.root\ntitle: Implementation\ndefinition: Implementation axis definition.\n---\n',
+      'elements/project.root.md': '---\nidentity: project.root\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
+      'relationships/nested/other.yaml': 'identity: implementation\ndefinition: Implements.\nrelationships: []',
+      'elements/implementation.md': '---\nidentity: implementation\nparent: project.root\ntitle: Implementation\ndefinition: Implementation axis definition.\n---\n',
     });
     const parsed = await parseSemanticModel(root);
     expect(parsed.diagnostics).toEqual([]);
     expect(parsed.model.elements.map(item => item.declaration.identity)).toEqual(['implementation', 'project.root']);
-    expect(parsed.model.elementKinds.map(item => item.identity)).toEqual(['implementation', 'project']);
+    expect(parsed.model.relationshipKinds.map(item => item.identity)).toEqual(['implementation']);
   });
 
   it('rejects contract content outside the Sections section', async () => {
-    const head = '---\nentity: element-declaration\nidentity: a\nkind: capability\ntitle: A\ndefinition: Capability A.\n---\n';
+    const head = '---\nidentity: a\ntitle: A\ndefinition: Capability A.\n---\n';
     for (const body of [
       '\n## Contract\n\n### Section: R\n\nBody.\n\n## Notes\n\nTrailing.\n',
       '\n## Purpose\n\nWhy it exists.\n\n## Contract\n\n### Section: R\n\nBody.\n',
@@ -208,29 +187,26 @@ describe('parseSemanticModel', () => {
     }
   });
 
-  it('reports an element kind that declares no contract', async () => {
-    const root = await createModelRoot({ 'metamodel/k.md': '---\nentity: element-kind\nidentity: k\n---\n' });
-    const parsed = await parseSemanticModel(root);
-    expect(parsed.diagnostics.map(item => item.code)).toEqual(['ELEMENT_KIND_CONTRACT_MISSING']);
-  });
-
-  it('reports malformed units without aborting the parse', async () => {
+  it('rejects incomplete, split and legacy relationship files without losing other evidence', async () => {
     const root = await createModelRoot({
-      'elements/broken.md': '---\nentity: element-declaration\nidentity: broken\n',
-      'metamodel/unknown.md': '---\nentity: nonsense\nidentity: x\n---\n',
-      'relationships/broken.yaml': 'relationships:\n  - source: a\n    kind: uses\n',
-      'metamodel/project.md': ROOT_KIND,
+      'relationships/ok.yaml': RELATIONSHIPS,
+      'relationships/split.yaml': 'identity: invokes\ndefinition: Calls.\nrelationships: []',
+      'relationships/empty.yaml': 'identity: empty\ndefinition: " "\nrelationships: []',
+      'relationships/old.yaml': 'relationships:\n  - source: a\n    kind: uses\n    target: b\n',
+      'relationships/field.yaml': 'identity: uses\ndefinition: Uses.\nrelationships: [{source: a, kind: uses, target: b}]',
+      'elements/broken.md': '---\nidentity: broken\n',
     });
     const parsed = await parseSemanticModel(root);
-    expect(parsed.diagnostics.map(item => item.code).sort()).toEqual([
-      'UNIT_ENTITY_UNKNOWN', 'UNIT_FRONTMATTER_MALFORMED', 'UNIT_MALFORMED',
-    ]);
-    expect(parsed.model.elementKinds).toHaveLength(1);
+    expect(parsed.diagnostics.map(({ code }) => code)).toEqual(expect.arrayContaining([
+      'IDENTITY_DUPLICATE', 'RELATIONSHIP_DEFINITION_MISSING', 'IDENTITY_MISSING',
+      'RELATIONSHIP_FIELD_UNSUPPORTED', 'UNIT_FRONTMATTER_MALFORMED',
+    ]));
+    expect(parsed.model.relationships).toHaveLength(2);
   });
 
   it('returns an empty model when the root does not exist', async () => {
     const parsed = await parseSemanticModel('/nonexistent/model/root');
-    expect(parsed.model).toEqual({ elementKinds: [], relationshipKinds: [], elements: [], relationships: [] });
+    expect(parsed.model).toEqual({ relationshipKinds: [], elements: [], relationships: [] });
     expect(parsed.diagnostics).toEqual([]);
   });
 });

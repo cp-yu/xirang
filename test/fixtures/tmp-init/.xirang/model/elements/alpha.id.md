@@ -1,7 +1,5 @@
 ---
-entity: element-declaration
 identity: alpha.id
-kind: capability
 parent: project.root
 title: Alpha
 definition: Deterministic alpha module used by the validation harness

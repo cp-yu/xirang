@@ -193,7 +193,7 @@ describe('Record results and diagnostics', () => {
     const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
     expect((await run('create', filename, '--from', payload)).exitCode).toBe(0);
     const model = path.join(root, '.xirang', 'model');
-    await fs.rm(path.join(model, 'relationships', 'uses.yaml'));
+    await fs.writeFile(path.join(model, 'relationships', 'uses.yaml'), 'identity: uses\ndefinition: Uses.\nrelationships: []\n');
     await fs.rm(path.join(model, 'elements', 'b.md'));
     const status = JSON.parse((await run('status', filename)).stdout);
     expect(status.data).toEqual({ filename, modelChanged: true });

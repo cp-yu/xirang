@@ -8,7 +8,7 @@ import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/mo
 const CONTRACT = '## Contract\n\n### Section: Login\nThe system SHALL support login.\n\n#### Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
 
 function deltaUnit(operation: string, body: string): string {
-  return `---\noperation: ${operation}\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ndefinition: Auth\n---\n\n${body}`;
+  return `---\noperation: ${operation}\nidentity: auth.id\nparent: root\ndefinition: Auth\n---\n\n${body}`;
 }
 
 /**
@@ -71,7 +71,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
 
   it('reports a Section whose host Element does not exist', async () => {
     await writeChangeDelta(testDir, 'test-change', {
-      'elements/ghost.md': '---\nentity: element-declaration\nidentity: ghost.id\n---\n\n'
+      'elements/ghost.md': '---\nidentity: ghost.id\n---\n\n'
         + '## ADDED Sections\n\n### Section: New\nThe system SHALL do it.\n\n#### S\n- **WHEN** x\n- **THEN** y\n',
     });
 

@@ -103,7 +103,6 @@ describe('archive branch merge', () => {
     await writeChange(projectRoot);
     await writeFile(projectRoot, path.join('.xirang', 'changes', 'feature-archive', 'elements', 'root.md'), `---
 operation: MODIFIED
-entity: element-declaration
 identity: root
 definition: Delivered root.
 ---

@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 让两分区模型完整表达并校验每个 Element、关系定义和实例
+- [x] G1: 让两分区模型完整表达并校验每个 Element、关系定义和实例
   - Proposal: 简化 Semantic Model
   - Design: 先确定模型表达和交付边界
   - Contract: `semantic-model` / Section "在各层完整表达项目意图"
@@ -34,7 +34,7 @@
   - Contract: `relationships` / Section "Key Examples"
   - Verify: 按「简化 Semantic Model」验收条件核实读写、比较、指纹和诊断。有效内容能无损回读，分类不再决定根、层级、端点或 Contract；错分区、退役记法与缺少必需内容的模型不能被静默接受，合法空模型和辅助字段的不同状态仍可辨别。
 
-- [ ] G2: 让 Change 从制品判断到交付都按同一份 Semantic Delta 得到完整、有效的结果
+- [x] G2: 让 Change 从制品判断到交付都按同一份 Semantic Delta 得到完整、有效的结果
   - Proposal: 简化 Semantic Model
   - Design: 先确定模型表达和交付边界
   - Contract: `semantic-delta` / Section "分区与操作的归属"
@@ -77,7 +77,7 @@
   - Contract: `candidate` / Section "Key Examples"
   - Verify: 核对分步检查、回溯、完整校验和独立审查的职责。用完整的两分区内容核实审阅摘要、比较与整体替换，确认版本漂移、不安全来源或中途失败不能绕过保护，记录快照、原件与历史按约定保留。
 
-- [ ] G4: 让第 6 版 Decision Record 保真表达部分确认，并允许现存旧记录按需处理
+- [x] G4: 让第 6 版 Decision Record 保真表达部分确认，并允许现存旧记录按需处理
   - Proposal: 简化 Semantic Model
   - Design: 让各使用方保留同一份语义
   - Contract: `decision-record` / Section "记录的标识与格式"
@@ -95,7 +95,7 @@
   - Design: 本仓库的自举顺序和限制
   - Verify: 对照迁移前的声明、层级、正文、关系及绑定内容，核实共同规范的去向、六种关系的含义与实例，确认没有提前应用本次语义变化、刷新历史基准或处理无关记录。区分临时不可用和最终未解决的缺口。
 
-- [ ] G6: 统一两种模型来源，先提供独立的关系实例、关系声明和正文引用查询
+- [x] G6: 统一两种模型来源，先提供独立的关系实例、关系声明和正文引用查询
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口
   - Contract: `model-reading` / Section "选择要读的模型"
@@ -105,7 +105,7 @@
   - Contract: `direct-connections` / Section "Key Examples"
   - Verify: 对照完整来源与实际输出，核实未改、已移除、合法空结果与无效模型的区别。直接查询只返回参与的连接，方向、种类、去重与引用位置准确，无实例的声明仍可读；关系实例和声明均能独立取得后才移除总览附加选项。
 
-- [ ] G7: 让层级总览只展示定位与展开所需的内容，并统一项目深度配置
+- [x] G7: 让层级总览只展示定位与展开所需的内容，并统一项目深度配置
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口
   - Contract: `model-outline` / Section "从起点展开层级"
@@ -122,7 +122,7 @@
   - Contract: `workspace-and-configuration` / Section "Key Examples"
   - Verify: 核实两种来源的祖先链、根正文、层级范围、隐藏数量与全局规模。总览不再附带连接、类别或辅助字段详情，旧选项不可用。项目创建、查询与校验使用同一深度含义，旧键不生效，也不自动转换。
 
-- [ ] G8: 使 Agent 能按关键词与标签发现全部命中行，再按标识取得完整 Element
+- [x] G8: 使 Agent 能按关键词与标签发现全部命中行，再按标识取得完整 Element
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口
   - Contract: `element-retrieval` / Section "按标识读取完整内容"
@@ -133,7 +133,7 @@
   - Contract: `arch-search` / Section "检索范围与排序"
   - Verify: 核对字段、标签整值筛选与组合、完整行、次序、去重和显式行数限制。能二次筛选同一 Section 的多个命中；批量读取只返回指定对象的完整内容，未知项或无效来源不再产生部分结果。
 
-- [ ] G9: 明确区分图邻域、直接连接与 Element 删除依赖
+- [x] G9: 明确区分图邻域、直接连接与 Element 删除依赖
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口
   - Contract: `model-neighborhood` / Section "选择参与遍历的连接"
@@ -167,7 +167,7 @@
   - Contract: `change` / Section "列表和单项展示中的模型改动"
   - Verify: 核实所选范围内的实际改动、对象消歧、计数、文本上下文、原文与空白，摘要与 Change 概况一致，无未改正文或旧的混合查询入口。两种快照均可完整回读，项目内外、文件名冲突、覆盖和失败清理符合设计。
 
-- [ ] G11: 让外部工具按完整前后文件审阅并安全写回 Element 的受支持编辑
+- [x] G11: 让外部工具按完整前后文件审阅并安全写回 Element 的受支持编辑
   - Proposal: 简化 Semantic Model
   - Design: 让各使用方保留同一份语义
   - Contract: `semantic-delta` / Section "外部工具的读取与微调"

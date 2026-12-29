@@ -11,7 +11,6 @@ import { createModelRoot } from './fixtures.js';
 const element: ModelElement = {
   declaration: {
     identity: 'cap.reader',
-    kind: 'capability',
     parent: 'domain.architecture',
     definition: 'Reads source modules and defines the reader boundary.',
   },
@@ -25,10 +24,9 @@ const element: ModelElement = {
 };
 
 const model: SemanticModel = {
-  elementKinds: [{ identity: 'capability', contract: 'required', parents: ['domain'], body: 'A unit of capability.' }],
   relationshipKinds: [
-    { identity: 'invokes', sourceKinds: ['capability'], body: '' },
-    { identity: 'unused', body: '' },
+    { identity: 'invokes', definition: 'Invokes.' },
+    { identity: 'unused', definition: 'Unused.' },
   ],
   elements: [element],
   relationships: [
@@ -41,9 +39,7 @@ describe('serializeElementUnit', () => {
   it('emits frontmatter and ordered section blocks', () => {
     expect(serializeElementUnit(element)).toBe([
       '---',
-      'entity: element-declaration',
       'identity: cap.reader',
-      'kind: capability',
       'parent: domain.architecture',
       'definition: Reads source modules and defines the reader boundary.',
       '---',
@@ -65,26 +61,24 @@ describe('serializeElementUnit', () => {
 
   it('emits frontmatter only for an element with no contract', () => {
     expect(serializeElementUnit({ ...element, sections: [] })).toBe(
-      '---\nentity: element-declaration\nidentity: cap.reader\nkind: capability\n'
+      '---\nidentity: cap.reader\n'
       + 'parent: domain.architecture\ndefinition: Reads source modules and defines the reader boundary.\n---\n',
     );
   });
 });
 
 describe('serializeRelationshipContainer', () => {
-  it('sorts entries by source, then kind, then target', () => {
+  it('sorts entries by source, then target', () => {
     const items: Relationship[] = [
       { source: 'b', kind: 'a', target: 'a' },
-      { source: 'a', kind: 'b', target: 'a' },
       { source: 'a', kind: 'a', target: 'b' },
       { source: 'a', kind: 'a', target: 'a' },
     ];
-    expect(serializeRelationshipContainer('a', items)).toBe([
-      'relationships:',
-      '  - source: a', '    kind: a', '    target: a',
-      '  - source: a', '    kind: a', '    target: b',
-      '  - source: a', '    kind: b', '    target: a',
-      '  - source: b', '    kind: a', '    target: a',
+    expect(serializeRelationshipContainer({ identity: 'a', definition: 'Maps.' }, items)).toBe([
+      'identity: a', 'definition: Maps.', 'relationships:',
+      '  - source: a', '    target: a',
+      '  - source: a', '    target: b',
+      '  - source: b', '    target: a',
       '',
     ].join('\n'));
   });
@@ -95,12 +89,12 @@ describe('serializeRelationshipContainer', () => {
       { source: 'B', kind: 'k', target: 't' },
       { source: 'ä', kind: 'k', target: 't' },
     ];
-    const sources = [...serializeRelationshipContainer('k', items).matchAll(/source: (.+)/g)].map(match => match[1]);
+    const sources = [...serializeRelationshipContainer({ identity: 'k', definition: 'Maps.' }, items).matchAll(/source: (.+)/g)].map(match => match[1]);
     expect(sources).toEqual(['B', 'a', 'ä']);
   });
 
   it('emits an empty list for a kind with no entries', () => {
-    expect(serializeRelationshipContainer('unused', [])).toBe('relationships: []\n');
+    expect(serializeRelationshipContainer({ identity: 'unused', definition: 'Maps.' }, [])).toBe('identity: unused\ndefinition: Maps.\nrelationships: []\n');
   });
 });
 
@@ -108,9 +102,6 @@ describe('serializeSemanticModel', () => {
   it('follows the default naming convention', () => {
     expect([...serializeSemanticModel(model).keys()]).toEqual([
       'elements/cap.reader.md',
-      'metamodel/capability.md',
-      'metamodel/invokes.md',
-      'metamodel/unused.md',
       'relationships/invokes.yaml',
       'relationships/unused.yaml',
     ]);

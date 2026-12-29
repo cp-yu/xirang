@@ -5,21 +5,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCLI } from '../helpers/run-cli.js';
 import { deltaElementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-describe('arch plan-remove command', () => {
+describe('model plan-remove command', () => {
   let root: string;
   let modelRoot: string;
 
   beforeEach(async () => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-plan-remove-'));
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-model-plan-remove-'));
     modelRoot = path.join(root, '.xirang', 'model');
     await writeProjectModel(root, {
-      elementKinds: [
-        { identity: 'project', root: true, children: ['capability'] },
-        { identity: 'capability', parents: ['project', 'capability'] },
-      ],
       relationshipKinds: [{ identity: 'invokes' }],
       elements: [
-        { identity: 'project.root', kind: 'project', parent: null, title: 'Root', definition: 'Root summary' },
+        { identity: 'project.root', parent: null, title: 'Root', definition: 'Root summary' },
         { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' },
         { identity: 'child.id', parent: 'old.id', title: 'Child', definition: 'Child summary' },
         { identity: 'consumer.id', parent: 'project.root', title: 'Consumer', definition: 'Consumer summary' },
@@ -37,16 +33,12 @@ describe('arch plan-remove command', () => {
     return directory;
   }
 
-  it.each([false, true])('reports deterministic current Semantic Model dependencies and diagnostics without writing (warning=%s)', async warning => {
-    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
+  it('reports deterministic current Semantic Model dependencies without writing', async () => {
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8');
-    const byId = await runCLI(['arch', 'plan-remove', 'old.id', '--json'], { cwd: root });
+    const byId = await runCLI(['model', 'plan-remove', 'old.id', '--json'], { cwd: root });
 
     expect(byId.exitCode).toBe(0);
-    if (warning) {
-      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'UNIT_PARTITION_MISMATCH', scope: { file: path.posix.join('elements', 'project.md') } });
-    } else expect(byId.stderr).toBe('');
-    expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('UNIT_PARTITION_MISMATCH');
+    expect(byId.stderr).toBe('');
     const idResult = JSON.parse(byId.stdout).data;
     expect(idResult.subject).toEqual({ identity: 'old.id' });
     expect(idResult.analysis).toEqual({ mode: 'current-only' });
@@ -61,7 +53,7 @@ describe('arch plan-remove command', () => {
     expect(JSON.stringify(idResult)).not.toMatch(/element:|relationship:|\\u0000/);
     expect(await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8')).toBe(before);
 
-    const text = await runCLI(['arch', 'plan-remove', 'old.id'], { cwd: root });
+    const text = await runCLI(['model', 'plan-remove', 'old.id'], { cwd: root });
     const lines = text.stdout.split('\n');
     expect(lines[0]).toContain('old.id');
     expect(lines[0]).toContain('current-only');
@@ -80,7 +72,7 @@ describe('arch plan-remove command', () => {
       { identity: 'gone', parent, definition: link },
       { identity: 'kept', parent, definition: link, sections: `## Contract\n\n${section}` },
     ] });
-    const args = ['arch', 'plan-remove', 'retired'];
+    const args = ['model', 'plan-remove', 'retired'];
     const current = await runCLI([...args, '--json'], { cwd: root });
     expect(current.exitCode).toBe(0);
     const before = JSON.parse(current.stdout).data;
@@ -91,7 +83,7 @@ describe('arch plan-remove command', () => {
     const surviving = { source: 'kept', at: { in: 'section', title: 'Rules' } };
     expect(before.unresolved).toEqual({ count: 3, references: [...cleared, surviving], relationships: [], descendants: [] });
 
-    const remove = (id: string) => `---\noperation: REMOVED\nentity: element-declaration\nidentity: ${id}\n---\n`;
+    const remove = (id: string) => `---\noperation: REMOVED\nidentity: ${id}\n---\n`;
     const updated = { identity: 'kept', parent, definition: '[replacement](element:project.root)' };
     const directory = await writeActiveChange('merge', {
       'elements/retired.md': remove('retired'), 'elements/gone.md': remove('gone'),
@@ -115,7 +107,7 @@ describe('arch plan-remove command', () => {
   });
 
   it('rejects an unknown identity and suggests similar ones', async () => {
-    const result = await runCLI(['arch', 'plan-remove', 'old.idd', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'plan-remove', 'old.idd', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
@@ -130,7 +122,7 @@ describe('arch plan-remove command', () => {
     const changes = path.join(root, '.xirang', 'changes');
     await fs.mkdir(path.join(changes, 'archive'));
     await fs.rename(path.join(changes, 'archived'), path.join(changes, 'archive', 'archived'));
-    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', change, '--json'], { cwd: root });
+    const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', change, '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
@@ -140,18 +132,14 @@ describe('arch plan-remove command', () => {
     }]);
   });
 
-  it.each(['encoding', 'warning'])('keeps %s diagnostics when the subject is unknown', async kind => {
-    const args = ['arch', 'plan-remove', 'ghost.id'];
-    if (kind === 'encoding') {
-      const directory = await writeActiveChange('damaged', {
-        'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ndefinition: New summary\n---\n',
-      });
-      await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from('one\ntwo\n\xff', 'latin1'));
-      args.push('--change', 'damaged');
-    } else {
-      await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
-    }
-    const code = kind === 'encoding' ? 'PLAN_ENCODING_INVALID' : 'UNIT_PARTITION_MISMATCH';
+  it('keeps encoding diagnostics when the subject is unknown', async () => {
+    const args = ['model', 'plan-remove', 'ghost.id'];
+    const directory = await writeActiveChange('damaged', {
+      'elements/new.id.md': '---\noperation: ADDED\nidentity: new.id\nparent: project.root\ndefinition: New summary\n---\n\n## ADDED Sections\n\n### Section: New\n\nNew behavior.\n',
+    });
+    await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from('one\ntwo\n\xff', 'latin1'));
+    args.push('--change', 'damaged');
+    const code = 'PLAN_ENCODING_INVALID';
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     for (const result of [text, json]) {
@@ -163,20 +151,18 @@ describe('arch plan-remove command', () => {
     expect(data).toBeUndefined();
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'ghost.id' } }));
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
-    if (kind === 'encoding') {
-      expect(text.stderr).toContain('proposal.md:3');
-      expect(text.stderr).not.toContain('/w==');
-      expect(issue).toMatchObject({ scope: { kind: 'plan', file: 'proposal.md', line: 3 },
-        repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
-    } else expect(issue).not.toHaveProperty('repair');
+    expect(text.stderr).toContain('proposal.md:3');
+    expect(text.stderr).not.toContain('/w==');
+    expect(issue).toMatchObject({ scope: { kind: 'plan', file: 'proposal.md', line: 3 },
+      repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
   });
 
   it('labels current Semantic Model preflight failures even with a colliding Change path', async () => {
     const file = path.posix.join('elements', 'invalid.md');
-    const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
+    const source = '---\ndefinition: Broken.\nidentity: [broken\n---\n';
     await writeActiveChange('selected-change', { [file]: source });
     await fs.writeFile(path.join(modelRoot, file), source);
-    const args = ['arch', 'plan-remove', 'old.id', '--change', 'selected-change'];
+    const args = ['model', 'plan-remove', 'old.id', '--change', 'selected-change'];
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
@@ -188,7 +174,7 @@ describe('arch plan-remove command', () => {
   it('keeps location and repair even when the target cannot be constructed', async () => {
     const directory = await writeActiveChange('invalid-unit', { 'elements/new.id.md': '' });
     await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
-    const args = ['arch', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
+    const args = ['model', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
     const text = await runCLI(args, { cwd: root });
     expect(text.exitCode).toBe(1);
     expect(text.stdout).toBe('');
@@ -197,15 +183,15 @@ describe('arch plan-remove command', () => {
     expect(json.exitCode).toBe(1);
     expect(JSON.parse(json.stdout)).not.toHaveProperty('data');
     expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file: path.posix.join('elements', 'new.id.md'), line: 2 },
-      repair: { templatePath: expect.stringContaining('delta.md') } });
+      repair: { templatePath: expect.stringContaining('delta-element-declaration-modified.md') } });
   });
 
   it('marks partial materialization but retains dependencies computed from applied operations', async () => {
     await writeActiveChange('partially-applied', {
       [path.posix.join('elements', 'missing.md')]: deltaElementUnit({ identity: 'missing.id', parent: 'old.id' }, 'MODIFIED'),
-      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+      [path.posix.join('relationships', 'invokes.yaml')]: 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: consumer.id\n    target: old.id\n',
     });
-    const args = ['arch', 'plan-remove', 'old.id', '--change', 'partially-applied'];
+    const args = ['model', 'plan-remove', 'old.id', '--change', 'partially-applied'];
     const json = await runCLI([...args, '--json'], { cwd: root });
     const text = await runCLI(args, { cwd: root });
     expect([json.exitCode, text.exitCode]).toEqual([1, 1]);
@@ -221,10 +207,10 @@ describe('arch plan-remove command', () => {
 
   it('keeps an accurate dependency plan when only the Change proposal cannot be read', async () => {
     const directory = await writeActiveChange('bad-proposal', {
-      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+      [path.posix.join('relationships', 'invokes.yaml')]: 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: consumer.id\n    target: old.id\n',
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from([0xff]));
-    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'bad-proposal', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', 'bad-proposal', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data.analysis.complete).not.toBe(false);
@@ -240,7 +226,7 @@ describe('arch plan-remove command', () => {
         identity: 'consumer.id', parent: 'project.root', title: 'Consumer', definition: 'Consumer summary', sections,
       }),
     });
-    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'contract-only', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', 'contract-only', '--json'], { cwd: root });
     expect(result.exitCode, result.stdout).toBe(0);
     expect(JSON.parse(result.stdout).data.unresolved).toEqual({
       count: 3,
@@ -252,9 +238,9 @@ describe('arch plan-remove command', () => {
 
   it('keeps relationships and descendants unresolved when only their subject is removed', async () => {
     await writeActiveChange('remove-only', {
-      'elements/old.id.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old.id\n---\n',
+      'elements/old.id.md': '---\noperation: REMOVED\nidentity: old.id\n---\n',
     });
-    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'remove-only', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', 'remove-only', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data.unresolved).toEqual({
@@ -268,11 +254,11 @@ describe('arch plan-remove command', () => {
 
   it('reports compilation errors separately with a failing exit status in either encoding', async () => {
     await writeActiveChange('invalid-parent', {
-      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ndefinition: New summary\n---\n',
-      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+      'elements/new.id.md': '---\noperation: ADDED\nidentity: new.id\nparent: ghost.id\ndefinition: New summary\n---\n\n## ADDED Sections\n\n### Section: New\n\nNew behavior.\n',
+      [path.posix.join('relationships', 'invokes.yaml')]: 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: consumer.id\n    target: old.id\n',
     });
     for (const json of [false, true]) {
-      const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'invalid-parent', ...(json ? ['--json'] : [])], { cwd: root });
+      const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', 'invalid-parent', ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
       if (json) {
         const { data } = JSON.parse(result.stdout);
@@ -291,22 +277,21 @@ describe('arch plan-remove command', () => {
     }
 
     // The unresolved parent must not mask the unknown identity.
-    const unknown = await runCLI(['arch', 'plan-remove', 'missing.id', '--change', 'invalid-parent', '--json'], { cwd: root });
+    const unknown = await runCLI(['model', 'plan-remove', 'missing.id', '--change', 'invalid-parent', '--json'], { cwd: root });
     expect(unknown.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(unknown.stdout);
     expect(data).toBeUndefined();
     expect(diagnostics).toMatchObject([{ code: 'ELEMENT_PARENT_UNKNOWN' }, { code: 'ELEMENT_UNKNOWN' }]);
   });
 
-  it.each([false, true])('classifies removed dependencies and separates real diagnostics (warning=%s)', async warning => {
-    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
+  it('classifies removed dependencies and separates real diagnostics', async () => {
     await writeActiveChange('replace-old', {
-      'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ndefinition: New summary\n---\n',
-      'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+      'elements/new.id.md': '---\noperation: ADDED\nidentity: new.id\nparent: project.root\ndefinition: New summary\n---\n\n## ADDED Sections\n\n### Section: New\n\nNew behavior.\n',
+      'relationships/invokes.yaml': 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: consumer.id\n    target: old.id\n',
     });
 
     for (const jsonMode of [false, true]) {
-      const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'replace-old', ...(jsonMode ? ['--json'] : [])], { cwd: root });
+      const result = await runCLI(['model', 'plan-remove', 'old.id', '--change', 'replace-old', ...(jsonMode ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(0);
       if (jsonMode) {
         const json = JSON.parse(result.stdout).data;
@@ -321,13 +306,7 @@ describe('arch plan-remove command', () => {
         expect(result.stdout).toContain('consumer.id --invokes--> old.id');
         expect(result.stdout).toContain('child.id');
       }
-      expect(jsonMode ? JSON.stringify(JSON.parse(result.stdout).data) : result.stdout).not.toContain('UNIT_PARTITION_MISMATCH');
-      if (warning) {
-        const message = jsonMode ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
-        expect(message).toContain('replace-old');
-        expect(message).toContain(path.posix.join('elements', 'project.md'));
-        expect(message).toContain('UNIT_PARTITION_MISMATCH');
-      } else expect(result.stderr).toBe('');
+      expect(result.stderr).toBe('');
     }
   });
 });

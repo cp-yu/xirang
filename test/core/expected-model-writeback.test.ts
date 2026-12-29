@@ -239,6 +239,7 @@ describe('Expected Model text writeback', () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Verify a separate rule',
       '  - Contract: `item` / Section "Context"',
+      '  - Contract: `other` / Section "Default"',
       '  - Verify: The context rule remains observable.', '',
     ].join('\n'));
     const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
@@ -342,7 +343,7 @@ describe('Expected Model text writeback', () => {
     target.sections = [section('Renamed', 'Item SHALL have planned text.'), section('New', 'Item SHALL add behavior.')];
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     let result = await compileChangeDelta(root, 'demo');
-    expect(result.delta.entries.filter(entry => entry.entity === 'section').map(({ identity, operation }) => ({ identity, operation }))).toEqual([
+    expect(result.delta.entries.filter(entry => entry.entity === 'section' && entry.identity.startsWith('item#')).map(({ identity, operation }) => ({ identity, operation }))).toEqual([
       { identity: 'item#Renamed', operation: 'ADDED' }, { identity: 'item#New', operation: 'ADDED' },
       { identity: 'item#Existing', operation: 'REMOVED' }, { identity: 'item#Context', operation: 'REMOVED' },
     ]);
@@ -353,7 +354,7 @@ describe('Expected Model text writeback', () => {
     expect(result.delta.entries.find(entry => entry.identity === 'item#Renamed')).toMatchObject({ operation: 'ADDED', target: next.sections[0] });
     next.sections = [section('Existing', 'Item SHALL keep text.'), section('Context', 'Item SHALL keep context.')];
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(next));
-    expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.entity === 'section'))
+    expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.entity === 'section' && entry.identity.startsWith('item#')))
       .toEqual([expect.objectContaining({ identity: 'item#Existing', operation: 'MODIFIED' })]);
   });
 

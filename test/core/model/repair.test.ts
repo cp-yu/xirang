@@ -7,9 +7,9 @@ import { decodeSemanticFiles, parseSemanticModelFiles } from '../../../src/core/
 import { parseSemanticDeltaFiles } from '../../../src/core/model/delta.js';
 
 it('reports the relationship address without disclosing siblings from a YAML merge', () => {
-  const source = '%YAML 1.1\n---\nrelationships: [{source: PRIVATE, kind: uses, <<: {target: [wrong]}}]\n';
+  const source = '%YAML 1.1\n---\nidentity: uses\ndefinition: Uses.\nrelationships: [{source: PRIVATE, <<: {target: [wrong]}}]\n';
   const issue = parseSemanticModelFiles(new Map([['relationships/edge.yaml', source]])).diagnostics[0];
-  expect(issue.line).toBe(3);
+  expect(issue.line).toBe(5);
   expect(JSON.stringify(issue)).not.toContain('PRIVATE');
   expect(formatArtifactRepair(issue.repair!)).not.toContain('PRIVATE');
   expect(issue.repair?.templatePath).toContain('relationship.yaml');
@@ -25,30 +25,29 @@ it.each([
   }
 });
 
-it.each(['model', 'delta'])('offers parseable %s choices when the type is unknown', group => {
+it.each(['model', 'delta'])('offers parseable %s templates for the selected partition', group => {
   const parse = group === 'model' ? parseSemanticModelFiles : parseSemanticDeltaFiles;
-  for (const source of ['', '---\nentity: relationship-kind\nidentity: [oops\n---\nprivate']) {
-    const { repair } = parse(new Map([['elements/x.md', source]])).diagnostics[0];
-    const index = repair!.templatePath;
-    expect(path.isAbsolute(index)).toBe(true);
-    expect(path.basename(index)).toBe(group + '.md');
+  for (const unit of ['elements/x.md', 'relationships/sub/r.yaml']) {
+    const { repair } = parse(new Map([[unit, '---\nidentity: [oops\n---\nprivate']])).diagnostics[0];
+    const template = repair!.templatePath;
+    expect(path.isAbsolute(template)).toBe(true);
     expect(formatArtifactRepair(repair!)).not.toContain('private');
+    expect(parse(new Map([[unit, readFileSync(template, 'utf8')]])).diagnostics).toEqual([]);
+    const index = path.join(path.dirname(template), group + '.md');
     const links = [...readFileSync(index, 'utf8').matchAll(/\]\(([^)]+)\)/g)];
     expect(links.map(([, name]) => name).sort()).toEqual([
       ...(group === 'delta' ? ['element-declaration-modified.md'] : []),
-      'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
+      'element-declaration.md', 'relationship.yaml',
     ].map(name => `${group}-${name}`));
     for (const [, name] of links) {
-      const template = readFileSync(path.join(path.dirname(index), name), 'utf8');
-      const unit = name.endsWith('.yaml') ? 'relationships/r.yaml'
-        : name.endsWith('-kind.md') ? 'metamodel/x.md' : 'elements/x.md';
-      expect(parse(new Map([[unit, template]])).diagnostics, name).toEqual([]);
+      const text = readFileSync(path.join(path.dirname(index), name), 'utf8');
+      expect(parse(new Map([[name.endsWith('.yaml') ? 'relationships/r.yaml' : 'elements/x.md', text]])).diagnostics).toEqual([]);
     }
   }
 });
 
 const file = 'elements/example.md';
-const header = '---\nentity: element-declaration\nidentity: x\nkind: k\nparent: root\ndefinition: d\n---\n';
+const header = '---\ntags: []\nidentity: x\nnote: ok\nparent: root\ndefinition: d\n---\n';
 
 it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => {
   const files = (text: string) => new Map([[file, text.replaceAll('\n', eol)]]);
@@ -60,11 +59,11 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   });
 });
 
-it('leaves a well-formed missing kind to semantic validation', () => {
-  const source = header.replace('kind: k', 'kind: missing');
+it('leaves a well-formed missing parent to semantic validation', () => {
+  const source = header;
   expect(parseSemanticModelFiles(new Map([[file, source]])).diagnostics).toEqual([]);
   const issues = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
-  const issue = issues.find(item => item.code === 'ELEMENT_KIND_UNKNOWN');
+  const issue = issues.find(item => item.code === 'ELEMENT_PARENT_UNKNOWN');
   expect(issue).toBeDefined();
   expect(issue?.repair).toBeUndefined();
 });
@@ -75,10 +74,8 @@ it.each(['--- # private', '---- # private', '---oops\t# private'])('isolates an 
       const lines = (header + '## Contract\n---\n').split('\n');
       lines[index] = marker;
       const issues = issuesFor(file, lines.join(eol), 'UNIT_FRONTMATTER_MALFORMED');
-      // Without the opening marker a Delta is parsed as a YAML container.
-      if (!index) issues.pop();
       for (const [i, issue] of issues.entries()) {
-        expect(issue).toMatchObject({ line: index + (i === 2 ? 2 : 1),
+        expect(issue).toMatchObject({ line: index + (i === 2 && index ? 2 : 1),
           repair: { templatePath: expect.any(String) } });
         expect(JSON.stringify(issue)).not.toContain('private');
       }
@@ -101,7 +98,7 @@ it.each([
 
 it.each(['\t', '\t\t', '\t  '])('locates YAML indentation errors for %j', fragment => {
   for (const eol of ['\n', '\r\n', '\r']) {
-    const unit = header.replace('kind: k', fragment + 'kind: k').replaceAll('\n', eol);
+    const unit = header.replace('note: ok', fragment + 'note: ok').replaceAll('\n', eol);
     for (const [index, issue] of issuesFor(file, unit, 'UNIT_FRONTMATTER_MALFORMED').entries()) {
       expect(issue).toMatchObject({ line: index === 2 ? 5 : 4, repair: { templatePath: expect.any(String) } });
     }
@@ -122,44 +119,29 @@ function issuesFor(path: string, current: string, code: string) {
   ].map(issues => issues.find(issue => issue.code === code));
 }
 
-it.each([
-  ['metamodel/k.md', 'element-kind', 'parents', 'KIND_CONSTRAINT_INVALID'],
-  ['metamodel/k.md', 'element-kind', 'children', 'KIND_CONSTRAINT_INVALID'],
-  ['metamodel/k.md', 'relationship-kind', 'sourceKinds', 'KIND_CONSTRAINT_INVALID'],
-  ['metamodel/k.md', 'relationship-kind', 'targetKinds', 'KIND_CONSTRAINT_INVALID'],
-])('isolates the invalid identity in %s %s %s', (path, entity, field, code) => {
-  const extra = entity === 'element-kind' ? 'contract: required\n' : '';
-  const source = '---\nentity: ' + entity + '\nidentity: x\n' + extra + field + ':\n  - first\n  - bad name # private\n---';
-  for (const [index, issue] of issuesFor(path, source, code).entries()) {
-    const line = source.split('\n').findIndex(row => row.includes('bad name')) + 1;
-    expect(issue).toMatchObject({ line: line + (index === 2 ? 1 : 0), repair: { field: [field, 1] } });
-    expect(JSON.stringify(issue)).not.toContain('private');
-  }
-});
-
-it.each([
-  ['element-declaration', 'entity', 'UNIT_ENTITY_UNKNOWN', ['entity']],
-] as const)('does not echo invalid values for %s in current Semantic Model, Candidate or Delta', (entity, key, code, field) => {
-  const declaration = key === 'entity' ? '' : 'entity: ' + entity + '\n';
-  const source = '---\n' + declaration + 'identity: x\n' + key + ': |\n    PRIVATE\n    other detail\n---\n';
-  for (const issue of issuesFor('metamodel/x.md', source, code)) {
-    expect(issue).toMatchObject({ code, line: expect.any(Number), repair: { field, templatePath: expect.any(String) } });
-    expect.soft(JSON.stringify(issue)).not.toMatch(/PRIVATE|other detail/);
+it.each(['entity', 'kind'])('does not disclose the retired %s field value', field => {
+  const source = '---\nidentity: x\n' + field + ': |\n    PRIVATE\n    other detail\n---\n';
+  for (const issue of issuesFor(file, source, `ELEMENT_${field.toUpperCase()}_RETIRED`)) {
+    expect(issue).toMatchObject({ line: expect.any(Number), repair: { field: [field], templatePath: expect.any(String) } });
+    expect(JSON.stringify(issue)).not.toMatch(/PRIVATE|other detail/);
   }
 });
 
 it.each([true, false])('locates alias keys in a relationship mapping (container %s)', container => {
-  const source = 'relationships:\n  - source: root\n    kind: uses\n    target: child\n    operation: &key "PRIVATE note"\n'
+  const source = 'identity: uses\ndefinition: &key "PRIVATE note"\nrelationships:\n  - source: root\n    target: child\n'
     + (container ? '' : '    ') + '*key : bad\n';
   const code = container ? 'RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED' : 'RELATIONSHIP_FIELD_UNSUPPORTED';
-  for (const issue of issuesFor('relationships/r.yaml', source, code)) {
+  const issues = issuesFor('relationships/r.yaml', source, code);
+  // Unknown declaration metadata is ignored in complete models but forbidden in a Delta.
+  if (container) expect(issues.splice(0, 2)).toEqual([undefined, undefined]);
+  for (const issue of issues) {
     expect.soft(JSON.stringify(issue)).not.toContain('PRIVATE');
     expect(issue?.message).toContain('*key');
   }
 });
 
 it('keeps distinct alias and literal key locations on relationship containers', () => {
-  const source = 'relationships:\n  - source: &key PRIVATE\n    kind: uses\n    target: child\n    operation: ADDED\n*key : a\n"*key": b\n';
+  const source = 'identity: uses\nrelationships:\n  - source: &key PRIVATE\n    target: child\n    operation: ADDED\n*key : a\n"*key": b\n';
   const files = new Map([['relationships/r.yaml', source]]);
   const issues = parseSemanticDeltaFiles(files).diagnostics;
   expect(JSON.stringify(issues)).not.toContain('PRIVATE');
@@ -167,15 +149,15 @@ it('keeps distinct alias and literal key locations on relationship containers', 
 });
 
 it('protects alias keys when rejecting extra fields on REMOVED declarations', () => {
-  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\n"*key": 3\nbad.key: 2\n---\n';
+  const source = '---\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\n"*key": 3\nbad.key: 2\n---\n';
   const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
   expect.soft(JSON.stringify(issues)).not.toContain('PRIVATE');
-  expect(issues.filter(issue => issue.repair?.field?.[0] === '*key').map(issue => issue.line)).toEqual([6, 7]);
+  expect(issues.filter(issue => issue.repair?.field?.[0] === '*key').map(issue => issue.line)).toEqual([5, 6]);
   expect(JSON.stringify(issues)).toContain('bad.key');
 });
 
 it('keeps source lookup and independent errors for a folded alias used as identity', () => {
-  const source = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: thing\nparent: absent\n---\n';
+  const source = '---\ntags: []\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nparent: absent\n---\n';
   const candidate = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
   const delta = parseSemanticDeltaFiles(new Map([[file, source.replace('---\n', '---\noperation: ADDED\n')]]));
   expect(candidate.some(item => item.code === 'ELEMENT_PARENT_UNKNOWN' && item.message.includes('absent'))).toBe(true);
@@ -187,15 +169,14 @@ it('keeps source lookup and independent errors for a folded alias used as identi
   }
 });
 
-it.each(['identity', 'parent', 'kind', 'target'])('does not echo invalid %s in secondary diagnostics', field => {
+it.each(['identity', 'parent', 'target'])('does not echo invalid %s in secondary diagnostics', field => {
   const block = '|\n      PRIVATE\n      other detail\n';
-  const source = field === 'target' ? 'relationships:\n  - source: root\n    kind: uses\n    target: ' + block
+  const source = field === 'target' ? 'identity: uses\ndefinition: Uses.\nrelationships:\n  - source: root\n    target: ' + block
     : header
       .replace(new RegExp('^' + field + ': .*\\n', 'm'), field + ': ' + block);
   const path = field === 'target' ? 'relationships/links.yaml' : file;
   const candidate = validateCandidateSemanticModel([{ path, bytes: Buffer.from(source) }]);
   if (field === 'parent') expect(candidate.some(item => item.code === 'ELEMENT_PARENT_UNKNOWN')).toBe(true);
-  if (field === 'kind') expect(candidate.some(item => item.code === 'ELEMENT_KIND_UNKNOWN')).toBe(true);
   const delta = parseSemanticDeltaFiles(new Map([[path, source.replace('---\n', '---\noperation: MODIFIED\n')]]));
   for (const issues of [candidate, delta.diagnostics]) {
     expect(issues.some(item => item.repair?.field?.at(-1) === field)).toBe(true);

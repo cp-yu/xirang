@@ -19,8 +19,6 @@ import {
 import { validateSemanticModel } from './model/validator.js';
 import { serializeContract } from './model/serializer.js';
 import type { TaskSectionLookup } from './parsers/task-structure.js';
-import { hasSectionContent } from './parsers/section-text.js';
-import { emptySectionMessage } from './validation/constants.js';
 import {
   canonicalJson,
   createSemanticDiff,
@@ -32,7 +30,7 @@ import {
 } from './semantic-diff.js';
 
 export interface CompileChangeOptions {
-  /** Pre-parsed Semantic Model; avoids re-reading the three partitions. */
+  /** Pre-parsed Semantic Model; avoids re-reading the partitions. */
   base?: ParsedModel;
   plan?: Awaited<ReturnType<typeof projectChangePlan>>;
   allowAlreadyApplied?: boolean;
@@ -128,7 +126,6 @@ function omitUncertainCurrentUnits(model: SemanticModel, uncertain: ReadonlySet<
   const unique = (entity: string, identity: string) => !uncertain.has(identityKey(entity, identity));
   return {
     elements: model.elements.filter(item => unique('element-declaration', item.declaration.identity)),
-    elementKinds: model.elementKinds.filter(item => unique('element-kind', item.identity)),
     relationshipKinds: model.relationshipKinds.filter(item => unique('relationship-kind', item.identity)),
     relationships: model.relationships.filter(item => unique('relationship', relationshipIdentity(item))),
   };
@@ -156,8 +153,6 @@ function currentValue(base: SemanticModel, entry: DeltaEntry): unknown {
   switch (entry.entity) {
     case 'element-declaration':
       return base.elements.find(item => item.declaration.identity === entry.identity)?.declaration;
-    case 'element-kind':
-      return base.elementKinds.find(item => item.identity === entry.identity);
     case 'relationship-kind':
       return base.relationshipKinds.find(item => item.identity === entry.identity);
     case 'relationship':
@@ -189,7 +184,7 @@ function suppressApplied(base: SemanticModel, delta: SemanticDelta, diagnostics:
   });
 }
 
-function validateChangedContracts(base: SemanticModel, target: SemanticModel, delta: SemanticDelta, allowAlreadyApplied: boolean | undefined): ModelDiagnostic[] {
+function validateChangedContracts(base: SemanticModel, target: SemanticModel, delta: SemanticDelta): ModelDiagnostic[] {
   const diagnostics: ModelDiagnostic[] = [];
   const before = new Map(base.elements.map(element => [element.declaration.identity, element]));
   const after = new Map(target.elements.map(element => [element.declaration.identity, element]));
@@ -232,23 +227,6 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         continue;
       }
     }
-    const positions = new Map(element.sections.map((section, index) => [section.name, index]));
-    for (const entry of entries) {
-      if (entry.entity !== 'section' || entry.operation === 'REMOVED') continue;
-      const name = entry.identity.slice(host.length + 1);
-      const index = positions.get(name);
-      if (index === undefined) continue;
-      const section = element.sections[index];
-      if (section !== entry.target
-        && !(allowAlreadyApplied && equalSemanticEntity('section', section, entry.target))) continue;
-      if (hasSectionContent(section.body)) continue;
-      diagnostics.push({
-        level: 'error', entity: 'section', identity: entry.identity, path: '',
-        code: 'SECTION_EMPTY',
-        [DIAGNOSTIC_CONTRACT]: { section: name },
-        message: emptySectionMessage(name),
-      });
-    }
   }
   return diagnostics;
 }
@@ -268,44 +246,21 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
 }> {
   const before = new Map(base.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const after = new Map(target.elements.map(({ declaration }) => [declaration.identity, declaration]));
-  const oldRootKinds = new Set(base.elementKinds.filter(kind => kind.root === true).map(kind => kind.identity));
-  const newRootKinds = new Set(target.elementKinds.filter(kind => kind.root === true).map(kind => kind.identity));
   const entries = new Map(delta.entries.map(entry => [identityKey(entry.entity, entry.identity), entry]));
-  const kindCause = (identity: string) => {
-    const original = before.get(identity);
-    const current = after.get(identity);
-    if (current && original?.kind === current.kind && original.parent === current.parent
-      && oldRootKinds.has(current.kind) !== newRootKinds.has(current.kind)) {
-      return entries.get(identityKey('element-kind', current.kind));
-    }
-  };
   return issues.flatMap(issue => {
-    if (issue.code === 'IDENTITY_DUPLICATE' && issue.identity && (issue.entity === 'element-kind' || issue.entity === 'relationship-kind')) {
-      const additions = (['element-kind', 'relationship-kind'] as const).flatMap(type => {
-        const entry = entries.get(identityKey(type, issue.identity!));
-        return entry?.operation === 'ADDED' && currentValue(base, entry) === undefined ? [entry] : [];
-      });
-      if (additions.length) return additions.map(cause => ({ issue, cause }));
-    }
-    if (issue.code === 'ELEMENT_PARENT_MISSING' || issue.code === 'PROJECT_ROOT_INVALID') {
-      const current = issue.identity && after.get(issue.identity);
-      const concernsRootEligibility = current && (current.parent === null) === (issue.code === 'ELEMENT_PARENT_MISSING');
-      return [{ issue, cause: concernsRootEligibility ? kindCause(current.identity) : undefined }];
-    }
     if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') return [{ issue }];
     const missing = issue.code === 'PROJECT_ROOT_MISSING';
     const roots = missing ? before : after;
-    const rootKinds = missing ? oldRootKinds : newRootKinds;
     const causes = new Set<DeltaEntry>();
     const inherited: string[] = [];
     for (const declaration of roots.values()) {
-      if (declaration.parent !== null || !rootKinds.has(declaration.kind)) continue;
+      if (declaration.parent !== null) continue;
       const other = (missing ? after : before).get(declaration.identity);
-      if (other?.parent === null && (missing ? newRootKinds : oldRootKinds).has(other.kind)) {
+      if (other?.parent === null) {
         inherited.push(declaration.identity);
         continue;
       }
-      const cause = kindCause(declaration.identity) ?? entries.get(identityKey('element-declaration', declaration.identity));
+      const cause = entries.get(identityKey('element-declaration', declaration.identity));
       if (cause) causes.add(cause);
     }
     if (causes.size) return [...causes].map(cause => ({ issue: { ...issue, identity: cause.identity }, cause }));
@@ -392,13 +347,13 @@ export async function compileChangeDelta(
     : applied.diagnostics;
   let previewDelta = determinateDelta;
   let previewModel = applied.expected;
-  let contractIssues = validateChangedContracts(base.model, previewModel, previewDelta, options.allowAlreadyApplied);
+  let contractIssues = validateChangedContracts(base.model, previewModel, previewDelta);
   const unwritableIssues: ModelDiagnostic[] = [];
   for (let unwritable = roundTripFailures(contractIssues); unwritable.length; unwritable = roundTripFailures(contractIssues)) {
     unwritableIssues.push(...unwritable);
     previewDelta = omitUnwritableEntries(previewDelta, unwritable);
     previewModel = applySemanticDelta(base.model, previewDelta).expected;
-    contractIssues = validateChangedContracts(base.model, previewModel, previewDelta, options.allowAlreadyApplied);
+    contractIssues = validateChangedContracts(base.model, previewModel, previewDelta);
   }
   const retained = new Set(previewDelta.entries);
   const mayOmitSection = sectionUncertainty(base, previewModel, inputIssues, parsed.delta.entries.filter(entry => !retained.has(entry)));
@@ -415,7 +370,7 @@ export async function compileChangeDelta(
   // Preserve target diagnostics for unchanged defects, but do not let a Delta
   // silently repair an invalid baseline and pass as an ordinary Change.
   const currentIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'error')
-    ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
+    ? validateSemanticModel(base.model, [], undefined, false).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
   const validationIssue = (item: ModelDiagnostic, location: Pick<ChangeDiagnostic, 'path' | 'source'>) => {

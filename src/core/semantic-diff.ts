@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { normalizedTags, tagsEqual } from './model/types.js';
 import type {
   ModelElement,
   Relationship,
@@ -17,7 +18,6 @@ export type DiffOperation = 'ADDED' | 'MODIFIED' | 'REMOVED';
 /** Entry kinds mirror the contract `entity` values; `property` is child-only detail. */
 export type DiffKind =
   | 'element-declaration'
-  | 'element-kind'
   | 'relationship-kind'
   | 'relationship'
   | 'section'
@@ -25,7 +25,6 @@ export type DiffKind =
 
 export const DIFF_ENTITY_KINDS: readonly DiffKind[] = [
   'element-declaration',
-  'element-kind',
   'relationship-kind',
   'relationship',
   'section',
@@ -95,20 +94,11 @@ export function canonicalJson(value: unknown, compare = localeOrder): string {
   return JSON.stringify(value);
 }
 
-const setFields: Partial<Record<DiffKind, readonly string[]>> = {
-  'element-kind': ['parents', 'children'],
-  'relationship-kind': ['sourceKinds', 'targetKinds'],
-};
-
 function normalizeEntity<T>(kind: DiffKind, entity: T): T {
-  const fields = setFields[kind];
-  if (!fields || !entity || typeof entity !== 'object') return entity;
-  const normalized = { ...entity } as Record<string, unknown>;
-  for (const field of fields) {
-    const values = normalized[field];
-    if (Array.isArray(values)) normalized[field] = [...new Set(values)].sort();
-  }
-  return normalized as T;
+  if (kind !== 'element-declaration' || !entity || typeof entity !== 'object') return entity;
+  if ('declaration' in entity) return { ...entity, declaration: normalizeEntity(kind, entity.declaration) };
+  if ('tags' in entity && Array.isArray(entity.tags)) return { ...entity, tags: normalizedTags(entity.tags) };
+  return entity;
 }
 
 export function equalSemanticEntity(kind: DiffKind, left: unknown, right: unknown): boolean {
@@ -123,9 +113,8 @@ function sortByIdentity<T extends { identity: string }>(items: readonly T[], com
 export function normalizeSemanticModel(model: SemanticModel, compare = localeOrder): SemanticModel {
   return {
     elements: [...model.elements].sort((left, right) =>
-      compare(left.declaration.identity, right.declaration.identity)),
-    elementKinds: sortByIdentity(model.elementKinds, compare).map(kind => normalizeEntity('element-kind', kind)),
-    relationshipKinds: sortByIdentity(model.relationshipKinds, compare).map(kind => normalizeEntity('relationship-kind', kind)),
+      compare(left.declaration.identity, right.declaration.identity)).map(item => normalizeEntity('element-declaration', item)),
+    relationshipKinds: sortByIdentity(model.relationshipKinds, compare),
     relationships: [...model.relationships].sort((left, right) =>
       compare(relationshipLabel(left), relationshipLabel(right))),
   };
@@ -150,6 +139,7 @@ function propertyEntries(identity: string, before: Record<string, unknown>, afte
   for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
     const beforeValue = before[key];
     const afterValue = after[key];
+    if (key === 'tags' && tagsEqual(beforeValue as string[] | undefined, afterValue as string[] | undefined)) continue;
     const change = operation(beforeValue, afterValue);
     if (!change) continue;
     entries.push({
@@ -186,7 +176,7 @@ function entityEntries<T extends object>(
   for (const identity of [...new Set([...before.keys(), ...after.keys()])].sort()) {
     const previous = before.get(identity);
     const next = after.get(identity);
-    const change = operation(previous, next);
+    const change = previous && next ? (equalSemanticEntity(kind, previous, next) ? null : 'MODIFIED') : operation(previous, next);
     if (!change) continue;
     const children = detail && previous && next ? propertyEntries(identity, record(previous), record(next)) : [];
     const declaredOperation = declared.get(`${kind}\u0000${identity}`);
@@ -264,16 +254,13 @@ export function createSemanticDiff(
   options: CreateSemanticDiffOptions,
 ): ChangeDiff {
   const declared = declaredMap(options.declaredOperations);
-  const normalizedBase = normalizeSemanticModel(base);
-  const normalizedExpected = normalizeSemanticModel(expected);
   const declarations = (model: SemanticModel) => keyed(model.elements.map(item => item.declaration), item => item.identity);
   const relationships = (model: SemanticModel) => keyed(model.relationships, relationshipLabel);
   const entries = [
-    ...entityEntries('element-declaration', declarations(normalizedBase), declarations(normalizedExpected), declared),
-    ...entityEntries('element-kind', keyed(normalizedBase.elementKinds, item => item.identity), keyed(normalizedExpected.elementKinds, item => item.identity), declared),
-    ...entityEntries('relationship-kind', keyed(normalizedBase.relationshipKinds, item => item.identity), keyed(normalizedExpected.relationshipKinds, item => item.identity), declared),
-    ...entityEntries('relationship', relationships(normalizedBase), relationships(normalizedExpected), declared, false),
-    ...sectionEntries(sectionMap(normalizedBase.elements), sectionMap(normalizedExpected.elements), declared),
+    ...entityEntries('element-declaration', declarations(base), declarations(expected), declared),
+    ...entityEntries('relationship-kind', keyed(base.relationshipKinds, item => item.identity), keyed(expected.relationshipKinds, item => item.identity), declared),
+    ...entityEntries('relationship', relationships(base), relationships(expected), declared, false),
+    ...sectionEntries(sectionMap(base.elements), sectionMap(expected.elements), declared),
   ].sort((left, right) => left.kind.localeCompare(right.kind) || left.identity.localeCompare(right.identity));
 
   return {

@@ -11,7 +11,7 @@ async function writeDeltaUnit(changeDir: string, body: string, identity = 'test-
   await fs.mkdir(elements, { recursive: true });
   await fs.writeFile(
     path.join(elements, `${identity}.md`),
-    `---\nentity: element-declaration\nidentity: ${identity}\n---\n\n${body}`,
+    `---\nidentity: ${identity}\n---\n\n${body}`,
   );
 }
 

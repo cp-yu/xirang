@@ -9,7 +9,7 @@ import type { ChangeDiagnostic } from '../../core/semantic-diff.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
 import { requireActiveChange } from './active-change.js';
 import { requireElementIdentities } from './element-lookup.js';
-import { ArchFailure, failureHandled } from './failure.js';
+import { ModelFailure, failureHandled } from './failure.js';
 
 type ReferenceLocation = { in: 'definition' } | { in: 'section'; title: string };
 
@@ -111,8 +111,8 @@ function findDeclaration(models: SemanticModel[], identity: string): ElementDecl
 }
 
 /** A failed lookup keeps the source diagnostics gathered so far, so they are not lost with the plan. */
-class RemovalQueryError extends ArchFailure {
-  constructor(failure: ArchFailure, readonly issues: ChangeDiagnostic[]) {
+class RemovalQueryError extends ModelFailure {
+  constructor(failure: ModelFailure, readonly issues: ChangeDiagnostic[]) {
     super(failure.diagnostics);
   }
 }
@@ -140,7 +140,7 @@ export async function planRemove(
   try {
     requireElementIdentities(models, [identity]);
   } catch (error) {
-    if (error instanceof ArchFailure) throw new RemovalQueryError(error, issues);
+    if (error instanceof ModelFailure) throw new RemovalQueryError(error, issues);
     throw error;
   }
   const subject = findDeclaration(models, identity)!;
@@ -195,8 +195,8 @@ export function renderRemovalPlan(plan: RemovalPlan): string {
   return lines.join('\n');
 }
 
-export function registerPlanRemoveCommand(arch: Command): void {
-  arch
+export function registerPlanRemoveCommand(model: Command): void {
+  model
     .command('plan-remove <element-id>')
     .description('Plan the reconciliation needed before removing an Element.')
     .option('--change <name>', 'Analyze the Expected Semantic Model of the named active Change.')

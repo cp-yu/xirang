@@ -29,11 +29,11 @@ describe('Element references in complete models', () => {
 
   it('checks Definition and each Section once per missing Element, not a same-named Kind', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'rule.D_1' }],
+      relationshipKinds: [{ identity: 'rule.D_1' }],
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
         sections: `## Contract\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));
-    const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
+    const result = await runCLI(['model', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toEqual({ scope: { model: 'current' }, valid: false, counts: { errors: 3, warnings: 0 } });
@@ -51,8 +51,8 @@ describe('Element references in complete models', () => {
 
   it('ignores examples, titles, images, non-inline links and ordinary destinations', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'other', body: link }],
-      elements: [{ identity: 'owner', title: link, definition: `Example: \`${link}\` and <!-- ${link} -->.`,
+      relationshipKinds: [{ identity: 'other', definition: link }],
+      elements: [{ identity: 'owner', title: link, note: link, definition: `Example: \`${link}\` and <!-- ${link} -->.`,
         sections: [
           '## Contract', `### Section: ${link}`, 'The system MUST preserve these examples.',
           `##### ${link}`, `![diagram](element:rule.D_1) and \\${link} and <element:rule.D_1>`,
@@ -61,7 +61,7 @@ describe('Element references in complete models', () => {
           `#### ${link}`, `<!--\n${link}\n-->`,
         ].join('\n\n') }],
     }));
-    expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await runCLI(['model', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
   });
 
   it('validates Candidate against its own Elements rather than the current Semantic Model', async () => {
@@ -75,7 +75,7 @@ describe('Element references in complete models', () => {
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
       code, scope: expect.objectContaining({ file: path.posix.join('elements', 'consumer.md') }), message: expect.stringMatching(/consumer.*rule\.D_1/),
     }));
-    expect((await runCLI(['arch', 'check'], { cwd: root })).exitCode).toBe(0);
+    expect((await runCLI(['model', 'check'], { cwd: root })).exitCode).toBe(0);
   });
 
   it('rejects a dangling link in an edited case at the submitted source without replacing the Delta', async () => {
@@ -103,7 +103,7 @@ describe('Element references in complete models', () => {
     await writeChangeDelta(root, 'remove', {
       'proposal.md': '# Remove the shared rule',
       'elements/a.md': deltaElementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }, 'MODIFIED'),
-      'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
+      'elements/remove.md': '---\noperation: REMOVED\nidentity: rule.D_1\n---\n',
     });
     const result = await runCLI(['check', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);

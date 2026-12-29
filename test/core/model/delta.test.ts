@@ -2,21 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { applySemanticDelta, parseSemanticDeltaFiles } from '../../../src/core/model/delta.js';
 import { relationshipIdentity, type ModelElement, type SemanticModel } from '../../../src/core/model/types.js';
 
-function element(identity: string, kind: string, parent: string | null, sections: string[] = []): ModelElement {
+function element(identity: string, parent: string | null, sections: string[] = []): ModelElement {
   return {
-    declaration: { identity, kind, parent, definition: `Definition of ${identity}.` },
+    declaration: { identity, parent, definition: `Definition of ${identity}.` },
     sections: sections.map(name => ({ name, body: `${name} body` })),
   };
 }
 
 function base(): SemanticModel {
   return {
-    elementKinds: [
-      { identity: 'project', contract: 'optional', root: true, body: '' },
-      { identity: 'capability', contract: 'optional', body: '' },
-    ],
-    relationshipKinds: [{ identity: 'invokes', body: '' }],
-    elements: [element('root', 'project', null), element('cap.a', 'capability', 'root', ['Existing'])],
+    relationshipKinds: [{ identity: 'invokes', definition: 'Calls.' }],
+    elements: [element('root', null), element('cap.a', 'root', ['Existing'])],
     relationships: [{ source: 'cap.a', kind: 'invokes', target: 'root' }],
   };
 }
@@ -25,8 +21,8 @@ describe('parseSemanticDeltaFiles', () => {
   it('tracks source files for multiple entity entries without changing entry identities', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
-        '---', 'operation: ADDED', 'entity: element-declaration', 'identity: a',
-        'kind: capability', 'parent: root', 'definition: A.', '---',
+        '---', 'operation: ADDED', 'identity: a',
+        'parent: root', 'definition: A.', '---',
         '## ADDED Sections', '', '### Section: One', '', 'SHALL hold.',
       ].join('\n'),
     }));
@@ -39,7 +35,7 @@ describe('parseSemanticDeltaFiles', () => {
       ] },
     ]);
     expect(parsed.delta.entries.map(entry => entry.identity)).toEqual(['a', 'a#One']);
-    expect(parsed.delta.entries[0].target).toEqual({ identity: 'a', kind: 'capability', parent: 'root', definition: 'A.' });
+    expect(parsed.delta.entries[0].target).toEqual({ identity: 'a', parent: 'root', definition: 'A.' });
     expect(parsed.diagnostics).toEqual([]);
   });
 
@@ -48,9 +44,7 @@ describe('parseSemanticDeltaFiles', () => {
       'elements/cap.a.md': [
         '---',
         'operation: MODIFIED',
-        'entity: element-declaration',
         'identity: cap.a',
-        'kind: capability',
         'parent: root',
         'definition: Full new definition.',
         '---',
@@ -85,7 +79,7 @@ describe('parseSemanticDeltaFiles', () => {
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Full new definition.' },
+        target: { identity: 'cap.a', parent: 'root', definition: 'Full new definition.' },
       },
       {
         operation: 'ADDED',
@@ -109,7 +103,7 @@ describe('parseSemanticDeltaFiles', () => {
   it('uses frontmatter without operation only to locate the host', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
-        '---', 'entity: element-declaration', 'identity: cap.a', '---', '',
+        '---', 'identity: cap.a', '---', '',
         '## ADDED Sections', '', '### Section: Only contract', '', 'SHALL hold.', '',
       ].join('\n'),
     }));
@@ -120,40 +114,33 @@ describe('parseSemanticDeltaFiles', () => {
 
   it('rejects a legacy title in a locator', () => {
     const files = new Map([['elements/root.md', [
-      '---', 'entity: element-declaration', 'identity: root', 'title: null', '---', '',
+      '---', 'identity: root', 'title: null', '---', '',
     ].join('\n')]]);
     const { delta, diagnostics } = parseSemanticDeltaFiles(files);
     expect(delta.entries).toEqual([]);
-    expect(diagnostics).toMatchObject([{ code: 'DELTA_FIELD_UNSUPPORTED', line: 4 }]);
+    expect(diagnostics).toMatchObject([{ code: 'DELTA_FIELD_UNSUPPORTED', line: 3 }]);
   });
 
   it.each(['\n', '\r\n', '\r'])('locates REMOVED fields and forbidden bodies across %j line endings', eol => {
-    for (const [entity, field] of [
-      ['element-declaration', 'owner'], ['element-declaration', 'title'], ['element-kind', 'contractFormat'],
-      ['element-declaration', 'kind'], ['element-kind', 'contract'], ['relationship-kind', 'targetKinds'],
-    ]) {
-      const header = ['---', 'operation: REMOVED', 'entity: ' + entity, 'identity: example'];
+    for (const field of ['owner', 'title', 'tags', 'note', 'definition']) {
+      const header = ['---', 'operation: REMOVED', 'identity: example'];
       const parse = (...lines: string[]) => parseSemanticDeltaFiles(new Map([
         ['elements/example.md', [...header, ...lines, ''].join(eol)],
       ])).diagnostics;
       expect(parse('---', ' \t')).toEqual([]);
       const offset = Buffer.byteLength([...header, ''].join(eol));
       const extra = parse(field + ': PRIVATE', '---');
-      expect.soft(extra, entity).toMatchObject([{ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED', line: 5,
-        repair: { field: [field], location: { line: 5, column: 1, offset } } }]);
+      expect.soft(extra, field).toMatchObject([{ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED', line: 4,
+        repair: { field: [field], location: { line: 4, column: 1, offset } } }]);
       expect(JSON.stringify(extra)).not.toContain('PRIVATE');
-      if (entity === 'element-declaration') {
-        expect(parse('---', '## REMOVED Sections', '### Section: Existing')).toEqual([]);
-      } else {
-        expect.soft(parse('---', ' \t', '\u00a0'), entity).toMatchObject([{ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED', line: 7 }]);
-      }
+      expect(parse('---', '## REMOVED Sections', '### Section: Existing')).toEqual([]);
     }
   });
 
   it('accepts an identity-only REMOVED Element Declaration', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [
-        '---', 'operation: REMOVED', 'entity: element-declaration', 'identity: cap.a', '---', '',
+        '---', 'operation: REMOVED', 'identity: cap.a', '---', '',
       ].join('\n'),
     }));
 
@@ -166,20 +153,18 @@ describe('parseSemanticDeltaFiles', () => {
     }]);
   });
 
-  it('supports all three operations on metamodel and relationships', () => {
+  it('supports independent declaration and instance operations in the same file', () => {
     const files = new Map(Object.entries({
-      'metamodel/added.md': '---\noperation: ADDED\nentity: element-kind\nidentity: added\ncontract: optional\n---\n',
-      'metamodel/invokes.md': '---\noperation: MODIFIED\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\n---\n',
-      'metamodel/gone.md': '---\noperation: REMOVED\nentity: element-kind\nidentity: gone\n---\n',
+      'relationships/added.yaml': 'operation: ADDED\nidentity: added\ndefinition: New.\n',
+      'relationships/gone.yaml': 'operation: REMOVED\nidentity: gone\n',
       'relationships/invokes.yaml': [
+        'operation: MODIFIED', 'identity: invokes', 'definition: Calls.',
         'relationships:',
         '  - operation: ADDED',
         '    source: root',
-        '    kind: invokes',
         '    target: cap.a',
         '  - operation: REMOVED',
         '    source: cap.a',
-        '    kind: invokes',
         '    target: root',
         '',
       ].join('\n'),
@@ -189,8 +174,8 @@ describe('parseSemanticDeltaFiles', () => {
     expect(diagnostics).toEqual([]);
     expect(delta.entries).toHaveLength(5);
     expect(delta.entries.map(entry => [entry.entity, entry.operation])).toEqual(expect.arrayContaining([
-      ['element-kind', 'ADDED'],
-      ['element-kind', 'REMOVED'],
+      ['relationship-kind', 'ADDED'],
+      ['relationship-kind', 'REMOVED'],
       ['relationship-kind', 'MODIFIED'],
       ['relationship', 'ADDED'],
       ['relationship', 'REMOVED'],
@@ -200,7 +185,7 @@ describe('parseSemanticDeltaFiles', () => {
 
   it('rejects MODIFIED on a relationship', () => {
     const files = new Map(Object.entries({
-      'relationships/invokes.yaml': 'relationships:\n  - operation: MODIFIED\n    source: a\n    kind: invokes\n    target: b\n',
+      'relationships/invokes.yaml': 'identity: invokes\nrelationships:\n  - operation: MODIFIED\n    source: a\n    target: b\n',
     }));
     const { delta, diagnostics } = parseSemanticDeltaFiles(files);
     expect(diagnostics.map(item => item.code)).toEqual(['DELTA_RELATIONSHIP_MODIFIED_UNSUPPORTED']);
@@ -209,8 +194,8 @@ describe('parseSemanticDeltaFiles', () => {
 
   it('requires an operation outside element units', () => {
     const files = new Map(Object.entries({
-      'metamodel/k.md': '---\nentity: element-kind\nidentity: k\ncontract: optional\n---\n',
-      'relationships/r.yaml': 'relationships:\n  - source: a\n    kind: invokes\n    target: b\n',
+      'relationships/k.yaml': 'identity: k\ndefinition: Changed.\n',
+      'relationships/r.yaml': 'identity: invokes\nrelationships:\n  - source: a\n    target: b\n',
     }));
     expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code))
       .toEqual(['DELTA_OPERATION_MISSING', 'DELTA_OPERATION_MISSING']);
@@ -218,27 +203,26 @@ describe('parseSemanticDeltaFiles', () => {
 
   it('rejects conflicting operations on one identity', () => {
     const files = new Map(Object.entries({
-      'relationships/a.yaml': 'relationships:\n  - operation: ADDED\n    source: a\n    kind: invokes\n    target: b\n',
-      'relationships/b.yaml': 'relationships:\n  - operation: REMOVED\n    source: a\n    kind: invokes\n    target: b\n',
+      'relationships/a.yaml': 'identity: invokes\nrelationships:\n  - operation: ADDED\n    source: a\n    target: b\n',
+      'relationships/b.yaml': 'identity: invokes\nrelationships:\n  - operation: REMOVED\n    source: a\n    target: b\n',
     }));
-    expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code)).toEqual(['DELTA_OPERATION_CONFLICT']);
+    expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code)).toContain('DELTA_OPERATION_CONFLICT');
   });
 });
 
 describe('applySemanticDelta', () => {
-  it('allows MODIFIED to change an element kind while the identity stays', () => {
+  it('allows MODIFIED to change the definition while the identity stays', () => {
     const result = applySemanticDelta(base(), {
       entries: [{
         operation: 'MODIFIED',
         entity: 'element-declaration',
         identity: 'cap.a',
-        target: { identity: 'cap.a', kind: 'project', parent: 'root', definition: 'Changed capability boundary.' },
+        target: { identity: 'cap.a', parent: 'root', definition: 'Changed capability boundary.' },
       }],
     });
     expect(result.diagnostics).toEqual([]);
     expect(result.expected.elements[1].declaration).toEqual({
       identity: 'cap.a',
-      kind: 'project',
       parent: 'root',
       definition: 'Changed capability boundary.',
     });
@@ -273,8 +257,8 @@ describe('applySemanticDelta', () => {
   it('rejects ADDED on an existing identity and MODIFIED or REMOVED on a missing one', () => {
     const conflicting = applySemanticDelta(base(), {
       entries: [
-        { operation: 'ADDED', entity: 'element-kind', identity: 'capability', target: { identity: 'capability', contract: 'optional', body: '' } },
-        { operation: 'MODIFIED', entity: 'element-kind', identity: 'ghost', target: { identity: 'ghost', contract: 'optional', body: '' } },
+        { operation: 'ADDED', entity: 'relationship-kind', identity: 'invokes', target: { identity: 'invokes', definition: 'Changed.' } },
+        { operation: 'MODIFIED', entity: 'relationship-kind', identity: 'ghost', target: { identity: 'ghost', definition: 'Changed.' } },
         { operation: 'REMOVED', entity: 'section', identity: 'cap.a#Ghost' },
         { operation: 'REMOVED', entity: 'section', identity: 'ghost#R' },
       ],
@@ -318,7 +302,7 @@ describe('applySemanticDelta', () => {
           operation: 'MODIFIED',
           entity: 'element-declaration',
           identity: 'cap.a',
-          target: { identity: 'cap.a', kind: 'capability', parent: 'root', definition: 'Changed boundary.' },
+          target: { identity: 'cap.a', parent: 'root', definition: 'Changed boundary.' },
         },
         { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B' } },
       ],

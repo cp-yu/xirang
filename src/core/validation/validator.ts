@@ -3,7 +3,7 @@ import path from 'path';
 import { ValidationReport, ValidationIssue } from './types.js';
 import { attachModelRepair } from '../model/repair.js';
 import { sectionNotationIssues } from '../model/delta.js';
-import { emptySectionMessage, VALIDATION_MESSAGES } from './constants.js';
+import { VALIDATION_MESSAGES } from './constants.js';
 import {
   isMarkdownBlank,
   parseDeltaSpec,
@@ -11,28 +11,14 @@ import {
 import { compileChangeDelta, type CompileChangeOptions } from '../change-compiler.js';
 import { changeRoot, DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
-import { readEntity, readDeltaFiles } from '../model/parser.js';
+import { readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
-import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelDiagnostic, type ModelElement } from '../model/types.js';
-import { hasSectionContent } from '../parsers/section-text.js';
-
 export interface ChangeDeltaValidationContext {
   projectRoot?: string;
   allowAlreadyApplied?: boolean;
   files?: ReadonlyMap<string, string>;
   hasUnreadableUnits?: boolean;
   reportedDiagnostics?: readonly ChangeDiagnostic[];
-}
-
-/** Shared by Semantic Model and Candidate validation: a Section is invalid only when its body is empty. */
-export function emptySectionIssues(element: ModelElement, unitPath: string): ModelDiagnostic[] {
-  const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
-  return element.sections.flatMap((section, index) => {
-    if (hasSectionContent(section.body)) return [];
-    const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-    return [{ level: 'error' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
-      [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence }, message: emptySectionMessage(section.name) }];
-  });
 }
 
 export class Validator {
@@ -121,11 +107,11 @@ async function declaresExplicitNoDelta(changeDir: string): Promise<boolean> {
   return fs.lstat(path.join(changeDir, DELTA_NOOP_MARKER)).then(stat => stat.isFile()).catch(() => false);
 }
 
-/** Section notation applies by declared entity, independent of which partition holds the unit. */
 function elementDeltaUnits(files: ReadonlyMap<string, string>, alreadyRead: boolean): Array<[string, string, number]> {
   return [...files].flatMap(([file, content]): Array<[string, string, number]> => {
+    if (!file.startsWith('elements/')) return [];
     const split = splitFrontmatter(content, file, alreadyRead ? null : undefined);
-    return split.ok && readEntity(split.data) === 'element-declaration'
+    return split.ok
       && !isMarkdownBlank(split.body) ? [[file, split.body, split.bodyStartLine]] : [];
   });
 }

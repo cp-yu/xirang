@@ -7,24 +7,21 @@ import type { SemanticModel } from '../../../src/core/model/types.js';
 import { createModelRoot } from './fixtures.js';
 
 const MODEL: Record<string, string> = {
-  'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-  'metamodel/domain.md': '---\nentity: element-kind\nidentity: domain\ncontract: optional\n---\n',
-  'metamodel/capability.md': '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n',
-  'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root\n---\n',
-  'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: A\ndefinition: A\n---\n',
+  'elements/root.md': '---\nidentity: root\nparent: null\ntitle: Root\ndefinition: Root\n---\n\n## Contract\n\n### Section: Root\n\nRoot intent.\n',
+  'elements/cap.a.md': '---\nidentity: cap.a\nparent: root\ntitle: A\ndefinition: A\n---\n\n## Contract\n\n### Section: A\n\nIntent.\n',
 };
 
 describe('rules removed by the kernel rebuild', () => {
-  it('allows MODIFIED to change an Element Kind while the identity stays', async () => {
+  it('allows MODIFIED to change the parent while the identity stays', async () => {
     const model = (await parseSemanticModel(await createModelRoot(MODEL))).model;
     const change = parseSemanticDeltaFiles(new Map(Object.entries({
-      'elements/cap.a.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: cap.a\nkind: project\nparent: null\ndefinition: A\n---\n',
+      'elements/cap.a.md': '---\noperation: MODIFIED\nidentity: cap.a\nparent: null\ndefinition: A\n---\n',
     })));
 
     expect(change.diagnostics).toEqual([]);
     const applied = applySemanticDelta(model, change.delta);
     expect(applied.diagnostics).toEqual([]);
-    expect(applied.expected.elements.find(item => item.declaration.identity === 'cap.a')!.declaration.kind).toBe('project');
+    expect(applied.expected.elements.find(item => item.declaration.identity === 'cap.a')!.declaration.parent).toBeNull();
     expect(validateSemanticModel(applied.expected).map(item => item.code)).toEqual(['PROJECT_ROOT_DUPLICATE']);
   });
 
@@ -32,11 +29,11 @@ describe('rules removed by the kernel rebuild', () => {
     const root = await createModelRoot({
       ...MODEL,
       'elements/cap.a.md': [
-        '---', 'entity: element-declaration', 'identity: cap.a', 'kind: capability', 'parent: root', '---', '',
+        '---', 'identity: cap.a', 'parent: root', 'definition: A.', '---', '',
         '## Contract', '', '### Section: One', '', 'SHALL hold.', '',
       ].join('\n'),
       'elements/cap.a.second.md': [
-        '---', 'entity: element-declaration', 'identity: cap.a', 'kind: capability', 'parent: root', '---', '',
+        '---', 'identity: cap.a', 'parent: root', 'definition: A.', '---', '',
         '## Contract', '', '### Section: Two', '', 'SHALL also hold.', '',
       ].join('\n'),
     });
@@ -53,9 +50,8 @@ describe('rules removed by the kernel rebuild', () => {
   it('leaves no place to declare a relationship description', async () => {
     const root = await createModelRoot({
       'relationships/invokes.yaml': [
-        'relationships:',
+        'identity: invokes', 'definition: Calls.', 'relationships:',
         '  - source: cap.a',
-        '    kind: invokes',
         '    target: root',
         '    description: why it exists',
         '',
@@ -64,13 +60,6 @@ describe('rules removed by the kernel rebuild', () => {
     const parsed = await parseSemanticModel(root);
     expect(parsed.diagnostics.map(item => item.code)).toEqual(['RELATIONSHIP_FIELD_UNSUPPORTED']);
     expect(parsed.model.relationships).toEqual([]);
-  });
-
-  it('rejects MODIFIED on a relationship', () => {
-    const change = parseSemanticDeltaFiles(new Map(Object.entries({
-      'relationships/invokes.yaml': 'relationships:\n  - operation: MODIFIED\n    source: cap.a\n    kind: invokes\n    target: root\n',
-    })));
-    expect(change.diagnostics.map(item => item.code)).toEqual(['DELTA_RELATIONSHIP_MODIFIED_UNSUPPORTED']);
   });
 
   it('carries no ownership, capabilityId or spec binding rules', async () => {
