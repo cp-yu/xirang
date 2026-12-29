@@ -1,6 +1,6 @@
 # Stage Sequences
 
-Xirang provides five managed stage skills for the Change Lifecycle and Semantic Model Build. The Semantic Model is stored in three partitions under `.xirang/model/`: `metamodel/`, `elements/`, and `relationships/`.
+Xirang provides five managed stage skills for the Change Lifecycle and Semantic Model Build. The Semantic Model is stored in two partitions under `.xirang/model/`: `elements/` and `relationships/`.
 
 ## Current Surface
 
@@ -54,4 +54,4 @@ Use this when the design needs investigation. Standalone Explore presents a Desi
 xirang-build ─► Candidate checks and independent Review ─► user confirmation ─► xirang candidate promote
 ```
 
-Build authors the complete Semantic Model as one isolated Candidate. If a Candidate is already active, choose whether to continue it or discard it and start a new one. Promotion requires the exact independently reviewed digest that you confirmed and replaces the three Semantic Model partitions together. The previous Semantic Model is retained in Build history.
+Build authors the complete Semantic Model as one isolated Candidate. Check the Declarations and hierarchy first, then the Contracts, then the Relationship Kinds with their instances. If a Candidate is already active, choose whether to continue it or discard it and start a new one. Promotion requires the exact independently reviewed digest that you confirmed and replaces both Semantic Model partitions together. The previous Semantic Model is retained in Build history.

@@ -25,7 +25,7 @@ Use this shared foundation before Xirang work.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required.
+Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Every Element has a Declaration and a Contract. The Declaration gives the Element's identity, Definition and place in the hierarchy. The Contract specifies what must hold at that level of abstraction.
 
 When the Change Plan references a Decision Record, read the referenced content with `xirang record show <name>.md`, optionally selecting entries with `--entry <identity>`.
 
@@ -117,7 +117,7 @@ Before writing each affected artifact, read the corresponding file: Definition f
 Base the review on all applicable sources of confirmed intent. Apply the shared Record handoff gate before the final check.
 
 - Check whether the Change Plan accurately and completely describes the agreed improvements and how to deliver them.
-- Check whether the Expected Semantic Model accurately expresses the confirmed intent at every relevant level of abstraction, including in unchanged content. When a concept is retired, renamed or redefined, use `xirang expected "<name>" --export <directory>` to check the complete model for content that no longer holds.
+- Check whether the Expected Semantic Model accurately expresses the confirmed intent at every relevant level of abstraction, including in unchanged content. When a concept is retired, renamed or redefined, check the complete model (Elements, Relationship Kind declarations and Relationships) for content that no longer holds.
 - Can the solution in `design.md` achieve each improvement? Would the acceptance criteria reveal failures in the individual or combined results? Check that required evidence is accounted for.
 - Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. For work already done, review the implementation and applicable verification evidence, then mark each confirmed goal `[x]`. Leave a goal pending if any part still needs implementation or verification. Check skipped work separately against the recorded decisions.
 - List what implementing and verifying the Change will need from the user: decisions, authorizations and hands-on checks. Ask the user for them before handoff and write the outcomes into the Change.

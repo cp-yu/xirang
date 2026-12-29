@@ -12,7 +12,7 @@ references:
   - references/propose/drafting.md
   - references/propose/closing.md
 referenceDependencies:
-  - references/model/expected.md
+  - references/model/context.md
   - references/explore/return.md
   - references/experiments/routing.md
 ---
@@ -87,7 +87,7 @@ Resume Propose once the question is resolved.
 
 ## Target semantics
 
-When the available context is insufficient to determine what the Expected Semantic Model requires, follow `.xirang/references/model/expected.md` to read the relevant target content.
+When the available context is insufficient to determine what the Expected Semantic Model requires, follow `.xirang/references/model/context.md` to read the relevant target content.
 
 ## Flow
 

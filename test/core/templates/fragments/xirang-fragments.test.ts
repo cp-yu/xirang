@@ -94,17 +94,10 @@ describe('quality gate shared fragments', () => {
 });
 
 describe('Xirang shared context fragment', () => {
-  it('renders the public model navigation commands', () => {
-    for (const command of [
-      'xirang arch outline <identity>',
-      'xirang arch search',
-    ]) {
-      expect(modelContext).toContain(command);
-    }
-  });
-
   it('does not reintroduce retired public CLI or Browser forms', () => {
     for (const token of [
+      'xirang arch ',
+      'xirang expected ',
       'xirang change show',
       'xirang change list',
       'xirang change validate',

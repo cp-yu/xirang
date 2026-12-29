@@ -45,7 +45,7 @@ The root README covers everyday test commands. This section covers what the runn
 | `semantic-model` | Model, parsing, checks and semantic diffs |
 | `change-lifecycle` | Candidate, Semantic Delta, writeback, Records, Archive, Quality, Exchange and workspace flows |
 | `project-tooling` | Project configuration, setup and update, hooks and tool integration |
-| `architecture` | `arch` queries |
+| `architecture` | `model` queries |
 | `agent-workbench` | Templates, skills, prompts and UI |
 | `cli-and-utilities` | CLI entry and output, completion and shared utilities |
 

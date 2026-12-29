@@ -4,26 +4,37 @@ This guide explains the core ideas behind Xirang and how they fit together. For 
 
 ## The Big Picture
 
-Xirang has one persisted Semantic Model in three partitions:
+Xirang has one persisted Semantic Model in two partitions:
 
 ```text
 .xirang/
 ├── model/              # The Semantic Model
-│   ├── metamodel/      # Element Kinds and Relationship Kinds
 │   ├── elements/       # Element Declarations with their Contracts
 │   └── relationships/  # Typed semantic relationships
 └── changes/            # Change Plans and Semantic Deltas
 ```
 
-Xirang distinguishes two parts of human intent. The three partitions of the Semantic Model together express the current authorized project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
+Xirang distinguishes two parts of human intent. The two partitions of the Semantic Model together express the current authorized project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
 
-Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
+Agents query the model through `xirang model`. Paths and implementation symbols are not a second semantic authority.
 
-Every Semantic Model contains one Project Root. Each Element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each Element has at most one Contract.
+A nonempty model has one Project Root (`parent: null`). Every Element has a stable `identity`, a nonempty `definition` and its own `## Contract` with at least one Section. Each Section needs a body; whitespace and HTML comments alone are empty. A child refines its parent. The parent still explains its main parts, their responsibilities and how they work together at its own level. Consider multiple perspectives when looking for gaps; create a child only when it has commitments worth understanding independently.
 
-Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `title` and `contractFormat` fields are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
+Optional `tags` and `note` help discovery and understanding, not validation of behavior. Tags are an unordered set of nonempty strings, unique ignoring case. `tags: []` is distinct from omitting the field. A note can span multiple lines.
 
-To reuse another Element’s meaning in an Element Declaration or Section, link to its stable identity, for example `[login](element:auth.login)`. The referenced Element must exist in the same Semantic Model. `xirang arch impact` identifies direct references by Declaration or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
+Each file in `relationships/` defines one Relationship Kind and lists all its instances. The definition explains the meaning, endpoint roles and shared constraints. Use `relationships: []` for a Kind without instances.
+
+```yaml
+identity: uses
+definition: The source relies on the service provided by the target.
+relationships:
+  - source: auth.login
+    target: clock
+```
+
+Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `title` and `contractFormat` fields are user metadata, not semantic properties. Unknown user metadata is not retained on rewrite and is not allowed in a Semantic Delta.
+
+To reuse another Element’s meaning in an Element Declaration or Section, link to its stable identity, for example `[login](element:auth.login)`. The referenced Element must exist in the same Semantic Model. `xirang model list-references` identifies direct references by Declaration or Section; `xirang model plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
 A Change remains separate from the current Semantic Model until delivery. The Expected Semantic Model combines that current Semantic Model with the Change's Semantic Delta. The Change Plan describes the specific improvements and how to deliver them; it does not define the Expected Semantic Model.
 
@@ -41,7 +52,7 @@ Element Contracts describe your system's behavior as Sections with free-form bod
 └── ui.md             # UI behavior and themes
 ```
 
-Organize Element units by identity — stable, path-separator-free names that make sense for your system. Directory and file names carry no model semantics; loading locates entries by their declared `identity`.
+Organize Element units by identity — stable, path-separator-free names that make sense for your system. The partition determines the notation, Markdown under `elements/` and YAML under `relationships/`. Both allow subdirectories. Within a partition, directory and file names do not determine identity or hierarchy.
 
 Common patterns:
 
@@ -55,9 +66,8 @@ Here is one way to group the login rules and illustrate an exact timeout boundar
 
 ```markdown
 ---
-entity: element-declaration
 identity: auth.login
-kind: operation
+tags: [authentication]
 parent: auth
 definition: Login authenticates users and governs the lifetime of their sessions.
 ---
@@ -87,9 +97,10 @@ Invalid credentials SHALL produce an error message and no token.
 
 | Part | Purpose |
 |------|---------|
-| `entity: element-declaration` | Frontmatter type marking this unit as an Element Declaration |
 | `identity` | Stable identity of the Element that owns this Contract |
-| `kind` / `parent` | Element Kind and refinement parent of the Declaration |
+| `definition` | Meaning and boundaries of this Element |
+| `parent` | Refinement parent, or `null` for the Project Root |
+| `tags` / `note` | Optional labels and free text |
 | `## Contract` | Element Contract body of the Element unit |
 | `### Section:` | One independently evolvable mechanism or rule body with the commitments it implies; the unit a Semantic Delta addresses |
 
@@ -101,7 +112,7 @@ Invalid credentials SHALL produce an error message and no token.
 
 ### What a Contract Is (and Is Not)
 
-An Element Contract is not an implementation plan. It may define observable behavior, commitments that apply across child Elements, data shape, or other requirements appropriate to the owning Element Kind.
+An Element Contract is not an implementation plan. It may define observable behavior, commitments that apply across child Elements, data shape, or other requirements appropriate to the owning Element.
 
 Good Contract content:
 - Observable behavior users or downstream systems rely on
@@ -126,9 +137,8 @@ A Change is a user-authorized unit of project evolution. It contains a Change Pl
 ├── proposal.md           # Change Plan: why and what
 ├── design.md             # Change Plan: solution and Acceptance Criteria
 ├── tasks.md              # Change Plan: implementation goals and verification directions
-├── metamodel/            # Semantic Delta: Element Kinds and Relationship Kinds
 ├── elements/             # Semantic Delta: Element Declarations and Contracts
-└── relationships/        # Semantic Delta: Relationships
+└── relationships/        # Semantic Delta: Relationship Kinds and instances
 ```
 
 The two parts have distinct responsibilities:
@@ -195,11 +205,22 @@ Reference every Delta Section that needs implementation with a `Contract:` line 
 
 Delta units are the key concept that makes Xirang work for brownfield development. They describe **what's changing** rather than restating the entire Element Contract.
 
+For a `MODIFIED` Declaration, omit unchanged fields. Replace `tags` as a set; use `null` to remove `tags` or `note`. The CLI checks the complete Expected Semantic Model, including unchanged Sections.
+
+In `relationships/`, keep all changes for a Kind in one file. The top-level `operation` changes only its declaration. Supply `definition` for `ADDED` or `MODIFIED`. Each instance has its own `ADDED` or `REMOVED` operation. Removing a Kind requires explicit removal of every instance. This Delta removes just the instance, keeping the declaration:
+
+```yaml
+identity: uses
+relationships:
+  - operation: REMOVED
+    source: auth.login
+    target: clock
+```
+
 ### The Format
 
 ```markdown
 ---
-entity: element-declaration
 identity: auth
 ---
 

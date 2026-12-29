@@ -50,7 +50,7 @@ Reassess affected goals, implementation, verification evidence and independent o
 1. Identify the Change from the user's request or explicit context. If unclear, run `xirang list` and ask the user to select one. Tell the user which Change you will implement.
 2. Run `xirang status "<name>"`. If `formation.status` is `blocked` or required artifacts are missing, stop and return the specific gaps to Propose. Otherwise, check `implementation` for pending Goal and Required Correction IDs. Use `blockers` and the returned artifact paths to identify formation gaps.
 3. Read the complete Change Plan using the paths returned by `xirang status`.
-4. For the Expected Semantic Model, follow `.xirang/references/model/context.md` and `.xirang/references/model/expected.md`. Use the change index and the Element references in `design.md` to identify the commitments the solution changes or relies on.
+4. Follow `.xirang/references/model/context.md`, starting with the default outline of the Expected Semantic Model. Use the diff summary and the Element references in `design.md` to identify and read the commitments the solution changes or relies on.
 5. Check that the Change Plan and the Expected Semantic Model are consistent with each other and with the confirmed design. Start or resume implementation only when the whole Change is free of unresolved conflicts or decisions that could alter its goals, scope, or agreed approach.
 6. If no baseline exists, use Git and any evidence in this Change's Agent Exchange to determine whether any implementation for this Change has already been committed. If so, use the commit preceding that work as `--base <commit>` when recording the baseline. If the starting point remains unclear, ask the user.
 

@@ -17,13 +17,9 @@ describe('explore template integration', () => {
   });
 
   it('includes the shared model and decomposition commands', () => {
-    const model = workflowReference(common, 'model/context');
     expect(projectReferenceRoutes(explore.instructions)).toContain('.xirang/references/model/context.md');
     expect(explore.instructions).toContain('xirang config project --read decomposition');
     expect(explore.instructions).not.toContain('xirang-decomposition-use.md');
-    expect(model).toContain('xirang arch outline');
-    expect(model).toContain('--contract');
-    expect(model).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
 
   it('connects the Explore entry to its references and the Summary to Propose', () => {

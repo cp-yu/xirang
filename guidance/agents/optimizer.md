@@ -11,7 +11,7 @@ tools:
   - edit
 mode: workspace-write
 referenceDependencies:
-  - references/model/expected.md
+  - references/model/context.md
   - references/implementation/coding.md
 ---
 ## Role
@@ -36,7 +36,7 @@ Obtain your Optimization Context with `xirang quality open "<change>" --project-
 
 ## Evaluate and verify
 
-Read the Change Plan from the assigned checkout. Follow `.xirang/references/model/expected.md` to read the target semantics.
+Read the Change Plan from the assigned checkout. Start with the default outline of the Expected Semantic Model and read the target semantics for your assignment.
 
 Read prior optimization results only from `related` in your assignment context. Do not open the Change's `.quality.json`, even if it appears in the changed-files list, because it also contains Review opinions.
 

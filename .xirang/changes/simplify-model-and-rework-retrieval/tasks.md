@@ -61,7 +61,7 @@
   - Contract: `semantic-delta-application` / Section "Key Examples"
   - Verify: 核实声明、Section 和实例分别演进及组合后的结果、实施引用覆盖和错误归属。保留空正文或悬空依赖不能通过，修复已有空正文可以通过。按设计核实实际差异写入、竞争与失败恢复，不级联删除、漏写共用文件或改写无关内容。
 
-- [ ] G3: 使 Candidate 的三步编写、独立审查、精确版本确认和提升适用于新模型
+- [x] G3: 使 Candidate 的三步编写、独立审查、精确版本确认和提升适用于新模型
   - Proposal: 简化 Semantic Model
   - Design: 先确定模型表达和交付边界
   - Contract: `semantic-model-build` / Section "继续已有的 Candidate 或确定起点"
@@ -148,7 +148,7 @@
   - Contract: `arch-plan-remove` / Section "一个 Element 的删除依赖"
   - Verify: 核实多起点、零跳、混合遍历、方向和种类限制下的最短距离与完整子图，确认不再返回聚合影响或专门路径。删除计划仍能区分尚未分析、已处理与未解决的依赖，编译错误不能被误报为成功。
 
-- [ ] G10: 把模型差异、差异摘要和完整快照从预期内容读取中分离
+- [x] G10: 把模型差异、差异摘要和完整快照从预期内容读取中分离
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口
   - Contract: `model-diff` / Section "比较范围与对象定位"
@@ -174,7 +174,7 @@
   - Contract: `tasks-document` / Section "任务格式和引用的校验"
   - Verify: 核实声明和实例共存时的完整投影，标签、备注的保留、删除与撤销，以及同时编辑 Definition 和 Section 的结果。不支持的改动有说明，校验失败不改原件，成功只更新选定来源，最后一次成功写入生效。
 
-- [ ] G12: 让新模型、新命令及判断依据从每个适用的工作入口一致可得
+- [x] G12: 让新模型、新命令及判断依据从每个适用的工作入口一致可得
   - Proposal: 简化 Semantic Model
   - Proposal: 重构模型检索体系
   - Design: 让读者按问题选择入口

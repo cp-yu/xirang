@@ -8,7 +8,6 @@ describe('optimizer subagent template', () => {
     expect(template.name).toBe('xirang-optimizer');
     expect(projectReferenceRoutes(template.prompt)).toEqual(expect.arrayContaining([
       '.xirang/references/model/context.md',
-      '.xirang/references/model/expected.md',
     ]));
     expect(template).not.toHaveProperty('model');
     expect(template).not.toHaveProperty('instructions');
@@ -20,7 +19,7 @@ describe('optimizer subagent template', () => {
     expect(template.mode).toBe('workspace-write');
     expect(template.disallowedTools ?? []).toEqual([]);
     expect(template.referenceDependencies?.map(f => f.path).sort()).toEqual([
-      'references/implementation/coding.md', 'references/model/expected.md',
+      'references/implementation/coding.md', 'references/model/context.md',
     ]);
   });
 });

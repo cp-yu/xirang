@@ -18,15 +18,12 @@
 |---|---|---|---|---|---|
 | Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目意图的完整结构化规范表达 | `.xirang/model/` |
 | current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`；字段 `semanticModelFingerprint` |
-| Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang expected`、`model/expected.md` |
+| Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang model show-outline --change <name>`、`model/context.md` |
 | Candidate Semantic Model | 候选语义模型 | Candidate | 候选模型源、单用的“候选”；正文中小写的 candidate | Semantic Model Build 中由 Agent 编写、经校验后可提升为 Semantic Model 的完整模型 | `xirang candidate` |
-| Metamodel | 元模型 | — | — | 定义 Semantic Model 的语义记法，声明 Element Kinds 与 Relationship Kinds | `metamodel/` |
 | Element | 元素 | — | 单元、语义单元、实体、对象（作为 Element 的同义词时）；正文中小写的 element | 项目在某一抽象层级上可独立理解的语义单元 | `elements/` |
-| Element Kind | 元素类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时）、普通 Element | Metamodel 声明的 Element 种类，可定义其实例共享的语义 | frontmatter 字段 `kind` |
-| capability | 能力 | — | capability-specification | 息壤自身 Metamodel 中要求每个能力实例完整表达职责、处理机制与结果的 Element Kind | `kind: capability`；`contract: required` |
-| Relationship Kind | 关系类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时） | Metamodel 声明的 Relationship 种类 | `relationships/<kind>.yaml` |
-| Element Declaration | 元素声明 | Declaration | Element Definition、Declaration Definition | 声明 Element 的 identity、Element Kind、概要与层级位置 | frontmatter；概要存于字段 `definition` |
-| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 标题 `## Contract`；Kind 字段 `contract` |
+| Relationship Kind | 关系类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时） | 有独立标识和定义的 Relationship 种类，定义说明两端的角色及共同约束 | `relationships/<kind>.yaml` |
+| Element Declaration | 元素声明 | Declaration | Element Definition、Declaration Definition | 声明 Element 的 identity、Definition 与层级位置，可含辅助标签和备注 | frontmatter；字段 `definition`、`parent`、`tags`、`note` |
+| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 标题 `## Contract` |
 | Section | 规范节 | — | Requirement（定义层级旧名）、大点、区、章节 | Element Contract 中可独立演进的规范条目，也是 Semantic Delta 作用于 Contract 的单位 | `### Section: <标题>` |
 | Example | 示例 | — | Acceptance Case、Scenario（定义层级旧名）、验收案例、验收场景、验收用例、单用的“案例”、用例 | 可选的补充内容：以具体条件、动作与结果证明或补足 Contract 中其他 Section 的规范，具有规范效力；不是每份 Contract 都必须提供。概念上对应 Specification by Example 中说明规则的关键示例 | 写作约定，解析器不识别 |
 | Key Examples | 关键示例 | — | Key Acceptance Cases、关键验收案例 | 承载 Examples 的 Section | 写作约定，解析器不识别 |
@@ -41,7 +38,8 @@
 | Change | 变更 | — | 用“制品”“Change 制品”指称 Change 本身 | 经用户授权的项目演进单元，由 Semantic Delta 与 Change Plan 组成 | `.xirang/changes/<name>/` |
 | active Change | 活动 Change | — | — | 已创建、尚未归档的 Change | — |
 | Semantic Delta | 语义差量 | Delta（同一文档中首次写全称后） | 单用的“差量”、差异、Change Delta、semantic difference | 相对当前 Semantic Model 声明的一组 Entries，与其共同确定 Expected Semantic Model | `xirang delta`、`.delta-noop` |
-| Semantic Delta Entry | 语义差量条目 | Entry | 操作、节点（指 Entry 时） | Semantic Delta 的组成单位，由 operation、entity type 与 identity 构成 | — |
+| Semantic Delta Entry | 语义差量条目 | Entry | 操作、节点（指 Entry 时） | Semantic Delta 的组成单位，按对象类别和标识指定操作及相应内容 | — |
+| diff summary | 差异摘要 | — | 改动索引、change index | 只列出实际变化的对象、变化范围与计数，不附正文 | `xirang model show-diff --change <name> --summary` |
 | operation | 操作类型 | — | 修改语 | Entry 的应用方式，取值为 ADDED、MODIFIED、REMOVED | — |
 | Change Plan | 变更计划 | Plan | 约定、提案（指 Plan 时）；用 proposal 指称整个 Change | 记录 Change 的意图、决策与执行安排，不独立定义目标语义 | `proposal.md`、`design.md`、`tasks.md` |
 | Semantic Model Build | 语义模型构建 | Build（上下文明确时） | 首建、初始 Build、首次 Build | 构建或重建 Semantic Model 的过程：编写 Candidate，经校验和用户确认后提升 | `xirang candidate`；skill `xirang-build` |
@@ -66,7 +64,7 @@
 | Review after Optimization | 优化后复审 | — | Reassessment after Opt | 针对优化的 Follow-up Review | 配置键 `optimizationReview` |
 | Propose Review | Propose 审查 | — | Post-propose Validation、Readiness | Propose 后对完整 Change 计划与目标模型的审查 | — |
 | conclusion | 审查结论 | — | assessment（指审查结论时） | Review 意见中与 recommendation 并列的结论 | JSON `conclusion` |
-| check | 校验 | — | validate、validation（指 CLI 确定性校验时） | CLI 依确定性规则进行的校验；通过只表示满足本次执行覆盖的规则，不等于完成 Verification 或 Validation | `xirang check`、`arch check`、`candidate check`、`record check` |
+| check | 校验 | — | validate、validation（指 CLI 确定性校验时） | CLI 依确定性规则进行的校验；通过只表示满足本次执行覆盖的规则，不等于完成 Verification 或 Validation | `xirang check`、`xirang model check`、`candidate check`、`record check` |
 | Acceptance Criteria | 验收标准 | — | Testing Strategy、`## Verification`（design.md） | 说明每项改进及 Change 整体成功的条件、可观察结果与所需证据 | `design.md` `## Acceptance Criteria` |
 | Optimization | 优化 | — | OPT、正文中的 Opt | 整体 Review 发现处理后按需开展的行为保持改进 | 标识符 `opt`（如 `xirang quality assign <change> opt`） |
 | Archive | 归档 | — | Change Closure、Closure、收束、收尾、封存、留档 | 应用 Semantic Delta 并归档 Change 的阶段，或在放弃时不应用 Delta、只归档 | 元素 identity `archive`；`xirang archive`、`changes/archive/`、`--abandon` |

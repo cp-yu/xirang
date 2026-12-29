@@ -11,7 +11,7 @@
 1. **形式**：命令名与选项名用小写 kebab-case。命令组名是对象（名词），子命令是动作（动词），如 `record create`、`candidate check`。Change 的常用操作例外，动作在前：`new change`、`list`、`show`、`check`。
 2. **动作词一词一义**：同一个动作词在所有命令中含义相同。`check` 只读校验并报告问题，不创建、不修改；`show` 读取一个对象，`list` 列出多个对象，`status` 报告进展或状态。
 3. **同名选项一词一义**：同名选项在所有命令中含义和取值类型都相同，如 `--change <name>` 总是选择一个活动 Change，`--json` 总是输出 JSON。
-4. **一种效果一个选项**：两个选项产生完全相同的结果时只保留一个。例如，`arch outline` 输出 JSON 只用 `--json`，`--format` 只用于选择 `text` 或 `markdown`。
+4. **一种效果一个选项**：两个选项产生完全相同的结果时只保留一个。例如，`xirang model show-outline` 输出 JSON 只用 `--json`，`--format` 只用于选择 `text` 或 `markdown`。
 5. **不留空选项**：只有一个可用取值或等同默认行为的选项不提供。
 6. **开关写法**：布尔开关用肯定形式；关闭默认开启的行为用 `--no-<x>`，如 `--no-quality`。
 
@@ -61,22 +61,22 @@ JSON 模式的整个 stdout 是一个对象 `{success, data?, diagnostics?, guid
 | 信息 | 位置 |
 |---|---|
 | 当前或目标的状态与内容 | `data` 中按对象组织，每段正文只出现一次 |
-| 变化 | `change`，只写变化了什么，只有变化的部分带 `before` |
-| 导航（parent、children 等） | `hierarchy`，注明依据，如 `basis: "expected"`。它只供导航，不表示这些对象发生了变化 |
+| 变化 | 差异对象内的 `change`，只写变化了什么，只有变化的部分带 `before` |
+| 层级导航 | 总览的 `selection.ancestors` 和各 Element 的 `parent`，按 `source` 标明的模型解释，不表示发生了变化 |
 | 实际范围与截断 | `scope`，以及 `result: {total, returned, limit, truncated}` |
 | 流程中的阻塞项 | `data.blockers`，每项为 `{code, message, ids?, owner}`，`owner` 由 `code` 确定 |
 | 调用本身的问题，或使 `data` 不可靠的情况 | `diagnostics` |
 
 ### 对象与状态
 
-- 对象类型为 `entity`，标识为 `identity`，需要消歧时写作 `<entity>:<identity>`。`kind` 表示所在对象的类别：在模型中为 Element Kind 或 Relationship Kind，在其他结果中可表示委派类型、来源类别等。Section 标题为 `title`，计数为 `counts`。选项、JSON、交互选项、补全和诊断中都以 `contract` 指 Element Contract。
-- Relationship 写作 `{source, kind, target}`，文本写作 `source --kind--> target`，反向遍历写作 `target <--kind-- source`。不用控制字符或前缀拼接标识。
+- 对象类型为 `entity`，标识为 `identity`，需要消歧时写作 `<entity>:<identity>`。`kind` 表示所在对象的类别：在模型中为 Relationship Kind，在其他结果中可表示委派类型、来源类别等。Section 标题为 `title`，计数为 `counts`。选项、JSON、交互选项、补全和诊断中都以 `contract` 指 Element Contract。
+- Relationship 写作 `{source, kind, target}`，文本写作 `source --kind--> target`，遍历方向不改变三元组方向。不用控制字符或前缀拼接标识。
 - 改动写作 `ADDED`、`MODIFIED`、`REMOVED`，选中但未改动的对象写作 `UNCHANGED`。
 
 ### 缺失与截断
 
-- 集合字段恒在，没有内容时为空列表。
-- 对象中存在但本次没有输出的内容，以 `included: false` 标明。由选项控制的整块输出，未带选项时省略。
+- 查询结果集合没有内容时为空列表。模型本身的可选字段如 `tags` 按实际存在情况返回。
+- 由选项控制的整块输出，未带选项时省略。
 - 截断的片段标明 `truncated` 与原长。
 - 汇总待办或未完成项时，同时给出它们的 id。
 
@@ -138,14 +138,14 @@ JSON 模式的整个 stdout 是一个对象 `{success, data?, diagnostics?, guid
 Change <name> — <title>  valid
 counts: objects=<n> ADDED=<n> MODIFIED=<n> REMOVED=<n> parentChanges=<n>
 objects (+ added, ~ modified, - removed; no bodies):
-<与 expected 相同的改动索引各项>
+<与 model show-diff --summary 相同的差异摘要各项>
 --- proposal.md ---
 <proposal.md 原文>
 ```
 
-标题与名称相同时省略 ` — <title>`；空索引写 `No change entries.`。`proposal.md` 缺失时原文位置写 `(proposal.md not found)`。
+标题与名称相同时省略 ` — <title>`；空摘要写 `No change entries.`。`proposal.md` 缺失时原文位置写 `(proposal.md not found)`。
 
-`show --editor --json` 的文件分组及 `delta writeback` 的 `changed`、`ignored` 见 [Editor interface](cli.md#editor-interface)。`plans` 每项为 `{path, content}`；`sources[].entries[].entity` 取 `element-declaration`、`element-kind`、`relationship-kind`、`section` 或 `relationship`，Section 的 `identity` 为 `<Element identity>#<标题>`。仅定位的文件可有空 `entries`。写回结果另有 `change`（Change 名）和 `source`（所选源文件路径）；文本每个忽略项一行 ``Ignored <scope> `<name>`: <reason>``。
+`show --editor --json` 的文件分组及 `delta writeback` 的 `changed`、`ignored` 见 [Editor interface](cli.md#editor-interface)。`plans` 每项为 `{path, content}`；`sources[].entries[].entity` 取 `element-declaration`、`relationship-kind`、`section` 或 `relationship`，Section 的 `identity` 为 `<Element identity>#<标题>`。仅定位的文件可有空 `entries`。写回结果另有 `change`（Change 名）和 `source`（所选源文件路径）；文本每个忽略项一行 ``Ignored <scope> `<name>`: <reason>``。
 
 #### `check`
 
@@ -157,7 +157,7 @@ objects (+ added, ~ modified, - removed; no bodies):
 
 没有活动 Change 且未指定名称时，返回 `{"changes":[]}`，文本为 `No active changes.`。指定的名称不存在时报 `CHANGE_UNKNOWN`，消息以 `Change '<name>' not found.` 开头，随后列出可用的 Change；没有时提示怎样新建。单项结果中 `change` 为名称，`schema` 为生效的项目模式（`semantic-model`）。`formation.status`、`formation.applyRequires`、`quality.status` 和查询选项见 [CLI Reference 的 `status`](cli.md#xirang-status)。
 
-- `formation.artifacts` 每项为 `{id, status, outputPath, missingDeps, outputs?, partitions?, completionMarker?}`。`id` 依次为 `proposal`、`design`、`semantic-delta`、`tasks`；`status` 为 `done`（已具备）、`ready`（依赖已齐）或 `blocked`（缺依赖）。`outputPath` 是相对 Change 目录的路径或匹配模式，`missingDeps` 列出缺少的制品 id，`outputs` 列出相对项目根目录的已有文件路径。`semantic-delta` 只在 `--files` 下带 `outputs`，另有 `partitions`（每项 `{partition, files}`，分别列出 `elements`、`metamodel`、`relationships` 的文件数）和 `completionMarker: {path, present}`（`.delta-noop` 路径及是否存在）。
+- `formation.artifacts` 每项为 `{id, status, outputPath, missingDeps, outputs?, partitions?, completionMarker?}`。`id` 依次为 `proposal`、`design`、`semantic-delta`、`tasks`；`status` 为 `done`（已具备）、`ready`（依赖已齐）或 `blocked`（缺依赖）。`outputPath` 是相对 Change 目录的路径或匹配模式，`missingDeps` 列出缺少的制品 id，`outputs` 列出相对项目根目录的已有文件路径。`semantic-delta` 只在 `--files` 下带 `outputs`，另有 `partitions`（每项 `{partition, files}`，分别列出 `elements`、`relationships` 的文件数）和 `completionMarker: {path, present}`（`.delta-noop` 路径及是否存在）。
 - `implementation` 含 `status`、`goals`、`corrections`（见 `list`）和 `skipped`（每个跳过项的 `{id, reason}`）。
 - `quality.status` 为 `present` 时，`quality.reviews` 按导入顺序列出 `{assignmentId, reviewKind, commit, scope?, goals?, subject?, references?}`，字段含义见 `quality assign`。`quality.opt` 无记录时为 `null`，未执行时为 `{disposition: "not-performed", reason}`，已有交付时为 `{disposition: "delivered", opinions}`。每项 `opinions` 含 `assignmentId`、`baseCommit`（本次优化起点）、`resultCommit`（结果提交）和 `readOnly`、`scope?`、`constraints?`。
 - `records` 每项为 `{filename}`，不是字符串；空列表与省略条件见 [Record and Candidate results](cli.md#record-and-candidate-results)。`blockers` 每项为 `{code, path, line?, message, owner, repair?}`，`owner` 为 `propose`，`repair` 同诊断字段。
@@ -179,22 +179,16 @@ artifacts:
   <状态> <id>: <outputPath> (requires: <缺失依赖>)
 ```
 
-`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。启用颜色时，制品状态 `done`、`ready`、`blocked` 分别为绿、黄、红。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, metamodel <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
+`implementation.status` 为 `invalid` 时不列进度明细。待办为零时省略编号括号。`quality: present` 下先写 `reviews: <n>`，逐项写 `assignmentId: …, reviewKind: …, commit: …` 和适用的 `, scope: …`，再分行列出 `goals`、`subject`、`references`；`opt: <disposition 或 none>` 下列 `reason` 或逐项写 `assignmentId: …, baseCommit: …, resultCommit: …, readOnly: …` 及适用的 `scope`、`constraints`。没有阻塞项时写 `blockers: none`；无行号时省略 `:<line>`。启用颜色时，制品状态 `done`、`ready`、`blocked` 分别为绿、黄、红。有 `repair` 时，修复信息缩进列在相应阻塞项下。制品没有缺失依赖时省略 ` (requires: …)`。制品下按适用情况列出 `elements <n>, relationships <n>`、每行一个文件路径、`<标记路径>: present` 或 `<标记路径>: missing`。
 
-#### `expected`
+#### `model show-diff` 与 `model export-snapshot`
 
-索引为 `{change, counts, objects}`，`change` 为 Change 名。对象标识、计数、父级改动的 JSON 和文本、详情的正文范围及导出字段见 [CLI Reference 的 `expected`](cli.md#xirang-expected)。
+差异为 `{change, counts, objects}`。`change` 是活动 Change 名。`counts` 包含 `objects`、`ADDED`、`MODIFIED`、`REMOVED`、`parentChanges`；最后一项统计新增、移除和改挂的 Element。未指定标识时列出全部变化；指定时按参数顺序，只比较对象自身，`UNCHANGED` 不带内容、不计入变化数。
 
-- `objects` 中 `entity` 取 `element`、`element-kind`、`relationship-kind` 或 `relationship`。Element 的 `change.declaration` 按 `kind`、`parent`、`definition` 排列，`change.sections` 每项为 `{title, operation}`。只改 Section 时，Element 为 `MODIFIED`，`declaration` 为空列表。两类 Kind 的 `change.fields` 列出改动字段名。
-- 索引首行为 `Expected changes — <change>  (+ added, ~ modified, - removed; no bodies)`，第二行是 `show` 的 `counts:` 行。每项首行为 `<标记> <entity> <identity>`，Relationship 用三元组代替 identity。Element 下缩进两格写 `declaration: <字段列表或 unchanged>`、适用的父级改动行和每个改动 Section 的 `<标记> <标题>`。Kind 有改动字段时写 `fields: <字段列表>`。空索引在全零计数后写 `No change entries.`。
-
-详情为 `{change, objects}`，没有 `counts`。显式选择时按参数顺序，`--all` 按索引顺序。每项保留索引中的对象字段，Relationship 不再展开。
-
-- Element 的 `target` 为 `{declaration: {kind, parent, definition}, sections}`，`sections` 按目标顺序逐项给出 `{title, operation, content}`，省略正文时用 `included: false` 代替 `content`。Kind 的 `target` 为 `arch outline` 中对应的 Kind 去掉 `identity`。对象被移除时 `target` 为 `null`。有原值的改动字段及 Section 分别在 `change.before`（按字段名取值）、`change.sections[].before` 给出原值。
-- 只有 Element 有 `hierarchy`，移除时为 `null`，否则为 `{basis: "expected", parent, children}`。子项为 `{identity, membership}`，`membership` 取 `added`、`removed`、`unchanged`，只表示相对该父级的归属变化。
-- 文本每项以 `## <标记> <entity> <identity>` 开头，`=` 表示 `UNCHANGED`。Element 标题行末追加 `  declaration: <字段列表或 unchanged>`。有层级时下一行为 `hierarchy (expected model; not changes): parent=<父级>; children=<子项列表>`，子项后缀 `(+)`、`(-)` 表示新归入、移出，空值写 `(none)`。字段按 `字段名: 值` 展示，每个 Section 以 `### <标记> <标题>` 开头。差异逐行保留全部上下文，`-` 为原文，`+` 为目标内容；移除的 Section 列在目标 Section 之后。空详情只写 `No change entries.`。
-
-`--export` 的两行文本为 `Expected Semantic Model — <change>` 和 `directory: <绝对路径>`。
+- Element 为 `{entity: "element", identity, operation, change}`。`change.declaration` 列字段名；`change.sections` 列 `{title, operation}`。仅在父级变化时给出 `change.parent` 的 `before` 和／或 `after`，没有父级写 `null`，不存在的一侧省略。
+- Relationship Kind 为 `{entity: "relationship-kind", identity, operation, change}`，`change.fields` 列字段名。实例为 `{entity: "relationship", source, kind, target, operation}`。
+- `--summary` 只给差异摘要。具体差异在 `change` 以及各 Section 上另给有值一侧的 `before`、`after`，不附未改的原文。文本用 `+`、`~`、`-`、`=` 区分新增、修改、移除和未变，修改行前后各保留 3 行，合并重叠范围。
+- 快照导出成功给出 `{source, directory}`。目录为项目外绝对路径；失败不返回完整结果。
 
 #### `archive`
 
@@ -202,83 +196,25 @@ artifacts:
 
 放弃时，若有可计数的任务，`ARCHIVE_PROGRESS` 诊断的 `implementation` 含 `status`、`goals`、`corrections`，与 `status` 的进度口径相同。新归档的追加指导见 `hooks` 的 `archive.after`。
 
-#### `arch outline`
+#### `model` 下的单模型检索
 
-- `source` 默认为 `{model: "current"}`。指定 `--change <name>` 后为 `{model: "expected", change: <name>}`，所有数据均来自该活动 Change 的有效 Expected Semantic Model。无法取得时不返回总览。
-- `selection` 为 `{root, depth, shown, total, relationships, metamodel}`，依次为起点 identity、实际显示的最大深度、显示数、起点及其全部后代数，以及是否选了 Relationship 和 Metamodel。空模型的 `root` 为 `null`，`depth`、`shown`、`total` 均为 0。
-- `elements` 按层级先序列出 `{identity, parent, depth, definition, hiddenDescendants, kind?}`。起点深度为 0；`parent` 是实际父级（Project Root 为 `null`），`definition` 为完整概要，`hiddenDescendants` 是该项下隐藏的后代数。仅 `--metamodel` 带 `kind`。
-- 只有起点为 Project Root 且有 Contract 时才有 `rootContract`。`rootContract.sections` 按原顺序给出全部 `{title, body}`，不随层级深度裁剪。
-- `counts` 为 `{elements, relationships, elementKinds, relationshipKinds}`，统计整个模型。`--relationships` 的 `relationships` 也列整个模型的三元组，不限于本次显示的分支。
-- `--metamodel` 的 `metamodel.elementKinds` 每项为 `{identity, contract, root?, parents?, children?, body}`，`contract` 为 `required` 或 `optional`，`root` 表示是否为根，`parents`、`children` 列出允许的父、子 Kind。`metamodel.relationshipKinds` 每项为 `{identity, sourceKinds?, targetKinds?, body}`，分别限定来源和目标的 Kind。`body` 为 Kind 正文，没有时为 `""`。
+`source` 默认为 `{model: "current"}`，指定活动 Change 后为 `{model: "expected", change: <name>}`。文本首行标明来源。所选模型无效时不返回部分模型或切换来源。合法空模型给出 `MODEL_EMPTY` 引导，显式请求不存在的标识则失败。
 
-文本与 Markdown 首行相同：
+- `show-outline`：`selection` 为 `{root, ancestors, depth, shown, total}`，标识链包括根与起点，深度从起点 0 算到实际显示的最大深度。`elements` 先序列出 `{identity, parent, depth, definition, hiddenDescendants}`。从根起才有 `rootContract.sections`。全局 `counts` 为 `{elements, relationships, relationshipKinds}`。
+- `get-elements`：`elements` 按标识升序给出 `{entity: "element", identity, parent, definition, tags?, note?, contract}`；`contract` 为 `{sectionCount, sections}`，Section 按原顺序给出 `{title, body}`。
+- `search-elements`：回显适用的 `query`、`tag` 和 `matching` 规则。`matches` 每项为 `{identity, field, section?, line, text}`，完整保留命中行。`result` 为 `{total, returned, limit, truncated}`，不限行时 `limit` 为 `null`。
+- `list-relationships`：`relationships` 给出有向三元组。`list-references`：`references` 给出 `{source, target, section?}`，省略 `section` 表示 Definition。`list-relationship-kinds`：`relationshipKinds` 给出 `{identity, definition}`。
+- `show-neighborhood`：`starts` 列起点，`selection` 为 `{edges, traversalDirection, maxHops, relationshipKinds}`。`elements` 列 `{identity, distance}`，距离取到最近起点的最短跳数。`relationships`、`references` 给出范围内全部所选连接，`counts` 为 `{relationships, byKind}`。
 
-```text
-Source: <来源>; Outline: `<root>` (parent: `<parent>`); depth 0-<depth>, <shown>/<total> shown; Relationships: <选择>; Metamodel: <选择>; model counts: Elements=<n>, Relationships=<n>, Element Kinds=<n>, Relationship Kinds=<n>; (+N) = hidden descendants
-```
-
-来源写 `current` 或 `` expected (`<name>`) ``。空起点或父级写 `(none)`，不加反引号。选择写 `included` 或 `not selected`。树中每层缩进两格，`- <identity>` 后依次按需加 ` (+<隐藏数>)`、` [<kind>]`，下一层缩进写完整概要。根 Contract 在树后独立成块，文本用 `[root contract]`，Markdown 用 `## Project Root Contract`，块内各节用 `### Section: <title>` 后接完整正文。`[relationships]` 下每行一个三元组，无项写 `(none)`。`[metamodel]` 下以 `element-kind <identity>`、`relationship-kind <identity>` 分块，字段和非空 `body:` 缩进列出。Markdown 的后两个块标题改为 `## Relationships`、`## Metamodel`。
-
-#### `arch search`
-
-`data` 为 `{query, matching, result, matches}`。
-
-- `query` 是去掉首尾空白的检索词。`matching` 为 `{mode: "literal", caseSensitive: false, fields}`。`fields` 每项为 `{field, match}`，`match` 是匹配方式列表：`identity` 支持 `exact` 和 `substring`，`definition` 和 `section`（Section 标题）只支持 `substring`。
-- `result` 的总数和返回数均按 Element 计，未设上限时 `limit` 为 `null`。`matches` 每项为 `{rank, identity, kind, parent, hits}`，排名从 1 起；同一 Element 的命中合并在 `hits` 中。
-- `hits` 每项为 `{field, match, excerpt, truncated, totalChars}`。这里 `match` 是一个匹配方式；`excerpt` 是命中片段，最多 160 个 UTF-16 代码单元，`truncated` 表示片段是否截取，`totalChars` 是该字段的原长。片段截取与 `result.truncated` 的结果条数截断相互独立。
-
-```text
-search "<query>" — literal, case-insensitive; fields: identity (exact, substring), definition (substring), section (substring)
-<returned> of <total> shown (limit <n>)
-<rank>. <identity> [<kind>] parent=<parent>
-   <field> (<match>, excerpt of <totalChars> chars): <excerpt>
-```
-
-未设上限写 `(no limit)`，父级为空写 `(none)`，未截取时省略 `, excerpt of … chars`。没有命中时，第二行后写 `No matches. This is a literal search: try other words or browse with xirang arch outline.`。
-
-#### `arch query`
-
-`elements` 是以 Element identity 为键的对象，不是数组。每个值为 `{entity: "element", identity, kind, parent, definition, contract}`。`contract` 为 `{required, present, sectionCount, included, sections?}`，依次表示 Kind 是否要求 Contract、实际是否存在、Section 数、本次是否含正文和 Section 列表。只有 `--contract` 时 `included` 为 `true`，并列出 `sections`，每项 `{title, body}`。`notIncluded` 固定为 `["hierarchy", "relationships", "references"]`。
-
-文本每个 Element 一块：
-
-```text
-# element <identity>
-kind: <kind>
-parent: <parent>
-definition: <概要>
-contract: <required 或 optional>, <present 或 absent>, <n> sections (not included; add --contract)
-not included: hierarchy, relationships, references (read them with xirang arch impact)
-```
-
-空父级写 `(none)`，多行概要另起缩进块。只有一个 Section 时写 `1 section`。`--contract` 省略括号内提示，在末行前以 `### Section: <标题>` 逐节列出正文。
-
-#### `arch impact`
-
-`focus` 是去重、排序后的 Element identity 列表，`scope` 为 `{relationHops, descendantLevels, ancestors: "all"}`。前两项分别为 Relationship 跳数上限和后代层数上限。文本前两行固定为：
-
-```text
-impact <focus 列表>   scope: relation hops=<n>, descendant levels=<n>, ancestors=all
-note: adjacency only — not a must-change / must-verify conclusion
-```
-
-其后按三块排列：
-
-- `containment (hierarchy, not relationships):` 对应 `containment`，每项 `{focus, ancestors, descendants}`。在各 `focus` 下，`ancestors:` 从父级到 Project Root 用 ` > ` 连接 identity；`descendants:` 每项 `<identity> (level <level>)` 对应 `{identity, level}`，直接子级的 `level` 为 1。
-- `relationships (both endpoints in focus or related Elements within <n> hops; containment alone does not count):` 对应 `relationships`。`counts` 为 `{basis: "both-endpoints-in-focus-or-related", edges, kinds}`，`edges` 是两端都在范围内的 Relationship 数，`kinds` 每项 `{kind, count}`。`related` 列出非焦点的邻接 Element，每项 `{identity, hops}`，`hops` 是距最近焦点的跳数。文本为 `edges: <n> (<kind> <count>, …)`、`related: <identity> (<hops> hops), …`。无边时省略计数后的括号。
-- `referenced by (Markdown links to the focus; independent of depth):` 对应 `referencedBy`，每项 `{target, source, at}`。位置 `at` 为 `{in: "definition"}` 或 `{in: "section", title}`。文本为 `<target> referenced by <source>: Definition` 或 `<target> referenced by <source>: Section: <title>`。空的祖先、后代、邻接、引用列表写 `(none)`。
-
-`--paths` 在 `relationships` 中追加 `edges`（保留真实方向的三元组列表）和 `paths`（从每个焦点出发、在跳数上限内到达其他 Element 的最短路径，可到达另一焦点）。每条路径为 `{focus, related, steps}`，每步在三元组外另有 `traversal`，取 `outgoing`（顺向）或 `incoming`（反向）。文本在 `edge list:` 下逐行列出三元组，在 `paths:` 下写 `<focus> => <related>: <带方向的路径>`。
-
-#### `arch plan-remove`
+#### `model plan-remove`
 
 `subject.identity` 是拟移除的 Element。`analysis.mode` 为 `current-only` 时，`unresolved` 是当前依赖，`handled` 为 `null`；为 `against-change` 时，`analysis.change` 为 Change 名，`unresolved` 是仍存在的依赖，`handled` 是已处理的依赖。部分 Semantic Delta Entry 未能应用但仍有分析结果时，`analysis` 另含 `complete: false` 和 `reason`。
 
-两个依赖组均为 `{count, relationships, references, descendants}`，分别为组内总数、Relationship 三元组列表、引用列表和后代 identity 列表。引用每项 `{source, at}`，位置同 `arch impact`。`parent` 为父级 identity 或 `null`，不计入依赖。
+两个依赖组均为 `{count, relationships, references, descendants}`，分别为组内总数、Relationship 三元组列表、引用列表和后代 identity 列表。引用每项 `{source, at}`，`at` 为 `{in: "definition"}` 或 `{in: "section", title}`。`parent` 为父级 identity 或 `null`，不计入依赖。
 
 文本首行为 `plan-remove <identity>   analysis: current-only (no --change)` 或 `plan-remove <identity>   analysis: against-change <change>`，不完整时追加 `; complete: false; reason: <原因>`。`unresolved: <n>` 和 `handled: <n>` 下只列非空的 `relationships:`、`references:`、`descendants:`，引用写作 `<source> (Definition)` 或 `<source> (Section: <title>)`。未分析时写 `handled: not analysed (no --change)`。末行为 `context (not a dependency): parent=<父级或 (none)>`。
 
-#### `arch check`
+#### `model check`
 
 `data` 为 `{scope: {model: "current"}, valid, counts: {errors, warnings}}`。`counts` 分别统计错误和警告，只有警告时 `valid` 仍为 `true`。默认文本只报告诊断。
 
@@ -288,9 +224,9 @@ note: adjacency only — not a must-change / must-verify conclusion
 
 - `baseline` 为 `{kind, reference}`。`clean` 的 `reference` 为 `null`，`current` 为 `.xirang`，`path` 为相对项目根目录的来源路径。没有起点信息时 `baseline` 为 `null`。
 - `completeness` 为 `{status, missing}`。`status` 为 `complete` 或 `incomplete`，`missing` 列出缺少的 `candidate.yaml`、`build.md` 或分区目录名。
-- `counts` 为 `{elements, metamodel, relationships}`，按分区统计文件数。`validation` 固定为 `not-run`。
+- `counts` 为 `{elements, relationships}`，按分区统计文件数。`validation` 固定为 `not-run`。
 
-`--inventory` 另有 `inventory: {partitions, bytes}`、`history: {count, bytes}` 和 `nextSteps`。`partitions` 以三个分区名为键，逐区列出相对 Candidate 目录的文件路径；两处 `bytes` 分别为 Candidate、Build 历史的总字节数，`count` 为历史条数。`nextSteps` 有活动 Candidate 时为 `{resume, restart}`，否则为 `{init}`，各值为提示文本。
+`--inventory` 另有 `inventory: {partitions, bytes}`、`history: {count, bytes}` 和 `nextSteps`。`partitions` 以两个分区名为键，逐区列出相对 Candidate 目录的文件路径；两处 `bytes` 分别为 Candidate、Build 历史的总字节数，`count` 为历史条数。`nextSteps` 有活动 Candidate 时为 `{resume, restart}`，否则为 `{init}`，各值为提示文本。
 
 文本首行为 `Candidate: <complete、incomplete 或 inactive>`，随后是对应数据的 YAML。
 
@@ -307,7 +243,7 @@ reviewDigest <摘要>
 
 - `inventory` 在 `candidate status` 的清单上增加 `files`，列出所有文件，包括元数据、`build.md` 和已有的 Decision Record 快照。
 - `comparison` 为 `{baseline: "current", diff: "available", semanticModelFingerprint}`，指明比较基准及其指纹，不是初始化起点。
-- `diff` 为从 current Semantic Model 到 Candidate 的改动列表。`element-declaration`、`element-kind`、`relationship-kind` 和 `section` 项为 `{entity, identity, operation, before?, target?, position?}`。`before`、`target` 分别是改动前后的完整值，新增无 `before`，移除无 `target`。Section 以 `<Element identity>#<标题>` 标识，值为 `{title, body}`，顺序有变时 `position: {before, target}` 给出从 0 起的序号。`relationship` 项只有 `entity`、`operation` 和三元组；文本把三元组写成 `relationship: <source> --<kind>--> <target>`。
+- `diff` 为从 current Semantic Model 到 Candidate 的改动列表。`element-declaration`、`relationship-kind` 和 `section` 项为 `{entity, identity, operation, before?, target?, position?}`。`before`、`target` 分别是改动前后的完整值，新增无 `before`，移除无 `target`。Section 以 `<Element identity>#<标题>` 标识，值为 `{title, body}`，顺序有变时 `position: {before, target}` 给出从 0 起的序号。`relationship` 项只有 `entity`、`operation` 和三元组；文本把三元组写成 `relationship: <source> --<kind>--> <target>`。
 
 校验未通过时，`data` 为 `{valid: false, counts: {candidate, current}}`，分别统计 Candidate 与 current Semantic Model 的错误数；没有摘要或比较结果，默认文本只报告诊断。
 
@@ -317,9 +253,9 @@ reviewDigest <摘要>
 
 文件标识、绑定字段和 `record status` 的全部字段见 [Record and Candidate results](cli.md#record-and-candidate-results)。除 `list` 和 `check` 的专用行格式外，`record` 的文本结果为对应数据的 YAML。
 
-- `record list` 的 `records` 每项为 `{filename, context, binding, entries}`。`context` 取 `change` 或 `build`，`binding.state` 取 `bound` 或 `unbound`，`entries` 按 `accepted`、`excluded`、`pending` 分别计数。文本一份记录一行：`<filename>  <context>  bound:<change>  accepted <n>, excluded <n>, pending <n>`。未绑定改写为 `unbound`，空列表只写 `no records`。
+- `record list` 识别的旧版记录只给 `{filename, unsupportedVersion, binding}`。当前版本的 `records` 每项为 `{filename, context, binding, entries}`。`context` 取 `change` 或 `build`，`binding.state` 取 `bound` 或 `unbound`，`entries` 按 `accepted`、`excluded`、`pending` 分别计数。文本一份记录一行：`<filename>  <context>  bound:<change>  accepted <n>, excluded <n>, pending <n>`。未绑定改写为 `unbound`，空列表只写 `no records`。
 - `record show` 返回 `filename` 和[记录正文的字段](cli.md#record-and-candidate-results)，不含文件头。`entries` 每项为 `{identity, nature, decision, content}`；`nature` 为 `normative` 或 `informative`，`decision` 取上述三个决定状态，`content` 是条目正文。指定 `--entry` 时只返回 `{filename, partial: true, selected, totalEntries, entries}`；`selected` 按请求顺序列出不重复的条目标识，`totalEntries` 是整份记录的条目数。
-- `structure` 有四个列表：`elements` 用 `identity` 和已确认的 `kind`、`parent`、`definition`，`relationships` 用三元组，`elementKinds`、`relationshipKinds` 用 `identity` 和 `arch outline` 所列的已确认 Kind 字段（不含 `body`）。`removed: true` 表示已确认删除。既有记录中 Element 的 `title` 不输出，Element Kind 的 `contractFormat` 可随原值返回，但不参与结构比较。
+- `structure` 有三个列表：`elements` 用 `identity` 和已确认的 `parent`、`definition`、`tags`、`note`，`relationships` 用三元组，`relationshipKinds` 用 `identity` 和已确认的 `definition`。`removed: true` 表示已确认删除。只确认部分字段时，其余字段不受约束。
 
 #### `record check`
 
@@ -397,7 +333,7 @@ reviewDigest <摘要>
 |---|---|
 | `schema`、`proseLanguage`、`context` | 项目模式 `semantic-model`、正文语言、项目背景原文 |
 | `decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` | 分解、动态维护、修正后复审、优化后复审的指导文件路径 |
-| `architecture.outline.definitionDepth` | `arch outline` 的默认显示深度 |
+| `model.outline.depth` | `xirang model show-outline` 的默认显示深度 |
 | `git.isolation`、`git.commitGuide` | 隔离方式 `ask`、`branch`、`worktree` 或 `none`；提交说明指导文件路径 |
 | `git.merge.strategy`、`git.branch.deleteAfterArchive` | 合并策略 `no-ff`、`ff-only` 或 `squash`；归档后是否删除分支 |
 | `extensions`、`hooks` | 启用的扩展引用列表，未配置时为 `[git]`，显式列表取代默认值。`[git, terminology]` 启用两个内置扩展，`[terminology]` 停用 `git`；以完整挂接点名为键的项目内联文本列表，如 `hooks["apply.before"]`。不含扩展的指导正文 |

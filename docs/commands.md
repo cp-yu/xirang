@@ -21,54 +21,36 @@ Before deciding whether or how a Change affects the existing Semantic Model, Exp
 
 ## Semantic Model CLI
 
-### Outline
+All seven queries below support `--json`. Read the current Semantic Model by default. To read an active Change's complete Expected Semantic Model, add `--change <name>` to each query. Invalid models fail without partial results or fallback.
 
 ```bash
-xirang arch outline [identity] [--change <name>] [--depth <n> | --all] [--relationships] [--metamodel] [--format text|markdown] [--json]
+xirang model show-outline [identity] [--depth <n> | --all-descendants] [--format text|markdown]
+xirang model get-elements <identities...>
+xirang model search-elements [query] [--tag <tag>] [--limit <n>]
+xirang model list-relationships [--element <identity> [--direction in|out|both]] [--relationship-kind <identity>]
+xirang model list-references [--element <identity> [--direction in|out|both]]
+xirang model list-relationship-kinds
+xirang model show-neighborhood <identities...> [--edges relationships|references|both] [--max-hops <n>] [--traversal-direction in|out|both] [--relationship-kind <identity>]
 ```
 
-The outline identifies its source. It reads the current Semantic Model by default. Pass `--change <name>` on every outline call to read the Expected Semantic Model of an active Change. If the target is invalid, the command fails rather than switching sources.
+Only outlines starting at the Project Root include its complete Contract. Depth starts at zero and defaults to `model.outline.depth` (2). The ancestor chain includes both the root and the start. `get-elements` reads complete Declarations and Contracts for the requested identities only.
 
-Start at the Project Root or the given Element. Only a branch starting at the Project Root includes its complete Contract, if present, even at depth 0. Each entry shows its identity and full Definition. Indentation shows parentage; `(+N)` counts hidden descendants. Pick an identity marked `(+N)` and run `xirang arch outline <identity>` to expand that branch.
+Search by literal substring, exact tag, or both, ignoring case. Without a query, return one match per tagged Element. Otherwise return every matching line, ranked by exact identity, partial identity, Definition, Section title, tags, body and note, then by identity and content order. A positive limit applies after sorting. Use `--` before a query starting with a dash.
 
-The starting Element is at depth 0. The default maximum depth is `architecture.outline.definitionDepth` (2, or three levels). Use `--depth 0` for just the starting Element or `--all` for the whole branch. Neither changes the configuration. `--metamodel` adds Element kinds and the complete Metamodel; `--relationships` includes all Relationships, even those with endpoints outside the branch. For the complete hierarchy and both expansions, run `xirang arch outline --all --relationships --metamodel`. For other Contracts, use `xirang arch query <identity> --contract` for current content or `xirang expected <name> <identity>` for expected content.
-
-### Search
-
-```bash
-xirang arch search <query> [--limit <n>] [--json]
-```
-
-Literal, case-insensitive matches rank by exact identity, partial identity, Definition, then Section title. Ties sort by identity. Each Element appears once with all its hits; the limit applies after sorting. Search does not inspect Contract bodies. Check `matching` for search rules and `result` for `total`, `returned`, `limit` and `truncated`. Individual hit excerpts also report truncation and original length. Use `query` for complete content.
-
-### Impact
-
-```bash
-xirang arch impact <identities...> [--depth <n>] [--paths] [--json]
-```
-
-Separates `containment`, `relationships` and `referencedBy`. Depth bounds descendant levels and relationship hops; ancestors and direct references are independent of this limit. `relationships.counts` includes every edge whose endpoints are both in the set of focus Elements and relationship neighbors. Being an ancestor or descendant alone does not qualify an Element. `--paths` adds edges and canonical shortest paths with arrows in the actual relationship direction. Use the returned identities to select a bounded semantic read.
-
-### Query
-
-```bash
-xirang arch query <identities...> [--contract] [--json]
-```
-
-Reads complete Declarations for explicit stable identities, with complete owned Contracts only when `--contract` is present. `contract` distinguishes `required`, `present`, `sectionCount` and `included`. If a requested Element lacks a required Contract, the query returns its Declaration with a warning, `present: false` and `sectionCount: 0`. `arch check` still reports the missing Contract as an error. The command is atomic for a batch: an unknown identity fails the whole request. Use `xirang arch search` to find identities first.
+Direct queries include only connections involving the selected Element. Direction defaults to both. Repeat `--relationship-kind` to allow any listed Kind. The neighborhood defaults to one hop in either direction over Relationships only. `--edges both` allows alternating Relationships and references. Traversal direction affects distance, not which edges between reached Elements are shown. See [the CLI reference](cli.md#xirang-model) for examples, comparisons and snapshots.
 
 ### Check
 
 ```bash
-xirang arch check [--json]
+xirang model check [--json]
 ```
 
-Checks the current Semantic Model under `.xirang/model/`. JSON reports `scope`, `valid` and error and warning counts. Use `xirang check <change>` to check a Change, then `xirang expected <change>` to see its changed objects and counts.
+Checks the current Semantic Model under `.xirang/model/`. JSON reports `scope`, `valid` and error and warning counts. Use `xirang check <change>` to check a Change, then `xirang model show-diff --change <change> --summary` to see its changed objects and counts.
 
 ### Plan a removal
 
 ```bash
-xirang arch plan-remove <identity> [--change <name>] [--json]
+xirang model plan-remove <identity> [--change <name>] [--json]
 ```
 
 Without a Change, `analysis.mode` is `current-only` and `handled` is `null`. With an active Change, inspect unresolved Relationships, references and descendants separately from handled dependencies. An unknown or archived Change fails removal planning.

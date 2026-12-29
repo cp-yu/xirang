@@ -35,7 +35,7 @@ Use this shared foundation before Xirang work.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required.
+Semantic objects are referenced only by identity. Paths, directories and syntax positions do not determine identity or hierarchy. Every Element has a Declaration and a Contract. The Declaration gives the Element's identity, Definition and place in the hierarchy. The Contract specifies what must hold at that level of abstraction.
 
 When the Change Plan references a Decision Record, read the referenced content with `xirang record show <name>.md`, optionally selecting entries with `--entry <identity>`.
 
@@ -90,9 +90,9 @@ Before working on or evaluating a Change's implementation, including its support
 
 ## Independent evidence review
 
-Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the change index and the target semantics within your assigned scope.
+Read the Change Plan. Start with the default outline of the Expected Semantic Model, then read the diff summary and the target semantics within your assigned scope.
 
-An empty change index means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
+An empty diff summary means the Expected Semantic Model is unchanged, not necessarily that the Semantic Delta has no Entries.
 
 Use the Verification and Validation guidance to independently identify what the current commit must deliver and preserve within the assigned scope. Assess whether the evidence demonstrates that the implementation meets those requirements and fulfills the user's intent.
 

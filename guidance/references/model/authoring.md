@@ -7,7 +7,7 @@ Write the Semantic Model as a coherent description of the project as a whole. It
 
 When authoring a Semantic Delta, the Change determines what needs to evolve; the role of each Element in the resulting model determines how its content is organized, the level of detail it requires, and the emphasis it deserves.
 
-Work in both directions. From the top, at each level of abstraction, establish what the whole is responsible for and how its parts contribute. From the bottom, derive the semantics that specific requirements share. Where derived semantics have no place in the structure, or the structure implies a responsibility that no requirement supports, reconsider both against the user's intent. Once the abstractions and how they relate are clear, use the hierarchy to express refinement and Relationships to express collaboration and constraints.
+Work in both directions. From the top, at each level of abstraction, establish what the whole is responsible for and how its parts contribute. From the bottom, derive the semantics that specific requirements share. Where derived semantics have no place in the structure, or the structure implies a responsibility that no requirement supports, reconsider both against the user's intent.
 
 When different abstractions fit the known requirements but would commit the product to materially different behavior, construct a scenario that tells them apart and decide by the user's intent. If that does not settle it, ask the user what should happen in that scenario.
 
@@ -19,15 +19,23 @@ State each part once, where the readers who need it can find it. An Element can 
 
 Express each Element's semantics in terms of these abstractions, so that readers can understand its complete commitments at its own level and follow references to explore the underlying details. Specify concrete details such as commands, paths and field names in the Element responsible for them. Elsewhere, refer to the concept or link to that Element; repeat the exact value only where a commitment or example depends on it.
 
-Identify the collaborations, dependencies, and constraints between Elements that the hierarchy alone does not express. Maintain the corresponding typed Relationships as these connections evolve.
+## Hierarchy and Relationships
 
-## Hierarchy formation
+Use the hierarchy to express refinement.
 
-For hierarchy formation, use one decomposition dimension per sibling set.
+In requirements analysis, consider the same concept from multiple perspectives to identify gaps in its meaning or responsibilities and interactions among its requirements.
+
+Each child must refine an aspect of the parent, have commitments of its own and be worth understanding independently.
 
 Make each child's boundary and its contribution to the parent clear in relation to its siblings.
 
-Project decomposition guidance selects concrete dimensions and refinement depth within these constraints.
+Use the project's decomposition guidance to decide what to refine and how far.
+
+Identify the collaborations, dependencies, and constraints between Elements that the hierarchy alone does not express.
+
+Reuse a Relationship Kind whose definition fits the intended meaning, or define a new one. Each Relationship Kind's definition specifies its meaning, the roles of `source` and `target`, and any constraints common to all its instances.
+
+Express these connections as typed Relationships and maintain them as they evolve.
 
 ## Revising the Semantic Model
 
@@ -61,7 +69,9 @@ The Definition establishes what the concept means. The Element Contract specifie
 
 In the Element Contract, fully express the Element's responsibilities, requirements, constraints, and behavior at its own level of abstraction.
 
-Judge completeness at that level: can a reader who understands the concepts used in the Contract determine when its commitments apply, what they require, and whether they are fulfilled, without reading its children's Contracts?
+When the concept has several parts, describe its main parts, their responsibilities and how they work together.
+
+Judge completeness at that level: without reading the child Elements, can a reader who understands the relevant concepts explain how the whole works? Can they determine when its commitments apply, what they require, and whether they are fulfilled?
 
 Children may refine or jointly fulfill these commitments.
 

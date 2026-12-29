@@ -18,5 +18,4 @@ description: 形成或重组息壤 Semantic Model 的层级时，决定内容归
 划分 Element 时：
 
 - 一个阶段或活动用一个 Element 完整描述，包括谁来做、怎样推进、怎样判断和交接；其中需要单独查找或引用的概念才另设下级。
-- 同级 Element 都回答关于父级的同一个问题。例如，Change 之下都回答「一次演进包含什么」。
 - Element 表达用户和 Agent 看得到的概念与结果。CLI、代码模块和文件目录是实现上的分组，不据此设 Element。

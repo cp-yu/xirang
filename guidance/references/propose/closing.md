@@ -11,7 +11,7 @@ Review the entire Change.
 
 - Assess whether the proposed solution meets the acceptance criteria under relevant boundary conditions, competing events and failures.
 - Apply the draft review risk check to the whole Change. Check that the solution addresses the identified risks.
-- After applying any user rulings, run `xirang check "<name>"` to check the complete Change. When the check passes, run `xirang expected "<name>"` and compare the changed objects and counts with the intended scope. Do not archive the Change or write the Semantic Model.
+- After applying any user rulings, run `xirang check "<name>"` to check the complete Change. When the check passes, run `xirang model show-diff --change "<name>" --summary` and compare the changed objects and counts with the intended scope. Do not archive the Change or write the Semantic Model.
 
 {{propose-validation-outcome}}
 
