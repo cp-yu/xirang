@@ -3,10 +3,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { elementKindUnit, deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
+import { deltaElementUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 import { runCLI } from '../helpers/run-cli.js';
-import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
 import { currentBaselineDiagnostics, readCurrentBaseline, workspaceSetupIssue } from '../../src/core/model/current-model.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
@@ -88,7 +87,7 @@ describe('Record and current Semantic Model workflows', () => {
     const source = 'first.md', target = 'taken.md';
     const readBoth = () => Promise.all([source, target].map(name => fs.readFile(path.join(root, '.xirang', 'records', name))));
     for (const name of [source, target]) {
-      const payload = await input(root, 'record.json', { schemaVersion: 5, context: 'change', entries: [
+      const payload = await input(root, 'record.json', { schemaVersion: 6, context: 'change', entries: [
         { identity: 'scope', nature: 'normative', decision: 'pending', content: name },
       ] });
       await run(root, ['record', 'create', name, '--from', payload]);
@@ -110,7 +109,7 @@ describe('Record and current Semantic Model workflows', () => {
     const name = 'design.md';
     const file = path.join(root, '.xirang', 'records', name);
     const valid = recordTemplate('document');
-    const broken = valid.replace('schemaVersion: 5', 'schemaVersion: old');
+    const broken = valid.replace('schemaVersion: 6', 'schemaVersion: old');
     await fs.mkdir(path.dirname(file));
     await fs.writeFile(file, broken);
     const { digest } = await readRecordForRepair(root, name);
@@ -153,10 +152,10 @@ describe('Record and current Semantic Model workflows', () => {
     await missing();
     await writeModel(model, minimalModel());
     await missing();
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'build', entries: [
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep scope.' },
     ] });
-    expect((await run(root, ['arch', 'search', 'unmatched', '--json'], 1)).diagnostics[0].code).toBe('WORKSPACE_MISSING');
+    expect((await run(root, ['model', 'search-elements', 'unmatched', '--json'], 1)).diagnostics[0].code).toBe('WORKSPACE_MISSING');
     expect((await run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1)).diagnostics[0].code).toBe('MODEL_MISSING');
     for (const kind of ['clean', 'current'] as const) {
       await expect(initializeCandidate(root, { kind })).rejects.toMatchObject({ code: 'WORKSPACE_MISSING' });
@@ -178,7 +177,7 @@ describe('Record and current Semantic Model workflows', () => {
     await writeProjectModel(root, minimalModel());
     for (const name of ['relationships']) await fs.rmdir(path.join(root, '.xirang', 'model', name));
     await expectPublished(root, 'root');
-    expect(await validateArchitectureCommand(root)).toMatchObject({ success: true, errors: [] });
+    expect((await runCLI(['model', 'check', '--json'], { cwd: root })).exitCode).toBe(0);
     await initializeCandidate(root, { kind: 'current' });
     expect(await validateCandidate(root)).toMatchObject({ valid: true, reviewDigest: expect.any(String) });
     for (const name of ['relationships']) {
@@ -195,7 +194,7 @@ describe('Record and current Semantic Model workflows', () => {
       sections: '## Contract\n\n### Section: Confirmed scope\nThe project SHALL retain its scope.',
     }] }));
     const file = 'build-scope.md';
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'build', entries: [
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the confirmed scope.' },
     ] });
     await run(root, ['record', 'create', file, '--from', payload, '--json']);
@@ -251,22 +250,20 @@ describe('Record and current Semantic Model workflows', () => {
     const name = 'initial';
     const file = 'scope.md';
     const text = 'Own the project definition.';
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'change', entries: [
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'change', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: text },
     ] });
     await run(root, ['record', 'create', file, '--from', payload, '--json']);
     await run(root, ['new', 'change', name]);
     await run(root, ['record', 'bind', file, '--change', name, '--json']);
-    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
     await writeChangeDelta(root, name, {
       'proposal.md': '# Replace the published root',
-      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
-      'elements/owner.md': deltaElementUnit({ identity: 'owner', kind: 'product', parent: null, definition: text }, 'ADDED'),
+      'elements/owner.md': deltaElementUnit({ identity: 'owner', parent: null, definition: text }, 'ADDED'),
     });
     await run(root, ['candidate', 'init', '--clean', '--json']);
     await writeModel(candidate, minimalModel());
     const { reviewDigest } = await run(root, ['candidate', 'check', '--json']);
-    await writeModel(current, minimalModel());
+    await writeModel(current, minimalModel({ relationshipKinds: [{ identity: 'uses' }] }));
     const unit = path.join(current, 'elements', 'root.md');
     const good = await fs.readFile(unit, 'utf8');
     const malformed = Buffer.from(good.replace(/^(definition: ).+$/m, '$1invalid UTF byte @'), 'utf8');
@@ -285,7 +282,7 @@ describe('Record and current Semantic Model workflows', () => {
       expect(rejectedCreation.exitCode).toBe(1);
       expect(rejectedCreation.stderr).toContain(code);
       await expect(fs.lstat(path.join(root, '.xirang', 'changes', 'reject-before-write'))).rejects.toMatchObject({ code: 'ENOENT' });
-      const search = await run(root, ['arch', 'search', 'unmatched', '--json'], 1);
+      const search = await run(root, ['model', 'search-elements', 'unmatched', '--json'], 1);
       expect(search.diagnostics[0].code).toBe(code);
       const withoutRecords = await run(root, ['status', name, '--no-records', '--json']);
       expect(withoutRecords.targetSource).toBeUndefined();
@@ -309,19 +306,19 @@ describe('Record and current Semantic Model workflows', () => {
     const root = await workspace();
     await setupFresh(root);
     const managed = path.join(root, '.xirang');
-    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
-    expect(currentBaselineDiagnostics(await readCurrentBaseline(root))).toContainEqual(expect.objectContaining({ code: 'ELEMENT_KIND_UNKNOWN' }));
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', parent: 'missing' }] }));
+    expect(currentBaselineDiagnostics(await readCurrentBaseline(root))).toContainEqual(expect.objectContaining({ code: 'ELEMENT_PARENT_UNKNOWN' }));
     for (const args of [
-      ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
-      ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
-      ['arch', 'plan-remove', 'root'],
-      ['arch', 'check'],
+      ['model', 'search-elements', 'Root', '--json'], ['model', 'show-outline'],
+      ['model', 'get-elements', 'root', '--json'], ['model', 'show-neighborhood', 'root', '--json'],
+      ['model', 'plan-remove', 'root'],
+      ['model', 'check'],
       ['candidate', 'init', '--current', '--json'],
     ]) {
       const result = await runCLI(args, { cwd: root });
       expect.soft(result.exitCode, args.join(' ')).toBe(1);
       expect.soft(args.includes('--json') ? result.stderr : result.stdout, args.join(' ')).toBe('');
-      expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('ELEMENT_KIND_UNKNOWN');
+      expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('ELEMENT_PARENT_UNKNOWN');
     }
     await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
   }, 30_000);
@@ -330,7 +327,7 @@ describe('Record and current Semantic Model workflows', () => {
     const root = await workspace();
     await setupFresh(root);
     await expect(fs.access(path.join(root, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'build', entries: [
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'A confirmed project root scope.' },
       { identity: 'future', nature: 'normative', decision: 'pending', content: 'Future independent direction' },
     ] });
@@ -342,8 +339,7 @@ describe('Record and current Semantic Model workflows', () => {
     await run(root, ['candidate', 'init', '--clean', '--json']);
     const candidate = path.join(root, '.xirang', 'candidate');
     await writeModel(candidate, {
-      elementKinds: [{ identity: 'project', root: true }],
-      elements: [{ identity: 'project.root', kind: 'project', parent: null }],
+      elements: [{ identity: 'project.root', parent: null }],
     });
     const definition = path.join(candidate, 'elements', 'project.root.md');
     await fs.writeFile(definition, (await fs.readFile(definition, 'utf8')).replace(/^definition:.*$/m, 'definition: "Cafe\\u0301"'));
@@ -372,7 +368,7 @@ describe('Record and current Semantic Model workflows', () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
     const file = 'Build.md';
-    await createRecord(root, file, { schemaVersion: 5, context: 'build', entries: [
+    await createRecord(root, file, { schemaVersion: 6, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Scope.' },
     ] }, await readRecordSemanticContext(root));
     const source = path.join(root, '.xirang', 'records', file);
@@ -394,16 +390,16 @@ describe('Record and current Semantic Model workflows', () => {
     const root = await workspace();
     await fs.mkdir(path.join(root, '.xirang'));
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
-    const searchArgs = ['arch', 'search', 'unmatched', '--json'];
+    const searchArgs = ['model', 'search-elements', 'unmatched', '--json'];
     const search = await runCLI(searchArgs, { cwd: root });
     expect(search.exitCode).toBe(0);
     expect(JSON.parse(search.stdout)).toMatchObject({ success: true, data: { matches: [] }, diagnostics: [
       { code: 'MODEL_EMPTY', level: 'info', scope: { kind: 'model', ref: 'current' } },
     ] });
-    expect(await run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], counts: { elements: 0 } });
-    expect(await run(root, ['arch', 'check', '--json'])).toMatchObject({ valid: true });
-    for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
-      expect((await run(root, ['arch', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_UNKNOWN', scope: { ref: 'not-found' } });
+    expect(await run(root, ['model', 'show-outline', '--json'])).toMatchObject({ elements: [], counts: { elements: 0 } });
+    expect(await run(root, ['model', 'check', '--json'])).toMatchObject({ valid: true });
+    for (const args of [['get-elements', 'not-found'], ['show-neighborhood', 'not-found'], ['plan-remove', 'not-found']]) {
+      expect((await run(root, ['model', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_UNKNOWN', scope: { ref: 'not-found' } });
     }
     const placeholder = path.join(root, '.xirang', 'model', 'relationships', '.gitkeep');
     await fs.mkdir(path.dirname(placeholder), { recursive: true });
@@ -419,9 +415,8 @@ describe('Record and current Semantic Model workflows', () => {
     const id = 'usbipd-auto';
     const filename = 'root.md';
     const entry = { identity: 'first-root', nature: 'normative', decision: 'accepted', content: 'Own the project definition.' };
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'change', entries: [entry], structure: {
-      elementKinds: [{ identity: 'product', contract: 'optional', root: true }],
-      elements: [{ identity: id, kind: 'product', parent: null, definition: entry.content }],
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'change', entries: [entry], structure: {
+      elements: [{ identity: id, parent: null, definition: entry.content }],
     } });
     await run(root, ['record', 'create', filename, '--from', payload, '--json']);
     expect((await run(root, ['record', 'show', filename, '--json'])).entries).toEqual([entry]);
@@ -431,11 +426,9 @@ describe('Record and current Semantic Model workflows', () => {
     expect(scaffold.formation).toMatchObject({ status: 'blocked',
       artifacts: expect.arrayContaining([expect.objectContaining({ id: 'semantic-delta', status: 'blocked' })]) });
     await run(root, ['record', 'bind', filename, '--change', name, '--json']);
-    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
     await writeChangeDelta(root, name, {
       'proposal.md': '## Why\n\nDefine the new project.\n\n## What Changes\n\n- Introduce its root.\n',
-      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
-      [`elements/${id}.md`]: deltaElementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content }, 'ADDED'),
+      [`elements/${id}.md`]: deltaElementUnit({ identity: id, parent: null, definition: entry.content }, 'ADDED'),
     });
     await run(root, ['check', name, '--json']);
     const status = await run(root, ['status', name, '--files', '--json']);
@@ -446,13 +439,10 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await run(root, ['status', name, '--json'])).toMatchObject({ records: [{ filename }] });
     await fs.rm(current, { recursive: true });
     const source = status.formation.artifacts.find((artifact: { id: string }) => artifact.id === 'semantic-delta');
-    expect(source.outputs).toEqual(expect.arrayContaining([
-      path.join('.xirang', 'changes', name, 'elements', `${id}.md`).split(path.sep).join('/'),
-      path.join('.xirang', 'changes', name, 'metamodel', 'product.md').split(path.sep).join('/'),
-    ]));
+    expect(source.outputs).toContain(path.posix.join('.xirang', 'changes', name, 'elements', `${id}.md`));
     expect(await run(root, ['status', name])).not.toContain('Target source:');
     const competingRoot = path.join(root, '.xirang', 'changes', name, 'elements', 'another.md');
-    await fs.writeFile(competingRoot, deltaElementUnit({ identity: 'another', kind: 'product', parent: null }, 'ADDED'));
+    await fs.writeFile(competingRoot, deltaElementUnit({ identity: 'another', parent: null }, 'ADDED'));
     expect(await run(root, ['status', name, '--json'])).toMatchObject({
       records: [{ filename }],
     });
@@ -477,9 +467,8 @@ describe('Record and current Semantic Model workflows', () => {
     git('add', '-A', '--', '.xirang');
     git('commit', '-m', 'Deliver first model');
     await expectPublished(root, id);
-    const snapshot = await run(root, ['arch', 'outline', '--json']);
-    expect(snapshot.elements).toMatchObject([{ identity: id }]);
-    const search = await runCLI(['arch', 'search', 'unmatched', '--json'], { cwd: root });
+    expect((await runCLI(['model', 'get-elements', id, '--json'], { cwd: root })).exitCode).toBe(0);
+    const search = await runCLI(['model', 'search-elements', 'unmatched', '--json'], { cwd: root });
     expect(search.exitCode).toBe(0);
     expect(JSON.parse(search.stdout)).toEqual(expect.objectContaining({ data: expect.objectContaining({ matches: [] }) }));
     expect(JSON.parse(search.stdout)).not.toHaveProperty('diagnostics');
@@ -500,50 +489,58 @@ describe('Record and current Semantic Model workflows', () => {
     expect(result.reviewDigest).toBeUndefined();
   });
 
-  it('preserves a legacy Kind in the Record and its history, but only checks effective commitments', async () => {
+  it('checks a Build snapshot against Candidate auxiliary fields, kind meaning and directed instances', async () => {
     const root = await workspace();
-    await writeProjectModel(root, minimalModel());
-    const filename = 'legacy.md';
-    const kindPath = path.join(root, '.xirang', 'model', 'metamodel', 'capability.md');
-    const kind = '---\nentity: element-kind\nidentity: capability\ncontract: required\ncontractFormat: business-specification\n---\n';
-    await fs.writeFile(kindPath, kind);
-    const context = await readRecordSemanticContext(root);
-    const file = path.join(root, '.xirang', 'records', filename);
-    await fs.mkdir(path.dirname(file));
-    const legacy = [
-      '---', 'entity: decision-record', `semanticModelFingerprint: ${context.semanticModelFingerprint}`, '---',
-      'schemaVersion: 5', 'context: change', 'structure:', '  elementKinds:', '    - identity: capability',
-      '      contract: required', '      contractFormat: business-specification',
-      '',
-    ].join('\n');
-    await fs.writeFile(file, legacy);
-    expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({ filename, modelChanged: false });
-    expect(await run(root, ['record', 'check', filename, '--structure', '--json'])).toMatchObject({ valid: true, derived: [{ status: 'unchanged' }] });
-    expect(await fs.readFile(file, 'utf8')).toBe(legacy);
-    await writeChangeDelta(root, 'compat', { 'proposal.md': '# Compatibility\n', '.delta-noop': '' });
-    await run(root, ['record', 'bind', filename, '--change', 'compat', '--json']);
-    expect(await fs.readFile(file, 'utf8')).toBe(legacy.replace('---\n', '---\nchange: compat\n'));
-    const patch = await input(root, 'patch.json', {
-      entries: { upsert: [{ identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep this policy.' }] },
+    const fixture = minimalModel({
+      elements: [{ identity: 'child', tags: ['SECOND', 'First'], note: 'Exact note' }],
+      relationshipKinds: [{ identity: 'uses', definition: 'Depends on the target.' }],
+      relationships: [{ source: 'root', kind: 'uses', target: 'child' }],
     });
-    const updated = await run(root, ['record', 'update', filename, '--from', patch, '--diff', '--json']);
-    expect(updated).toMatchObject({ derived: [{ status: 'unchanged' }], diff: { structure: { modified: [] } } });
-    expect((await run(root, ['record', 'show', filename, '--json'])).structure.elementKinds).toEqual([
-      { identity: 'capability', contract: 'required', contractFormat: 'business-specification' },
-    ]);
-    await fs.writeFile(kindPath, kind.replace(/^contractFormat:.*\n/m, ''));
-    expect(await run(root, ['record', 'status', filename, '--json'])).toEqual({ filename, modelChanged: false });
-    await run(root, ['check', 'compat', '--json']);
-    await fs.writeFile(kindPath, kind.replace('required', 'optional'));
-    expect(await run(root, ['record', 'status', filename, '--json'])).toEqual({ filename, modelChanged: true });
-    const conflict = await run(root, ['check', 'compat', '--json'], 1);
-    expect(conflict.diagnostics).toMatchObject([{ code: 'RECORD_STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
+    await writeProjectModel(root, fixture);
+    const record = await createRecord(root, 'Build.md', { schemaVersion: 6, context: 'build', structure: {
+      elements: [{ identity: 'child', tags: ['first', 'second'], note: 'Exact note' }],
+      relationshipKinds: [{ identity: 'uses', definition: 'Depends on the target.' }],
+      relationships: [{ source: 'root', kind: 'uses', target: 'child' }],
+    } }, await readRecordSemanticContext(root));
+    await initializeCandidate(root, { kind: 'current' });
+    const candidate = path.join(root, '.xirang', 'candidate');
+    const source = path.join(candidate, 'records', 'Build.md');
+    await fs.mkdir(path.dirname(source));
+    await fs.writeFile(source, record.bytes);
+    const matching = await validateCandidate(root);
+    expect(matching.valid).toBe(true);
+    expect(matching.reviewDigest).toBeDefined();
+
+    const outdated = record.bytes.toString().replace('schemaVersion: 6', 'schemaVersion: 5');
+    await fs.writeFile(source, outdated);
+    const invalid = await validateCandidate(root);
+    expect(invalid.valid).toBe(false);
+    expect(invalid.reviewDigest).toBeUndefined();
+    expect(invalid.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', path: 'records/Build.md' }));
+    expect(await fs.readFile(source, 'utf8')).toBe(outdated);
+
+    await fs.writeFile(source, record.bytes);
+    await writeModel(candidate, {
+      elements: [{ identity: 'root', parent: null }, { identity: 'child', tags: [], note: 'Other note' }],
+      relationshipKinds: [{ identity: 'uses', definition: 'New meaning.' }],
+      relationships: [{ source: 'child', kind: 'uses', target: 'root' }],
+    });
+    const mismatching = await validateCandidate(root);
+    expect(mismatching.valid).toBe(false);
+    expect(mismatching.reviewDigest).toBeUndefined();
+    for (const field of ['child.tags', 'child.note', 'uses.definition', 'root --uses--> child.identity']) {
+      expect(mismatching.diagnostics).toContainEqual(expect.objectContaining({
+        code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', path: 'records/Build.md', message: expect.stringContaining(field),
+      }));
+    }
+    expect(await fs.readFile(source)).toEqual(record.bytes);
+    expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
   });
 
   it('keeps the Record baseline portable across collation locales without masking a semantic edit', async () => {
     const root = await workspace();
-    await writeProjectModel(root, minimalModel({ elementKinds: [{ identity: 'aardvark' }] }));
-    const payload = await input(root, 'build.json', { schemaVersion: 5, context: 'build', entries: [
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'aardvark' }, { identity: 'Zebra' }] }));
+    const payload = await input(root, 'build.json', { schemaVersion: 6, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the root.' },
     ] });
     const record = (locale: string, op: string, ...args: string[]) => JSON.parse(execFileSync(process.execPath,
@@ -552,7 +549,7 @@ describe('Record and current Semantic Model workflows', () => {
       }));
     expect(record('en_US.UTF-8', 'create', '--from', payload).success).toBe(true);
     expect(record('da_DK.UTF-8', 'status').data.modelChanged).toBe(false);
-    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', parent: null, kind: 'project', definition: 'Changed.' }));
+    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', parent: null, definition: 'Changed.' }));
     expect(record('da_DK.UTF-8', 'check').data.checks.modelChanged).toBe(true);
   });
 
@@ -570,12 +567,12 @@ describe('Record and current Semantic Model workflows', () => {
     await writeProjectModel(root, minimalModel());
     const filename = 'scope.md';
     const entry = { identity: 'A', nature: 'normative', decision: 'accepted', content: 'First' } as const;
-    await createRecord(root, filename, { schemaVersion: 5, context: 'change', entries: [entry] }, await readRecordSemanticContext(root));
+    await createRecord(root, filename, { schemaVersion: 6, context: 'change', entries: [entry] }, await readRecordSemanticContext(root));
     const status = () => run(root, ['record', 'status', filename, '--json']);
     git(root, 'commit', '--allow-empty', '-qm', 'code only');
     expect(await status()).toEqual({ filename, modelChanged: false, baseCommit });
     const model = path.join(root, '.xirang/model/elements/root.md');
-    await fs.writeFile(model, elementUnit({ identity: 'root', parent: null, kind: 'project', definition: 'Working tree.' }));
+    await fs.writeFile(model, elementUnit({ identity: 'root', parent: null, definition: 'Working tree.' }));
     expect(await status()).toEqual({ filename, modelChanged: true, baseCommit });
     const refresh = (input: string) => spawnSync(process.execPath, [cli, 'record', 'update', filename, '--refresh-baseline', '--json'], {
       cwd: root, input, encoding: 'utf8', timeout: 10000,
@@ -609,9 +606,9 @@ describe('Record and current Semantic Model workflows', () => {
     await writeProjectModel(root, minimalModel());
     const filename = 'root-scope.md';
     const entries = [{ identity: 'boundary', nature: 'normative', decision: 'accepted', content: 'Target root boundary.' }];
-    const payload = await input(root, 'payload.json', { schemaVersion: 5, context: 'change', entries });
+    const payload = await input(root, 'payload.json', { schemaVersion: 6, context: 'change', entries });
     await run(root, ['record', 'create', filename, '--from', payload, '--json']);
-    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Concurrent definition.' }));
+    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', parent: null, definition: 'Concurrent definition.' }));
     const changed = async () => (await run(root, ['record', 'status', filename, '--json'])).modelChanged;
     expect(await changed()).toBe(true);
     const patch = await input(root, 'patch.json', { entries: { upsert: [{ ...entries[0], identity: 'additional' }] } });
@@ -620,7 +617,7 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await run(root, ['record', 'check', filename, '--json'])).toMatchObject({ valid: true, checks: { modelChanged: true } });
     await writeChangeDelta(root, 'root-change', {
       'proposal.md': '## Why\n\nThe confirmed root definition becomes canonical.\n\n## What Changes\n\n- Update root scope.\n',
-      'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Target root definition.' }, 'MODIFIED'),
+      'elements/root.md': deltaElementUnit({ identity: 'root', parent: null, definition: 'Target root definition.' }, 'MODIFIED'),
     });
     await run(root, ['record', 'bind', filename, '--change', 'root-change', '--json']);
     expect(await changed()).toBe(true);
@@ -638,7 +635,7 @@ describe('Record and current Semantic Model workflows', () => {
     expect((await listBoundRecords(root, 'root-change')).map(r => r.filename)).toEqual([filename]);
     const current = path.join(root, '.xirang', 'model', 'elements', 'root.md');
     const baseline = await fs.readFile(current);
-    await fs.writeFile(current, elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Further related drift.' }));
+    await fs.writeFile(current, elementUnit({ identity: 'root', parent: null, definition: 'Further related drift.' }));
     expect((await status()).records).toEqual([{ filename }]);
     await fs.writeFile(current, baseline);
     const { records: _records, ...artifactsOnly } = before;
@@ -668,7 +665,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.writeFile(path.join(root, '.gitattributes'), '.xirang/** -text\n');
     const context = await readRecordSemanticContext(root);
     for (const file of [...names, 'C.md']) {
-      await createRecord(root, file, { schemaVersion: 5, context: 'change', entries: [
+      await createRecord(root, file, { schemaVersion: 6, context: 'change', entries: [
         { identity: 'scope', nature: 'normative', decision: 'accepted', content: `Scope ${file}` },
       ] }, context);
     }
@@ -682,7 +679,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.writeFile(path.join(root, 'D.txt'), 'not transferred');
     await writeChangeDelta(root, change, {
       'proposal.md': '## Why\n\nDefine the root.\n\n## What Changes\n\n- Update root.\n',
-      'elements/root.md': deltaElementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'A confirmed boundary.' }, 'MODIFIED'),
+      'elements/root.md': deltaElementUnit({ identity: 'root', parent: null, definition: 'A confirmed boundary.' }, 'MODIFIED'),
     });
     for (const name of names) await bindRecord(root, name, change);
     const bytes = await Promise.all(names.map(file => fs.readFile(path.join(root, relative(file)))));
@@ -743,23 +740,37 @@ describe('Record and current Semantic Model workflows', () => {
     expect(git('status', '--porcelain')).toBe('M D.txt');
   });
 
-  it('rejects only the unsupported version without rewriting it or listing retired framing files', async () => {
+  it('lists only managed older records and refuses repair when a retired confirmation cannot be mapped', async () => {
     const root = await workspace();
+    await writeProjectModel(root, minimalModel());
     const records = path.join(root, '.xirang', 'records');
     const framing = path.join(root, '.xirang', 'framing');
-    await fs.mkdir(records, { recursive: true });
+    await fs.mkdir(records);
     await fs.mkdir(framing);
     const file = path.join(records, 'old.md');
     const valid = recordTemplate('document');
     await fs.writeFile(path.join(framing, 'legacy.md'), valid);
-    await fs.writeFile(file, valid);
-    expect(await run(root, ['record', 'list', '--json'])).toEqual({ records: [{ filename: 'old.md', context: 'change', binding: { state: 'unbound' }, entries: { accepted: 0, excluded: 0, pending: 1 } }] });
-    const unsupported = Buffer.from(valid.replace('schemaVersion: 5', 'schemaVersion: 3'));
-    await fs.writeFile(file, unsupported);
-    expect((await run(root, ['record', 'list', '--json'], 1)).diagnostics[0]).toMatchObject({
-      code: 'RECORD_VERSION_UNSUPPORTED', message: expect.stringContaining('old.md'),
-    });
-    expect(await fs.readFile(file)).toEqual(unsupported);
+    const legacy = valid.replace('schemaVersion: 6', 'schemaVersion: 5');
+    const fmt = (replace: string, value: string) => legacy.replace(replace, value);
+    for (const unsupported of [
+      fmt('elements: []', 'elements: [{identity: root, kind: project}]'),
+      fmt('relationships: []', 'relationships: []\n  elementKinds: [{identity: project, root: true}]'),
+      fmt('relationshipKinds: []', 'relationshipKinds: [{identity: uses, sourceKinds: []}]'),
+      fmt('schemaVersion: 5', 'schemaVersion: 3'),
+    ]) {
+      await fs.writeFile(file, unsupported);
+      expect((await run(root, ['record', 'list', '--json'])).records).toEqual([
+        { filename: 'old.md', unsupportedVersion: Number(unsupported.match(/schemaVersion: (\d+)/)![1]), binding: { state: 'unbound' } },
+      ]);
+      const { digest } = await readRecordForRepair(root, 'old.md');
+      await expect(repairRecord(root, 'old.md', digest, valid, 'proposed.md')).rejects.toMatchObject({ code: 'RECORD_SOURCE_UNVERIFIABLE' });
+      expect(await fs.readFile(file, 'utf8')).toBe(unsupported);
+    }
+    await fs.writeFile(file, fmt('relationships: []', 'relationships: []\n  elementKinds: []'));
+    const { digest } = await readRecordForRepair(root, 'old.md');
+    await repairRecord(root, 'old.md', digest, valid, 'proposed.md');
+    expect(await fs.readFile(file, 'utf8')).toBe(valid);
+    expect(await fs.readFile(path.join(framing, 'legacy.md'), 'utf8')).toBe(valid);
   });
 
   it('rejects retired commands as unknown', async () => {

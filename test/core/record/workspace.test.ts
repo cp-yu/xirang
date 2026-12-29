@@ -15,9 +15,7 @@ import {
   updateRecord,
 } from '../../../src/core/record/workspace.js';
 import { renderDecisionRecord } from '../../../src/core/record/document.js';
-import { readRecordSemanticContext } from '../../../src/core/record/validator.js';
 import type { DecisionRecordPayload } from '../../../src/core/record/types.js';
-import { minimalModel, writeProjectModel } from '../../helpers/model-fixture.js';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -32,9 +30,9 @@ async function workspace(): Promise<string> {
 
 function payload(identity = 'a'): DecisionRecordPayload {
   return {
-    schemaVersion: 5, context: 'build',
+    schemaVersion: 6, context: 'build',
     entries: [{ identity, nature: 'normative', decision: 'accepted' as const, content: `${identity} 的确认内容` }],
-    structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
+    structure: { elements: [], relationships: [], relationshipKinds: [] },
   };
 }
 
@@ -65,7 +63,7 @@ describe('record workspace', () => {
     expect(updated.diff.entries).toEqual({ added: [expect.objectContaining({ identity: 'b' })], modified: [], removed: [] });
     expect(updated.diff.structure.added).toEqual([{ ref: { element: 'root' }, after: { identity: 'root', parent: null } }]);
     expect(updated.derived).toEqual([{ ref: { element: 'root' }, status: 'added' }]);
-    expect(updated.summary).toEqual({ entries: 2, normativeEntries: 1, decisions: { pending: 0, accepted: 2, excluded: 0 }, elements: 1, relationships: 0, elementKinds: 0, relationshipKinds: 0 });
+    expect(updated.summary).toEqual({ entries: 2, normativeEntries: 1, decisions: { pending: 0, accepted: 2, excluded: 0 }, elements: 1, relationships: 0, relationshipKinds: 0 });
 
     const renamed = await renameRecord(root, identity, 'renamed.md');
     expect(path.basename(renamed.path)).toBe('renamed.md');
@@ -101,36 +99,25 @@ describe('record workspace', () => {
     expect((await fs.readdir(records)).sort()).toEqual(['A.md', 'a.md']);
   });
 
-  it('keeps legacy Record titles through update without implying drift after a model title is removed', async () => {
+  it('repairs a v5 Record without treating its historical Element title as a confirmation', async () => {
     const root = await workspace();
-    await writeProjectModel(root, minimalModel());
-    const modelFile = path.join(root, '.xirang', 'model', 'elements', 'root.md');
-    const oldSource = await fs.readFile(modelFile, 'utf8');
-    const initial = await readRecordSemanticContext(root);
     const input = payload();
-    const definition = initial.model!.elements[0].declaration.definition;
-    input.structure.elements = [{ identity: 'root', definition }];
-    const created = await createRecord(root, identity, input, initial);
-    expect(created.bytes.toString('utf8')).not.toContain('title:');
-
-    const legacy = renderDecisionRecord(created.document).replace('- identity: root\n', '- identity: root\n      title: Original confirmation\n');
+    input.structure.elements = [{ identity: 'root', definition: 'Confirmed definition.' }];
+    const created = await createRecord(root, identity, input, context);
+    await fs.writeFile(path.join(root, '.xirang/config.yaml'), '{}\n');
+    const document = { ...created.document, metadata: { ...created.document.metadata, baseCommit: 'a'.repeat(40) } };
+    const valid = renderDecisionRecord(document);
+    const legacy = valid.replace('schemaVersion: 6', 'schemaVersion: 5')
+      .replace('- identity: root\n', '- identity: root\n      title: Historical title\n');
     await fs.writeFile(created.absolutePath, legacy);
-    await fs.writeFile(modelFile, oldSource.replace(/^title:.*\n/m, ''));
-    const current = await readRecordSemanticContext(root);
-    expect(current.semanticModelFingerprint).toBe(initial.semanticModelFingerprint);
-    const existing = await showRecord(root, identity);
-    expect(existing.bytes.toString('utf8')).toBe(legacy);
-    const updated = await updateRecord(root, identity, {
-      structure: { upsert: { elements: [{ identity: 'root', parent: null }] } },
-    }, current);
-    expect(updated.record.document.payload.structure.elements).toEqual([
-      { identity: 'root', title: 'Original confirmation', definition, parent: null },
-    ]);
-    expect(updated.record.document.metadata).toEqual(created.document.metadata);
-    expect(updated.derived).toEqual([{ ref: { element: 'root' }, status: 'unchanged' }]);
-    expect(updated.diff.structure.modified).toEqual([{
-      ref: { element: 'root' }, addedFields: [{ field: 'parent', after: null }], changedFields: [], clearedFields: [],
-    }]);
+    await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_VERSION_UNSUPPORTED' });
+    const { digest } = await readRecordForRepair(root, identity);
+    await expect(repairRecord(root, identity, digest, valid.replace(/^baseCommit:.*\n/m, ''), 'replacement.md'))
+      .rejects.toMatchObject({ code: 'RECORD_REPAIR_CONFLICT' });
+    expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(legacy);
+    await repairRecord(root, identity, digest, valid, 'replacement.md');
+    expect((await showRecord(root, identity)).document).toEqual(document);
+    expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(valid);
   });
 
   it('discovers only the records directory and still diagnoses malformed Records there', async () => {
@@ -169,7 +156,7 @@ describe('record workspace', () => {
     const created = await createRecord(root, 'first.md', payload(), context);
     await expect(updateRecord(root, identity, { structure: { upsert: { elements: [{ identity: 'a', parent: 'ghost' }] } } }, context))
       .rejects.toMatchObject({ code: 'RECORD_STRUCTURE_INVALID', diagnostics: [expect.objectContaining({ code: 'ELEMENT_PARENT_UNKNOWN', identity: 'a' })] });
-    await expect(createRecord(root, 'second.md', { ...payload('c'), structure: { ...payload().structure, elements: [{ identity: 'a', kind: 'ghost' }] } }, context))
+    await expect(createRecord(root, 'second.md', { ...payload('c'), structure: { ...payload().structure, elements: [{ identity: 'a', parent: 'ghost' }] } }, context))
       .rejects.toMatchObject({ code: 'RECORD_STRUCTURE_INVALID' });
     expect((await showRecord(root, identity)).bytes.equals(created.bytes)).toBe(true);
     expect(await listRecords(root)).toHaveLength(1);
@@ -190,11 +177,14 @@ describe('record workspace', () => {
     if (process.platform === 'win32') return ctx.skip();
     const root = await workspace();
     const outside = path.join(await workspace(), 'outside.md');
-    await fs.writeFile(outside, 'outside', 'utf8');
+    const old = renderDecisionRecord({ metadata: { entity: 'decision-record', semanticModelFingerprint: context.semanticModelFingerprint }, payload: payload() })
+      .replace('schemaVersion: 6', 'schemaVersion: 5');
+    await fs.writeFile(outside, old, 'utf8');
     const changes = path.join(root, '.xirang', 'records');
     await fs.mkdir(changes, { recursive: true });
     await fs.symlink(outside, path.join(changes, `linked-${identity}.md`));
     await expect(listRecords(root)).rejects.toMatchObject({ code: 'MANAGED_PATH_UNSAFE' });
+    expect(await fs.readFile(outside, 'utf8')).toBe(old);
 
     const root2 = await workspace();
     const outsideDir = await workspace();
@@ -262,6 +252,7 @@ describe('record workspace', () => {
     const valid = created.bytes.toString('utf8');
     for (const broken of [
       valid.replace('    decision: accepted\n', ''), valid.replace('decision: accepted', 'decision: unknown'),
+      valid.replace('decision: accepted', '&status decision: pending\n    *status : accepted').replace('schemaVersion: 6', 'schemaVersion: 5'),
       valid.replace('entity:', 'change: [\nentity:'), valid.replace('entity:', 'changed: example\nentity:'),
       valid.replace('entity:', 'explorationId: 20260729T120000Z-a1b2c3d4\nslug: library\nentity:'),
       valid.replace('context: build', ''), valid.replace(context.semanticModelFingerprint, 'unknown'),

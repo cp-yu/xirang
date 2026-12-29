@@ -10,23 +10,19 @@ import type { DecisionRecordPayload, RecordStructure } from '../../../src/core/r
 import type { SemanticModel } from '../../../src/core/model/types.js';
 
 const structure = (value: Partial<RecordStructure> = {}): RecordStructure => ({
-  elements: [], relationships: [], elementKinds: [], relationshipKinds: [], ...value,
+  elements: [], relationships: [], relationshipKinds: [], ...value,
 });
 const entry = (identity: string, nature: 'normative' | 'informative' = 'normative') => ({ identity, nature, decision: 'accepted' as const, content: `${identity} 内容` });
 const payload = (value: Partial<DecisionRecordPayload> = {}): DecisionRecordPayload => ({
-  schemaVersion: 5, context: 'change', entries: [], structure: structure(), ...value,
+  schemaVersion: 6, context: 'change', entries: [], structure: structure(), ...value,
 });
 
-const element = (identity: string, kind: string, parent: string | null, definition = `${identity} 定义`) => ({
-  declaration: { identity, kind, parent, definition }, sections: [],
+const element = (identity: string, parent: string | null, definition = `${identity} 定义`) => ({
+  declaration: { identity, parent, definition }, sections: [],
 });
 const model: SemanticModel = {
-  elementKinds: [
-    { identity: 'project', contract: 'optional', root: true, body: '' },
-    { identity: 'capability', contract: 'optional', body: '' },
-  ],
-  relationshipKinds: [{ identity: 'depends-on', body: '' }],
-  elements: [element('root', 'project', null), element('x', 'capability', 'root'), element('y', 'capability', 'root'), element('d', 'capability', 'x')],
+  relationshipKinds: [{ identity: 'depends-on', definition: 'Depends on the target.' }],
+  elements: [element('root', null), element('x', 'root'), element('y', 'root'), element('d', 'x')],
   relationships: [{ source: 'x', kind: 'depends-on', target: 'y' }],
 };
 
@@ -40,7 +36,7 @@ describe('按部分更新记录', () => {
     expect(next.entries).toHaveLength(19);
     expect(next.entries.filter(item => !['e3', 'new'].includes(item.identity))).toEqual(eighteen.entries.filter(item => item.identity !== 'e3'));
     expect(next.entries[3]).toEqual({ identity: 'e3', nature: 'normative', decision: 'accepted' as const, content: '修改后' });
-    expect(summarizeRecord(next)).toEqual({ entries: 19, normativeEntries: 18, decisions: { pending: 0, accepted: 19, excluded: 0 }, elements: 0, relationships: 0, elementKinds: 0, relationshipKinds: 0 });
+    expect(summarizeRecord(next)).toEqual({ entries: 19, normativeEntries: 18, decisions: { pending: 0, accepted: 19, excluded: 0 }, elements: 0, relationships: 0, relationshipKinds: 0 });
   });
 
   it('概况分别统计条目性质与决策，空条目仍报告结构且多次调用不改输入', () => {
@@ -52,27 +48,49 @@ describe('按部分更新记录', () => {
       structure: structure({
         elements: [{ identity: 'x' }],
         relationships: [{ source: 'x', kind: 'uses', target: 'y' }],
-        elementKinds: [{ identity: 'capability' }],
         relationshipKinds: [{ identity: 'uses' }],
       }),
     });
     const before = structuredClone(input);
     const first = summarizeRecord(input);
-    expect(first).toEqual({ entries: 7, normativeEntries: 4, decisions: { pending: 3, accepted: 2, excluded: 2 }, elements: 1, relationships: 1, elementKinds: 1, relationshipKinds: 1 });
+    expect(first).toEqual({ entries: 7, normativeEntries: 4, decisions: { pending: 3, accepted: 2, excluded: 2 }, elements: 1, relationships: 1, relationshipKinds: 1 });
     const second = summarizeRecord(input);
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
     expect(second.decisions).not.toBe(first.decisions);
-    expect(summarizeRecord({ ...input, entries: [] })).toEqual({ entries: 0, normativeEntries: 0, decisions: { pending: 0, accepted: 0, excluded: 0 }, elements: 1, relationships: 1, elementKinds: 1, relationshipKinds: 1 });
+    expect(summarizeRecord({ ...input, entries: [] })).toEqual({ entries: 0, normativeEntries: 0, decisions: { pending: 0, accepted: 0, excluded: 0 }, elements: 1, relationships: 1, relationshipKinds: 1 });
     expect(input).toEqual(before);
   });
 
   it('结构对象按字段合并，clear 移除字段而 parent: null 表示 Project Root', () => {
-    const before = payload({ structure: structure({ elements: [{ identity: 'd', kind: 'capability', parent: 'x' }] }) });
+    const before = payload({ structure: structure({ elements: [{ identity: 'd', note: 'Preserved note.', parent: 'x' }] }) });
     const merged = applyRecordPatch(before, { structure: { upsert: { elements: [{ identity: 'd', definition: 'D 定义' }] } } });
-    expect(merged.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: 'x', definition: 'D 定义' }]);
+    expect(merged.structure.elements).toEqual([{ identity: 'd', note: 'Preserved note.', parent: 'x', definition: 'D 定义' }]);
     const cleared = applyRecordPatch(merged, { structure: { upsert: { elements: [{ identity: 'd', parent: null, clear: ['definition'] }] } } });
-    expect(cleared.structure.elements).toEqual([{ identity: 'd', kind: 'capability', parent: null }]);
+    expect(cleared.structure.elements).toEqual([{ identity: 'd', note: 'Preserved note.', parent: null }]);
+  });
+
+  it('replaces whole tag sets, preserves equivalent stored tags, and clears optional fields independently', () => {
+    const confirmed = { identity: 'd', tags: ['One', 'Two'], note: '' };
+    const before = payload({ structure: structure({ elements: [confirmed], relationshipKinds: [{ identity: 'depends-on' }] }) });
+    const upsert = (elements: object[]) => applyRecordPatch(before, { structure: { upsert: { elements } } });
+    const equivalent = upsert([{ identity: 'd', tags: ['two', 'one'] }]);
+    expect(equivalent.structure.elements).toEqual([confirmed]);
+    expect(diffStructure(before.structure, equivalent.structure).modified).toEqual([]);
+    expect(diffStructure(before.structure, structure({ ...before.structure, elements: [{ ...confirmed, tags: ['two', 'one'] }] })).modified).toEqual([]);
+    const emptied = upsert([{ identity: 'd', tags: [], clear: ['note'] }]);
+    expect(diffStructure(before.structure, emptied.structure).modified).toEqual([{
+      ref: { element: 'd' }, changedFields: [{ field: 'tags', before: ['One', 'Two'], after: [] }],
+      addedFields: [], clearedFields: [{ field: 'note', before: '' }],
+    }]);
+    const completed = applyRecordPatch(emptied, { structure: { upsert: {
+      elements: [{ identity: 'd', clear: ['tags'] }],
+      relationshipKinds: [{ identity: 'depends-on', definition: 'Confirmed meaning.' }],
+    } } });
+    expect(diffStructure(emptied.structure, completed.structure).modified).toEqual([
+      { ref: { element: 'd' }, addedFields: [], changedFields: [], clearedFields: [{ field: 'tags', before: [] }] },
+      { ref: { relationshipKind: 'depends-on' }, addedFields: [{ field: 'definition', after: 'Confirmed meaning.' }], changedFields: [], clearedFields: [] },
+    ]);
   });
 
   it('撤回使对象回到未确认，区别于 removed: true 的目标删除', () => {
@@ -107,7 +125,7 @@ describe('按部分更新记录', () => {
 
 describe('返回确认内容的相对变化', () => {
   it('分开报告修改已确认字段、补充新字段与移除字段', () => {
-    const before = structure({ elements: [{ identity: 'd', kind: 'capability', parent: 'x' }, { identity: 'gone', parent: 'x' }] });
+    const before = structure({ elements: [{ identity: 'd', note: 'Preserved note.', parent: 'x' }, { identity: 'gone', parent: 'x' }] });
     const after = structure({
       elements: [{ identity: 'd', parent: 'y', definition: '新定义' }, { identity: 'n', parent: 'x' }],
       relationships: [{ source: 'x', kind: 'depends-on', target: 'd' }],
@@ -121,24 +139,33 @@ describe('返回确认内容的相对变化', () => {
         ref: { element: 'd' },
         changedFields: [{ field: 'parent', before: 'x', after: 'y' }],
         addedFields: [{ field: 'definition', after: '新定义' }],
-        clearedFields: [{ field: 'kind', before: 'capability' }],
+        clearedFields: [{ field: 'note', before: 'Preserved note.' }],
       }],
       withdrawn: [{ ref: { element: 'gone' }, before: { identity: 'gone', parent: 'x' } }],
     });
     expect(diffStructure(after, after)).toEqual({ added: [], modified: [], withdrawn: [] });
   });
 
+  it('compares only specified fields and distinguishes an empty tag set from a missing field', () => {
+    const tagged = { ...model, elements: [...model.elements, { declaration: { identity: 'tagged', parent: 'root', definition: 'Tagged.', tags: ['CLI', '查询'], note: 'Exact note' }, sections: [] }] };
+    expect(compareStructure(structure({ elements: [{ identity: 'tagged', tags: ['查询', 'cli'] }, { identity: 'd', note: '' }, { identity: 'x', tags: [] }] }), tagged)).toEqual([
+      { ref: { element: 'tagged' }, status: 'unchanged' },
+      { ref: { element: 'd' }, status: 'modified', fields: [{ field: 'note', record: '', model: null }] },
+      { ref: { element: 'x' }, status: 'modified', fields: [{ field: 'tags', record: [], model: null }] },
+    ]);
+  });
+
   it('对照当前模型推导新增、修改、删除或一致', () => {
     const derived = compareStructure(structure({
       elements: [
-        { identity: 'd', kind: 'capability', parent: 'x' },
+        { identity: 'd', parent: 'x' },
         { identity: 'y', parent: 'x' },
         { identity: 'n', parent: 'x' },
         { identity: 'x', removed: true },
         { identity: 'ghost', removed: true },
       ],
       relationships: [{ source: 'x', kind: 'depends-on', target: 'y', removed: true }],
-      elementKinds: [{ identity: 'capability', contract: 'optional' }],
+      relationshipKinds: [{ identity: 'depends-on', definition: 'Depends on the target.' }],
     }), model);
     expect(derived.map(item => [item.ref, item.status])).toEqual([
       [{ element: 'd' }, 'unchanged'],
@@ -147,7 +174,7 @@ describe('返回确认内容的相对变化', () => {
       [{ element: 'x' }, 'removed'],
       [{ element: 'ghost' }, 'unchanged'],
       [{ relationship: { source: 'x', kind: 'depends-on', target: 'y' } }, 'removed'],
-      [{ elementKind: 'capability' }, 'unchanged'],
+      [{ relationshipKind: 'depends-on' }, 'unchanged'],
     ]);
     expect(derived[1].fields).toEqual([{ field: 'parent', record: 'x', model: 'root' }]);
     expect(compareStructure(structure({ elements: [{ identity: 'd', parent: 'x' }] }), null)[0].status).toBe('added');
@@ -155,13 +182,13 @@ describe('返回确认内容的相对变化', () => {
 });
 
 describe('校验记录结构与上下文', () => {
-  it('Kind、parent 与 Relationship 端点必须解析到当前模型或记录中未删除的对象', () => {
+  it('Relationship Kind、parent 与 Relationship 端点必须解析到当前模型或记录中未删除的对象', () => {
     const diagnostics = validateRecordStructure(structure({
       elements: [
-        { identity: 'a', kind: 'ghost-kind', parent: 'ghost-parent' },
-        { identity: 'b', kind: 'capability', parent: 'x' },
+        { identity: 'a', parent: 'ghost-parent' },
+        { identity: 'b', parent: 'x' },
         { identity: 'c', parent: 'b' },
-        { identity: 'z', kind: 'capability', parent: null },
+        { identity: 'z', parent: null },
         { identity: 'x', removed: true },
       ],
       relationships: [
@@ -169,28 +196,23 @@ describe('校验记录结构与上下文', () => {
         { source: 'c', kind: 'ghost-rel', target: 'y' },
         { source: 'x', kind: 'depends-on', target: 'y', removed: true },
       ],
-      elementKinds: [{ identity: 'module', contract: 'optional', parents: ['ghost-kind'] }],
     }), model);
     expect(diagnostics.map(({ message: _message, ...diagnostic }) => diagnostic)).toEqual([
-      { code: 'ELEMENT_KIND_UNKNOWN', identity: 'a', field: 'kind' },
       { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'a', field: 'parent' },
       { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'b', field: 'parent' },
-      { code: 'ELEMENT_PARENT_MISSING', identity: 'z', field: 'parent' },
       { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', relationship: { source: 'c', kind: 'depends-on', target: 'nowhere' }, field: 'target' },
       { code: 'RELATIONSHIP_KIND_UNKNOWN', relationship: { source: 'c', kind: 'ghost-rel', target: 'y' }, field: 'kind' },
-      { code: 'ELEMENT_KIND_UNKNOWN', identity: 'module', field: 'parents' },
     ]);
   });
 
   it('连续校验独立覆盖对象且不修改模型或记录', () => {
     const first = structure({
-      elements: [{ identity: 'x', removed: true }, { identity: 'y', parent: 'x' }, { identity: 'root', kind: 'capability', parent: null }],
+      elements: [{ identity: 'x', removed: true }, { identity: 'y', parent: 'x' }, { identity: 'root', parent: null }],
       relationships: [{ source: 'd', kind: 'depends-on', target: 'x' }],
-      elementKinds: [{ identity: 'capability', root: true }],
       relationshipKinds: [{ identity: 'depends-on', removed: true }],
     });
     const second = structure({
-      elements: [{ identity: 'd', parent: 'x' }, { identity: 'n', kind: 'capability', parent: null }],
+      elements: [{ identity: 'd', parent: 'x' }, { identity: 'n', parent: null }],
       relationships: [{ source: 'd', kind: 'depends-on', target: 'x' }],
     });
     const originalModel = structuredClone(model);
@@ -199,12 +221,10 @@ describe('校验记录结构与上下文', () => {
     const firstDiagnostics = [
       { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Parent Element `x` is not in the current Semantic Model or Decision Record.', identity: 'y', field: 'parent' },
       { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', message: 'Relationship endpoint `x` is not in the current Semantic Model or Decision Record.', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
-      { code: 'RELATIONSHIP_KIND_UNKNOWN', message: 'Relationship Kind `depends-on` is not in the Metamodel or Decision Record.', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
+      { code: 'RELATIONSHIP_KIND_UNKNOWN', message: 'Relationship Kind `depends-on` is not in the current Semantic Model or Decision Record.', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
     ];
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
-    expect(validateRecordStructure(second, model)).toEqual([
-      { code: 'ELEMENT_PARENT_MISSING', message: 'Element Kind `capability` does not allow a Project Root.', identity: 'n', field: 'parent' },
-    ]);
+    expect(validateRecordStructure(second, model)).toEqual([]);
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(structure(), model)).toEqual([]);
     expect(model).toEqual(originalModel);
@@ -214,13 +234,12 @@ describe('校验记录结构与上下文', () => {
 
   it('无 Semantic Model 时只按记录自身解析', () => {
     const own = structure({
-      elementKinds: [{ identity: 'project', contract: 'optional', root: true }],
       relationshipKinds: [{ identity: 'uses' }],
-      elements: [{ identity: 'root', kind: 'project', parent: null }, { identity: 'a', kind: 'project', parent: 'root' }],
+      elements: [{ identity: 'root', parent: null }, { identity: 'a', parent: 'root' }],
       relationships: [{ source: 'a', kind: 'uses', target: 'root' }],
     });
     expect(validateRecordStructure(own, null)).toEqual([]);
-    expect(validateRecordStructure(structure({ elements: [{ identity: 'a', kind: 'capability', parent: 'x' }] }), null).map(item => item.code))
-      .toEqual(['ELEMENT_KIND_UNKNOWN', 'ELEMENT_PARENT_UNKNOWN']);
+    expect(validateRecordStructure(structure({ elements: [{ identity: 'a', parent: 'x' }] }), null).map(item => item.code))
+      .toEqual(['ELEMENT_PARENT_UNKNOWN']);
   });
 });

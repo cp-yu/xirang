@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describeError, diagnostic } from '../../utils/output.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { canonicalJson } from '../semantic-diff.js';
-import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDecisionRecord, parseRecordRouting, renderDecisionRecord } from './document.js';
+import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDecisionRecord, parseRecordForListing, parseRecordRouting, renderDecisionRecord } from './document.js';
 import {
   assertChangeDirectory,
   assertContainedPath,
@@ -203,10 +203,15 @@ async function atomicWrite(target: string, content: string, beforeReplace?: () =
   }
 }
 
-export async function listRecords(projectRoot: string): Promise<RecordWorkspaceRecord[]> {
+export async function listRecords(projectRoot: string) {
   const records = await activeRecordNames(projectRoot);
   if (!records) return [];
-  return Promise.all(records.names.map(filename => readRecord(projectRoot, records.root, filename)));
+  return Promise.all(records.names.map(async filename => {
+    const { absolutePath, bytes } = await readRecordFile(records.root, filename);
+    const file = projectRelativePosix(projectRoot, absolutePath);
+    const document = parseRecordForListing(bytes, file);
+    return { path: file, absolutePath, bytes, document };
+  }));
 }
 
 async function activeRecordNames(projectRoot: string) {
@@ -355,10 +360,12 @@ export async function updateRecord(
       metadata: refreshBaseline ? await captureMetadata(projectRoot, context, current.document.metadata.change) : current.document.metadata,
       payload,
     };
-    await atomicWrite(current.absolutePath, renderDecisionRecord(document));
+    const diff = diffRecordPayloads(current.document.payload, payload);
+    const write = refreshBaseline || [...Object.values(diff.entries), ...Object.values(diff.structure)].some(items => items.length);
+    if (write) await atomicWrite(current.absolutePath, renderDecisionRecord(document));
     return {
-      record: await showRecord(projectRoot, filename),
-      diff: diffRecordPayloads(current.document.payload, payload),
+      record: write ? await showRecord(projectRoot, filename) : current,
+      diff,
       derived: compareStructure(payload.structure, context.model),
       summary: summarizeRecord(payload),
     };

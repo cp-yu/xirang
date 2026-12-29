@@ -1,15 +1,15 @@
 import { cliLiteral } from '../../utils/cli-text.js';
 import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
 import { isDeepStrictEqual } from 'node:util';
-import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
+import { parseDocument, isMap, isScalar, stringify as stringifyYaml, visit, type Document } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
+import { isTagSet } from '../model/types.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
 import type { DecisionRecordDocument, DecisionRecordMetadata, DecisionRecordPayload, RecordEntry, RecordPatch, RecordStructure } from './types.js';
-import { DECISION_RECORD_ENTITY } from './types.js';
+import { DECISION_RECORD_ENTITY, RECORD_SCHEMA_VERSION } from './types.js';
 
-const RECORD_SCHEMA_VERSION = 5;
 const LEGACY_BASELINE = '\n<!-- XIRANG:SEMANTIC_MODEL_BASELINE\n';
 const IDENTITY = /^[A-Za-z0-9._-]+$/;
 
@@ -49,44 +49,30 @@ function unique(values: string[], label: string, ...field: string[]): void {
 }
 
 type StructureKey = keyof RecordStructure;
-type PayloadSource = 'input' | 'stored';
 
-export const STRUCTURE_KEYS: readonly StructureKey[] = ['elements', 'relationships', 'elementKinds', 'relationshipKinds'];
+export const STRUCTURE_KEYS: readonly StructureKey[] = ['elements', 'relationships', 'relationshipKinds'];
 
 /** Declared fields per structure type, in canonical order; identity fields first. */
 export const STRUCTURE_FIELDS: Record<StructureKey, readonly string[]> = {
-  elements: ['identity', 'kind', 'parent', 'definition'],
+  elements: ['identity', 'parent', 'definition', 'tags', 'note'],
   relationships: ['source', 'kind', 'target'],
-  elementKinds: ['identity', 'contract', 'root', 'parents', 'children'],
-  relationshipKinds: ['identity', 'sourceKinds', 'targetKinds'],
-};
-
-const STORED_COMPATIBILITY_FIELDS: Partial<Record<StructureKey, readonly string[]>> = {
-  elements: ['title'], elementKinds: ['contractFormat'],
+  relationshipKinds: ['identity', 'definition'],
 };
 
 export const STRUCTURE_KEY_FIELDS: Record<StructureKey, readonly string[]> = {
-  elements: ['identity'], relationships: ['source', 'kind', 'target'], elementKinds: ['identity'], relationshipKinds: ['identity'],
+  elements: ['identity'], relationships: ['source', 'kind', 'target'], relationshipKinds: ['identity'],
 };
-
-function identityList(value: unknown, label: string): string[] {
-  if (!Array.isArray(value)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be an array.`);
-  const result = value.map((item, i) => atRecordField([i], () => identity(item, label)));
-  unique(result, label);
-  return result;
-}
 
 function structureField(type: StructureKey, field: string, value: unknown, label: string): unknown {
   switch (field) {
     case 'definition': return text(value, label);
     case 'parent': return value === null ? null : identity(value, label);
-    case 'contract':
-      if (value !== 'required' && value !== 'optional') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be \`required\` or \`optional\`.`);
+    case 'tags':
+      if (!isTagSet(value)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be an array of non-blank strings without case-insensitive duplicates.`);
       return value;
-    case 'root':
-      if (typeof value !== 'boolean') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be \`true\` or \`false\`.`);
+    case 'note':
+      if (typeof value !== 'string') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be a string.`);
       return value;
-    case 'parents': case 'children': case 'sourceKinds': case 'targetKinds': return identityList(value, label);
     default: return identity(value, `${type}.${field}`);
   }
 }
@@ -95,12 +81,10 @@ export function structureKey(type: StructureKey, item: Record<string, unknown>):
   return STRUCTURE_KEY_FIELDS[type].map(field => item[field]).join('\u0000');
 }
 
-export function normalizeStructureItem(type: StructureKey, raw: unknown, source: PayloadSource | 'patch' = 'input'): Record<string, unknown> {
+export function normalizeStructureItem(type: StructureKey, raw: unknown, source?: 'patch' | 'withdraw'): Record<string, unknown> {
   const item = record(raw, type);
-  // Stored compatibility is not an authored, clearable or comparable structure field.
-  const extraKeys = source === 'stored' ? STORED_COMPATIBILITY_FIELDS[type] ?? []
-    : source === 'patch' && type !== 'relationships' ? ['clear'] : [];
-  exactKeys(item, [...STRUCTURE_FIELDS[type], 'removed', ...extraKeys], type);
+  const extraKeys = source === 'withdraw' ? [] : ['removed', ...(source === 'patch' && type !== 'relationships' ? ['clear'] : [])];
+  exactKeys(item, [...STRUCTURE_FIELDS[type], ...extraKeys], type);
   if ('removed' in item && item.removed !== true) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(type + '.removed')} must be \`true\` when present.`, 'removed');
   const result: Record<string, unknown> = {};
   for (const field of STRUCTURE_FIELDS[type]) {
@@ -116,18 +100,18 @@ export function normalizeStructureItem(type: StructureKey, raw: unknown, source:
     if (extra.length) fail('RECORD_PAYLOAD_INVALID', `Removed entry of type ${cliLiteral(type)} contains fields other than its identity: ${extra.map(cliLiteral).join(', ')}.`);
     result.removed = true;
   }
-  for (const key of extraKeys) if (key in item) result[key] = item[key];
+  if ('clear' in item) result.clear = item.clear;
   return result;
 }
 
-export function normalizeRecordStructure(value: unknown, source: PayloadSource = 'input'): RecordStructure {
+function normalizeRecordStructure(value: unknown): RecordStructure {
   const data = value === undefined ? {} : record(value, 'structure');
   exactKeys(data, STRUCTURE_KEYS, 'structure');
   const result = {} as Record<StructureKey, Record<string, unknown>[]>;
   for (const type of STRUCTURE_KEYS) {
     const items = data[type] === undefined ? [] : data[type];
     if (!Array.isArray(items)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral('structure.' + type)} must be an array.`, type);
-    result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item, source)));
+    result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item)));
     atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`,
       ...(STRUCTURE_KEY_FIELDS[type].length === 1 ? STRUCTURE_KEY_FIELDS[type] : [])));
   }
@@ -150,7 +134,7 @@ export function normalizeRecordEntry(raw: unknown): RecordEntry {
   };
 }
 
-export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DecisionRecordPayload {
+export function normalizeRecordPayload(value: unknown): DecisionRecordPayload {
   const data = record(value, 'payload');
   if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('RECORD_VERSION_UNSUPPORTED', `Unsupported Decision Record format; only \`schemaVersion\` ${cliLiteral(String(RECORD_SCHEMA_VERSION))} is supported.`, 'schemaVersion');
   exactKeys(data, ['schemaVersion', 'context', 'entries', 'structure'], 'payload');
@@ -159,7 +143,7 @@ export function normalizeRecordPayload(value: unknown, source: PayloadSource = '
   if (!Array.isArray(rawEntries)) fail('RECORD_PAYLOAD_INVALID', 'Field `entries` must be an array.', 'entries');
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
   atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
-  const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure, source));
+  const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure));
   if (!entries.length && isEmptyRecordStructure(structure)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, entries, structure };
 }
@@ -202,9 +186,27 @@ export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | '
   throw error;
 }
 
+function requireLiteralRecordKeys(document: Document): void {
+  // Aliased or merged keys could hide competing values when YAML is converted to a JS mapping.
+  visit(document, { Map: (_key, map) => {
+    if (map.items.some(({ key }) => !isScalar(key) || typeof key.value !== 'string')) {
+      fail('RECORD_DOCUMENT_MALFORMED', 'Cannot verify Decision Record fields without literal string keys.');
+    }
+  } });
+}
+
+function splitRecordHeader(content: string, sink?: null) {
+  const header = splitFrontmatter(content, '', sink);
+  if (header.ok) {
+    const normalized = normalizeLineEndings(content);
+    requireLiteralRecordKeys(parseDocument(normalized.slice(4, normalized.indexOf('\n---', 3))));
+  }
+  return header;
+}
+
 function readHeader(content: string, location: string) {
-  const header = splitFrontmatter(content);
   try {
+    const header = splitRecordHeader(content);
     if (!header.ok) fail('RECORD_DOCUMENT_MALFORMED', header.message);
     return { ...header, metadata: parseRecordMetadata(header.data) };
   } catch (error) {
@@ -229,13 +231,26 @@ function readHeader(content: string, location: string) {
   }
 }
 
-export function parseDecisionRecord(source: string | Buffer, location = 'Record'): DecisionRecordDocument {
+function isOlderSchemaVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value < RECORD_SCHEMA_VERSION;
+}
+
+function readDecisionRecord<T = never>(source: string | Buffer, location: string, older?: (metadata: DecisionRecordMetadata, version: number) => T): DecisionRecordDocument | T {
   const content = typeof source === 'string' ? source : decodeRecord(source, location);
   const { metadata, body, bodyStartLine } = readHeader(content, location);
   const marker = body.indexOf(LEGACY_BASELINE);
   const yaml = marker < 0 ? body : body.slice(0, marker);
   try {
-    const payload = normalizeRecordPayload(yamlValue(readYamlDocument(yaml)), 'stored');
+    const document = readYamlDocument(yaml);
+    // Listing needs a literal, unambiguous top-level version, not an interpretation of old body fields.
+    if (older && isMap(document.contents) && document.contents.items.every(({ key }) => isScalar(key) && typeof key.value === 'string')) {
+      const version = document.contents.get('schemaVersion', true);
+      if (isScalar(version) && isOlderSchemaVersion(version.value)
+        && (marker < 0 || (version.value === 4 && /\n-->\s*$/.test(body)))) {
+        return older(metadata, version.value);
+      }
+    }
+    const payload = normalizeRecordPayload(yamlValue(document));
     if (marker >= 0) fail('RECORD_DOCUMENT_MALFORMED', 'Unexpected Semantic Model snapshot after the payload.');
     if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound', 'context');
     return { metadata, payload };
@@ -244,7 +259,42 @@ export function parseDecisionRecord(source: string | Buffer, location = 'Record'
   }
 }
 
-/** Verify the original independently. A v4 snapshot and its scope are not decisions. */
+export function parseDecisionRecord(source: string | Buffer, location = 'Record'): DecisionRecordDocument {
+  return readDecisionRecord(source, location);
+}
+
+export function parseRecordForListing(source: Buffer, location: string) {
+  return readDecisionRecord(source, location, (metadata, unsupportedVersion) => ({ metadata, unsupportedVersion }));
+}
+
+function repairLegacyStructure(value: unknown): unknown {
+  if (value === undefined) return value;
+  const structure = record(value, 'structure');
+  exactKeys(structure, [...STRUCTURE_KEYS, 'elementKinds'], 'structure');
+  const requiresDecision = (field: string): never => {
+    return fail('RECORD_PAYLOAD_INVALID', `Cannot preserve retired confirmation ${cliLiteral(field)} in the current structure; user adjudication is required.`);
+  };
+  if ('elementKinds' in structure && (!Array.isArray(structure.elementKinds) || structure.elementKinds.length)) {
+    requiresDecision('structure.elementKinds');
+  }
+  if (Array.isArray(structure.relationshipKinds)) {
+    for (const raw of structure.relationshipKinds) {
+      const kind = record(raw, 'relationshipKinds');
+      for (const field of ['sourceKinds', 'targetKinds']) if (field in kind) requiresDecision(`relationshipKinds.${field}`);
+      exactKeys(kind, ['identity', 'removed'], 'relationshipKinds');
+    }
+  }
+  const elements = Array.isArray(structure.elements) ? structure.elements.map(raw => {
+    const element = record(raw, 'elements');
+    if ('kind' in element) requiresDecision('elements.kind');
+    exactKeys(element, ['identity', 'parent', 'definition', 'removed', 'title'], 'elements');
+    const { title: _title, ...confirmed } = element;
+    return confirmed;
+  }) : structure.elements;
+  return { elements, relationships: structure.relationships, relationshipKinds: structure.relationshipKinds };
+}
+
+/** Repair may discard known historical metadata, never unverified confirmations. */
 export function assertRecordPreserved(source: string, candidate: DecisionRecordDocument): void {
   let part = 'metadata and binding';
   let original: DecisionRecordDocument;
@@ -252,26 +302,27 @@ export function assertRecordPreserved(source: string, candidate: DecisionRecordD
     let text = normalizeLineEndings(source).replace(/^\uFEFF?---[ \t]*\n/, '---\n');
     if (!text.startsWith('---\n')) text = `---\n${text}`;
     if (!text.includes('\n---')) text = text.replace(/^schemaVersion:/m, '---\nschemaVersion:');
-    const header = splitFrontmatter(text, '', null);
+    const header = splitRecordHeader(text, null);
     if (!header.ok) fail('RECORD_DOCUMENT_MALFORMED', header.message);
-    if (typeof header.data.entity === 'object' || header.data.entity === 'change-structural-definition') {
-      fail('RECORD_METADATA_INVALID', 'Unknown Record entity');
-    }
-    header.data.entity = DECISION_RECORD_ENTITY;
+    if (header.data.entity === 'confirmed-design-record') header.data.entity = DECISION_RECORD_ENTITY;
     const metadata = parseRecordMetadata(header.data);
     part = 'payload and decisions';
     const marker = header.body.indexOf(LEGACY_BASELINE);
     const yaml = marker < 0 ? header.body : header.body.slice(0, marker);
-    const data = record(yamlValue(readYamlDocument(yaml, '', null)), 'payload');
+    const document = readYamlDocument(yaml, '', null);
+    requireLiteralRecordKeys(document);
+    const data = record(yamlValue(document), 'payload');
     if (marker >= 0) {
       if (data.schemaVersion !== 4 || !/\n-->\s*$/.test(header.body)) fail('RECORD_DOCUMENT_MALFORMED', 'Unrecognized trailing content');
       const snapshot = header.body.slice(marker + LEGACY_BASELINE.length).replace(/\n-->\s*$/, '');
       exactKeys(record(yamlValue(readYamlDocument(snapshot, '', null)), 'snapshot'), ['modelState', 'objects', 'reached'], 'snapshot');
     }
     if (data.schemaVersion === 4) delete data.relatedIdentities;
-    if (typeof data.schemaVersion === 'object' && data.schemaVersion !== null) fail('RECORD_PAYLOAD_INVALID', 'Unknown schemaVersion structure');
-    data.schemaVersion = RECORD_SCHEMA_VERSION;
-    const payload = normalizeRecordPayload(data, 'stored');
+    if (data.schemaVersion === 4 || data.schemaVersion === 5) {
+      data.structure = repairLegacyStructure(data.structure);
+      data.schemaVersion = RECORD_SCHEMA_VERSION;
+    }
+    const payload = normalizeRecordPayload(data);
     original = { metadata, payload };
   } catch (error) {
     fail('RECORD_SOURCE_UNVERIFIABLE', `Cannot verify the original Decision Record ${part} (${cliLiteral((error as Error).message)}).`);
@@ -324,7 +375,7 @@ export function insertRecordBinding(content: string, change: string): string {
 
 export function renderDecisionRecord(document: DecisionRecordDocument): string {
   const metadata = parseRecordMetadata(document.metadata as unknown as Record<string, unknown>);
-  const payload = normalizeRecordPayload(document.payload, 'stored');
+  const payload = normalizeRecordPayload(document.payload);
   if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound');
   return [
     '---', `entity: ${metadata.entity}`,

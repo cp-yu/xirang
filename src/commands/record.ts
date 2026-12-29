@@ -9,7 +9,7 @@ import type { ArtifactRepair } from '../core/artifact-repair.js';
 import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
 import { recordFormatError } from '../core/record/diagnostics.js';
 import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../core/record/document.js';
-import { compareStructure, confirmedStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
+import { compareStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord, type RecordSemanticContext } from '../core/record/workspace.js';
 import type { DecisionRecordDocument, DecisionRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
@@ -73,20 +73,24 @@ function entryCounts(entries: RecordEntry[]): Record<RecordEntry['decision'], nu
 }
 
 function listData(records: Awaited<ReturnType<typeof listRecords>>) {
-  return { records: records.map(({ path: file, document }) => ({
-    filename: path.posix.basename(file),
-    context: document.payload.context,
-    binding: document.metadata.change ? { state: 'bound', change: document.metadata.change } : { state: 'unbound' },
-    entries: entryCounts(document.payload.entries),
-  })) };
+  return { records: records.map(({ path: file, document }) => {
+    const filename = path.posix.basename(file);
+    const { change } = document.metadata;
+    const binding = change ? { state: 'bound' as const, change } : { state: 'unbound' as const };
+    if ('unsupportedVersion' in document) return { filename, binding, unsupportedVersion: document.unsupportedVersion };
+    return { filename, binding, context: document.payload.context, entries: entryCounts(document.payload.entries) };
+  }) };
 }
 
 function listText(data: ReturnType<typeof listData>): string {
   if (!data.records.length) return 'no records';
-  return data.records.map(({ filename, context, binding, entries }) => [
-    filename, context, binding.state === 'bound' ? `bound:${binding.change}` : 'unbound',
-    `accepted ${entries.accepted}, excluded ${entries.excluded}, pending ${entries.pending}`,
-  ].join('  ')).join('\n');
+  return data.records.map(({ filename, context, binding, entries, unsupportedVersion }) => {
+    const bound = binding.state === 'bound' ? `bound:${binding.change}` : 'unbound';
+    if (!entries) return [filename, `unsupported version (${unsupportedVersion})`, bound].join('  ');
+    return [filename, context, bound,
+      `accepted ${entries.accepted}, excluded ${entries.excluded}, pending ${entries.pending}`,
+    ].join('  ');
+  }).join('\n');
 }
 
 type ValidateData = {
@@ -200,14 +204,14 @@ export function registerRecordCommand(program: Command): void {
         await createRecord(process.cwd(), filename, payload, context);
       });
     }));
-  record.command('list').description('List Decision Records.').option('--json', 'Output as JSON.')
+  record.command('list').description('List Decision Records, including identified older versions without reading their content as current.').option('--json', 'Output as JSON.')
     .action((options: Options) => execute(options, undefined, async () => listData(await listRecords(process.cwd())), listText));
   named('show').description('Read a Decision Record or its selected entries.').option('--entry <identity>', 'Select complete entries (repeatable).', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const r = await showRecord(process.cwd(), filename);
       const { payload } = r.document;
       if (options.entry?.length) return selectedEntries(filename, payload, options.entry);
-      return { filename, ...payload, structure: confirmedStructure(payload.structure) };
+      return { filename, ...payload };
     }));
   named('status').description('Compare the Semantic Model with the Decision Record baseline.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
@@ -233,7 +237,7 @@ export function registerRecordCommand(program: Command): void {
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
     }));
   named('repair')
-    .description('Read the raw text and digest of a malformed Decision Record. With `--digest`, submit the complete replacement Markdown.')
+    .description('Read the original and digest of an older or malformed Decision Record. With `--digest`, submit the complete replacement Markdown.')
     .option('--digest <sha256>', 'Replace only if the original bytes match this digest (64 lowercase hex digits).')
     .option('--from <path>', 'With `--digest`, read from a file instead of standard input.')
     .option('--json', 'Output as JSON.')

@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DecisionRecordInput } from '../../../src/core/record/types.js';
 import { bindRecord, createRecord, discardRecord, renameRecord } from '../../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../../src/core/record/validator.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
@@ -13,15 +14,16 @@ describe('bound Record structure at Change validation', () => {
   const validate = (...args: string[]) => runCLI(['check', ...args, '--json'], { cwd: root });
   const target = (parent: string) => writeChangeDelta(root, 'checkout', {
     'proposal.md': 'Reparent payment.',
-    'elements/payment.md': `---\noperation: MODIFIED\nentity: element-declaration\nidentity: payment\nparent: ${parent}\n---\n`,
+    'elements/payment.md': `---\noperation: MODIFIED\nidentity: payment\nparent: ${parent}\n---\n`,
   });
-  async function bind(filename: string, elements: { identity: string; parent?: string | null; removed?: true }[]) {
+  async function bindStructure(filename: string, structure: DecisionRecordInput['structure']) {
     const record = await createRecord(root, filename, {
-      schemaVersion: 5, context: 'change', structure: { elements },
+      schemaVersion: 6, context: 'change', structure,
     }, await readRecordSemanticContext(root));
     await bindRecord(root, filename, 'checkout');
     return record.absolutePath;
   }
+  const bind = (filename: string, elements: NonNullable<DecisionRecordInput['structure']>['elements']) => bindStructure(filename, { elements });
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-bound-'));
     await writeProjectModel(root, minimalModel({ elements: [
@@ -45,15 +47,49 @@ describe('bound Record structure at Change validation', () => {
         valid: false, checks: { target: 'ok', records: 'failed' },
       });
     }
-    const index = await runCLI(['expected', 'checkout', '--json'], { cwd: root });
-    expect(index.exitCode).toBe(0);
-    expect(JSON.parse(index.stdout).data).toMatchObject({
-      counts: { MODIFIED: 1 }, objects: [{ entity: 'element', identity: 'payment', operation: 'MODIFIED' }],
-    });
+    const preview = await runCLI(['model', 'get-elements', 'payment', '--change', 'checkout', '--json'], { cwd: root });
+    expect(preview.exitCode).toBe(0);
     expect(await fs.readFile(record)).toEqual(bytes);
     expect(await fs.readdir(change)).toEqual(['elements', 'proposal.md']);
     await target('order');
     expect(await validate('checkout')).toMatchObject({ exitCode: 0, stderr: '' });
+  });
+
+  it('checks auxiliary fields, kind definitions and directed instances against one complete target', async () => {
+    await writeProjectModel(root, minimalModel({
+      elements: [{ identity: 'order' }, { identity: 'account' }, { identity: 'payment', tags: ['old'] }],
+      relationshipKinds: [{ identity: 'uses', definition: 'Current meaning.' }],
+      relationships: [{ source: 'order', kind: 'uses', target: 'payment' }],
+    }));
+    const file = await bindStructure('partial.md', {
+      elements: [{ identity: 'payment', tags: ['CLI', '查询'], note: 'Exact note' }],
+      relationships: [{ source: 'payment', kind: 'uses', target: 'order' }, { source: 'order', kind: 'uses', target: 'payment', removed: true }],
+      relationshipKinds: [{ identity: 'uses', definition: 'Expected meaning.' }],
+    });
+    const bytes = await fs.readFile(file);
+    const mismatches = JSON.parse((await validate('checkout')).stdout).diagnostics;
+    for (const field of ['payment.tags', 'payment.note', 'uses.definition', 'payment --uses--> order.identity', 'order --uses--> payment.removed']) {
+      expect(mismatches).toContainEqual(expect.objectContaining({ code: 'RECORD_STRUCTURE_MISMATCH', message: expect.stringContaining(field) }));
+    }
+    await writeChangeDelta(root, 'checkout', {
+      'elements/payment.md': '---\noperation: MODIFIED\nidentity: payment\nparent: account\ntags: [查询, cli]\nnote: Exact note\n---\n',
+      'relationships/uses.yaml': 'identity: uses\noperation: MODIFIED\ndefinition: Expected meaning.\nrelationships:\n  - {source: order, target: payment, operation: REMOVED}\n  - {source: payment, target: order, operation: ADDED}\n',
+    });
+    expect((await validate('checkout')).exitCode).toBe(0);
+    expect(await fs.readFile(file)).toEqual(bytes);
+  });
+
+  it('never counts a listed or routed older binding as valid target content', async () => {
+    const file = await bind('old.md', [{ identity: 'order' }]);
+    const old = (await fs.readFile(file, 'utf8')).replace('schemaVersion: 6', 'schemaVersion: 5');
+    await fs.writeFile(file, old);
+    expect((await runCLI(['record', 'list', '--json'], { cwd: root })).exitCode).toBe(0);
+    const result = await validate('checkout');
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'RECORD_INVALID', message: expect.stringContaining('old.md'),
+    }));
+    expect(await fs.readFile(file, 'utf8')).toBe(old);
   });
 
   it('keeps structure diagnostics on both sides of unreadable files and broken routing', async () => {

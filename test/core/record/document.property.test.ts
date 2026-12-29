@@ -10,15 +10,15 @@ const document: fc.Arbitrary<DecisionRecordDocument> = fc.record({
     entity: fc.constant('decision-record' as const), semanticModelFingerprint: fc.stringMatching(/^[a-f0-9]{64}$/),
   }),
   payload: fc.record({
-    schemaVersion: fc.constant(5 as const), context: fc.constant('build' as const),
+    schemaVersion: fc.constant(6 as const), context: fc.constant('build' as const),
     entries: fc.uniqueArray(fc.record({ identity, nature: fc.constantFrom('normative' as const, 'informative' as const), decision: fc.constantFrom('pending' as const, 'accepted' as const, 'excluded' as const), content }), { minLength: 1, maxLength: 5, selector: item => item.identity }),
     structure: fc.record({
       elements: fc.uniqueArray(fc.record({
-        identity, kind: identity, parent: fc.option(identity, { nil: null }), definition: content,
+        identity, parent: fc.option(identity, { nil: null }), definition: content,
+        tags: fc.uniqueArray(identity, { selector: tag => tag.toLowerCase(), maxLength: 3 }), note: fc.oneof(content, fc.constant('')),
       }, { requiredKeys: ['identity'] }), { maxLength: 4, selector: item => item.identity }),
       relationships: fc.uniqueArray(fc.record({ source: identity, kind: identity, target: identity }), { maxLength: 3, selector: item => `${item.source}\0${item.kind}\0${item.target}` }),
-      elementKinds: fc.constant([]),
-      relationshipKinds: fc.constant([]),
+      relationshipKinds: fc.uniqueArray(fc.record({ identity, definition: content }, { requiredKeys: ['identity'] }), { maxLength: 3, selector: item => item.identity }),
     }),
   }),
 });
