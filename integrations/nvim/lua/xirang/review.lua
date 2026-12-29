@@ -3,7 +3,10 @@ local uv = vim.uv or vim.loop
 local sessions = {}
 local bufferSerial = 0
 local defaults = { cli = { 'xirang' }, cwd = nil, runner = nil }
-local partitions = { 'elements', 'metamodel', 'relationships' }
+local partitions = { 'elements', 'relationships' }
+local function emptyGroups()
+  return { elements = {}, relationships = {} }
+end
 local highlightGroups = {
   XirangReviewSelected = { link = 'CursorLine', default = true },
   XirangReviewAdded = { link = 'DiagnosticOk', default = true },
@@ -88,6 +91,7 @@ local function showPlan(session, item)
     restoreListWidth(session)
   end
   setBufferText(session.right, item.content)
+  vim.bo[session.right].filetype = 'markdown'
   vim.wo[session.rightWin].winbar = ' PLAN | Change plan'
 end
 
@@ -110,6 +114,9 @@ local function showDelta(session, item)
   local target = session.drafts[item.path] or item.after
   setBufferText(session.left, item.before)
   setBufferText(session.right, target)
+  local filetype = item.partition == 'elements' and 'markdown' or 'yaml'
+  vim.bo[session.left].filetype = filetype
+  vim.bo[session.right].filetype = filetype
   vim.bo[session.right].modifiable = true
   vim.bo[session.right].modified = target ~= item.after
   for _, win in ipairs({ session.leftWin, session.rightWin }) do
@@ -285,9 +292,8 @@ end
 
 local function validReview(data)
   if not data or data.valid ~= true or not vim.islist(data.sources) or not vim.islist(data.plans) then return false end
-  local supported = { elements = true, metamodel = true, relationships = true }
   for _, source in ipairs(data.sources) do
-    if type(source) ~= 'table' or type(source.path) ~= 'string' or not supported[source.path:match('^([^/]+)/')]
+    if type(source) ~= 'table' or type(source.path) ~= 'string' or not vim.tbl_contains(partitions, source.path:match('^([^/]+)/'))
       or type(source.before) ~= 'string' or type(source.after) ~= 'string' or not vim.islist(source.entries) then return false end
     for _, entry in ipairs(source.entries) do
       if type(entry) ~= 'table' or entry.operation == 'MIXED' or not operationMarkers[entry.operation] then return false end
@@ -327,7 +333,7 @@ local function refresh(session, initial)
           if vim.api.nvim_tabpage_is_valid(session.tab) then pcall(vim.api.nvim_set_current_tabpage, session.tab); vim.cmd('tabclose!') end
           return
         end
-        session.groups = { elements = {}, metamodel = {}, relationships = {} }
+        session.groups = emptyGroups()
         session.diagnostics = { { message = problem } }
         for _, b in ipairs({ session.left, session.right }) do
           if vim.api.nvim_buf_is_valid(b) then
@@ -346,11 +352,11 @@ local function refresh(session, initial)
         notify(problem, vim.log.levels.ERROR)
         return
       end
-      local groups = { elements = {}, metamodel = {}, relationships = {} }
+      local groups = emptyGroups()
       for _, source in ipairs(data.sources or {}) do
         local partition = source.path:match('^([^/]+)/')
         groups[partition][#groups[partition] + 1] = {
-          path = source.path, source = vim.fs.joinpath(session.cwd, '.xirang', 'changes', session.change, source.path),
+          path = source.path, partition = partition, source = vim.fs.joinpath(session.cwd, '.xirang', 'changes', session.change, source.path),
           before = source.before, after = source.after,
           operation = operationForEntries(source.entries),
         }
@@ -474,8 +480,8 @@ local function open(change)
   local session = {
     change = change, cwd = cwd, tab = tab, list = list, listWin = listWin, left = left, right = right,
     leftWin = leftWin, rightWin = rightWin, buffers = { list, left, right }, watchers = {},
-    generation = 0, cursor = 1, drafts = {}, saveQueue = {}, listWidth = vim.api.nvim_win_get_width(listWin), groups = { elements = {}, metamodel = {}, relationships = {} },
-    expanded = { elements = true, metamodel = true, relationships = true, plan = true },
+    generation = 0, cursor = 1, drafts = {}, saveQueue = {}, listWidth = vim.api.nvim_win_get_width(listWin), groups = emptyGroups(),
+    expanded = { elements = true, relationships = true, plan = true },
   }
   sessions[tab] = session
   vim.bo[right].buftype = 'acwrite'

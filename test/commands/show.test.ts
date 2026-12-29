@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
-import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { parse as parseYaml } from 'yaml';
+import { deltaElementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('top-level show command', () => {
   let testDir: string;
@@ -17,7 +18,7 @@ describe('top-level show command', () => {
 
     const changeContent = `# Change: Demo\n\n## Why\nBecause reasons.\n\n## What Changes\nAdd authentication capability.\n`;
     const changeDir = await writeChangeDelta(testDir, 'demo', {
-      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ndefinition: Authentication capability.\n---\n',
+      'elements/auth.md': deltaElementUnit({ identity: 'auth', definition: 'Authentication capability.' }, 'ADDED'),
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), changeContent, 'utf-8');
   });
@@ -73,7 +74,7 @@ describe('top-level show command', () => {
   });
 
   it.each([
-    ['expected', 'demo'], ['check', 'demo'],
+    ['show', 'demo'], ['check', 'demo'],
   ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });
@@ -89,14 +90,18 @@ describe('top-level show command', () => {
 
   it('projects complete source-file model text and existing plan files for review', async () => {
     await writeProjectModel(testDir, minimalModel({
-      relationshipKinds: [{ identity: 'invokes' }],
-      elements: [{ identity: 'old', kind: 'capability', parent: 'root' }, { identity: 'unchanged' }],
+      relationshipKinds: [{ identity: 'invokes', definition: 'May call the target.' }],
+      elements: [{ identity: 'old', parent: 'root' }, { identity: 'unchanged' }],
       relationships: [{ source: 'root', kind: 'invokes', target: 'unchanged' }],
     }));
     const changeDir = await writeChangeDelta(testDir, 'review', {
-      'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ndefinition: Authentication capability.\n---\n',
-      'elements/old.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old\n---\n',
-      'relationships/custom-file.yaml': 'relationships:\n  - operation: ADDED\n    source: root\n    kind: invokes\n    target: auth\n  - operation: ADDED\n    source: auth\n    kind: invokes\n    target: root\n',
+      'elements/auth.md': deltaElementUnit({ identity: 'auth', definition: 'Authentication capability.' }, 'ADDED'),
+      'elements/old.md': '---\noperation: REMOVED\nidentity: old\n---\n',
+      'relationships/custom-file.yaml': [
+        'identity: invokes', 'operation: MODIFIED', 'definition: Requests work from the target.', 'relationships:',
+        '  - operation: ADDED', '    source: root', '    target: auth',
+        '  - operation: ADDED', '    source: auth', '    target: root', '',
+      ].join('\n'),
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Review\n');
     await fs.writeFile(path.join(changeDir, 'design.md'), 'Decision text.\n');
@@ -115,12 +120,15 @@ describe('top-level show command', () => {
     ]));
     const relationships = json.sources.find((source: { path: string }) => source.path === 'relationships/custom-file.yaml');
     expect(relationships.entries).toEqual(expect.arrayContaining([
+      { entity: 'relationship-kind', identity: 'invokes', operation: 'MODIFIED' },
       { entity: 'relationship', operation: 'ADDED', source: 'root', kind: 'invokes', target: 'auth' },
       { entity: 'relationship', operation: 'ADDED', source: 'auth', kind: 'invokes', target: 'root' },
     ]));
-    expect(relationships.entries).toHaveLength(2);
-    for (const side of ['before', 'after']) expect(relationships[side]).toContain('target: unchanged');
-    expect(relationships.after.match(/source: auth/g)).toHaveLength(1);
+    expect(relationships.entries).toHaveLength(3);
+    expect(parseYaml(relationships.before)).toEqual({ identity: 'invokes', definition: 'May call the target.',
+      relationships: [{ source: 'root', target: 'unchanged' }] });
+    expect(parseYaml(relationships.after)).toEqual({ identity: 'invokes', definition: 'Requests work from the target.',
+      relationships: [{ source: 'auth', target: 'root' }, { source: 'root', target: 'auth' }, { source: 'root', target: 'unchanged' }] });
     expect(relationships.entries[0]).not.toHaveProperty('after');
     expect(json.plans).toEqual([
       { path: 'proposal.md', content: '# Change: Review\n' },
@@ -128,11 +136,37 @@ describe('top-level show command', () => {
     ]);
   });
 
+  it.each([false, true])('projects an empty container or an absent Kind when removing its last Relationship (remove declaration: %s)', async removeDeclaration => {
+    await writeProjectModel(testDir, minimalModel({
+      elements: [{ identity: 'item' }],
+      relationshipKinds: [{ identity: 'uses', definition: 'Uses the target.' }],
+      relationships: [{ source: 'root', kind: 'uses', target: 'item' }],
+    }));
+    await writeChangeDelta(testDir, 'remove-relationship', {
+      'relationships/custom.yaml': ['identity: uses', ...(removeDeclaration ? ['operation: REMOVED'] : []),
+        'relationships:', '  - source: root', '    target: item', '    operation: REMOVED', ''].join('\n'),
+    });
+    const result = await runCLI(['show', 'remove-relationship', '--editor', '--json'], { cwd: testDir });
+    expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+    const [source] = JSON.parse(result.stdout).data.sources;
+    expect(source.path).toBe('relationships/custom.yaml');
+    expect(parseYaml(source.before)).toEqual({ identity: 'uses', definition: 'Uses the target.',
+      relationships: [{ source: 'root', target: 'item' }] });
+    expect(source.entries).toHaveLength(removeDeclaration ? 2 : 1);
+    expect(source.entries).toContainEqual({ entity: 'relationship', operation: 'REMOVED', source: 'root', kind: 'uses', target: 'item' });
+    if (removeDeclaration) {
+      expect(source.entries).toContainEqual({ entity: 'relationship-kind', identity: 'uses', operation: 'REMOVED' });
+      expect(source.after).toBe('');
+    } else {
+      expect(parseYaml(source.after)).toEqual({ identity: 'uses', definition: 'Uses the target.', relationships: [] });
+    }
+  });
+
   it('keeps unchanged Sections in one complete source-level projection', async () => {
     await writeProjectModel(testDir, minimalModel({ elements: [{ identity: 'item', sections:
       '## Contract\n\n### Section: Edited\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
     const directory = await writeChangeDelta(testDir, 'complete', {
-      'elements/custom.md': '---\nentity: element-declaration\nidentity: item\nkind: capability\nparent: root\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
+      'elements/custom.md': '---\nidentity: item\nparent: root\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Complete\n');
     const result = await runCLI(['show', 'complete', '--editor', '--json'], { cwd: testDir });
@@ -147,8 +181,8 @@ describe('top-level show command', () => {
   });
 
   it('keeps navigation placeholders editable without reporting a sibling Declaration operation', async () => {
-    const navigation = '---\nentity: element-declaration\nidentity: root\n---\n';
-    const owner = '---\noperation: MODIFIED\nentity: element-declaration\nidentity: root\ndefinition: Updated Root.\n---\n';
+    const navigation = '---\nidentity: root\n---\n';
+    const owner = '---\noperation: MODIFIED\nidentity: root\ndefinition: Updated Root.\n---\n';
     await writeChangeDelta(testDir, 'source-ownership', {
       'proposal.md': '# Change: Source ownership\n',
       'elements/navigation.md': navigation,
@@ -166,7 +200,7 @@ describe('top-level show command', () => {
 
   it('does not expose partial model content for invalid review projections', async () => {
     const changeDir = await writeChangeDelta(testDir, 'invalid-review', {
-      'elements/ghost.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: ghost\n---\n',
+      'elements/ghost.md': '---\noperation: REMOVED\nidentity: ghost\n---\n',
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), '## Why\nInvalid.\n');
     const result = await runCLI(['show', 'invalid-review', '--editor', '--json'], { cwd: testDir });
@@ -175,17 +209,17 @@ describe('top-level show command', () => {
     expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0);
   });
 
-  it('reports the same object index as Expected and includes the original proposal in both formats', async () => {
+  it('reports the same object index as model show-diff and includes the original proposal in both formats', async () => {
     const json = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
-    const expected = await runCLI(['expected', 'demo', '--json'], { cwd: testDir });
+    const summary = await runCLI(['model', 'show-diff', '--change', 'demo', '--summary', '--json'], { cwd: testDir });
     const text = await runCLI(['show', 'demo'], { cwd: testDir });
     const proposal = await fs.readFile(path.join(changesDir, 'demo', 'proposal.md'), 'utf8');
-    expect([json.exitCode, expected.exitCode, text.exitCode]).toEqual([0, 0, 0]);
+    expect([json.exitCode, summary.exitCode, text.exitCode]).toEqual([0, 0, 0]);
     const data = JSON.parse(json.stdout).data;
     expect(data).toEqual({
       change: 'demo', title: 'Demo', valid: true, proposal,
-      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0, parentChanges: 1 },
-      objects: JSON.parse(expected.stdout).data.objects,
+      counts: JSON.parse(summary.stdout).data.counts,
+      objects: JSON.parse(summary.stdout).data.objects,
     });
     const [overview, raw] = text.stdout.split('--- proposal.md ---\n');
     expect(overview.split('\n')[0]).toMatch(/demo.*Demo.*valid/);
@@ -216,21 +250,22 @@ describe('top-level show command', () => {
     expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
   });
 
-  it('includes compiler warnings without hiding a usable index or editor projection', async () => {
-    const kind = path.join(testDir, '.xirang', 'model', 'metamodel', 'capability.md');
-    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'elements', 'capability.md'));
+  it('includes parser warnings without hiding a usable index or editor projection', async () => {
+    const source = path.join(changesDir, 'demo', 'elements', 'auth.md');
+    const content = await fs.readFile(source, 'utf8');
+    await fs.writeFile(source, content.replace('definition: ', 'definition: !vendor '));
     for (const options of [[], ['--editor']]) {
       const result = await runCLI(['show', 'demo', '--json', ...options], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { valid: true,
         [options.length ? 'sources' : 'objects']: expect.any(Array),
-      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'UNIT_PARTITION_MISMATCH' })] });
+      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'TAG_RESOLVE_FAILED' })] });
     }
   });
 
   it('returns invalid compiler diagnostics through top-level show JSON', async () => {
     await writeChangeDelta(testDir, 'invalid', {
-      'elements/ghost.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: ghost\n---\n',
+      'elements/ghost.md': '---\noperation: REMOVED\nidentity: ghost\n---\n',
     });
     await fs.writeFile(path.join(changesDir, 'invalid', 'proposal.md'), '## Why\nInvalid compiler fixture.\n');
 
@@ -243,7 +278,7 @@ describe('top-level show command', () => {
 
   it('ignores legacy proposal and change-local specs as semantic sources', async () => {
     const changeDir = await writeChangeDelta(testDir, 'legacy-noise', {
-      'elements/session.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: session\nkind: capability\nparent: root\ndefinition: Session capability.\n---\n',
+      'elements/session.md': deltaElementUnit({ identity: 'session', definition: 'Session capability.' }, 'ADDED'),
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), [
       '## Why',

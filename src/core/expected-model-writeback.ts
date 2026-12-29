@@ -5,11 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compileChangeDelta } from './change-compiler.js';
-import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
+import { editorSourceAddress, editorSourceText } from './editor-projection.js';
+import type { DeltaEntry, Operation } from './model/delta.js';
 import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
-import { serializeContract, serializeSemanticModel } from './model/serializer.js';
-import { relationshipFromIdentity, type ModelDiagnostic, type ModelElement, type Section } from './model/types.js';
+import { serializeSection } from './model/serializer.js';
+import { tagsEqual, type ElementDeclaration, type ModelDiagnostic, type ModelElement, type Section } from './model/types.js';
 import { validateTaskStructure } from './parsers/task-structure.js';
 import { canonicalJson } from './semantic-diff.js';
 import { validateChangeRecords } from './validation/change-records.js';
@@ -39,8 +40,9 @@ export interface WritebackResult {
   ignored: IgnoredEdit[];
 }
 
+const editableFields = new Set(['definition', 'tags', 'note']);
 const ignoredField = (name: string): IgnoredEdit => ({
-  scope: 'field', name, reason: 'Only the `definition` field and Contract Sections are written back; the existing expected value was kept.',
+  scope: 'field', name, reason: 'Only `definition`, `tags`, `note` and Contract Sections are written back; the existing expected value was kept.',
 });
 const ignoredSource = (name: string, reason: string): IgnoredEdit => ({ scope: 'source', name, reason });
 
@@ -95,13 +97,21 @@ function sectionEntries(base: Section[], target: Section[], host: string): Delta
   ];
 }
 
-function serializeDelta(element: ModelElement, entries: DeltaEntry[], base?: ModelElement): string {
+function declarationChanges(base: ElementDeclaration, target: ElementDeclaration) {
+  return {
+    ...(base.parent !== target.parent && { parent: target.parent }),
+    ...(base.definition !== target.definition && { definition: target.definition }),
+    ...(!tagsEqual(base.tags, target.tags) && { tags: target.tags ?? null }),
+    ...(base.note !== target.note && { note: target.note ?? null }),
+  };
+}
+
+function serializeDelta(element: ModelElement, entries: DeltaEntry[]): string {
   const declaration = entries.find(entry => entry.entity === 'element-declaration');
   const parts = [renderFrontmatter('element-declaration', {
     identity: element.declaration.identity,
     operation: declaration?.operation,
-    ...(declaration && Object.fromEntries(Object.entries(element.declaration).filter(([key, value]) =>
-      !base || value !== base.declaration[key as keyof ModelElement['declaration']]))),
+    ...(declaration?.target as Record<string, unknown> | undefined),
   }).trimEnd()];
   for (const operation of ['ADDED', 'MODIFIED', 'REMOVED'] as Operation[]) {
     const sections = entries.filter(entry => entry.entity === 'section' && entry.operation === operation);
@@ -109,14 +119,14 @@ function serializeDelta(element: ModelElement, entries: DeltaEntry[], base?: Mod
     parts.push(`## ${operation} Sections`);
     for (const entry of sections) {
       parts.push(operation === 'REMOVED' ? `### Section: ${entry.identity.slice(element.declaration.identity.length + 1)}`
-        : serializeContract({ declaration: element.declaration, sections: [entry.target as Section] }).replace('## Contract\n\n', ''));
+        : serializeSection(entry.target as Section));
     }
   }
   return `${parts.join('\n\n')}\n`;
 }
 
 // The submitted header is editable. Only the selected Delta source determines the unit type.
-function decodeInput(input: string | Buffer, entity: DeltaEntityType): string {
+function decodeInput(input: string | Buffer, entity: 'element-declaration' | 'relationship-kind'): string {
   if (typeof input === 'string') return input;
   const invalid = invalidUtf8Line(input);
   if (!invalid) return input.toString('utf8');
@@ -141,28 +151,21 @@ export async function writebackExpectedModel(
     fail('WRITEBACK_SOURCE_INVALID', `Source path ${cliLiteral(source)} is outside Change ${cliLiteral(change)}.`);
   }
   const sourcePath = relative.split(path.sep).join('/');
-  const current = await compileChangeDelta(root, change);
+  const deltaReadDiagnostics: ModelDiagnostic[] = [];
+  const files = await readDeltaFiles(directory, deltaReadDiagnostics);
+  const current = await compileChangeDelta(root, change, { deltaFiles: files, deltaReadDiagnostics });
   if (!current.compiled.valid || !current.compiled.target) fail('CHANGE_INVALID', `Change ${cliLiteral(change)} is invalid.`, current.compiled.diagnostics);
-  const files = await readDeltaFiles(directory);
-  const original = files.get(sourcePath);
-  if (original === undefined) fail('WRITEBACK_SOURCE_INVALID', `Path ${cliLiteral(source)} is not a Semantic Delta source file for Change ${cliLiteral(change)}.`,
+  const selected = current.sources.find(item => item.path === sourcePath);
+  if (!selected) fail('WRITEBACK_SOURCE_INVALID', `Path ${cliLiteral(source)} is not a Semantic Delta source file for Change ${cliLiteral(change)}.`,
     [], `Select a source file from the output of ${cliLiteral(`xirang show ${change} --editor --json`)}.`);
-  const unit = splitFrontmatter(original, sourcePath, null);
-  const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
-  const entity = entities[0]?.entity;
-  const text = decodeInput(submitted, entity === 'section' || !entity ? 'element-declaration' : entity);
-  if (!unit.ok || unit.data.entity !== 'element-declaration') {
-    const projection = serializeSemanticModel(current.compiled.target);
-    const paths = new Set(entities.map(item => {
-      if (item.entity === 'relationship') return `relationships/${relationshipFromIdentity(item.identity).kind}.yaml`;
-      if (item.entity === 'element-kind' || item.entity === 'relationship-kind') return `metamodel/${item.identity}.md`;
-      return `elements/${item.identity.split('#')[0]}.md`;
-    }));
-    const expectedText = [...paths].map(file => projection.get(file)?.toString('utf8') ?? '').filter(Boolean).join('\n\n');
+  const address = editorSourceAddress(selected.entities[0]);
+  const { identity } = address;
+  const text = decodeInput(submitted, address.partition === 'elements' ? 'element-declaration' : 'relationship-kind');
+  if (address.partition === 'relationships') {
+    const expectedText = editorSourceText(current.compiled.target, address);
     const ignored = text === expectedText ? [] : [ignoredSource(sourcePath, 'Only Element edits are written back.')];
     return { source: sourcePath, changed: false, ignored };
   }
-  const identity = String(unit.data.identity);
   const expected = current.compiled.target.elements.find(element => element.declaration.identity === identity);
   if (!expected) {
     const ignored = text.trim() ? [ignoredSource(sourcePath, 'The Element is removed in the Expected Semantic Model.')] : [];
@@ -174,10 +177,13 @@ export async function writebackExpectedModel(
     attachModelRepair(issue, text, false);
     throw WritebackError.invalidInput(input.message, [issue]);
   }
-  const existingFields = { entity: 'element-declaration', ...expected.declaration };
+  const existingFields = expected.declaration;
   const ignored = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
-    .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields])).map(ignoredField);
-  const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
+    .filter(key => !editableFields.has(key) && !same(input.data[key], existingFields[key as keyof typeof existingFields])).map(ignoredField);
+  const parsed = parseUnit('stdin', {
+    identity, parent: existingFields.parent,
+    ...Object.fromEntries(Object.entries(input.data).filter(([key]) => editableFields.has(key))),
+  }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'error')) {
     const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
     for (const issue of issues) {
@@ -187,10 +193,16 @@ export async function writebackExpectedModel(
     throw WritebackError.invalidInput('Cannot parse the submitted Expected Semantic Model source text.', issues);
   }
   const edited = parsed.element;
+  // Equivalent tag edits keep the spelling and order already in the Expected Semantic Model.
+  if (tagsEqual(existingFields.tags, edited.declaration.tags) && existingFields.tags !== undefined) {
+    edited.declaration.tags = existingFields.tags;
+  }
+  if (same(edited, expected)) return { source: sourcePath, changed: false, ignored };
   const base = current.base.model.elements.find(element => element.declaration.identity === identity);
   const entries: DeltaEntry[] = [];
-  if (!base || !same(base.declaration, edited.declaration)) entries.push({
-    entity: 'element-declaration', identity, operation: base ? 'MODIFIED' : 'ADDED', target: edited.declaration,
+  const fields = base ? declarationChanges(base.declaration, edited.declaration) : edited.declaration;
+  if (!base || Object.keys(fields).length) entries.push({
+    entity: 'element-declaration', identity, operation: base ? 'MODIFIED' : 'ADDED', target: { identity, ...fields },
   });
   entries.push(...sectionEntries(base?.sections ?? [], edited.sections, identity));
   const entryKey = (entry: Pick<DeltaEntry, 'entity' | 'identity'>) => JSON.stringify([entry.entity, entry.identity]);
@@ -203,8 +215,7 @@ export async function writebackExpectedModel(
     if (!otherEntries.has(key) || !existing) return true;
     return entry.entity === 'element-declaration' ? !same(expected.declaration, edited.declaration) : !same(existing, entry);
   });
-  if (same(edited, expected)) return { source: sourcePath, changed: false, ignored };
-  const content = serializeDelta(edited, localEntries, base);
+  const content = serializeDelta(edited, localEntries);
   files.set(sourcePath, content);
   const { change: candidate, notation } = await new Validator().compileAndValidateDelta(root, change, {
     base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
@@ -220,7 +231,7 @@ export async function writebackExpectedModel(
       [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
-  if (!roundTrip || !same(roundTrip, edited)) {
+  if (!roundTrip || Object.keys(declarationChanges(roundTrip.declaration, edited.declaration)).length || !same(roundTrip.sections, edited.sections)) {
     fail('WRITEBACK_TARGET_INVALID', `Cannot write back edits to Element ${cliLiteral(identity)}.`, [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity,
       message: `The proposed Semantic Delta does not reproduce the submitted content and Section order for Element ${cliLiteral(identity)}.` }]);
   }

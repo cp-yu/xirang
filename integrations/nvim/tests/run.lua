@@ -1,10 +1,8 @@
 local mode = vim.v.argv[#vim.v.argv] or 'list'
 local root = vim.fn.tempname()
 vim.fn.mkdir(root .. '/.xirang/model/elements', 'p')
-vim.fn.mkdir(root .. '/.xirang/model/metamodel', 'p')
 vim.fn.mkdir(root .. '/.xirang/model/relationships', 'p')
 vim.fn.mkdir(root .. '/.xirang/changes/demo/elements', 'p')
-vim.fn.mkdir(root .. '/.xirang/changes/demo/metamodel', 'p')
 vim.fn.mkdir(root .. '/.xirang/changes/demo/relationships', 'p')
 local source = root .. '/.xirang/changes/demo/elements/item.md'
 local handle = io.open(source, 'w'); handle:write('delta'); handle:close()
@@ -21,9 +19,12 @@ local function payload()
     } },
   }
   if mode == 'list' then
-    sources[#sources + 1] = { path = 'relationships/links.yaml', before = '', after = 'relationships:\n', entries = {
-      { entity = 'relationship', source = 'other', kind = 'links', target = 'item', operation = 'ADDED' },
-    } }
+    sources[#sources + 1] = { path = 'relationships/links.yaml',
+      before = 'identity: links\ndefinition: Original link\nrelationships: []\n',
+      after = 'identity: links\ndefinition: Revised link\nrelationships:\n  - source: other\n    target: item\n', entries = {
+        { entity = 'relationship-kind', identity = 'links', operation = 'MODIFIED' },
+        { entity = 'relationship', source = 'other', kind = 'links', target = 'item', operation = 'ADDED' },
+      } }
   end
   return vim.json.encode({ success = state.valid, data = { valid = state.valid, sources = state.valid and sources or {},
     plans = state.valid and {{ path = 'design.md', content = 'Plan text\n' }} or {} } })
@@ -53,15 +54,25 @@ if mode == 'list' then
   local session = current()
   local text = table.concat(vim.api.nvim_buf_get_lines(session.list, 0, -1, false), '\n')
   assertContains(text, 'elements/')
-  assertContains(text, 'metamodel/')
   assertContains(text, 'relationships/')
+  assert(not session.groups.metamodel and not text:find('metamodel/', 1, true))
   assertContains(text, 'item.md')
   assertContains(text, '~ item.md')
   assertContains(text, ' Plan')
   assert(#session.items == 4)
   assert(#session.groups.elements == 2)
-  assert(session.groups.relationships[1].operation == 'ADDED')
-  assertContains(text, '+ links.yaml')
+  assert(session.groups.relationships[1].operation == 'MIXED')
+  assertContains(text, '* links.yaml')
+  assert(vim.bo[session.left].filetype == 'markdown' and vim.bo[session.right].filetype == 'markdown')
+  session.cursor = 3
+  review._showSelected(session)
+  assert(vim.bo[session.left].filetype == 'yaml' and vim.bo[session.right].filetype == 'yaml')
+  assertContains(table.concat(vim.api.nvim_buf_get_lines(session.left, 0, -1, false), '\n'), 'definition: Original link')
+  local right = table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n')
+  assertContains(right, 'definition: Revised link')
+  assertContains(right, 'target: item')
+  session.cursor = 1
+  review._showSelected(session)
   local info = {}
   for _, win in ipairs(vim.fn.getwininfo()) do info[win.winid] = win.wincol end
   assert(info[session.listWin] < info[session.leftWin] and info[session.leftWin] < info[session.rightWin])
@@ -79,7 +90,6 @@ if mode == 'list' then
   assert(table.concat(vim.api.nvim_buf_get_lines(session.list, 0, -1, false), '\n'):find('item.md', 1, true))
   session.cursor = 1
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Tab>', true, false, true), 'xt', false)
-  assert(session.cursor == 2)
   assert(session.cursor == 2)
   local before = #vim.fn.getqflist()
   assert(before == 1 and vim.fn.getqflist()[1].text == 'untouched')
@@ -346,7 +356,7 @@ elseif mode == 'windows-paths' then
   local session = current()
   assert(session.cwd == root)
   assert(session.groups.elements[2].source == vim.fs.joinpath(root, '.xirang', 'changes', 'demo', 'elements/item.md'))
-  assert(#session.watchers == 8)
+  assert(#session.watchers == 6)
   vim.cmd('tabclose!')
   vim.wait(20)
   assert(session.closed)
