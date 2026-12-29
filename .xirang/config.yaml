@@ -33,7 +33,7 @@ hooks:
   propose.before:
     - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
   apply.before:
-    - 当本次改动需要验证 Agent 或 Subagent 的实际行为时，读取并使用项目的 `.pi/skills/harness-optimization-methodology/SKILL.md`。
+    - 当本次改动需要验证 Agent 或 Subagent 的实际行为时，读取并使用项目的 `.pi/skills/agent-evals/SKILL.md`。
     - Agent 与 Subagent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的 Agent 工作台，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
   reviewer.before:
     - Agent 与 Subagent 提示词的含义与措辞由你读生成后的 Agent 工作台，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
