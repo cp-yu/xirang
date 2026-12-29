@@ -1,56 +1,13 @@
 ## Why
 
-需要一个可验证的测试 Change，覆盖 Element（Declaration + Contract）、Element Kind（Metamodel）和 Relationship（含 Relationship Kind）三种语义 Delta 类型，以验证 Change-derived View 的正确渲染。
+读者需要在同一个活动 Change 中对照当前内容、完整预期内容和实际差异，理解为什么只看变化不能代替读取模型。
 
-## What Changes
+## Improvement Goals
 
-在 Semantic Model 中新增：
-- Element Kind `test-component`（contract: required）
-- Element `test-entity`（kind: `test-component`, parent: `change`），带一个简单 Requirement
-- Relationship Kind `test-references`
-- Relationship `test-entity` `test-references` `semantic-delta`
+### 用同一组模型内容演示检索和差异比较
 
-不涉及任何代码修改。
-
-## Source Impact
-
-### Behavior Source
-
-#### New Specs
-
-- `test-entity`: 测试 Element Contract 在 Change-derived View 中的呈现，含一个验证伪代码形式 Scenario 正文被接受的 Requirement
-
-#### Modified Specs
-
-- None
-
-### Architecture Source
-
-#### Added Elements
-
-- `test-entity`: 测试用 Element，验证新增 Declaration 与 Contract 在 Change-derived View 中的差异呈现
-
-#### New Element Kinds
-
-- `test-component`: 测试用 Element Kind，验证新增 Element Kind 的差异呈现
-
-#### New Relationship Kinds
-
-- `test-references`: 测试用 Relationship Kind，验证新增 Relationship Kind 的差异呈现
-
-#### Modified Elements
-
-- `semantic-delta`: 修改 Declaration definition 文本，验证 MODIFIED 在 Change-derived View 中的差异呈现
-
-#### Removed Elements
-
-- None
-
-#### Architecture Relations
-
-- ADDED: `test-entity` `test-references` `semantic-delta`
-- REMOVED: `git-adapter` `extends` `apply`
+通过带标签和备注的示例 Element、伪代码示例、已有定义的修改和有向关系的增删，展示三种读法各自能回答的问题。不新增产品功能，不改变读取命令。
 
 ## Impact
 
-- 仅修改 `.xirang/` 下的 Semantic Model 语义单元，不涉及代码、API、依赖或配置。
+示例仅供阅读和核对，保留为活动 Change，不交付。示例中的关系移除不改变实际工作流程。

@@ -1,5 +1,7 @@
+identity: test-references
+operation: ADDED
+definition: source 是用于说明 target 所指概念的示例。
 relationships:
   - operation: ADDED
     source: test-entity
-    kind: test-references
     target: semantic-delta

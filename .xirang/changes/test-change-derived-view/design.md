@@ -1,26 +1,7 @@
-## Context
+## Solution
 
-测试 Change-derived View 在 Semantic Browser 中的正确渲染，需要覆盖三种操作类型（ADDED、MODIFIED、REMOVED）与三种语义维度（Element、Element Kind、Relationship）。
+在 `change` 下用 `test-entity` 展示一项演进中的排序规则。标签用于找到它，备注说明阅读线索，Contract 才规定结果。用 `test-references` 把它指向 `semantic-delta`，同时仅改写后者的 Definition，便于对照未改 Section 在完整预期内容和具体差异中的不同表现。移除 `git-extension` 指向 `apply` 的一条 `extends`，以区分删除实例与删除整个声明。
 
-## Goals / Non-Goals
+## Acceptance Criteria
 
-**Goals:**
-- 覆盖三种操作类型：ADDED、MODIFIED、REMOVED
-- 覆盖三种语义维度：Element（Declaration + Contract）、Element Kind（Metamodel）、Relationship（含 Relationship Kind）
-- 所有 delta 可被 Change-derived View 正确识别并呈现差异
-
-**Non-Goals:**
-- 不修改任何代码
-- 不涉及真实项目功能
-
-## Decisions
-
-- **ADDED Element**: `test-entity` 验证新增 Declaration + Contract 的渲染；其 Contract 额外含一个伪代码形式 Scenario 正文的 Requirement，验证正文不受 WHEN/THEN/AND 结构限制
-- **ADDED Element Kind**: `test-component` 验证新增 Element Kind 的渲染
-- **ADDED Relationship Kind + Relationship**: `test-references` + `test-entity`→`semantic-delta` 验证新增关系维度渲染
-- **MODIFIED Element Declaration**: `semantic-delta` 修改 definition 文本，验证 MODIFIED 标记的渲染
-- **REMOVED Relationship**: `git-adapter` `extends` `apply` 移除，验证 REMOVED 标记的渲染
-
-## Risks / Trade-offs
-
-- [Low] 测试 Change 在 Full Model 中会产生临时 Element 并修改 `semantic-delta` 的 definition 文本，但仅用于验证、不影响正式语义。
+当前模型没有 `test-entity`；在本 Change 的预期模型中能按「示例」找到并完整读取它，包括备注和伪代码。能读到 `test-references` 的定义及实例。`extends` 仍有定义和其他实例，指定实例已不存在。差异摘要列出三项新增、一项修改和一项移除；具体差异包含新旧 Definition，不重复未改的 Section。
