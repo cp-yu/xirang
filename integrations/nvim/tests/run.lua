@@ -78,19 +78,50 @@ if mode == 'list' then
   assert(info[session.listWin] < info[session.leftWin] and info[session.leftWin] < info[session.rightWin])
   assert(vim.wo[session.leftWin].winbar:find('NOW', 1, true))
   assert(vim.wo[session.rightWin].winbar:find('TARGET', 1, true))
-  local listWidth = vim.api.nvim_win_get_width(session.listWin)
+  local function press(key)
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(key, true, false, true), 'xt', false)
+  end
+  local function expectedText()
+    return table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n')
+  end
   local markerRows = vim.api.nvim_buf_get_lines(session.list, 0, -1, false)
   assert(markerRows[2] == ' + other.md')
   vim.api.nvim_set_current_win(session.listWin)
+  vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'draft for other' })
+  press('<Tab>')
+  assert(session.items[session.cursor].path == 'elements/item.md')
+  vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'draft for item' })
   vim.api.nvim_win_set_cursor(session.listWin, { 1, 0 })
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<CR>', true, false, true), 'xt', false)
+  press('<CR>')
   assert(not table.concat(vim.api.nvim_buf_get_lines(session.list, 0, -1, false), '\n'):find('item.md', 1, true))
+  assert(session.items[session.cursor].path == 'relationships/links.yaml')
+  assert(expectedText() == right)
   vim.api.nvim_win_set_cursor(session.listWin, { 1, 0 })
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<CR>', true, false, true), 'xt', false)
+  press('<CR>')
   assert(table.concat(vim.api.nvim_buf_get_lines(session.list, 0, -1, false), '\n'):find('item.md', 1, true))
-  session.cursor = 1
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Tab>', true, false, true), 'xt', false)
-  assert(session.cursor == 2)
+  assert(session.items[session.cursor].path == 'elements/item.md')
+  assert(expectedText() == 'draft for item', 'the Element draft must survive collapsing its group')
+
+  local submitted = false
+  review.setup({ cwd = root, runner = function(argv, _, callback, input)
+    if argv[2] == 'delta' then
+      assert(not submitted and argv[3] == 'writeback' and argv[4] == 'demo')
+      assert(argv[5] == '--source' and argv[6] == 'elements/item.md')
+      assert(input == 'draft for item')
+      state.after = input
+      submitted = true
+      callback({ code = 0, stdout = '{"success":true,"data":{"change":"demo","source":"elements/item.md","changed":true,"ignored":[]}}' })
+    else
+      callback({ code = 0, stdout = payload() })
+    end
+  end })
+  vim.api.nvim_set_current_win(session.rightWin)
+  vim.cmd('write')
+  waitFor(function() return submitted and not session.saving and not vim.bo[session.right].modified end)
+  vim.api.nvim_set_current_win(session.listWin)
+  press('<S-Tab>')
+  assert(session.items[session.cursor].path == 'elements/other.md')
+  assert(expectedText() == 'draft for other', 'writeback and refresh must keep the other Element draft')
   local before = #vim.fn.getqflist()
   assert(before == 1 and vim.fn.getqflist()[1].text == 'untouched')
 elseif mode == 'compare' then

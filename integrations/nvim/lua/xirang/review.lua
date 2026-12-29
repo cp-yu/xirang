@@ -158,7 +158,6 @@ local function selectRow(session, direction)
   for line, index in pairs(session.itemRows) do if index == nextItem then target = line; break end end
   if not target then return end
   local focus = vim.api.nvim_get_current_win()
-  saveTargetDraft(session)
   session.cursor = nextItem
   setSelectedRow(session, target)
   selectedText(session)
@@ -491,19 +490,24 @@ local function open(change)
       vim.keymap.set('n', key, action, { buffer = target, silent = true })
     end
   end
+  local function navigate(direction)
+    saveTargetDraft(session)
+    selectRow(session, direction)
+  end
   for _, key in ipairs({ 'j', '<Down>' }) do
-    vim.keymap.set('n', key, function() selectRow(session, 1) end, { buffer = list, silent = true })
+    vim.keymap.set('n', key, function() navigate(1) end, { buffer = list, silent = true })
   end
   for _, key in ipairs({ 'k', '<Up>' }) do
-    vim.keymap.set('n', key, function() selectRow(session, -1) end, { buffer = list, silent = true })
+    vim.keymap.set('n', key, function() navigate(-1) end, { buffer = list, silent = true })
   end
-  map('<Tab>', function() selectRow(session, 1) end)
-  map('<S-Tab>', function() selectRow(session, -1) end)
+  map('<Tab>', function() navigate(1) end)
+  map('<S-Tab>', function() navigate(-1) end)
   map('<CR>', function()
     local row = vim.api.nvim_win_get_cursor(0)[1]
     local line = vim.api.nvim_buf_get_lines(list, row - 1, row, false)[1] or ''
     local group = line:match('^[>v] (.+)/$') or (line:match('^[>v] Plan$') and 'plan')
     if group then
+      saveTargetDraft(session)
       session.expanded[group] = not session.expanded[group]
       renderList(session)
       selectRow(session, 1)
