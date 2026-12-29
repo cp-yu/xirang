@@ -16,10 +16,8 @@ import {
   type ChangeDiagnostic,
   type ChangeDiff,
 } from '../semantic-diff.js';
-import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
+import { decodeSemanticFiles, parseSemanticModelFiles, retiredPartitionIssue, type ParsedModel } from '../model/parser.js';
 import { currentBaselineDiagnostics, parsedModelDiagnostics, readCurrentBaseline, workspaceSetupIssue } from '../model/current-model.js';
-import { sourceModuleOf } from '../model/index-map.js';
-import { emptySectionIssues } from '../validation/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
@@ -122,8 +120,11 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
   }
   const position = canonicalIssueLocation(bytes, issue);
   const result = diagnostic(code, file, message, position);
-  if (file === 'build.md' || isPartitionFile(file)) {
-    result.repair = artifactRepair(file === 'build.md' ? file : modelRepairTemplate({}, bytes.toString('utf8'), false));
+  if (file === 'build.md') {
+    result.repair = artifactRepair(file);
+  } else if (isPartitionFile(file)) {
+    const entity = file.startsWith('elements/') ? 'element-declaration' : 'relationship-kind';
+    result.repair = artifactRepair(modelRepairTemplate({ entity }, bytes.toString('utf8'), false));
   }
   return result;
 }
@@ -160,8 +161,13 @@ async function validateRequiredDirectories(candidateRoot: string, diagnostics: C
   }
 }
 
+function isInRetiredPartition(relative: string): boolean {
+  return relative.startsWith('metamodel/');
+}
+
 function isPlaceholder(relative: string): boolean {
-  return isPartitionFile(relative) && path.posix.basename(relative) === PARTITION_KEEP_FILE;
+  return (isPartitionFile(relative) || isInRetiredPartition(relative))
+    && path.posix.basename(relative) === PARTITION_KEEP_FILE;
 }
 
 async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic[]): Promise<CandidateSnapshotFile[]> {
@@ -177,8 +183,8 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       diagnostics.push(diagnostic('CANDIDATE_SYMLINK_UNSUPPORTED', relative || '.', 'Candidate sources cannot contain symbolic links.'));
       return;
     }
-    // Semantic Model readers ignore hidden paths. Only inert placeholders may be reviewed there.
-    if (path.posix.basename(relative).startsWith('.') && !(stat.isFile() && isPlaceholder(relative))) {
+    // Walk the retired partition to diagnose its sources rather than treating them as hidden metadata.
+    if (path.posix.basename(relative).startsWith('.') && !isInRetiredPartition(relative) && !(stat.isFile() && isPlaceholder(relative))) {
       diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Hidden Candidate entries cannot represent semantic units.'));
       return;
     }
@@ -216,7 +222,11 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       diagnostics.push(diagnostic('CANDIDATE_FILE_INVALID', relative, 'Candidate source entries must be regular files or directories.'));
       return;
     }
-    if (!ROOT_FILES.has(relative) && !isPartitionFile(relative) && !isRecordSource(relative)) {
+    if (isInRetiredPartition(relative) && !isPlaceholder(relative)) {
+      diagnostics.push(retiredPartitionIssue(relative));
+      return;
+    }
+    if (!ROOT_FILES.has(relative) && !isPartitionFile(relative) && !isPlaceholder(relative) && !isRecordSource(relative)) {
       diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Unexpected Candidate file; expected `candidate.yaml`, `build.md`, a Build Decision Record under `records/`, or a Semantic Model partition file.'));
       return;
     }
@@ -330,12 +340,8 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
   return parsed;
 }
 
-/** Model diagnostics plus the Semantic Model Section rule, so a valid Candidate stays valid once promoted. */
 function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
-  const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
-    sourceModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
-    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'error', code: code!, path: unitPath, message, identity })));
-  return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
+  return parsedModelDiagnostics(parsed).map(normalizeDiagnostic);
 }
 
 /** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
@@ -360,15 +366,13 @@ export async function validateCandidateDirectory(
   }
   const unavailable = (issue: ChangeDiagnostic): CandidateSnapshotValidation => ({
     result: {
-      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [] }, bytes: 0 },
+      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { elements: [], relationships: [] }, bytes: 0 },
       comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' },
     },
     snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
     candidateValid: false,
     parsed: null,
   });
-  const workspaceIssue = await workspaceSetupIssue(projectRoot);
-  if (workspaceIssue?.code === 'WORKSPACE_MISSING') return unavailable({ ...workspaceIssue, source: 'current' });
   let readable = false;
   try {
     readable = await assertRegularDirectories(ancestors, 'CANDIDATE_PATH_INVALID', 'Candidate', true);
@@ -377,6 +381,8 @@ export async function validateCandidateDirectory(
     if (issue.code !== 'CANDIDATE_PATH_INVALID') throw error;
     return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!).split(path.sep).join('/') || '.', issue.message));
   }
+  const workspaceIssue = await workspaceSetupIssue(projectRoot);
+  if (workspaceIssue?.code === 'WORKSPACE_MISSING') return unavailable({ ...workspaceIssue, source: 'current' });
   const rootStat = readable ? await fs.lstat(candidateRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
     throw error;
@@ -412,13 +418,15 @@ export async function validateCandidateDirectory(
   } else {
     const currentFingerprint = semanticModelFingerprint(baseline.model);
     comparison = { baseline: 'current', diff: 'available', semanticModelFingerprint: currentFingerprint };
-    diff = createSemanticDiff(baseline.model, candidateModel.model, {
-      change: 'candidate',
-      valid,
-      semanticModelFingerprint: currentFingerprint,
-      changeFingerprint: reviewDigest,
-      diagnostics: normalizedDiagnostics,
-    });
+    if (valid) {
+      diff = createSemanticDiff(baseline.model, candidateModel.model, {
+        change: 'candidate',
+        valid,
+        semanticModelFingerprint: currentFingerprint,
+        changeFingerprint: reviewDigest,
+        diagnostics: normalizedDiagnostics,
+      });
+    }
   }
 
   const inventory: CandidateInventory = {

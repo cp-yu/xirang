@@ -29,7 +29,7 @@ describe('Candidate status', () => {
     const read = async (...flags: string[]) => JSON.parse((await runCLI(['candidate', 'status', '--json', ...flags], { cwd: root })).stdout).data;
     const status = await read();
     expect(status).toMatchObject({ active: true, completeness: { status: 'complete', missing: [] }, validation: 'not-run' });
-    expect(status.counts).toEqual({ elements: 0, relationships: 0, metamodel: 0 });
+    expect(status.counts).toEqual({ elements: 0, relationships: 0 });
     expect(status).not.toHaveProperty('inventory');
     await fs.rm(path.join(root, '.xirang', 'candidate', 'candidate.yaml'));
     expect((await read()).completeness).toEqual({ status: 'incomplete', missing: ['candidate.yaml'] });
@@ -68,7 +68,7 @@ describe('Candidate status', () => {
     const status = await getCandidateStatus(root);
 
     expect(status.active).toBe(false);
-    expect(status.inventory.partitions).toEqual({ metamodel: [], elements: [], relationships: [] });
+    expect(status.inventory.partitions).toEqual({ elements: [], relationships: [] });
     expect(status.guidance).toEqual({
       init: 'Run "xirang candidate init" with an explicit starting point.',
     });
@@ -106,8 +106,8 @@ describe('Candidate status', () => {
 
   it('reports baseline, deterministic inventory, readiness, and history usage', async () => {
     await initializeCandidate(root, { kind: 'clean' });
-    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'metamodel', 'z.md'), 'z\n');
-    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'metamodel', 'a.md'), 'a\n');
+    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'relationships', 'z.yaml'), 'z\n');
+    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'relationships', 'a.yaml'), 'a\n');
     const builds = path.join(root, '.xirang', 'history', 'builds');
     const snapshot = '设计\r\n';
     const previous = 'root\n';
@@ -121,12 +121,11 @@ describe('Candidate status', () => {
 
     expect(status.active).toBe(true);
     expect(status.baseline).toEqual({ kind: 'clean', reference: null });
-    expect(status.inventory.partitions.metamodel).toEqual(['metamodel/a.md', 'metamodel/z.md']);
+    expect(status.inventory.partitions.relationships).toEqual(['relationships/a.yaml', 'relationships/z.yaml']);
     expect(status.inventory.partitions.elements).toEqual([]);
     expect(status.readiness).toEqual({
       metadata: true,
       build: true,
-      metamodel: true,
       elements: true,
       relationships: true,
     });

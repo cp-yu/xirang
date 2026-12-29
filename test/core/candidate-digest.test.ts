@@ -30,8 +30,8 @@ describe('Candidate canonical utilities', () => {
   });
 
   it('accepts slash-separated relative paths without normalizing filename data', () => {
-    expect(() => assertDigestPath('specs/auth/spec.md')).not.toThrow();
-    expect(() => assertDigestPath('specs/../spec.md')).toThrow(/relative path/);
+    expect(() => assertDigestPath('relationships/nested/invokes.yaml')).not.toThrow();
+    expect(() => assertDigestPath('elements/../root.md')).toThrow(/relative path/);
     expect(() => assertDigestPath('../secret')).toThrow(/relative path/);
     expect(() => assertDigestPath('/absolute')).toThrow(/relative path/);
   });
@@ -39,14 +39,13 @@ describe('Candidate canonical utilities', () => {
 
 describe('Candidate digest', () => {
   it('is byte-stable independent of input order', () => {
-    const first = computeCandidateDigest([
+    const files = [
       { path: 'build.md', bytes: Buffer.from('scope\n') },
-      { path: 'architecture/model.c4', bytes: Buffer.from('model {}\n') },
-    ]);
-    const second = computeCandidateDigest([
-      { path: 'architecture/model.c4', bytes: Buffer.from('model {}\n') },
-      { path: 'build.md', bytes: Buffer.from('scope\n') },
-    ]);
+      { path: 'elements/root.md', bytes: Buffer.from('---\nidentity: root\nparent: null\ndefinition: A project.\n---\n') },
+      { path: 'relationships/invokes.yaml', bytes: Buffer.from('identity: invokes\ndefinition: Source calls target.\nrelationships: []\n') },
+    ];
+    const first = computeCandidateDigest(files);
+    const second = computeCandidateDigest([...files].reverse());
     expect(first).toBe(second);
     expect(first).toMatch(/^[a-f0-9]{64}$/);
   });

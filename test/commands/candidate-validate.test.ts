@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { writeModel, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementUnit, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { promoteCandidate } from '../../src/core/candidate/promotion.js';
@@ -33,8 +33,7 @@ describe('Candidate validation', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-validate-'));
     await writeProjectModel(root, {
-      elementKinds: [{ identity: 'project', root: true }],
-      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate validation test project.' }],
+      elements: [{ identity: 'project.root', parent: null, definition: 'Candidate validation test project.' }],
     });
     await initializeCandidate(root, { kind: 'current' });
     candidate = path.join(root, '.xirang', 'candidate');
@@ -44,8 +43,10 @@ describe('Candidate validation', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  it('rejects a Candidate whose metamodel has no Project Root instance', async () => {
+  it('rejects a Candidate that has a Relationship Kind declaration but no Project Root', async () => {
     await fs.rm(path.join(candidate, 'elements', 'project.root.md'));
+    await fs.writeFile(path.join(candidate, 'relationships', 'invokes.yaml'),
+      'identity: invokes\ndefinition: Source calls target.\nrelationships: []\n');
     const result = await validateCandidate(root);
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
@@ -71,9 +72,6 @@ describe('Candidate validation', () => {
     });
     expect(first.diff?.summary.total).toBe(0);
     expect(first.inventory.partitions).toEqual({
-      metamodel: [
-        'metamodel/project.md',
-      ],
       elements: ['elements/project.root.md'],
       relationships: [],
     });
@@ -81,7 +79,7 @@ describe('Candidate validation', () => {
 
   async function provenance() {
     const record = await createRecord(root, 'source.md', {
-      schemaVersion: 5, context: 'build',
+      schemaVersion: 6, context: 'build',
       entries: [{ identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
     }, await readRecordSemanticContext(root));
     const directory = path.join(candidate, 'records');
@@ -101,7 +99,7 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, before.reviewDigest!)).rejects.toThrow();
   });
 
-  it.each(['.draft.md', 'elements/.draft.md', 'metamodel/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
+  it.each(['.draft.md', 'elements/.draft.md', 'relationships/.draft/unit.yaml'])('rejects unreviewed hidden entries at %s', async name => {
     const before = await validateCandidate(root);
     const file = path.join(candidate, name);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -259,29 +257,24 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, withoutSource.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
   });
 
-  it('ignores legacy Kind metadata in Build commitments and diffs without weakening byte confirmation', async () => {
-    const { record, sourcePath } = await provenance();
-    const legacy = record.bytes.toString().replace('elementKinds: []',
-      'elementKinds:\n    - identity: project\n      contractFormat: business-specification\n      contract: optional');
-    await fs.writeFile(sourcePath, legacy);
+  it('ignores Relationship Kind user metadata in semantic comparison but not in byte confirmation', async () => {
+    const fixture = { relationshipKinds: [{ identity: 'invokes', definition: 'Source delegates work to target.' }] };
+    await writeModel(path.join(root, '.xirang', 'model'), fixture);
+    await writeModel(candidate, fixture);
     const original = await validateCandidate(root);
-    expect(original.valid).toBe(true);
-    const kind = path.join(candidate, 'metamodel', 'project.md');
-    await fs.writeFile(kind, (await fs.readFile(kind, 'utf8')).replace('entity:', 'contractFormat: [custom]\nentity:'));
+    expect(original).toMatchObject({ valid: true, reviewDigest: expect.any(String) });
+    const kind = path.join(candidate, 'relationships', 'invokes.yaml');
+    await fs.appendFile(kind, 'project-metadata: [custom]\n');
     const changed = await validateCandidate(root);
     expect(changed.valid).toBe(true);
     expect(changed.diff?.entries).toEqual([]);
     expect(changed.reviewDigest).not.toBe(original.reviewDigest);
     await expect(promoteCandidate(root, original.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
-    await fs.writeFile(sourcePath, legacy.replace('contract: optional', 'contract: required'));
-    const conflict = await validateCandidate(root);
-    expect(conflict.reviewDigest).toBeUndefined();
-    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.contract:') }]);
   });
 
   it('reports confirmed structure differences against the Candidate model', async () => {
     const record = await createRecord(root, 'structure.md', {
-      schemaVersion: 5, context: 'build', structure: { elements: [{ identity: 'project.root', definition: 'Confirmed Definition.' }] },
+      schemaVersion: 6, context: 'build', structure: { elements: [{ identity: 'project.root', definition: 'Confirmed Definition.' }] },
     }, await readRecordSemanticContext(root));
     await fs.mkdir(path.join(candidate, 'records'));
     await fs.writeFile(path.join(candidate, 'records', 'structure.md'), record.bytes);
@@ -298,7 +291,7 @@ describe('Candidate validation', () => {
     ['wrong formation context', 'context'],
   ])('rejects %s on the CLI without a usable digest', async (_reason, mutation) => {
     const { record, sourcePath } = await provenance();
-    await fs.writeFile(sourcePath, mutation === 'version' ? record.bytes.toString('utf8').replace('schemaVersion: 5', 'schemaVersion: 3')
+    await fs.writeFile(sourcePath, mutation === 'version' ? record.bytes.toString('utf8').replace('schemaVersion: 6', 'schemaVersion: 3')
       : mutation === 'context' ? record.bytes.toString('utf8').replace('context: build', 'context: change')
       : mutation);
     const before = await readTree(root);
@@ -324,14 +317,16 @@ describe('Candidate validation', () => {
 
   it('computes the real promotion diff from the current Semantic Model to Candidate', async () => {
     const current = path.join(root, '.xirang', 'model');
-    await fs.writeFile(path.join(current, 'metamodel', 'obsolete.md'),
-      '---\nentity: element-kind\nidentity: obsolete\ncontract: optional\n---\n');
-    await fs.writeFile(path.join(current, 'elements', 'obsolete.md'),
-      '---\nentity: element-declaration\nidentity: obsolete\nkind: obsolete\nparent: project.root\ntitle: Obsolete\ndefinition: Old\n---\n');
-    await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
-      '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
-    await fs.writeFile(path.join(candidate, 'elements', 'added.md'),
-      '---\nentity: element-declaration\nidentity: added\nkind: capability\nparent: project.root\ntitle: Added\ndefinition: New\n---\n');
+    await writeModel(current, {
+      elements: [{ identity: 'obsolete', parent: 'project.root', definition: 'Old' }],
+      relationshipKinds: [{ identity: 'invokes', definition: 'Source invokes target directly.' }],
+      relationships: [{ source: 'project.root', kind: 'invokes', target: 'obsolete' }],
+    });
+    await writeModel(candidate, {
+      elements: [{ identity: 'added', parent: 'project.root', definition: 'New' }],
+      relationshipKinds: [{ identity: 'invokes', definition: 'Source delegates work to target.' }],
+      relationships: [{ source: 'project.root', kind: 'invokes', target: 'added' }],
+    });
     const projectUnit = path.join(candidate, 'elements', 'project.root.md');
     await fs.writeFile(projectUnit, (await fs.readFile(projectUnit, 'utf8'))
       .replace('Candidate validation test project.', 'Changed candidate validation test project.'));
@@ -347,6 +342,11 @@ describe('Candidate validation', () => {
       expect.objectContaining({ kind: 'element-declaration', identity: 'added', operation: 'ADDED' }),
       expect.objectContaining({ kind: 'element-declaration', identity: 'project.root', operation: 'MODIFIED' }),
       expect.objectContaining({ kind: 'element-declaration', identity: 'obsolete', operation: 'REMOVED' }),
+      expect.objectContaining({ kind: 'relationship-kind', identity: 'invokes', operation: 'MODIFIED',
+        before: { identity: 'invokes', definition: 'Source invokes target directly.' },
+        after: { identity: 'invokes', definition: 'Source delegates work to target.' } }),
+      expect.objectContaining({ kind: 'relationship', operation: 'REMOVED', before: { source: 'project.root', kind: 'invokes', target: 'obsolete' } }),
+      expect.objectContaining({ kind: 'relationship', operation: 'ADDED', after: { source: 'project.root', kind: 'invokes', target: 'added' } }),
     ]));
   });
 
@@ -359,7 +359,6 @@ describe('Candidate validation', () => {
   it('presents the same directed Relationship in both public comparison formats', async () => {
     const relationship = { source: 'project.root', kind: 'invokes', target: 'cap' };
     await writeModel(candidate, {
-      elementKinds: [{ identity: 'capability' }],
       elements: [{ identity: 'cap', parent: 'project.root' }],
       relationshipKinds: [{ identity: 'invokes' }], relationships: [relationship],
     });
@@ -374,11 +373,8 @@ describe('Candidate validation', () => {
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
-      'entity: element-declaration',
       'identity: project.root',
-      'kind: project',
       'parent: null',
-      'title: Project',
       'definition: Project intent',
       '---',
       '',
@@ -404,11 +400,8 @@ describe('Candidate validation', () => {
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
-      'entity: element-declaration',
       'identity: project.root',
-      'kind: project',
       'parent: null',
-      'title: Project',
       'definition: Project intent',
       '---',
       '',
@@ -438,43 +431,24 @@ describe('Candidate validation', () => {
     expect(cli.stdout).not.toContain('acceptanceCases');
   });
 
-  it('ignores unordered Kind list permutations in diff and fingerprint', async () => {
+  it('ignores tag order and case in comparison and fingerprint, but binds their spelling and order in the review digest', async () => {
     const current = path.join(root, '.xirang', 'model');
-    const projectKind = (children: string[]) => [
-      '---', 'entity: element-kind', 'identity: project', 'contract: optional', 'root: true', 'children:',
-      ...children.map(value => `  - ${value}`), '---', '',
-    ].join('\n');
-    const capabilityKind = (parents: string[], children: string[]) => [
-      '---', 'entity: element-kind', 'identity: capability', 'contract: optional', 'parents:',
-      ...parents.map(value => `  - ${value}`), 'children:', ...children.map(value => `  - ${value}`), '---', '',
-    ].join('\n');
-    const domainKind = ['---', 'entity: element-kind', 'identity: domain', 'contract: optional', 'parents:', '  - project', '---', ''].join('\n');
-    const relationKind = (sourceKinds: string[], targetKinds: string[]) => [
-      '---', 'entity: relationship-kind', 'identity: invokes', 'sourceKinds:',
-      ...sourceKinds.map(value => `  - ${value}`), 'targetKinds:', ...targetKinds.map(value => `  - ${value}`), '---', '',
-    ].join('\n');
-    const element = ['---', 'entity: element-declaration', 'identity: cap', 'kind: capability', 'parent: project.root', 'title: Cap', 'definition: Cap', '---', ''].join('\n');
-    const writes = [
-      ['metamodel/project.md', projectKind(['capability', 'domain']), projectKind(['domain', 'capability', 'capability'])],
-      ['metamodel/capability.md', capabilityKind(['project', 'domain'], ['project', 'domain']), capabilityKind(['domain', 'project', 'project'], ['domain', 'project', 'domain'])],
-      ['metamodel/domain.md', domainKind, domainKind],
-      ['metamodel/invokes.md', relationKind(['project', 'capability'], ['capability', 'project']), relationKind(['capability', 'project', 'project'], ['project', 'capability', 'capability'])],
-      ['elements/cap.md', element, element],
-    ] as const;
-    for (const [relative, currentContent, candidateContent] of writes) {
-      await fs.mkdir(path.dirname(path.join(current, relative)), { recursive: true });
-      await fs.mkdir(path.dirname(path.join(candidate, relative)), { recursive: true });
-      await fs.writeFile(path.join(current, relative), currentContent);
-      await fs.writeFile(path.join(candidate, relative), candidateContent);
-    }
+    const file = path.join('elements', 'project.root.md');
+    const source = (await fs.readFile(path.join(candidate, file), 'utf8')).replace('\n---\n', '\ntags: [Core, Worker]\n---\n');
+    await fs.writeFile(path.join(current, file), source);
+    await fs.writeFile(path.join(candidate, file), source);
+    const reviewed = await validateCandidate(root);
+    expect(reviewed.valid).toBe(true);
 
+    await fs.writeFile(path.join(candidate, file), source.replace('[Core, Worker]', '[WORKER, core]'));
     const result = await validateCandidate(root);
     const currentModel = await parseSemanticModel(current);
     const candidateModel = await parseSemanticModel(candidate);
-
     expect(result.valid).toBe(true);
     expect(result.diff?.summary.total).toBe(0);
+    expect(result.reviewDigest).not.toBe(reviewed.reviewDigest);
     expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(currentModel.model));
+    await expect(promoteCandidate(root, reviewed.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
   });
 
   it('keeps the digest stable when the current Semantic Model comparison changes', async () => {
@@ -556,15 +530,13 @@ describe('Candidate validation', () => {
     expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'current' } }]);
   });
 
-  it.each(['{entity: relationship-kind, identity: uses}', '"entity": relationship-kind\nidentity: uses'])(
-    'selects the declared relationship kind template from %s', async header => {
-      const unit = 'metamodel/uses.md';
-      await fs.writeFile(path.join(candidate, unit), '---\n' + header + '\r\n---');
-      const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
-      expect(issues.map(issue => issue.code)).toEqual(['UNIT_FINAL_NEWLINE_INVALID', 'UNIT_LINE_ENDING_INVALID']);
-      for (const issue of issues) expect(issue.repair?.templatePath).toContain('model-relationship-kind.md');
-    },
-  );
+  it('selects the Relationship Kind YAML template for canonical errors regardless of its header notation', async () => {
+    const unit = 'relationships/uses.yaml';
+    await fs.writeFile(path.join(candidate, unit), 'identity: uses\r\ndefinition: Source uses target.\r\nrelationships: []');
+    const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
+    expect(issues.map(issue => issue.code)).toEqual(['UNIT_FINAL_NEWLINE_INVALID', 'UNIT_LINE_ENDING_INVALID']);
+    for (const issue of issues) expect(issue.repair?.templatePath).toContain('model-relationship.yaml');
+  });
 
   it('retains file and line for model failures in Record and Candidate operations', async () => {
     const digest = (await validateCandidate(root)).reviewDigest!;
@@ -650,7 +622,7 @@ describe('Candidate validation', () => {
   it.each([
     'scope\r\nnext\r', 'scope\r', 'scope\n\r\n\r', 'scope\n\n', '\r\r', 'scope\rnext', '',
   ])('retains final newline evidence across Candidate files for %j', async (source) => {
-    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml'];
+    const files = ['build.md', 'elements/project.root.md', 'relationships/r.yaml'];
     for (const file of files) await fs.writeFile(path.join(candidate, file), source);
     const { diagnostics } = await validateCandidate(root);
     for (const file of files) {
@@ -679,7 +651,7 @@ describe('Candidate validation', () => {
     expect(await readTree(candidate)).toEqual(before);
   });
 
-  it('rejects a unit outside the three partitions', async () => {
+  it('rejects a unit outside the two partitions', async () => {
     await fs.mkdir(path.join(candidate, 'architecture'), { recursive: true });
     await fs.writeFile(path.join(candidate, 'architecture', 'model.c4'), 'model {}\n');
 
@@ -693,7 +665,7 @@ describe('Candidate validation', () => {
 
   it('rejects an Element whose parent is unknown', async () => {
     await fs.writeFile(path.join(candidate, 'elements', 'orphan.md'),
-      '---\nentity: element-declaration\nidentity: orphan\nkind: project\nparent: ghost\ntitle: Orphan\ndefinition: S\n---\n');
+      elementUnit({ identity: 'orphan', parent: 'ghost' }));
 
     const result = await validateCandidate(root);
 
@@ -701,51 +673,66 @@ describe('Candidate validation', () => {
     expect(result.diagnostics.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
-  it('accepts a Section of plain text and reports unresolved Kind constraint references', async () => {
-    await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
-      '---\nentity: element-kind\nidentity: capability\ncontract: optional\nparents:\n  - missing-kind\n---\n');
-    await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),
-      '---\nentity: element-declaration\nidentity: capability\nkind: capability\nparent: project.root\ntitle: Capability\ndefinition: S\n---\n\n## Contract\n\n### Section: R\n\nBody.\n');
-
+  it('requires each Candidate Element to have a Contract', async () => {
+    const file = 'elements/draft.md';
+    await fs.writeFile(path.join(candidate, file), elementUnit({ identity: 'draft', parent: 'project.root', sections: '' }));
     const result = await validateCandidate(root);
-
-    expect(result.valid).toBe(false);
+    expect(result).toMatchObject({ valid: false, diagnostics: expect.arrayContaining([
+      expect.objectContaining({ code: 'ELEMENT_CONTRACT_MISSING', path: file, identity: 'draft' }),
+    ]) });
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics.map(item => item.code)).toEqual(expect.arrayContaining([
-      'KIND_REFERENCE_UNKNOWN',
-    ]));
   });
 
-  it('rejects an empty Section with the same rule as the current Semantic Model', async () => {
-    await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
-      '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
-    await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),
-      '---\nentity: element-declaration\nidentity: capability\nkind: capability\nparent: project.root\ntitle: Capability\ndefinition: S\n---\n\n## Contract\n\n### Section: Empty\n\n<!-- todo -->\n\n### Section: Code\n\n```text\nx\n```\n');
+  it('rejects a comment-only Section in the Candidate but allows it in the comparison baseline', async () => {
+    const relative = 'elements/capability.md';
+    const element = elementUnit({ identity: 'capability', parent: 'project.root',
+      sections: '## Contract\n\n### Section: Empty\n\n<!-- todo -->\n\n### Section: Code\n\n```text\nx\n```' });
+    await fs.writeFile(path.join(candidate, relative), element);
+    await fs.writeFile(path.join(root, '.xirang', 'model', relative), element);
 
     const result = await validateCandidate(root);
-
     expect(result.diagnostics.filter(item => item.code === 'SECTION_EMPTY')).toEqual([
-      expect.objectContaining({ path: 'elements/capability.md', identity: 'capability#Empty' }),
+      expect.objectContaining({ path: relative, identity: 'capability#Empty' }),
     ]);
     expect(result.valid).toBe(false);
+    expect(result.diff).toBeUndefined();
+
+    await fs.writeFile(path.join(candidate, relative), element.replace('<!-- todo -->', 'The capability accepts inputs.'));
+    expect(await validateCandidate(root)).toMatchObject({ valid: true, reviewDigest: expect.any(String) });
   });
 
-  it('keeps a misplaced entity valid while reporting a partition warning', async () => {
-    await fs.rename(
-      path.join(candidate, 'metamodel', 'project.md'),
-      path.join(candidate, 'elements', 'project.md'),
-    );
-
-    const result = await validateCandidate(root);
-
-    expect(result.valid).toBe(true);
-    expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      level: 'warning',
-      code: 'UNIT_PARTITION_MISMATCH',
-      path: 'elements/project.md',
-      identity: 'project',
+  it('rejects notation in the wrong partition without returning a review digest or comparison', async () => {
+    await fs.rename(path.join(candidate, 'elements', 'project.root.md'), path.join(candidate, 'relationships', 'project.root.md'));
+    const result = await runCLI(['candidate', 'check', '--comparison', '--json'], { cwd: root });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    const response = JSON.parse(result.stdout);
+    expect(response.data).toEqual({ valid: false, counts: { candidate: expect.any(Number), current: 0 } });
+    expect(response.diagnostics).toContainEqual(expect.objectContaining({
+      level: 'error', code: 'UNIT_PARTITION_MISMATCH', scope: expect.objectContaining({ file: 'relationships/project.root.md' }),
     }));
+  });
+
+  it('accepts an inert retired-partition placeholder but rejects a retired source in either model', async () => {
+    const retired = path.join(candidate, 'metamodel');
+    await fs.mkdir(retired);
+    await fs.writeFile(path.join(retired, '.gitkeep'), '');
+    expect(await validateCandidate(root)).toMatchObject({ valid: true });
+
+    const relative = 'metamodel/old.md';
+    const bytes = '---\nentity: element-kind\nidentity: old\n---\n';
+    await fs.writeFile(path.join(candidate, relative), bytes);
+    const current = path.join(root, '.xirang', 'model');
+    await fs.mkdir(path.join(current, 'metamodel'));
+    await fs.writeFile(path.join(current, relative), bytes);
+    const before = await readTree(root);
+    const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const response = JSON.parse(result.stdout);
+    expect(response.data).toEqual({ valid: false, counts: { candidate: 1, current: 1 } });
+    expect(response.diagnostics).toEqual(['candidate', 'current'].map(kind => expect.objectContaining({
+      code: 'MODEL_PARTITION_RETIRED', scope: expect.objectContaining({ file: relative, kind }),
+    })));
+    expect(await readTree(root)).toEqual(before);
   });
 
   it('rejects Candidate source symlinks', async context => {

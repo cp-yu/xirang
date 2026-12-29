@@ -12,7 +12,7 @@ import {
   promoteCandidate,
   recoverPendingCandidatePromotions,
 } from '../../src/core/candidate/promotion.js';
-import { SEMANTIC_DIRECTORY_JOURNAL, SEMANTIC_PARTITIONS } from '../../src/core/model/transaction.js';
+import { SEMANTIC_DIRECTORY_JOURNAL, SEMANTIC_DIRECTORY_JOURNAL_VERSION, SEMANTIC_PARTITIONS } from '../../src/core/model/transaction.js';
 
 async function exists(target: string): Promise<boolean> {
   return fs.lstat(target).then(() => true, () => false);
@@ -33,7 +33,7 @@ async function readCurrentModelTree(root: string): Promise<Map<string, Buffer>> 
 
 async function writeProvenance(root: string, candidate: string) {
   const record = await createRecord(root, 'promotion-source.md', {
-    schemaVersion: 5, context: 'build',
+    schemaVersion: 6, context: 'build',
     entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
   }, await readRecordSemanticContext(root));
   await fs.mkdir(path.join(candidate, 'records'));
@@ -48,8 +48,8 @@ describe('Candidate promotion', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-promote-'));
     await writeModel(path.join(root, '.xirang', 'model'), {
-      elementKinds: [{ identity: 'project', root: true }],
-      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' }],
+      elements: [{ identity: 'project.root', parent: null, definition: 'Candidate promotion test project.' }],
+      relationshipKinds: [{ identity: 'invokes', definition: 'Source calls target.' }],
     });
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
     await initializeCandidate(root, { kind: 'current' });
@@ -61,8 +61,8 @@ describe('Candidate promotion', () => {
   });
 
   it('backs up the complete preimage and replaces the current Semantic Model exactly', async () => {
-    const stale = path.join(root, '.xirang', 'model', 'metamodel', 'stale', 'old.md');
-    const oldKind = '---\nentity: element-kind\nidentity: old-kind\ncontract: optional\n---\n';
+    const stale = path.join(root, '.xirang', 'model', 'relationships', 'stale', 'old.yaml');
+    const oldKind = 'identity: old-kind\ndefinition: Source consumed target.\nrelationships: []\n';
     const ignored = path.join(root, '.xirang', 'model', 'views', 'x.md');
     const ignoredBytes = Buffer.from([0xff]);
     await fs.mkdir(path.dirname(ignored));
@@ -80,7 +80,7 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(false);
     expect(await exists(path.dirname(stale))).toBe(false);
     const history = path.join(root, result.historyPath);
-    expect(await fs.readFile(path.join(history, 'previous', 'metamodel', 'stale', 'old.md'), 'utf8'))
+    expect(await fs.readFile(path.join(history, 'previous', 'relationships', 'stale', 'old.yaml'), 'utf8'))
       .toBe(oldKind);
     expect(await fs.readFile(ignored)).toEqual(ignoredBytes);
     expect(await fs.readFile(path.join(history, 'build.md'), 'utf8')).toBe('\n');
@@ -155,14 +155,16 @@ describe('Candidate promotion', () => {
     await expect(promoteCandidate(root, reviewDigest!)).resolves.toMatchObject({ reviewDigest });
   });
 
-  it.each(['build.md', 'candidate.yaml', 'records/promotion-source.md'])('rejects stale %s bytes without changing the current Semantic Model or history', async (file) => {
+  it.each(['build.md', 'candidate.yaml', 'relationships/invokes.yaml', 'records/promotion-source.md'])('rejects stale %s bytes without changing the current Semantic Model or history', async (file) => {
     const record = file === 'records/promotion-source.md' ? await writeProvenance(root, candidate) : undefined;
     const validation = await validateCandidate(root);
     const before = await readCurrentModelTree(root);
     const original = await fs.readFile(path.join(candidate, file), 'utf8');
     const edited = file === 'build.md' ? 'changed section\n'
       : file === 'candidate.yaml' ? original.replace(/createdAt: .+/, 'createdAt: 2030-01-01T00:00:00.000Z')
+      : file === 'relationships/invokes.yaml' ? original.replace('calls', 'contacts')
       : original.replace('Preserve', 'Retain');
+    expect(edited).not.toBe(original);
     await fs.writeFile(path.join(candidate, file), edited);
 
     await expect(promoteCandidate(root, validation.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
@@ -203,10 +205,9 @@ describe('Candidate promotion', () => {
   it('stops when the staging directory cannot distinguish two Candidate filenames', async () => {
     const partitions = path.join(root, 'aliased');
     await writeModel(partitions, {
-      elementKinds: [{ identity: 'project', root: true }, { identity: 'capability' }],
       elements: [
-        { identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' },
-        ...['alpha', 'beta'].map(identity => ({ identity, kind: 'capability', parent: 'project.root', definition: `${identity} definition.` })),
+        { identity: 'project.root', parent: null, definition: 'Candidate promotion test project.' },
+        ...['alpha', 'beta'].map(identity => ({ identity, parent: 'project.root', definition: `${identity} definition.` })),
       ],
     });
     for (const partition of SEMANTIC_PARTITIONS) await fs.cp(path.join(partitions, partition), path.join(candidate, partition), { recursive: true });
@@ -508,6 +509,21 @@ describe('Candidate promotion', () => {
     ), 'utf8')).toBe('recovered candidate\n');
   });
 
+  it('rejects a recovery staging directory linked outside the workspace', async () => {
+    const before = await readCurrentModelTree(root);
+    const { reviewDigest } = await validateCandidate(root);
+    const outside = path.join(root, 'outside');
+    await fs.mkdir(outside);
+    await fs.writeFile(path.join(outside, 'sentinel'), 'leave untouched\n');
+    const staging = path.join(root, '.xirang', '.candidate-promotion-linked');
+    await fs.symlink(outside, staging, process.platform === 'win32' ? 'junction' : 'dir');
+
+    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID', path: staging });
+    expect(await readCurrentModelTree(root)).toEqual(before);
+    expect(await validateCandidate(root)).toMatchObject({ valid: true, reviewDigest });
+    expect(await fs.readFile(path.join(outside, 'sentinel'), 'utf8')).toBe('leave untouched\n');
+  });
+
   it('recovers an interrupted directory swap from its durable journal', async () => {
     const before = await readCurrentModelTree(root);
     const staging = path.join(root, '.xirang', '.candidate-promotion-interrupted');
@@ -520,13 +536,14 @@ describe('Candidate promotion', () => {
       reviewDigest: 'a'.repeat(64),
     }, null, 2)}\n`);
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: SEMANTIC_DIRECTORY_JOURNAL_VERSION,
       state: 'prepared',
-      semanticModelFingerprint: 'unused-during-recovery',
-      targetFingerprint: 'unused-during-recovery',
-      targetFingerprints: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, 'expected-target'])),
+      semanticModelFingerprint: 'a'.repeat(64),
+      targetFingerprint: 'b'.repeat(64),
+      targetFingerprints: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, 'c'.repeat(64)])),
       backupDirectory: '.backup-interrupted',
       existed: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, true])),
+      currentModelRootAbsent: false,
     }, null, 2)}\n`);
     await fs.rename(candidate, path.join(staging, 'candidate'));
     for (const partition of SEMANTIC_PARTITIONS) {
@@ -560,16 +577,21 @@ describe('Candidate promotion', () => {
     ), 'utf8')).toBe('partial\n');
   });
 
-  it.each([true, false])('preserves an unsupported promotion journal and its data (promotion marker present: %s)', async hasMarker => {
+  it.each([[1, true], [1, false], [2, true], [2, false]] as const)(
+    'preserves unsupported promotion journal v%s and its data (promotion marker present: %s)', async (version, hasMarker) => {
     const workspace = path.join(root, '.xirang');
     const current = path.join(workspace, 'model');
     const staging = path.join(workspace, '.candidate-promotion-legacy');
     const backup = path.join(staging, '.backup-preimage');
     const history = path.join(workspace, 'history', 'builds', 'interrupted');
     const previous = path.join(history, 'previous');
-    const partitions = [...SEMANTIC_PARTITIONS, 'views'];
-    await fs.mkdir(path.join(current, 'views'));
-    await fs.writeFile(path.join(current, 'views', 'demo-view.md'), '---\nentity: authored-view\nidentity: demo-view\ninclude: [project.root]\n---\n');
+    const partitions = [...SEMANTIC_PARTITIONS, 'metamodel', ...(version === 1 ? ['views'] : [])];
+    await fs.mkdir(path.join(current, 'metamodel'));
+    await fs.writeFile(path.join(current, 'metamodel', 'project.md'), '---\nentity: element-kind\nidentity: project\nroot: true\n---\n');
+    if (version === 1) {
+      await fs.mkdir(path.join(current, 'views'));
+      await fs.writeFile(path.join(current, 'views', 'demo-view.md'), '---\nentity: authored-view\nidentity: demo-view\ninclude: [project.root]\n---\n');
+    }
     await fs.mkdir(backup, { recursive: true });
     await fs.mkdir(previous, { recursive: true });
     await fs.cp(candidate, path.join(staging, 'candidate'), { recursive: true });
@@ -581,14 +603,14 @@ describe('Candidate promotion', () => {
     const fingerprint = 'a'.repeat(64);
     const journal = path.join(staging, SEMANTIC_DIRECTORY_JOURNAL);
     await fs.writeFile(journal, JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: version,
       state: hasMarker ? 'prepared' : 'committed',
-      formalFingerprint: fingerprint,
+      ...(version === 1 ? { formalFingerprint: fingerprint, formalRootAbsent: false }
+        : { semanticModelFingerprint: fingerprint, currentModelRootAbsent: false }),
       targetFingerprint: fingerprint,
       targetFingerprints: Object.fromEntries(partitions.map(partition => [partition, fingerprint])),
       backupDirectory: path.basename(backup),
       existed: Object.fromEntries(partitions.map(partition => [partition, true])),
-      formalRootAbsent: false,
     }));
     if (hasMarker) await fs.writeFile(path.join(staging, 'candidate-promotion.json'), JSON.stringify({
       schemaVersion: 1, historyPath: '.xirang/history/builds/interrupted', reviewDigest: fingerprint,
@@ -605,7 +627,7 @@ describe('Candidate promotion', () => {
       const result = await runCLI(['candidate', ...args, '--json'], { cwd: root });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
-        code: 'MODEL_TRANSACTION_VERSION_UNSUPPORTED', level: 'error', message: expect.stringContaining('version `1` is unsupported'),
+        code: 'MODEL_TRANSACTION_VERSION_UNSUPPORTED', level: 'error', message: expect.stringContaining(`version \`${version}\` is unsupported`),
         suggestion: expect.stringContaining('Use the CLI version that created the journal to complete recovery before upgrading.'),
       }] });
       expect(await workspaceSnapshot()).toEqual(before);
@@ -613,7 +635,7 @@ describe('Candidate promotion', () => {
   });
 
   it('rolls back Semantic Model writes and removes incomplete history when the transaction fails', async () => {
-    await fs.writeFile(path.join(candidate, 'relationships', 'index.yaml'), 'relationships: []\n');
+    await fs.writeFile(path.join(candidate, 'relationships', 'index.yaml'), 'identity: indexes\ndefinition: Source indexes target.\nrelationships: []\n');
     const validation = await validateCandidate(root);
     expect(validation.valid).toBe(true);
     const before = await readCurrentModelTree(root);
