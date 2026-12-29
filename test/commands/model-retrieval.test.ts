@@ -68,6 +68,18 @@ it('ranks every intact matching line by field, identity and content order before
   expect((await run('search-elements', '.*')).stdout).toContain('show-outline');
 });
 
+it('prints one reversible tag per Element but still searches its individual lines', async () => {
+  const tag = 'Alpha\nbeta\r"\\n"';
+  await writeProjectModel(root, { elements: [{ identity: 'tagged', tags: [tag] }] });
+  for (const source of [[], ['--change', 'edit']]) {
+    const args = ['search-elements', '--tag', tag.toLowerCase(), ...source];
+    expect((await data(...args)).matches).toMatchObject([{ identity: 'tagged', text: tag }]);
+    const text = await run(...args);
+    expect(text.stdout.trimEnd().split(/\r?\n/).at(-1)).toBe(`tagged:tags:1: ${JSON.stringify(tag)}`);
+    expect((await run(...args, 'beta')).stdout).toContain('tagged:tags:2: beta');
+  }
+});
+
 it.each([false, true])('shows preorder, global counts and exact cutoffs, with root prose only at the root (expected: %s)', async expected => {
   const flags = expected ? ['--change', 'edit'] : [];
   const outline = (...args: string[]) => data('show-outline', ...args, ...flags);

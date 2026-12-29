@@ -41,7 +41,7 @@ If a new decision arises during drafting, pause only the work that depends on it
 | Aspect | Value |
 |--------|-------|
 | **Stage** | Propose (no implementation) |
-| **Allowed** | Generate proposal, design, tasks, and three-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change; as needed, leave Git evidence in this Change's Agent Exchange to help Apply establish the implementation baseline |
+| **Allowed** | Generate proposal, design, tasks, and Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change; as needed, leave Git evidence in this Change's Agent Exchange to help Apply establish the implementation baseline |
 | **Forbidden** | Implement code, modify the Semantic Model, or write any other project files |
 
 ## Confirmed design inputs

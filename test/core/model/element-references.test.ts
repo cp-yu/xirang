@@ -40,6 +40,7 @@ describe('Element references in complete models', () => {
     expect(diagnostics).toHaveLength(3);
     for (const diagnostic of diagnostics) {
       expect(diagnostic).toMatchObject({ code, identity: 'owner', scope: { file: path.posix.join('elements', 'moved.md'), line: expect.any(Number) } });
+      expect(diagnostic).not.toHaveProperty('repair');
       expect(diagnostic.message).toContain('owner');
       expect(diagnostic.message).toContain('rule.D_1');
     }
@@ -47,6 +48,56 @@ describe('Element references in complete models', () => {
     for (const location of ['Definition', 'Section: `Rules`', 'Section: `Key Examples`']) {
       expect(messages).toContainEqual(expect.stringContaining(location));
     }
+  });
+
+  it.each([
+    ['note: updated', 'current', 5, code],
+    [`definition: "${link}"`, 'delta', 4, code],
+    ['tags: []', 'current', 3, 'ELEMENT_PARENT_UNKNOWN'],
+    ['parent: rule.D_1', 'delta', 4, 'ELEMENT_PARENT_UNKNOWN'],
+  ] as const)('locates a dangling reference after a partial edit (%s)', async (edit, source, line, problem) => {
+    await writeProjectModel(root, minimalModel({ elements: [
+      { identity: 'owner', fileName: 'original', ...(problem === code ? { definition: link } : { parent: 'rule.D_1' }) },
+      { identity: 'rule.D_1' },
+    ] }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/edit.md': `---\nidentity: owner\noperation: MODIFIED\n${edit}\n---\n`,
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+    });
+    const file = source === 'current' ? 'elements/original.md' : 'elements/edit.md';
+    for (const args of [['check', 'remove'], ['model', 'get-elements', 'owner', '--change', 'remove']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      expect(diagnostics).toMatchObject([{ code: problem, scope: { file, line } }]);
+      expect(diagnostics[0]).not.toHaveProperty('repair');
+      if (args[0] === 'check') expect(diagnostics[0].source).toBe(source);
+      else {
+        expect(diagnostics[0].scope.kind).toBe(source);
+        expect(data).toBeUndefined();
+      }
+    }
+  });
+
+  it('locates inherited and edited Sections independently of the Declaration', async () => {
+    await writeProjectModel(root, minimalModel({ elements: [
+      { identity: 'owner', sections: `## Contract\n\n### Section: Existing\n\nUse ${link}.` },
+      { identity: 'rule.D_1' },
+    ] }));
+    await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove a rule',
+      'elements/edit.md': `---\nidentity: owner\noperation: MODIFIED\nnote: new\n---\n\n## ADDED Sections\n\n${cases}`,
+      'elements/remove.md': '---\nidentity: rule.D_1\noperation: REMOVED\n---\n',
+    });
+    const result = await runCLI(['check', 'remove', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { diagnostics } = JSON.parse(result.stdout);
+    expect(diagnostics).toMatchObject([
+      { code, source: 'current', scope: { file: 'elements/owner.md', line: 10 } },
+      { code, source: 'delta', scope: { file: 'elements/edit.md', line: 9 } },
+    ]);
+    for (const issue of diagnostics) expect(issue).not.toHaveProperty('repair');
   });
 
   it('ignores examples, titles, images, non-inline links and ordinary destinations', async () => {
@@ -72,9 +123,12 @@ describe('Element references in complete models', () => {
     await fs.rm(path.join(root, '.xirang', 'candidate', 'elements', 'rule.D_1.md'));
     const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code, scope: expect.objectContaining({ file: path.posix.join('elements', 'consumer.md') }), message: expect.stringMatching(/consumer.*rule\.D_1/),
-    }));
+    const { diagnostics } = JSON.parse(result.stdout);
+    const issue = diagnostics.find(item => item.code === code);
+    expect(issue).toMatchObject({
+      code, scope: { file: 'elements/consumer.md', line: 5 }, message: expect.stringMatching(/consumer.*rule\.D_1/),
+    });
+    expect(issue).not.toHaveProperty('repair');
     expect((await runCLI(['model', 'check'], { cwd: root })).exitCode).toBe(0);
   });
 
@@ -84,7 +138,9 @@ describe('Element references in complete models', () => {
     const directory = await writeChangeDelta(root, 'edit', { 'proposal.md': '## Why\n\nAdjust the cases.\n', 'elements/b.md': original });
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
-    await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
+    const write = writebackExpectedModel(root, 'edit', source, submitted);
+    await expect(write).rejects.not.toHaveProperty('diagnostics.0.repair');
+    await expect(write).rejects.toMatchObject({
       code: 'WRITEBACK_TARGET_INVALID', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });
     expect(await fs.readFile(path.join(directory, source), 'utf8')).toBe(original);

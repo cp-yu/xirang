@@ -20,6 +20,19 @@ beforeEach(async () => {
 });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
+it('distinguishes an absent parent from an Element named null when changing roots', async () => {
+  await writeProjectModel(root, { elements: [{ identity: '"null"', fileName: 'other' }] });
+  await writeChangeDelta(root, 'demo', {
+    'elements/root.md': '---\nidentity: root\noperation: MODIFIED\nparent: "null"\n---\n',
+    'elements/other.md': '---\nidentity: "null"\noperation: MODIFIED\nparent: null\n---\n',
+  });
+  const text = await run('root', 'null');
+  expect(text.stdout).toContain('-parent: (none)\n+parent: null');
+  expect(text.stdout).toContain('-parent: root\n+parent: (none)');
+  expect((await run('root', '--summary')).stdout).toContain('parent: (none) -> null');
+  expect(JSON.parse((await run('root', '--json')).stdout).data.objects[0].change.parent).toEqual({ before: null, after: 'null' });
+});
+
 it('identifies colliding current Semantic Model and Delta diagnostics alongside a Plan error', async () => {
   const file = 'elements/broken.md';
   const change = path.join(root, '.xirang', 'changes', 'demo');

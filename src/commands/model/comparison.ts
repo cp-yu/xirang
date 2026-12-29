@@ -58,6 +58,7 @@ function textDiff(before: string | undefined, after: string | undefined, indent 
 }
 
 function fieldText(value: unknown): string | undefined {
+  if (value === null) return '(none)';
   if (value === undefined || typeof value === 'string') return value;
   return stringify(value, { lineWidth: 0, aliasDuplicateObjects: false }).replace(/\n$/, '');
 }

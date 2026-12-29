@@ -92,7 +92,9 @@ function checkHierarchy(model: SemanticModel, diagnostics: ModelDiagnostic[], om
     if (declaration.parent === null) continue;
     if (!byIdentity.has(declaration.parent)) {
       if (omitted('element-declaration', declaration.parent)) continue;
-      diagnostics.push(error('ELEMENT_PARENT_UNKNOWN', `Element ${identityLabel(declaration.identity)} references unknown parent ${identityLabel(declaration.parent)}.`, declaration.identity, 'element-declaration'));
+      diagnostics.push(atSource(error('ELEMENT_PARENT_UNKNOWN',
+        `Element ${identityLabel(declaration.identity)} references unknown parent ${identityLabel(declaration.parent)}.`,
+        declaration.identity, 'element-declaration'), 'parent'));
     }
   }
 }

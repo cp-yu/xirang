@@ -117,6 +117,7 @@ describe('compileChange', () => {
     const deltaFiles = new Map([['elements/locator.md', deltaElementUnit({ identity: 'new' })]]);
     const missing = await compileChange(root, 'locator', { deltaFiles });
     expect(missing.diagnostics).toMatchObject([{ code: 'DELTA_MODIFIED_TARGET_MISSING', identity: 'new', line: 2 }]);
+    expect(missing.diagnostics[0]).not.toHaveProperty('repair');
     deltaFiles.set('elements/new.md', deltaElementUnit({ identity: 'new', parent: 'project.root' }, 'ADDED'));
     expect((await compileChange(root, 'locator', { deltaFiles })).valid).toBe(true);
     deltaFiles.clear();

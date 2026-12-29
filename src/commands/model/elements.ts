@@ -69,7 +69,7 @@ export function registerElements(group: Command): void {
   }, ({ query: keyword, tag, matching, result, matches }) => [
     `Case-insensitive; ${keyword === undefined ? '' : `literal ${cliLiteral(keyword)}; `}${tag === undefined ? '' : `exact tag ${cliLiteral(tag)}; `}fields: ${matching.fields.join(', ')}`,
     `Matches: ${result.returned}/${result.total}; limit: ${result.limit ?? 'none'}; truncated: ${result.truncated}`,
-    ...(matches.length ? matches.map(hit => `${hit.identity}:${hit.field}${hit.section ? ` [${hit.section}]` : ''}:${hit.line}: ${hit.text}`)
+    ...(matches.length ? matches.map(hit => `${hit.identity}:${hit.field}${hit.section ? ` [${hit.section}]` : ''}:${hit.line}: ${keyword === undefined ? JSON.stringify(hit.text) : hit.text}`)
       : ['No matches. Try another term or browse with `xirang model show-outline`.']),
   ].join('\n'));
 }

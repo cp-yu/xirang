@@ -34,7 +34,6 @@ export function attachValidationRepair(
   issue.path = path;
   const header = splitFrontmatter(content ?? '', path, null);
   const entity = sourceEntity ?? issue.entity;
-  const template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
   if (content && header.ok) {
     if (contract) {
       const plan = delta ? parseDeltaSpec(header.body) : undefined;
@@ -58,7 +57,17 @@ export function attachValidationRepair(
     if (position.line) issue.line = position.line;
     location = position.location;
   }
-  issue.repair = artifactRepair(template, undefined, field, location);
+  // A source position alone does not imply a notation problem (e.g. a dangling reference).
+  switch (issue.code) {
+    case 'IDENTITY_INVALID':
+    case 'ELEMENT_CONTRACT_MISSING':
+    case 'SECTION_NAME_DUPLICATE':
+    case 'SECTION_EMPTY':
+    case 'CONTRACT_ROUNDTRIP_MISMATCH': {
+      const template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
+      issue.repair = artifactRepair(template, undefined, field, location);
+    }
+  }
 }
 
 export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {

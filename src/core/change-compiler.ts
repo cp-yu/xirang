@@ -1,4 +1,4 @@
-import { attachModelRepair, attachValidationRepair } from './model/repair.js';
+import { attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { changeTitle, projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
@@ -9,6 +9,7 @@ import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.
 import {
   atSource,
   DIAGNOSTIC_CONTRACT,
+  DIAGNOSTIC_SOURCE_PATH,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
   publicModelDiagnostic,
@@ -248,6 +249,14 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
   const after = new Map(target.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const entries = new Map(delta.entries.map(entry => [identityKey(entry.entity, entry.identity), entry]));
   return issues.flatMap(issue => {
+    const { entity, identity } = issue[DIAGNOSTIC_UNIT] ?? issue;
+    const field = issue[DIAGNOSTIC_SOURCE_PATH]?.[0];
+    if (entity === 'element-declaration' && identity && field !== undefined) {
+      const edit = entries.get(identityKey(entity, identity));
+      if (edit?.operation === 'MODIFIED' && !Object.hasOwn(edit.target as object, field)) {
+        return [{ issue, currentPath: index.moduleOf(entity, identity)?.path }];
+      }
+    }
     if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') return [{ issue }];
     const missing = issue.code === 'PROJECT_ROOT_MISSING';
     const roots = missing ? before : after;
@@ -315,7 +324,7 @@ export function projectedDeltaEntries({ delta, compiled }: CompiledDelta): Delta
   return delta.entries.filter(entry => entry.operation !== 'MODIFIED' || changes.has(identityKey(entry.entity, entry.identity)));
 }
 
-/** Compiles the three-partition Semantic Delta of one change into its Expected Semantic Model. */
+/** Compiles the Semantic Delta of one change into its Expected Semantic Model. */
 export async function compileChangeDelta(
   projectRoot: string,
   changeName: string,
@@ -335,7 +344,7 @@ export async function compileChangeDelta(
     const issue = atSource({ level: 'error', code: 'DELTA_MODIFIED_TARGET_MISSING', path: source.path, identity,
       entity: 'element-declaration', message: `No Element exists for locator ${identity}.`,
       suggestion: 'Use an existing Element identity or add the Element in this Change.' }, 'identity');
-    attachModelRepair(issue, deltaFiles.get(source.path)!, true);
+    attachValidationRepair(issue, source.path, deltaFiles.get(source.path), true);
     parsed.diagnostics.push(issue);
   }
   const uncertain = uncertainCurrentIdentities(base, parsed.delta);
