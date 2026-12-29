@@ -15,7 +15,7 @@ definition: 共享 Reference 是项目内各 Agent 工具按需读取的专项�
 | 组 | 文件名 |
 |---|---|
 | `artifacts/` | `proposal.md`、`semantic-delta.md`、`design.md`、`tasks.md` |
-| `model/` | `context.md`、`expected.md`、`authoring.md`、`business-specification.md`、`decomposition.md`、`decomposition-authoring.md`、`maintenance.md` |
+| `model/` | `context.md`、`authoring.md`、`business-specification.md`、`decomposition.md`、`decomposition-authoring.md`、`maintenance.md` |
 | `records/` | `use.md`、`write.md`、`compile.md` |
 | `explore/` | `summary.md`、`return.md` |
 | `propose/` | `drafting.md`、`closing.md`、`revision.md` |
@@ -31,14 +31,14 @@ definition: 共享 Reference 是项目内各 Agent 工具按需读取的专项�
 
 `xirang setup` 和 `xirang update` 按同一份登记安装 reference，包括命令使用指导 `cli/use.md`。
 
-- `setup` 本次选择了 Agent 工具，或 `update` 在项目中[识别到已配置工具](element:workspace)时，安装表中全部 reference。
-- `setup` 本次没有选择工具（如 `xirang setup --tools none`），或 `update` 未识别到已配置工具时，只安装公共指导所需的 reference，包括 `cli/use.md`、`configuration/use.md`、默认分解方法、默认动态维护方法和两份默认复审指导。未作定制时，配置校验能读到全部默认文件。不安装 skill 或 `quality/review.md` 等阶段专属指导。
+- `xirang setup` 本次选择了 Agent 工具，或 `xirang update` 在项目中[识别到已配置工具](element:workspace)时，安装表中全部 reference。
+- `xirang setup` 本次没有选择工具（如 `xirang setup --tools none`），或 `xirang update` 未识别到已配置工具时，只安装公共指导所需的 reference，包括 `cli/use.md`、`configuration/use.md`、默认分解方法、默认动态维护方法和两份默认复审指导。未作定制时，配置校验能读到全部默认文件。不安装 skill 或 `quality/review.md` 等阶段专属指导。
 
 ### Section: 制品写作指导
 
 各入口从当前制品的指导源取得[定义、写作指导与模板](element:guidance)。加载失败时保留指出具体路径的诊断，不提供残缺的指导。
 
-Propose 从 `propose/drafting.md` 取得起草指导。`artifacts/semantic-delta.md` 提供覆盖三个分区的完整 Semantic Delta 静态指导，固定包含 `semantic-delta.before` 读取指令。[相应的 skill](element:skill-generation) 按同一制品标识指向这份文件。
+Propose 从 `propose/drafting.md` 取得起草指导。`artifacts/semantic-delta.md` 提供覆盖两个分区的完整 Semantic Delta 静态指导，固定包含 `semantic-delta.before` 读取指令。[相应的 skill](element:skill-generation) 按同一制品标识指向这份文件。
 
 静态内容不嵌入特定 Change 的实时完成状态、项目配置或 Hook 正文。完成状态用 `xirang status` 查询，配置及其中的项目内联内容用 `xirang config project` 查询。实际适用的追加指导在相应[挂接点](element:extensions)取得。
 
@@ -67,7 +67,7 @@ Propose 从 `propose/drafting.md` 取得起草指导。`artifacts/semantic-delta
 清理范围是：
 
 - 顶层逐一登记的 31 份 `xirang-*.md`。
-- `testing/test-quality.md`、`implementation/external-systems.md`、`apply/partial-review.md`、`apply/repeated-failure.md`、`snack/reconcile.md`。
+- `model/expected.md`、`testing/test-quality.md`、`implementation/external-systems.md`、`apply/partial-review.md`、`apply/repeated-failure.md`、`snack/reconcile.md`。
 - `quality/` 下的 `reassessment.md`、`opt-reassessment.md`、`correction-review.md`、`optimization-failure.md`、`recovery.md`、`reach.md`、`open-ended-reach.md`、`seal.md`、`wording-clarification.md`。
 - 已登记的 `apply/isolation-*.md`、`archive/git-handoff.md` 和 `archive/commit-*.md`。这里的 `*` 只概括清单，不按通配符删除。
 
@@ -89,7 +89,7 @@ Propose 从 `propose/drafting.md` 取得起草指导。`artifacts/semantic-delta
 
 #### 目录名含空格，用户文件与受管文件相邻
 
-在 `C:\work space\demo` 和 `/work space/demo` 更新已选工具，两个项目都能从使用处取得 `model/expected.md`。有受管依据的 `implementation/external-systems.md`、`testing/test-quality.md`、`quality/reach.md` 和 `quality/open-ended-reach.md` 被清理，相邻的 `testing/custom.md`、用户的 `docs/custom.md` 和项目配置保持原样。任何一个同名文件没有受管依据，就保留它。再次更新不恢复对这些文件的引用。
+在 `C:\work space\demo` 和 `/work space/demo` 更新已选工具，两个项目都能从使用处取得 `model/context.md`。有受管依据的 `model/expected.md`、`implementation/external-systems.md`、`testing/test-quality.md`、`quality/reach.md` 和 `quality/open-ended-reach.md` 被清理，相邻的 `testing/custom.md`、用户的 `docs/custom.md` 和项目配置保持原样。任何一个同名文件没有受管依据，就保留它。再次更新不恢复对这些文件的引用。
 
 #### 没有提交说明格式要求
 

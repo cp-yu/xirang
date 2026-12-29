@@ -22,7 +22,7 @@ definition: 项目配置的命令是用户和 Agent 了解可配置内容、查�
 
 ### Section: 查询有效值
 
-`xirang config project` 按[项目配置](element:project-config)的规则从当前磁盘内容取得有效值。完整查询包含适用的 `schema`、`proseLanguage`、`context`、`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview`、`architecture`、`extensions`、`hooks`、`git` 和有明确归属的扩展配置。
+`xirang config project` 按[项目配置](element:project-config)的规则从当前磁盘内容取得有效值。完整查询包含适用的 `schema`、`proseLanguage`、`context`、`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview`、`model`、`extensions`、`hooks`、`git` 和有明确归属的扩展配置。
 
 重复使用 `--select <路径>` 可以一次选择多个字段。只返回所选数据，保留原有的嵌套结构，不附静态指导或拼装后的提示词。`context` 和 Hook 的原文、换行与特殊字符在解码后保持不变。
 

@@ -16,7 +16,7 @@ definition: Optimizer 是在 Apply 中独立寻找并验证实现改进的 Subag
 
 ### Section: 从当前实现独立调查
 
-核实委派后，先取得公共基础、角色 Hook、[模型读取](element:model-reading)和实施指导的入口，再独立读取实施检出中的 [Change Plan](element:change-plan)，按 `.xirang/references/model/expected.md` 从 [Expected Semantic Model](element:expected-semantic-model) 的默认总览开始，按需取得相关要求，核对实际代码和项目证据。不把 Agent 或其他 Subagent 的判断当作事实。
+核实委派后，先取得公共基础、角色 Hook、[模型读取](element:model-reading)和实施指导的入口，再独立读取实施检出中的 [Change Plan](element:change-plan)，按 `.xirang/references/model/context.md` 从 [Expected Semantic Model](element:expected-semantic-model) 的默认总览开始，按需取得相关要求，核对实际代码和项目证据。不把 Agent 或其他 Subagent 的判断当作事实。
 
 只从打开或接续委派时附上的既有优化交付中读取相关的优化历史。用当前实现与新证据核实历次发现和放弃的尝试是否仍适用。不读审查意见。Change 的 `.quality.json` 混有审查与优化的正式历史，即使出现在改动路径中也跳过该文件。
 

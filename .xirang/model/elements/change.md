@@ -1,7 +1,7 @@
 ---
 identity: change
 parent: project.root
-definition: "Change 是经用户授权、以一项或多项改进为目标的项目演进单元。这些改进共同构成一个交付整体。Change 由 Change Plan 与 Semantic Delta 组成。Change Plan 表达本次演进的意图、解决方案与落实安排；Semantic Delta 表达本次演进引起的 Semantic Model 变化。"
+definition: Change 是经用户授权、以一项或多项改进为目标的项目演进单元。这些改进共同构成一个交付整体。Change 由 Change Plan 与 Semantic Delta 组成。Change Plan 表达本次演进的意图、解决方案与落实安排；Semantic Delta 表达本次演进引起的 Semantic Model 变化。
 ---
 
 ## Contract
@@ -37,10 +37,10 @@ Change 制品只包括直接承载计划的 `proposal.md`、`design.md`、`tasks
 |---|---|---|
 | `proposal` | 无 | `proposal.md` |
 | `design` | `proposal` | `design.md` |
-| `semantic-delta` | `design` | `{elements,metamodel,relationships}/**/*` |
+| `semantic-delta` | `design` | `{elements,relationships}/**/*` |
 | `tasks` | `semantic-delta` | `tasks.md` |
 
-按文件系统中的实际产出判断制品是否完成。单文件制品看该文件是否存在。`semantic-delta` 在任一分区有匹配文件即算完成。三个分区都为空或缺失时，只有存在 `.delta-noop` 才算完成。Change 目录不存在时，四项都未完成。
+按文件系统中的实际产出判断制品是否完成。单文件制品看该文件是否存在。`semantic-delta` 在任一分区有匹配文件即算完成。两个分区都为空或缺失时，只有存在 `.delta-noop` 才算完成。Change 目录不存在时，四项都未完成。
 
 从 [`xirang status` 的查询结果](element:change-lifecycle)中，按制品状态和缺失依赖判断可以推进哪些制品，按阻塞项查明哪些输入缺口阻止进入 Apply。不另设查询下一项制品的命令。
 
@@ -104,11 +104,11 @@ Change 制品只包括直接承载计划的 `proposal.md`、`design.md`、`tasks
 
 ### Section: 列表和单项展示中的模型改动
 
-`show`、`list --long` 和 `list --json` 都只根据 current Semantic Model 和三分区的 Semantic Delta 推导改动，不以计划中的描述或其他本地文件代替 Delta。
+`xirang show`、`xirang list --long` 和 `xirang list --json` 都只根据 current Semantic Model 和两个分区的 Semantic Delta 推导改动，不以计划中的描述或其他本地文件代替 Delta。
 
-- `show` 使用与 [`xirang expected <change>`](element:expected-semantic-model) 相同的改动索引和对象级计数。列表中的改动对象数等于 `show` 的对象总数。
+- `xirang show` 使用与 [`xirang model show-diff --change <name> --summary`](element:model-diff) 相同的差异摘要和对象级计数。列表中的改动对象数等于 `xirang show` 的对象总数。
 - 有警告但能形成有效的 Expected Semantic Model 时，正常展示，并给出警告。
-- 不能形成有效的 Expected Semantic Model 时，`show` 以非零退出并说明原因和处理建议，不返回改动列表，也不把局部结果当作有效模型。`list --long` 和 `list --json` 仍列出该项，给出诊断，其余信息照常返回。前者标明改动对象数不可用，后者标明无效、改动对象数为空值。
+- 不能形成有效的 Expected Semantic Model 时，`xirang show` 以非零退出并说明原因和处理建议，不返回改动列表，也不把局部结果当作有效模型。`xirang list --long` 和 `xirang list --json` 仍列出该项，给出诊断，其余信息照常返回。前者标明改动对象数不可用，后者标明无效、改动对象数为空值。
 
 ### Section: 选择校验范围
 
@@ -116,15 +116,15 @@ Change 制品只包括直接承载计划的 `proposal.md`、`design.md`、`tasks
 
 - `xirang check <change>` 只校验指定的一项。指定的名称不存在或 Change 已归档时，报告该名称不对应活动 Change，退出 1，不校验其他 Change。有近似匹配时给出建议。
 - `xirang check --changes` 校验全部活动 Change。
-- `xirang check --all` 另将 current Semantic Model 作为一项，范围与单独执行 [`xirang arch check`](element:model-structure) 相同。
+- `xirang check --all` 另将 current Semantic Model 作为一项，范围与单独执行 [`xirang model check`](element:model-structure) 相同。
 
-批量校验限制同时处理的项数，默认约 6 项。允许交互的终端中没有指定范围时，提示选择一个活动 Change，或全部活动 Change 加上 current Semantic Model（同 `--all`）。不能交互且没有选择时，`check` 给出可用命令或选项，退出 1。
+批量校验限制同时处理的项数，默认约 6 项。允许交互的终端中没有指定范围时，提示选择一个活动 Change，或全部活动 Change 加上 current Semantic Model（同 `--all`）。不能交互且没有选择时，`xirang check` 给出可用命令或选项，退出 1。
 
 ### Section: 校验的结论与诊断
 
-每个 Change 分别校验 [Semantic Delta](element:semantic-delta)、完整的 Expected Semantic Model、[任务](element:tasks-document)和[绑定记录中确认的结构](element:decision-record)。校验与 `xirang expected` 对同一 Change 使用相同的模型推导规则。单项与批量校验都不因 [Section](element:section) 正文长度给出诊断或拆分建议。
+每个 Change 分别校验 [Semantic Delta](element:semantic-delta)、完整的 Expected Semantic Model、[任务](element:tasks-document)和[绑定记录中确认的结构](element:decision-record)。校验与[预期内容读取](element:model-reading)对同一 Change 使用相同的模型推导规则。单项与批量校验都不因 [Section](element:section) 正文长度给出诊断或拆分建议。
 
-无论成败，校验都不写 current Semantic Model 或 Delta，不创建展示或审阅文件，也不返回改动或改动前后的正文。查看改动及计数用 `xirang expected <change>`。
+无论成败，校验都不写 current Semantic Model 或 Delta，不创建展示或审阅文件，也不返回改动或改动前后的正文。查看改动及计数用 `xirang model show-diff --change <name> --summary`。
 
 校验失败退出 1。警告本身不使默认校验失败；`--strict` 把全部警告计为失败，用户授权跳过的工作也不自动豁免。默认输出只报告问题，没有问题时两条流都为空。非交互调用不显示过程计数或当前项。遵循共同的[结果与诊断](element:results-and-diagnostics)规则。
 
@@ -164,7 +164,7 @@ G1 完成、G2 合法跳过、R1 待办。实施目标总数 2，完成 1、跳�
 
 #### 一个 Element 有多处变化
 
-同一个 Change 修改一个 Element 的 Declaration 和两个 Section，又移除一条 Relationship。`list --long`、`list --json` 与 `show` 都计为两个改动对象。即使最后一次修改早于 30 天，默认列表仍给出 ISO 8601 日期，不改用相对时间。以 `--sort size` 排序失败。
+同一个 Change 修改一个 Element 的 Declaration 和两个 Section，又移除一条 Relationship。`xirang list --long`、`xirang list --json` 与 `xirang show` 都计为两个改动对象。即使最后一次修改早于 30 天，默认列表仍给出 ISO 8601 日期，不改用相对时间。`xirang list --sort size` 失败。
 
 #### 正文长度和标题不决定有效性
 
@@ -182,6 +182,6 @@ G1 完成、G2 合法跳过、R1 待办。实施目标总数 2，完成 1、跳�
 
 #### 全部活动 Change 与全部校验的区别
 
-current Semantic Model 中一个既有 Section 的正文为空，两个活动 Change 都没有改它，其他校验通过。`check --changes --json` 退出 0，计数为 2、2、0。`check --all --json` 退出 1，计数为 3、2、1，`SECTION_EMPTY` 与 `arch check` 定位同一个 Section。
+current Semantic Model 中一个既有 Section 的正文为空，两个活动 Change 都没有改它，其他校验通过。`xirang check --changes --json` 退出 1，计数为 2、0、2。`xirang check --all --json` 退出 1，计数为 3、0、3，`SECTION_EMPTY` 与 `xirang model check` 定位同一个 Section。若两个 Change 都补齐该正文，前者通过，后者仍因 current Semantic Model 中的空正文失败，计数为 3、2、1。
 
 若问题改为 `root uses missing` 缺少指向的 Element，两个 Change 推导出的完整模型也继承了错误。两种校验都退出 1，计数分别为 2、0、2 和 3、0、3。诊断分别归属相应 Change 或 current Semantic Model，定位 `relationships/uses.yaml` 并给出 Relationship 三元组。

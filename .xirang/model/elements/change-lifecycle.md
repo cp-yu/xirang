@@ -85,11 +85,11 @@ Apply 不将 Delta 应用于 current Semantic Model，也不归档 Change。实�
 
 制品状态只报告输出是否存在、路径、标记等信息，不嵌入制品文件正文。实际状态由磁盘上的输出决定，不由模板、静态定义或配置代替。
 
-要查看目标语义，用 [`xirang expected`](element:expected-semantic-model)；要取得当前有效配置，用 [`xirang config project`](element:config-command)。制品写作所需的定义、指导和模板由[工作指导](element:guidance)按需提供。
+要查看目标语义，按[模型读取](element:model-reading)指定 `--change <name>`；要取得当前有效配置，用 [`xirang config project`](element:config-command)。制品写作所需的定义、指导和模板由[工作指导](element:guidance)按需提供。
 
 ### Section: 制品的依赖与齐备条件
 
-查询依据 [Change 的内置制品定义](element:change)判定依赖与完成情况，`status` 只列出尚缺的依赖。定义损坏时，查询失败，按该定义的诊断要求说明原因。
+查询依据 [Change 的内置制品定义](element:change)判定依赖与完成情况，`xirang status` 只列出尚缺的依赖。定义损坏时，查询失败，按该定义的诊断要求说明原因。
 
 查询按依赖次序报告 `proposal`、`design`、`semantic-delta` 与 `tasks`。Apply 所要求的制品为 `tasks`。每项制品列出标识、预期输出路径或路径模式、实际存在的规范路径、尚缺的依赖和状态。状态分为：
 
@@ -97,7 +97,7 @@ Apply 不将 Delta 应用于 current Semantic Model，也不归档 Change。实�
 - `ready`：尚未完成，但已可创建。没有前置依赖，或所依赖的制品都已完成。
 - `blocked`：尚未完成且有依赖未满足。列出全部尚缺的依赖，不把这项制品列为可创建。
 
-定义了完成标记的制品，总是列出标记的预期路径并注明是否存在。`semantic-delta` 按 [Change 的完成判定](element:change)检查三个分区和 `.delta-noop`。默认只列各分区的文件数，加 `--files` 才列出逐文件路径。
+定义了完成标记的制品，总是列出标记的预期路径并注明是否存在。`semantic-delta` 按 [Change 的完成判定](element:change)检查两个分区和 `.delta-noop`。默认只列各分区的文件数，加 `--files` 才列出逐文件路径。
 
 文本直接用上述字样表示状态，不用任务勾选符号。只有支持颜色的交互终端可以另用颜色区分。使用 `--no-color`、设置 `NO_COLOR`、以 JSON 输出或非交互调用时，不使用 ANSI 颜色。
 

@@ -28,9 +28,9 @@ definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 |---|---|
 | `changes/`、`changes/archive/` | 初始化时建立，保存活动和已归档的 Change，各自的 Semantic Delta 随 Change 保存。 |
 | `references/`、`config.yaml` | 初始化时提供的共享指导与项目配置。已有项目配置的选用规则见下文。 |
-| `extensions/<name>/`、`hooks.md` | `setup` 安装的全部[内置扩展](element:extensions)和按挂接点表生成的说明。 |
-| `exchange/` | 无论工作区是否已存在，`setup` 都在原始项目根下建立 [Agent Exchange](element:agent-exchange)。目录及其历史保留在本地，由 Git 忽略；已有资料和用户的忽略规则保持有效。 |
-| `model/` | [current Semantic Model](element:semantic-model) 的三个分区。模型建立后只从此处读取，不从历史恢复或补全。 |
+| `extensions/<name>/`、`hooks.md` | `xirang setup` 安装的全部[内置扩展](element:extensions)和按挂接点表生成的说明。 |
+| `exchange/` | 无论工作区是否已存在，`xirang setup` 都在原始项目根下建立 [Agent Exchange](element:agent-exchange)。目录及其历史保留在本地，由 Git 忽略；已有资料和用户的忽略规则保持有效。 |
+| `model/` | [current Semantic Model](element:semantic-model) 的两个分区。模型建立后只从此处读取，不从历史恢复或补全。 |
 | `candidate/` | [Build](element:semantic-model-build) 按需建立，供一个活动的 [Candidate](element:candidate) 使用。 |
 | `history/` | promotion 或清理非活动工作区时按需建立，保存历史。 |
 
@@ -38,11 +38,11 @@ definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 
 `xirang setup` 建立工作区并为用户明确选择的工具安装 [Agent 工作台](element:agent-workbench)。对已有工作区重跑时，保留模型和用户内容，按下文的规则保护项目配置，只在用户明确选择工具后刷新这些工具的工作台。
 
-- 非交互安装须通过 `--tools` 显式给出合法的工具选择。选择非法或缺少必需的选择时，说明如何更正并以非零退出，不猜测安装对象。即使在终端里，`setup --json` 也不发起选择，缺少必需的 `--tools` 时不安装。
-- `--force` 和 `--yes` 对 `setup` 都是未知选项，在写入工作区前拒绝。
+- 非交互安装须通过 `--tools` 显式给出合法的工具选择。选择非法或缺少必需的选择时，说明如何更正并以非零退出，不猜测安装对象。即使在终端里，`xirang setup --json` 也不发起选择，缺少必需的 `--tools` 时不安装。
+- `--force` 和 `--yes` 对 `xirang setup` 都是未知选项，在写入工作区前拒绝。
 - 交互和非交互安装都不询问或要求项目定义。显式传入 `--project-definition` 时，在向工作区写入任何内容或修改工具文件前以非零退出。提示移除参数即可安装，项目留到 Build 或 Change 中定义，不声称已保存定义。
 
-安装成功只表示工作区就绪，不表示 Build 已完成。`xirang setup` 不建立 `.xirang/model/`，不生成 Project Root、占位 Contract 或任何 Kind，也不从项目证据推断 Element 或 Contract 的语义。首次写入模型有两种途径：在 Build 中提升 Candidate，或在[交付 Change](element:archive) 时应用建立模型的 Semantic Delta。
+安装成功只表示工作区就绪，不表示 Build 已完成。`xirang setup` 不建立 `.xirang/model/`，不生成 Project Root、占位 Contract 或任何 Relationship Kind，也不从项目证据推断 Element 或 Contract 的语义。首次写入模型有两种途径：在 Build 中提升 Candidate，或在[交付 Change](element:archive) 时应用建立模型的 Semantic Delta。
 
 ### Section: 项目配置的创建与保护
 
@@ -118,15 +118,15 @@ definition: 工作区是项目根目录中的 `.xirang/` 目录及其内容，�
 
 #### 显式指定另一个项目
 
-A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xirang update .` 刷新 A。传入指向 B 的相对或绝对路径时，两个项目都不写入。`setup` 仍可指定 B。
+A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xirang update .` 刷新 A。传入指向 B 的相对或绝对路径时，两个项目都不写入。`xirang setup` 仍可指定 B。
 
 #### 新配置中的默认值与可选内容
 
-在新项目选择工具完成安装后，`architecture.outline.definitionDepth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`modelMaintenance` 指向 `.xirang/references/model/maintenance.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/`、`.xirang/extensions/terminology/` 和 `.xirang/hooks.md` 都已存在，其中 `terminology` 没有启用。
+在新项目选择工具完成安装后，`model.outline.depth` 为 2，`decomposition` 指向 `.xirang/references/model/decomposition.md`，`modelMaintenance` 指向 `.xirang/references/model/maintenance.md`，`extensions` 为 `[git]`，`git.isolation` 为 `ask`。`hooks` 和 `git.commitGuide` 只出现在注释示例中，`.xirang/extensions/git/`、`.xirang/extensions/terminology/` 和 `.xirang/hooks.md` 都已存在，其中 `terminology` 没有启用。
 
 #### 新增本地交接资料后重跑安装
 
-对已有工作区运行 `setup`，再在 Exchange 中写入 `demo/1/context.json` 和本地归档资料。Git 忽略这两处资料，再次运行 `setup` 后原件和用户的忽略规则都保留。
+对已有工作区运行 `xirang setup`，再在 Exchange 中写入 `demo/1/context.json` 和本地归档资料。Git 忽略这两处资料，再次运行 `xirang setup` 后原件和用户的忽略规则都保留。
 
 #### 权限探测可能创建父目录
 
@@ -136,11 +136,11 @@ A 与 B 都已初始化。在 A 的项目根目录执行 `xirang update` 或 `xi
 
 项目只有 `.xirang/config.yml`，其中保留用户的背景、Hook、注释和自定义 `decomposition` 路径 `.pi/skills/xirang-project-decomposition/SKILL.md`。用户未要求更改写作语言，重跑 `xirang setup` 或反复运行 `xirang update` 都不改原件或另建 `.yaml`。即使原值为 `c4`，也原样保留；保留原文不表示它是可用的[分解指导](element:model-authoring)。
 
-如果 `decomposition` 指向 `xirang-semantic-refinement.md`，该文件已按受管依据清理，`update` 不改引用，也不为它保留文件或别名。`xirang config check` 报告引用不可用，依赖该指导的结构工作和动态维护停止。若 YAML 本身解析或转换失败，`update` 报告项目配置不可读，不推断字段，原文件字节不变。仍可按所有权清理受管文件，`xirang config check` 只报告项目配置不可读，不推断其中的引用。
+如果 `decomposition` 指向 `xirang-semantic-refinement.md`，该文件已按受管依据清理，`xirang update` 不改引用，也不为它保留文件或别名。`xirang config check` 报告引用不可用，依赖该指导的结构工作和动态维护停止。若 YAML 本身解析或转换失败，`xirang update` 报告项目配置不可读，不推断字段，原文件字节不变。仍可按所有权清理受管文件，`xirang config check` 只报告项目配置不可读，不推断其中的引用。
 
 #### 同一个项目有两套工具生成的内容
 
-所选工具的目录中有 `opsx-new-change`、`opsx-impact-sweeper`、用户自建的 skill 和属于息壤的退役文件。即使登记的退役路径上只有 OpenSpec 生成的文件，`setup`、`update` 和 `update --force` 也保留它。三个命令照常提供工作台，按各自的清理范围移除息壤自己的退役文件，前两个目录和用户 skill 的路径与字节不变。
+所选工具的目录中有 `opsx-new-change`、`opsx-impact-sweeper`、用户自建的 skill 和属于息壤的退役文件。即使登记的退役路径上只有 OpenSpec 生成的文件，`xirang setup`、`xirang update` 和 `xirang update --force` 也保留它。三个命令照常提供工作台，按各自的清理范围移除息壤自己的退役文件，前两个目录和用户 skill 的路径与字节不变。
 
 #### 多个工具的内容不同步
 

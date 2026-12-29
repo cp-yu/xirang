@@ -28,7 +28,7 @@ definition: Tasks 是 Change Plan 中安排实施目标、跟踪必要修正和�
 
 每个实施目标另有且仅有一条非空的 `- Verify: <验证方向>`，指明怎样判断完成。根据实施目标的范围，说明如何核实规定的要求或预期使用效果，必要时兼顾两者。涵盖相应的组合效果、迁移或保持条件。移除行为时说明怎样验证该行为不会再出现；职责迁移时核实保留的能力。引用已有判据，不重复或改写所引要求。
 
-需要实施的每个新增、修改或移除的 Section，都由实际落实该项改动的未跳过实施目标以 `Contract:` 引用。同一实施目标可以落实多个 Section 的改动。移除整个 Element 需要实施且原有 Contract 时，至少引用它在 current Semantic Model 中的一个 Section。计划引用、修正、子项和跳过的历史都不能代替这些引用。
+需要实施的每个新增、修改或移除的 Section，都由实际落实该项改动的未跳过实施目标以 `Contract:` 引用。同一实施目标可以落实多个 Section 的改动。移除整个 Element 需要实施时，至少引用它在 current Semantic Model 中的一个 Section。计划引用、修正、子项和跳过的历史都不能代替这些引用。
 
 ### Section: 在 Apply 中跟踪修正和细化工作
 
@@ -71,14 +71,14 @@ Agent 根据当前行为，按[取证与诊断](element:evidence-and-diagnosis)�
 
 校验不要求列出文件、命令、示例锚点或逐项检查，不从排列推断次序，也不推断授权、实际完成情况或证据是否成立。
 
-单项、批量校验和[微调写回](element:expected-semantic-model)使用同一套布局和引用规则。微调时针对拟写回的 Expected Semantic Model 和 current Semantic Model 核对引用。错误阻止写回，原 Delta 不变。
+单项、批量校验和[微调写回](element:semantic-delta)使用同一套布局和引用规则。微调时针对拟写回的 Expected Semantic Model 和 current Semantic Model 核对引用。错误阻止写回，原 Delta 不变。
 
 ### Section: 实施目标的覆盖警告
 
 声明 `## Goals: none` 时，仍独立校验修正，不报覆盖警告。列有实施目标时，CLI 把本 Change 的 Delta 与所有未跳过实施目标的有效 Contract 引用逐一比对，按上面的规则匹配 Section：
 
 - 每个没有这类引用的 ADDED、MODIFIED 或 REMOVED Section 各报一条警告，指出 Element 的 identity 与 Section 标题。
-- Element Declaration 为 REMOVED 时，只按整个 Element 判断。它在 current Semantic Model 中有 Contract，却没有这类引用指向其中任一 Section 时，只报一条指明该 Element 的警告。即使 Delta 同时列出移除其中的 Section，也不另报警告。原来没有 Contract 时不报。
+- Element Declaration 为 REMOVED 时，只按整个 Element 判断。没有这类引用指向它在 current Semantic Model 中的任一 Section 时，只报一条指明该 Element 的警告。即使 Delta 同时列出移除其中的 Section，也不另报警告。
 
 警告说明没有未跳过的实施目标提供所需的引用，提示对照当前承诺和记录的跳过决定核实有无遗漏。不声称该内容从未被引用，也不判断是否需要实施或跳过是否已获授权。警告不使默认校验失败，也不阻止微调写回，只有 `--strict` 把它视为错误。
 
@@ -122,12 +122,12 @@ Delta 另有有效修改、其他内容均合法时，通过微调撤掉这个�
 
 Delta 为 `A` 新增 S1、修改 S2、移除 S3。G1 只引用 S1，其余校验通过，默认校验退出 0，分别对 S2、S3 报警告。给 G1 补上 S2，再让 G2 引用 current Semantic Model 中仍存在的 S3，两条警告都消失。
 
-若移除整个 `B`，它原有 S1、S2、S3，却没有实施目标引用它，校验只对 `B` 报一次警告。即使 Delta 还明列移除 S1、S3，结果也一样。未跳过的实施目标引用未明列的 S2 就能消除警告。移除没有 Contract 的 `C` 则不报。
+若移除整个 `B`，它原有 S1、S2、S3，却没有实施目标引用它，校验只对 `B` 报一次警告。即使 Delta 还明列移除 S1、S3，结果也一样。未跳过的实施目标引用未明列的 S2 就能消除警告。
 
 如果相应的引用只来自已跳过的实施目标，即使还有修正引用同一 Section，上述警告仍在。两种模式都提示核对承诺和跳过决定。仅有这类警告时，默认校验成功，退出 0；`--strict` 校验失败，退出 1。
 
 #### 没有实施目标但有必要修正
 
-实现已完成，原来没有实施目标，Delta 修改 `A` 的 S1 并移除有 Contract 的 `B`。审查发现问题时，可以在 `## Goals: none` 之后追加 Required Corrections：R1「修正导出逻辑并验证其他共用入口」、R2「处理配置迁移中的数据丢失问题」。两项可以分别细化、验证或由用户明确跳过。
+实现已完成，原来没有实施目标，Delta 修改 `A` 的 S1 并移除 `B`。审查发现问题时，可以在 `## Goals: none` 之后追加 Required Corrections：R1「修正导出逻辑并验证其他共用入口」、R2「处理配置迁移中的数据丢失问题」。两项可以分别细化、验证或由用户明确跳过。
 
 修正合法且无其他问题时，`--strict` 通过，也允许微调写回。删掉无实施目标声明、在它之前另列空的 `## Goals`、只留空的修正标题，或给待办的 R1 加上不存在的 Section 引用，都会失败。改为列出 G1 时，就要检查覆盖。

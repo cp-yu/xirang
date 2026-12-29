@@ -29,7 +29,7 @@ CLI 中只有 `xirang setup` 创建项目配置。它使用不含版本号的现
 | 字段 | 初值 |
 |---|---|
 | `schema` | `semantic-model` |
-| `architecture.outline.definitionDepth` | `2` |
+| `model.outline.depth` | `2` |
 | `extensions` | `[git]` |
 | `decomposition`、`modelMaintenance` | 「分解、动态维护与复审指导」中各自的默认路径 |
 | `git.isolation`、`git.merge.strategy`、`git.branch.deleteAfterArchive` | 各自的默认值 |
@@ -38,7 +38,7 @@ CLI 中只有 `xirang setup` 创建项目配置。它使用不含版本号的现
 
 解析时可以省略 `schema`，不告警。填写时只接受 `semantic-model`，数字或空串等非法值告警并略去。配置可解析而 `schema` 缺失或被略去时，有效值为 `semantic-model`。
 
-`architecture.outline.definitionDepth` 为非负整数。新建配置、查询有效值和[显示模型总览](element:arch-outline)都采用默认深度 `2`。值非法时，普通读取告警并回退到 `2`，[配置校验](element:config-command)则报错。
+`model.outline.depth` 为非负整数，对两种模型来源统一控制从起点向下展开的深度，不另行限制 Definition。新建配置、查询有效值和[显示模型总览](element:model-outline)都采用默认深度 `2`。值非法时，普通读取告警并回退到 `2`，[配置校验](element:config-command)则报错。
 
 项目配置不要求版本号，不按版本转换。`setup` 与 `update` 都不代为转换不兼容的字段。安装与更新怎样保护原件、处理缺失、不可解析或不兼容的项目配置，见[工作区的创建与保护规则](element:workspace)。
 
@@ -81,7 +81,7 @@ Agent 从 common 取得公共基础，Reviewer 和 Optimizer 从各自制品取�
 
 - 阶段的 `.before` 要求离开该阶段后不约束后续阶段，这不表示清除了会话记忆。Hook 内容不自动成为模型或设计制品的内容，期间用户确认的设计决定照常交接。
 - Subagent 自行取得自己挂接点的内容，不依赖 Agent 转交，也不继承任何阶段的 Hook。
-- 制品的挂接点按当前 `schema` 的制品 ID 命名，只约束该制品的编写。`semantic-delta.before` 作用于整个 [Semantic Delta](element:semantic-delta) 的三个分区，不混入 `proposal.before`、`design.before` 或 `tasks.before` 的要求。`tasks.before` 只约束 `tasks.md`，`design.before` 也不能用来指导 Explore。
+- 制品的挂接点按当前 `schema` 的制品 ID 命名，只约束该制品的编写。`semantic-delta.before` 作用于整个 [Semantic Delta](element:semantic-delta) 的两个分区，不混入 `proposal.before`、`design.before` 或 `tasks.before` 的要求。`tasks.before` 只约束 `tasks.md`，`design.before` 也不能用来指导 Explore。
 
 项目可以在共同背景、相应挂接点或它们引用的项目指导中提出特殊验证要求，包括逐项核查。按各自的作用范围执行，不减免基本证据要求，也不自动改变模型承诺。
 
@@ -123,7 +123,7 @@ Agent 按 [Git 扩展](element:git-extension)的指导，在选择隔离方式�
 
 #### 一次要求与长期设置
 
-讨论模型总览深度时，用户说“以后默认显示到深度 3”，Agent 将 `architecture.outline.definitionDepth` 设为 `3`。正在讨论配置时说“改成深度 3”，也这样处理。“这次显示到深度 3”则只在本次使用 `--depth 3`。用户要求默认使用 worktree 时，修改 `git.isolation`，不另存同义的个人偏好。
+讨论模型总览深度时，用户说“以后默认显示到深度 3”，Agent 将 `model.outline.depth` 设为 `3`。正在讨论配置时说“改成深度 3”，也这样处理。“这次显示到深度 3”则只在本次使用 `--depth 3`。用户要求默认使用 worktree 时，修改 `git.isolation`，不另存同义的个人偏好。
 
 #### 语言与背景各自生效
 
