@@ -31,6 +31,10 @@ _xirang_complete_contracts() {
   _describe "contract" contracts
 }
 
+_xirang_complete_current_elements() {
+  (( \${+opt_args[--change]} )) || _xirang_complete_contracts
+}
+
 # Get both changes and Element Contracts
 _xirang_complete_items() {
   local -a items

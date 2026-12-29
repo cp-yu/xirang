@@ -76,12 +76,17 @@ ${commandCompletions}`;
         const condition = `__fish_xirang_using_subcommand ${cmd.name} ${subcmd.name}`;
         lines.push(`# ${cmd.name} ${subcmd.name} flags`);
         for (const flag of subcmd.flags) {
-          lines.push(...this.generateFlagCompletion(flag, condition));
+          lines.push(...this.generateFlagCompletion(flag, condition, subcmd.flags));
         }
 
         // Add positional completions for subcommand
         if (subcmd.acceptsPositional) {
-          if (subcmd.secondPositionalChoices) {
+          if (subcmd.positionalType === 'element-id') {
+            const mode = subcmd.singleElementArgument ? 'first' : 'variadic';
+            lines.push(`complete -c xirang -n '${condition}' -a '(__fish_xirang_current_elements ${mode} ${this.fishFlagSpecs(subcmd.flags)})' -f`);
+          } else if (subcmd.positionalType === 'text' && subcmd.flags.some(flag => flag.valueType)) {
+            lines.push(`complete -c xirang -n '${condition}' -f`);
+          } else if (subcmd.secondPositionalChoices) {
             const flags = subcmd.flags.map(f => f.name + (f.takesValue ? '=' : '')).join(' ');
             const count = `${condition}; and __fish_xirang_positional_count ${flags}`;
             lines.push(...this.generatePositionalCompletion(subcmd.positionalType, `${count} 0`));
@@ -110,12 +115,20 @@ ${commandCompletions}`;
   /**
    * Generate flag completion
    */
-  private generateFlagCompletion(flag: FlagDefinition, condition: string): string[] {
+  private fishFlagSpecs(flags: FlagDefinition[]): string {
+    return flags.map(flag => `${flag.short ? flag.short + '/' : ''}${flag.name}${flag.takesValue ? '=' : ''}`).join(' ');
+  }
+
+  private generateFlagCompletion(flag: FlagDefinition, condition: string, commandFlags: FlagDefinition[] = []): string[] {
     const lines: string[] = [];
     const longFlag = `--${flag.name}`;
     const shortFlag = flag.short ? `-${flag.short}` : undefined;
 
-    if (flag.takesValue && flag.values) {
+    if (flag.valueType) {
+      const suggest = flag.valueType === 'change-id' ? '__fish_xirang_changes'
+        : `__fish_xirang_current_elements option ${this.fishFlagSpecs(commandFlags)}`;
+      lines.push(`complete -c xirang -n '${condition}' -l ${flag.name} -r -f -a '(${suggest})' -d '${this.escapeDescription(flag.description)}'`);
+    } else if (flag.takesValue && flag.values) {
       // Flag with enum values
       for (const value of flag.values) {
         if (shortFlag) {

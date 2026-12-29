@@ -124,14 +124,13 @@ describe('introspect', () => {
 
   it('嵌套子命令的 positionalType 注入', () => {
     const program = new Command();
-    const arch = program.command('arch').description('Architecture operations');
-
-    arch.command('impact [element-ids...]').description('Project semantic impact');
+    const model = program.command('model');
+    model.command('show-outline [identity]');
 
     const result = introspectCommands(program);
 
     expect(result[0].subcommands).toHaveLength(1);
-    expect(result[0].subcommands?.[0].positionalType).toBe('element-id');
+    expect(result[0].subcommands?.[0]).toMatchObject({ positionalType: 'element-id', singleElementArgument: true });
   });
 
   it('quality 命令通过反射可发现', async () => {
@@ -153,15 +152,22 @@ describe('introspect', () => {
     expect(quality?.subcommands?.every((command) => command.flags.length > 0)).toBe(true);
   });
 
-  it('为 Architecture Search 与 Impact 注入 positionalType', () => {
+  it('distinguishes model operands and option value providers from similarly named non-model options', () => {
     const program = new Command();
-    const arch = program.command('arch').description('Architecture operations');
-    arch.command('search <query>').description('Search Semantic Model');
-    arch.command('impact <element-ids...>').description('Project semantic impact');
+    const model = program.command('model');
+    model.command('search-elements [query]').option('--change <name>');
+    model.command('show-neighborhood <identities...>').option('--change <name>');
+    model.command('list-references').option('--element <identity>');
+    program.command('other').option('--element <identity>').option('--change <name>');
 
-    const [definition] = introspectCommands(program);
-    expect(definition.subcommands?.find(command => command.name === 'search')?.positionalType).toBe('text');
-    expect(definition.subcommands?.find(command => command.name === 'impact')?.positionalType).toBe('element-id');
+    const [definition, other] = introspectCommands(program);
+    const [search, neighbors, references] = definition.subcommands!;
+    expect(search.positionalType).toBe('text');
+    expect(neighbors.positionalType).toBe('element-id');
+    expect(neighbors.singleElementArgument).toBeUndefined();
+    expect(search.flags[0].valueType).toBe('change-id');
+    expect(references.flags[0].valueType).toBe('element-id');
+    expect(other.flags.every(flag => flag.valueType === undefined)).toBe(true);
   });
 
   it('过滤 negate options', () => {

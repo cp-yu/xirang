@@ -56,9 +56,9 @@ describe('project-config', () => {
         schema: 'semantic-model',
         decomposition: '.xirang/references/model/decomposition.md',
         modelMaintenance: '.xirang/references/model/maintenance.md',
-        architecture: {
+        model: {
           outline: {
-            definitionDepth: 2,
+            depth: 2,
           },
         },
         extensions: ['git'],
@@ -142,47 +142,47 @@ describe('project-config', () => {
 
     describe('resilient parsing', () => {
       it.each([
-        ['negative', '  outline:\n    definitionDepth: -1'],
-        ['non-integer', '  outline:\n    definitionDepth: 1.5'],
+        ['negative', '  outline:\n    depth: -1'],
+        ['non-integer', '  outline:\n    depth: 1.5'],
         ['invalid outline shape', '  outline: invalid'],
-      ])('should fall back for %s architecture outline config', (_label, architectureValue) => {
+      ])('should fall back for %s model outline config', (_label, modelValue) => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
 context: keep me
-architecture:
-${architectureValue}
+model:
+${modelValue}
 `
         );
 
         const config = readProjectConfig(tempDir);
 
-        expect(config?.architecture).toEqual({
+        expect(config?.model).toEqual({
           outline: {
-            definitionDepth: 2,
+            depth: 2,
           },
         });
         expect(config?.context).toBe('keep me');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('architecture.outline'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('model.outline'));
       });
 
-      it('should preserve a legal architecture outline depth from config.yml', () => {
+      it('should preserve a legal model outline depth from config.yml', () => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
           path.join(configDir, 'config.yml'),
           `schema: semantic-model
-architecture:
+model:
   outline:
-    definitionDepth: 4
+    depth: 4
 `
         );
 
-        expect(readProjectConfig(tempDir)?.architecture).toEqual({
+        expect(readProjectConfig(tempDir)?.model).toEqual({
           outline: {
-            definitionDepth: 4,
+            depth: 4,
           },
         });
       });
@@ -905,15 +905,15 @@ hooks:
   });
 
   describe('config projection', () => {
-    it('uses the effective outline depth for a legal partial architecture config', () => {
+    it('uses the effective outline depth for a legal partial model config', () => {
       const config = {
         schema: 'semantic-model',
-        architecture: {},
+        model: {},
       } as ProjectConfig;
 
-      expect(normalizeProjectConfig(config).architecture).toEqual({
+      expect(normalizeProjectConfig(config).model).toEqual({
         outline: {
-          definitionDepth: 2,
+          depth: 2,
         },
       });
     });
@@ -945,9 +945,9 @@ hooks:
         schema: 'semantic-model',
         proseLanguage: '中文',
         context: '  Team context  ',
-        architecture: {
+        model: {
           outline: {
-            definitionDepth: 2,
+            depth: 2,
           },
         },
         extensions: [],

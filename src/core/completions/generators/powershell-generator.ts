@@ -1,4 +1,4 @@
-import { CompletionGenerator, CommandDefinition, FlagDefinition } from '../types.js';
+import { CompletionGenerator, CommandDefinition } from '../types.js';
 import { POWERSHELL_DYNAMIC_HELPERS } from '../templates/powershell-templates.js';
 
 /**
@@ -48,8 +48,9 @@ ${helpers}
 $xirangCompleter = {
     param($wordToComplete, $commandAst, $cursorPosition)
 
-    $tokens = $commandAst.ToString() -split "\\s+"
-    $commandCount = ($tokens | Measure-Object).Count
+    $elements = @($commandAst.CommandElements | Where-Object { $_.Extent.Text -cne "--no-color" })
+    $tokens = @($elements | ForEach-Object { $_.Extent.Text })
+    $commandCount = $tokens.Count
 
     # Top-level commands
     if ($commandCount -eq 1 -or ($commandCount -eq 2 -and $wordToComplete)) {
@@ -69,7 +70,7 @@ ${commandCases}
     }
 }
 
-Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
+Register-ArgumentCompleter -Native -CommandName xirang -ScriptBlock $xirangCompleter
 `;
   }
 
@@ -142,9 +143,14 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
   private generateArgumentCompletion(cmd: CommandDefinition, indent: string): string[] {
     const lines: string[] = [];
 
+    const dynamicFlags = cmd.flags.filter(flag => flag.valueType);
+    if (dynamicFlags.length) {
+      lines.push(...this.generateDynamicOptionCompletion(cmd, indent));
+    }
+
     // Flag completion
     if (cmd.flags.length > 0) {
-      lines.push(`${indent}if ($wordToComplete -like "-*") {`);
+      lines.push(`${indent}if (${dynamicFlags.length ? '!$afterOptions -and ' : ''}$wordToComplete -like "-*") {`);
       lines.push(`${indent}    $flags = @(`);
       for (const flag of cmd.flags) {
         const longFlag = `--${flag.name}`;
@@ -185,10 +191,64 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
         lines.push(`${indent}    return`);
         lines.push(`${indent}}`);
       }
-      lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
+      if (cmd.positionalType === 'element-id') {
+        const remaining = cmd.singleElementArgument ? ' -and $position -eq 0' : '';
+        lines.push(`${indent}if (!$changeSelected${remaining}) {`);
+        lines.push(...this.completeModelValue('Get-XirangContracts', '$wordToComplete', '""', 'Element', indent + '    '));
+        lines.push(`${indent}}`);
+      } else {
+        lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
+      }
     }
 
     return lines;
+  }
+
+  private generateDynamicOptionCompletion(cmd: CommandDefinition, indent: string): string[] {
+    const valued = cmd.flags.filter(flag => flag.takesValue)
+      .flatMap(flag => [`"--${flag.name}"`, ...(flag.short ? [`"-${flag.short}"`] : [])]).join(', ');
+    const dynamic = cmd.flags.filter(flag => flag.valueType).map(flag => `--${flag.name}`).join('|');
+    const lines = [
+      '$position = 0',
+      '$awaiting = $null',
+      '$afterOptions = $false',
+      '$changeSelected = $false',
+      'foreach ($arg in ($elements | Select-Object -Skip 3)) {',
+      '    if ($arg.Extent.StartOffset -ge ($cursorPosition - $wordToComplete.Length)) { break }',
+      '    if ($awaiting) { $awaiting = $null; continue }',
+      '    if ($afterOptions) { $position++; continue }',
+      '    $token = $arg.Extent.Text',
+      '    if ($token -ceq "--") { $afterOptions = $true; continue }',
+      '    if ($token -ceq "--change" -or $token.StartsWith("--change=")) { $changeSelected = $true }',
+      `    if ($token -cin @(${valued})) { $awaiting = $token; continue }`,
+      '    if (!$token.StartsWith("-")) { $position++ }',
+      '}',
+      '$valuePrefix = ""',
+      '$valueToComplete = $wordToComplete',
+      `if (!$awaiting -and !$afterOptions -and $wordToComplete -cmatch '^(${dynamic})=(.*)$') {`,
+      '    $awaiting = $Matches[1]',
+      '    $valuePrefix = "$awaiting="',
+      '    $valueToComplete = $Matches[2]',
+      '}',
+      'if ($awaiting) {',
+    ].map(line => indent + line);
+    for (const flag of cmd.flags) {
+      if (!flag.valueType) continue;
+      const element = flag.valueType === 'element-id';
+      lines.push(`${indent}    if ($awaiting -ceq "--${flag.name}"${element ? ' -and !$changeSelected' : ''}) {`);
+      lines.push(...this.completeModelValue(element ? 'Get-XirangContracts' : 'Get-XirangChanges', '$valueToComplete', '$valuePrefix', element ? 'Element' : 'Change', indent + '        '));
+      lines.push(`${indent}    }`);
+    }
+    lines.push(`${indent}    return`, `${indent}}`);
+    return lines;
+  }
+
+  private completeModelValue(getter: string, word: string, valuePrefix: string, label: string, indent: string): string[] {
+    return [
+      `${indent}${getter} | Where-Object { $_.StartsWith(${word}, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object {`,
+      `${indent}    [System.Management.Automation.CompletionResult]::new((${valuePrefix} + $_), $_, "ParameterValue", "${label}: $_")`,
+      `${indent}}`,
+    ];
   }
 
   /**
