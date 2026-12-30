@@ -265,6 +265,26 @@ it('stops work at its start on problems that would stop it later, except where t
   }
 });
 
+it('stops work at its start when the project configuration is missing, except where the work is already done', async () => {
+  await installBuiltInExtensions(root);
+  // The default guidance is absent as well, but nothing can be concluded about it without the configuration.
+  for (const point of ['explore.before', 'build.before', 'reviewer.before', 'apply.after']) {
+    const blocked = await json(1, 'hooks', '--read', point);
+    expect(blocked).not.toHaveProperty('data');
+    expect(blocked.diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_FILE_MISSING', level: 'error',
+      scope: expect.objectContaining({ file: config }), suggestion: expect.stringMatching(/Git.*`xirang setup`.*Do not continue/s) })]);
+    expect(blocked.diagnostics[0]).not.toHaveProperty('repair');
+  }
+  expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('CONFIG_FILE_MISSING') });
+  for (const point of ['archive.before', 'archive.after', 'build.after']) {
+    expect(await json(0, 'hooks', '--read', point)).toMatchObject({ data: { point } });
+  }
+
+  await installDefaultGuidance();
+  await fs.writeFile(config.replace(/yaml$/, 'yml'), stringify({ extensions: [], hooks: { 'explore.before': ['inline'] } }));
+  expect((await json(0, 'hooks', '--read', 'explore.before')).data.sections).toMatchObject([{ source: 'project hooks', content: 'inline' }]);
+});
+
 it('identifies the invalid point in another hook declaration without delivering partial content', async () => {
   const broken = await declare('broken', 'Broken', { 'opt.typo': 'body.md', 'apply.before': 'body.md' });
   const valid = await declare('valid', 'Valid', { 'apply.before': 'body.md' });

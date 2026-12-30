@@ -67,9 +67,9 @@ definition: 扩展是通过 Hook 在指定位置为 Agent 与 Subagent 追加工
 读取时按以下规则处理：
 
 - 未登记的名称以非零退出，`HOOK_POINT_UNKNOWN` 列出可供程序读取的全部有效挂接点。
-- 以后会让工作停下的配置问题，在读取时就报错，不等用到有问题的内容。除项目配置[不可解析或含不兼容输入](element:project-config)外，还校验所有启用扩展的声明、它们声明的全部指导文件和配置值，以及[分解、动态维护与复审指导](element:project-config)的路径和文件可读性。检查不代替执行者在相应决策点取得指导正文。[`extensions`](element:project-config) 没写成列表或某项不是非空字符串时，要启用的扩展无法加载，同样按读取失败处理。其他非法值和未知字段按普通读取的规则警告，不妨碍读取。
-- 归档和提升 Candidate 时工作已经完成，不因用不到的指导受阻。读取 `archive.before`、`archive.after` 和 `build.after` 时，只校验项目配置能否使用、所有启用扩展的声明和本点引用的指导文件。
-- 校验失败以非零退出，不返回部分指导，项目内联内容也不例外。一次列出能独立查出的全部问题，要求 Agent 告知用户，解决前不继续相应的工作。扩展的声明或指导文件有问题时，`HOOK_EXTENSION_INVALID` 指出实际出错的扩展、文件、挂接点和原因，不把其他点的问题归咎于所请求的点。配置值和分解、动态维护、复审指导的问题使用与[配置校验](element:config-command)相同的诊断码；默认指导文件缺失时，提示运行 `xirang update` 恢复。
+- 以后会让工作停下的配置问题，在读取时就报错，不等用到有问题的内容。除项目配置[缺失、不可解析或含不兼容输入](element:project-config)外，还校验所有启用扩展的声明、它们声明的全部指导文件和配置值，以及[分解、动态维护与复审指导](element:project-config)的路径和文件可读性。检查不代替执行者在相应决策点取得指导正文。[`extensions`](element:project-config) 没写成列表或某项不是非空字符串时，要启用的扩展无法加载，同样按读取失败处理。其他非法值和未知字段按普通读取的规则警告，不妨碍读取。
+- 归档和提升 Candidate 时工作已经完成，不因用不到的指导受阻。读取 `archive.before`、`archive.after` 和 `build.after` 时，只校验已有的项目配置能否使用、所有启用扩展的声明和本点引用的指导文件。项目配置缺失不使这三个点读取失败。
+- 校验失败以非零退出，不返回部分指导，项目内联内容也不例外。一次列出能独立查出的全部问题，要求 Agent 告知用户，解决前不继续相应的工作。扩展的声明或指导文件有问题时，`HOOK_EXTENSION_INVALID` 指出实际出错的扩展、文件、挂接点和原因，不把其他点的问题归咎于所请求的点。项目配置缺失，以及配置值和分解、动态维护、复审指导的问题，使用与[配置校验](element:config-command)相同的诊断码；默认指导文件缺失时，提示运行 `xirang update` 恢复。
 - 校验通过时，先按 `extensions` 顺序拼接各扩展在该点的指导，再追加项目 `hooks` 的内联内容。每段前标明来源，即扩展名或项目内联的 `hooks`。
 
 默认输出是合并后的 Markdown，没有生成标记注释。JSON 给出挂接点、送达方式和按合并顺序排列的各段，逐段注明来源、类别（扩展或内联）及内容。合法的空点以 0 退出，文本为空，JSON 中的内容列表为空。
@@ -124,6 +124,12 @@ JSON 给出校验结论和受检扩展清单，逐项列出名称、类别、目
 只有 `git.isolation: maybe` 和未知字段时，读取 `explore.before` 警告并返回指导。`git.commitGuide` 所指的文件不存在时，读取不受影响。
 
 Apply 完成后，`docs/review.md` 被删除。读取 `archive.before` 和归档都不受影响。扩展为 `archive.after` 声明的文件缺失时，归档在写入前失败。
+
+#### 项目配置被误删
+
+`.xirang/` 中的其他内容完好，`config.yaml` 被误删，也没有 `config.yml`。读取 `apply.before` 以非零退出，报告 `CONFIG_FILE_MISSING`，不返回默认启用的 `git` 扩展的指导。读取 `archive.before` 不因此失败。从 Git 恢复 `config.yaml` 后，`apply.before` 读取成功。
+
+如果项目一直使用 `config.yml`，没有 `config.yaml` 不算缺失，按 `config.yml` 读取。
 
 #### 单独校验未启用的目录
 
