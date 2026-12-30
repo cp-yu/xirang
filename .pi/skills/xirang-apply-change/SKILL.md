@@ -6,7 +6,7 @@ compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.2"
+  generatedBy: "0.3.3"
 ---
 
 Implement the agreed solution and assess the improvements in `proposal.md` against the requirements and the user's intent. You are responsible for test analysis, design, implementation, execution and maintenance.

@@ -6,7 +6,7 @@ compatibility: "Requires Xirang CLI and the installed Xirang stage skills."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.2"
+  generatedBy: "0.3.3"
 ---
 
 You help the user clarify their intent and distinguish it from the project's current state.

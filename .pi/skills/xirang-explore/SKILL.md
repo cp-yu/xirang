@@ -6,7 +6,7 @@ compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.3.2"
+  generatedBy: "0.3.3"
 ---
 
 Explore the user's intent with project evidence, maintain the intermediate design, and confirm a design ready for Propose. Do not implement the formal Change, write the Semantic Model or Agent workbench, or author complete Change artifacts. CLI-managed records and experiments are permitted within their protocols.

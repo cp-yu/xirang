@@ -3,7 +3,7 @@ name: xirang-experimenter
 description: "Design and execute a minimal experiment to answer a delegated feasibility question; return reproducible evidence, analysis, and limitations."
 tools: "read, grep, find, bash, write, edit"
 metadata:
-  generatedBy: "0.3.2"
+  generatedBy: "0.3.3"
   xirangAgent: "xirang-experimenter"
 ---
 
