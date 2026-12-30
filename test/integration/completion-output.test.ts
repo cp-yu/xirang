@@ -86,7 +86,8 @@ describe('real completion installer output', () => {
     expect(generated.exitCode, generated.stderr).toBe(0);
     // The hidden CLI protocol is covered separately. A native command on PATH supplies predictable
     // replies so this test isolates interpretation by the generated shell script.
-    if (process.platform === 'win32') {
+    // npm installs both forms on Windows; Git Bash runs the extensionless one, PowerShell the `.cmd`.
+    if (process.platform === 'win32' && shell === 'pwsh') {
       await fs.writeFile(path.join(home, 'xirang.cmd'), '@echo off\nif "%2"=="contracts" echo current-element\nif "%2"=="changes" echo demo-active\n');
     } else {
       await fs.writeFile(path.join(home, 'xirang'), '#!/bin/sh\ncase "$2" in\ncontracts) printf "current-element\\tElement Contract\\n" ;;\nchanges) printf "demo-active\\tactive Change\\n" ;;\nesac\n', { mode: 0o755 });

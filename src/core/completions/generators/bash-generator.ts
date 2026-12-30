@@ -61,7 +61,7 @@ _xirang_completion() {
     if ((j > 0)) && [[ -n $word && $line == "$word"* ]]; then
       # Readline can split an inline model option value at the equals sign.
       if ((j == cword)); then
-        if [[ "\${args[1]}" == model && "\${args[\${#args[@]}-1]}" == @(--change=|--element=) ]]; then
+        if [[ "\${args[1]}" == model && ( "\${args[\${#args[@]}-1]}" == --change= || "\${args[\${#args[@]}-1]}" == --element= ) ]]; then
           args[\${#args[@]}-1]="\${args[\${#args[@]}-1]%=}"
           break
         fi
@@ -158,9 +158,10 @@ complete -F _xirang_completion xirang
         .flatMap(flag => [`--${flag.name}`, ...(flag.short ? [`-${flag.short}`] : [])]);
       lines.push(`${indent}local awaiting= after_options= change_selected= n=0`);
       lines.push(`${indent}_xirang_scan_model_arguments ${valuedFlags.join(' ')}`);
-      const inlineFlags = dynamicFlags.map(flag => `--${flag.name}=*`).join('|');
+      // Bash 3.2, the macOS system version, cannot parse `@(a|b)` unless extglob is enabled.
+      const inlineFlags = dynamicFlags.map(flag => `$cur == --${flag.name}=*`).join(' || ');
       lines.push(`${indent}local value_prefix=`);
-      lines.push(`${indent}if [[ -z $awaiting && -z $after_options && $cur == @(${inlineFlags}) ]]; then`);
+      lines.push(`${indent}if [[ -z $awaiting && -z $after_options && ( ${inlineFlags} ) ]]; then`);
       lines.push(`${indent}  awaiting="\${cur%%=*}"; value_prefix="$awaiting="; cur="\${cur#*=}"`);
       lines.push(`${indent}fi`);
       lines.push(`${indent}if [[ -n $awaiting ]]; then`);
