@@ -1,5 +1,22 @@
 # xirang
 
+## 0.3.3
+
+### Patch Changes
+
+- **升级步骤**：先保存 `.xirang/extensions/` 中的本地修改，再依次运行 `xirang update` 和 `xirang setup --tools none`，刷新工作指导和内置扩展。使用 Shell 补全的请重新安装。然后按下列说明调整项目，用 `xirang config check` 和 `xirang model check` 核对。
+- **BREAKING**：Semantic Model 只保留 `elements/` 和 `relationships/` 两个分区。取消 Element Kind、`metamodel/` 和 `entity` 字段，仍适用的共同要求写入 Contract。每个 Relationship Kind 用一份 YAML 写明定义和所属实例，实例不再写 `kind`。每个 Element 都须有 Contract，且各 Section 正文非空。活动 Change 和 Candidate 同样需要调整，不提供自动迁移。
+- **BREAKING**：`xirang arch` 和 `xirang expected` 由 `xirang model` 取代，不保留别名。常用对应关系：`arch outline` → `model show-outline`，`arch query` → `model get-elements`，`arch search` → `model search-elements`，`arch check` → `model check`，`expected --export` → `model export-snapshot`。`arch impact` 拆为 `model show-neighborhood`、`list-relationships` 和 `list-references`。用 `--change <name>` 读取某个 Change 的 Expected Semantic Model，用 `model show-diff --change <name>` 查看实际差异。
+- **BREAKING**：配置项 `architecture.outline.definitionDepth` 改为 `model.outline.depth`，请自行改名。`modelMaintenance` 成为保留的配置键，用来选择模型维护指导。
+- **BREAKING**：移除 `xirang-snack` 以及 `snack.before`、`snack.after`。已有实现时也用 `xirang-propose` 形成或修订 Change，请从项目配置和扩展中删除旧挂接点。
+- **BREAKING**：Decision Record 使用第 6 版。仍在使用的旧记录请逐份用 `xirang record repair <name>.md` 修复。
+- **BREAKING**：工作开始时，缺少项目配置、扩展或指导文件缺失、`extensions` 写法有误都会立即报错，不再按默认值继续。配置缺失时先从 Git 或备份恢复，确实没有过才运行 `xirang setup`。配置没有提交到 Git 的项目，新建工作树后要先补上。
+- **BREAKING**：在区分大小写的文件系统上，新增模型单元或 Decision Record 时，只差大小写的名称按重名拒绝。已有文件不受影响。
+- 新增可选的内置扩展 `terminology`，帮助 Agent 核对业内既定术语。启用时写 `extensions: [git, terminology]`。**BREAKING**：项目根目录下原有的同名扩展须改写为 `./terminology`。
+- Agent 会独立判断目标与方案并说明理由，方案有依据后才写进模型。Apply 把需要用户决定的问题集中提出，也可以先做有助于当前工作的重构。
+- `xirang candidate promote` 不再改变 Candidate 中文件和目录的权限。
+- 新增多个 Git 仓库共用一个 Semantic Model 的使用说明，见 `docs/multi-repository.md`。
+
 ## 0.3.2
 
 ### Patch Changes
