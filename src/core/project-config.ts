@@ -581,9 +581,9 @@ export function unreadableReferences(projectRoot: string, fields: readonly strin
 
 /** Report configuration issues before work starts, and return whether any of them would stop it later. */
 function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof readProjectConfigFile>,
-  discovery?: ReturnType<typeof discoverExtensions>) {
+  discovery: ReturnType<typeof discoverExtensions>) {
   const { config, path, issues } = snapshot;
-  if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces);
+  addExtensionConfigValues(snapshot, discovery.namespaces);
   const { incompatible } = inspectConfigValues(snapshot, discovery);
   // Work must not proceed without requested guidance or extensions, or with a value that cannot be read.
   const requested: readonly unknown[] = [...GUIDANCE_FIELDS, 'extensions'];
@@ -608,13 +608,12 @@ function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof rea
  */
 export function readHookConfig(projectRoot: string, preflight = false) {
   const snapshot = readProjectConfigFile(projectRoot);
-  const discovered = snapshot.config ? discoverExtensions(projectRoot, snapshot.config) : undefined;
-  // Without a usable file there is nothing further to check.
-  const checkAhead = preflight && !!snapshot.config;
-  const blocked = checkAhead && reportWorkBlockers(projectRoot, snapshot, discovered);
-  const useDefaults = !snapshot.present && !preflight;
-  const config = checkAhead ? snapshot.config : useDefaults ? null : runtimeConfig(snapshot, true, discovered);
-  return { config, discovery: discovered ?? discoverExtensions(projectRoot, config), blocked };
+  if (!snapshot.present && !preflight) return { config: null, discovery: discoverExtensions(projectRoot, null), blocked: false };
+  // Without a usable file this throws: there is nothing further to check.
+  const config = snapshot.config ?? runtimeConfig(snapshot);
+  const discovery = discoverExtensions(projectRoot, config);
+  if (preflight) return { config, discovery, blocked: reportWorkBlockers(projectRoot, snapshot, discovery) };
+  return { config: runtimeConfig(snapshot, true, discovery), discovery, blocked: false };
 }
 
 /** Interpret a configuration that work depends on; one that is missing or cannot be used fails. */
