@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "f06630ea25e82aa639d1774fd5640da756705506",
+    "branchName": "stop-when-config-missing",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "stop-when-config-missing",
+  "reviews": [],
+  "opt": null
+}

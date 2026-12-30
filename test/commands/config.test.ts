@@ -256,6 +256,21 @@ describe('config command integration', () => {
     }
   });
 
+  it('fails guidance reads on a missing configuration instead of returning default files', async () => {
+    installDefaultPolicies();
+    fs.writeFileSync(path.join(tempDir, '.xirang', 'references', 'model', 'decomposition.md'), 'Decomposition');
+    const project = (...args: string[]) => runCLI(['config', 'project', ...args], { cwd: tempDir });
+    for (const field of ['decomposition', 'modelMaintenance', 'correctionReview', 'optimizationReview']) {
+      const result = await project('--read', field);
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(result.stderr.match(/\b(?:error|warning|info)\[\w+\]/g)).toEqual(['error[CONFIG_FILE_MISSING]']);
+      expect(result.stderr).toMatch(/`xirang setup`[\s\S]*`stop-dependent-work`/);
+    }
+    // Optional guidance and ordinary queries still work, so the project can be inspected.
+    expect(await project('--read', 'git.commitGuide')).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(JSON.parse((await project('--select', 'git.isolation', '--json')).stdout)).toEqual({ success: true, data: { git: { isolation: 'ask' } } });
+  });
+
   it('selects isolated hook points and diagnoses invalid stages without losing valid content', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });

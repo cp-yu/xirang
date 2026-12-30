@@ -255,7 +255,7 @@ export function readProjectConfigFile(projectRoot: string) {
   let raw: unknown;
   if (!file.present) {
     issues.push({ level: 'error', code: 'CONFIG_FILE_MISSING', field: '', message: `Project configuration file not found: ${file.path}`,
-      suggestion: 'Run `xirang setup` to create the project configuration.' });
+      suggestion: 'Restore the original configuration from Git or a backup. Only if the project never had one, run `xirang setup` to create it.' });
     return { ...file, config: null, raw, document, source, lines, issues };
   }
   try {
@@ -557,7 +557,8 @@ export function loadProjectConfig(projectRoot: string, options: {
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {
-  return runtimeConfig(readProjectConfigFile(projectRoot), options.requireCompatibleRules);
+  const snapshot = readProjectConfigFile(projectRoot);
+  return snapshot.present ? runtimeConfig(snapshot, options.requireCompatibleRules) : null;
 }
 
 /** Referenced guidance files that cannot be read. */
@@ -602,21 +603,23 @@ function reportWorkBlockers(projectRoot: string, snapshot: ReturnType<typeof rea
 
 /**
  * Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields.
- * With `preflight`, problems that would stop later work are reported too and mark the configuration as blocked.
+ * With `preflight`, a missing file fails the read, and problems that would stop later work are reported too and mark
+ * the configuration as blocked.
  */
 export function readHookConfig(projectRoot: string, preflight = false) {
   const snapshot = readProjectConfigFile(projectRoot);
   const discovered = snapshot.config ? discoverExtensions(projectRoot, snapshot.config) : undefined;
-  // A missing or unusable file takes the ordinary path: there is nothing further to check.
+  // Without a usable file there is nothing further to check.
   const checkAhead = preflight && !!snapshot.config;
   const blocked = checkAhead && reportWorkBlockers(projectRoot, snapshot, discovered);
-  const config = checkAhead ? snapshot.config : runtimeConfig(snapshot, true, discovered);
+  const useDefaults = !snapshot.present && !preflight;
+  const config = checkAhead ? snapshot.config : useDefaults ? null : runtimeConfig(snapshot, true, discovered);
   return { config, discovery: discovered ?? discoverExtensions(projectRoot, config), blocked };
 }
 
+/** Interpret a configuration that work depends on; one that is missing or cannot be used fails. */
 function runtimeConfig(snapshot: ReturnType<typeof readProjectConfigFile>, requireCompatibleRules = false,
-  discovery?: ReturnType<typeof discoverExtensions>): ProjectConfig | null {
-  if (!snapshot.present) return null;
+  discovery?: ReturnType<typeof discoverExtensions>): ProjectConfig {
   const { config, path, issues } = snapshot;
   const { incompatible } = inspectConfigValues(snapshot, discovery);
   const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.level : 'warning';

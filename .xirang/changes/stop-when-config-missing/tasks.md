@@ -1,0 +1,21 @@
+## Goals
+
+- [x] G1: 缺少项目配置时，工作开始读取挂接点失败，归档和提升 Candidate 的挂接点不受影响
+  - Proposal: 缺少项目配置时，工作开始就停下
+  - Design: 工作开始时检查
+  - Contract: `extensions` / Section "读取与预览指导"
+  - Contract: `extensions` / Section "Key Examples"
+  - Contract: `project-config` / Section "生效文件与有效值"
+  - Verify: 按验收标准核对各挂接点的失败与放行、恢复配置后重试、只有 `config.yml` 和配置不可用的情形，并确认放弃归档仍成功、配置完好时输出不变。
+- [x] G2: 报告缺少项目配置时指出根因，并给出不会丢失原设置的恢复方法
+  - Proposal: 说清缺少的是项目配置，以及怎样恢复
+  - Design: 读取指导时指出根因
+  - Design: 恢复提示
+  - Contract: `config-command` / Section "读取指导文件"
+  - Contract: `project-config` / Section "生效文件与有效值"
+  - Verify: 按验收标准核对四项指导的读取、`git.commitGuide` 和不带 `--read` 的查询，并确认每个报告 `CONFIG_FILE_MISSING` 的命令都给出相同的恢复提示。
+- [x] G3: CLI 文档和发布说明写明缺少项目配置时的结果和处理方法
+  - Proposal: 缺少项目配置时，工作开始就停下
+  - Proposal: 说清缺少的是项目配置，以及怎样恢复
+  - Design: 文档与发布说明
+  - Verify: 对照 Contract 和实际 CLI 输出核对文档，确认没有遗漏三个不受影响的挂接点，发布说明标明了破坏性变化。

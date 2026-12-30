@@ -101,7 +101,7 @@ export function registerConfigCommand(program: Command): void {
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;
-      const { config, present, incompatible, rejectedSelection, causes } = loadProjectConfig(process.cwd(), {
+      const { config, path: configFile, present, issues, incompatible, rejectedSelection, causes } = loadProjectConfig(process.cwd(), {
         includeExtensionValues: includeExtensions, json: options.json, select, affects: !options.read,
       });
       if ((present && !config) || rejectedSelection || (options.read && incompatible)) {
@@ -131,9 +131,13 @@ export function registerConfigCommand(program: Command): void {
           }
           const actions = ['report-to-user', 'stop-dependent-work', 'do-not-substitute-policy'];
           if (file && !/[\\/]/.test(file)) actions.push('replace-bare-name-with-file-path');
-          const hint = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run `xirang update` to restore the default file.' : '';
-          reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'error', scope,
-            message: `Cannot read ${cliLiteral(key)}${file ? ` at ${cliLiteral(file)}` : ''} (${cliLiteral(reason)}).`, suggestion: `${askConfig}${hint}\nAgent actions: ${actions.map(cliLiteral).join(', ')}.`,
+          // Without a configuration no guidance is selected; report that cause instead of an unreadable reference.
+          const missing = present ? undefined : issues[0];
+          const hint = missing ? ` ${missing.suggestion}`
+            : file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run `xirang update` to restore the default file.' : '';
+          reportDiagnostic({ code: missing?.code ?? 'CONFIG_REFERENCE_UNREADABLE', level: 'error', scope: missing ? { ...scope, file: configFile } : scope,
+            message: missing?.message ?? `Cannot read ${cliLiteral(key)}${file ? ` at ${cliLiteral(file)}` : ''} (${cliLiteral(reason)}).`,
+            suggestion: `${askConfig}${hint}\nAgent actions: ${actions.map(cliLiteral).join(', ')}.`,
             ...(!file && config ? { cause: 'CONFIG_VALUE_INVALID' } : {}) });
           setExitCode(1);
         }

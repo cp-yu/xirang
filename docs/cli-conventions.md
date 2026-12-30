@@ -339,7 +339,7 @@ reviewDigest <摘要>
 | `extensions`、`hooks` | 启用的扩展引用列表，未配置时为 `[git]`，显式列表取代默认值。`[git, terminology]` 启用两个内置扩展，`[terminology]` 停用 `git`；以完整挂接点名为键的项目内联文本列表，如 `hooks["apply.before"]`。不含扩展的指导正文 |
 | `<扩展名>` | 相应扩展的项目配置，按原有结构返回 |
 
-`--read` 每次只读一个字段，只有文本，不与 `--select` 或 `--json` 合用。`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 共用首行 `# <字段路径>: <配置中的路径或默认路径>`，下一行起是文件全文。`git.commitGuide` 未配置或不可读时 stdout 为空；不可读时另有警告。
+`--read` 每次只读一个字段，只有文本，不与 `--select` 或 `--json` 合用。`decomposition`、`modelMaintenance`、`correctionReview`、`optimizationReview` 和 `git.commitGuide` 共用首行 `# <字段路径>: <配置中的路径或默认路径>`，下一行起是文件全文。`git.commitGuide` 未配置或不可读时 stdout 为空；不可读时另有警告。缺少项目配置时，读取前四个字段以非零退出，报告 `CONFIG_FILE_MISSING`；读取 `git.commitGuide` 与未配置时相同。
 
 #### `config check`
 
@@ -360,7 +360,7 @@ reviewDigest <摘要>
 
 `hooks` 返回 `{extensions, points}`。`extensions` 按配置顺序列出扩展引用，`points` 每项为 `{point, when, consumer, delivery, additions}`，依次为挂接点名、触发时机、读取方、送达方式和生效的追加来源列表。`delivery` 为 `read`（显式读取）或 `output`（随命令结果附带）。文本首行 `Extensions: <引用列表或 none>`；表头依次为 `POINT`、`WHEN`、`CONSUMER`、`DELIVERY`、`ADDITIONS`。来源以逗号分隔，无追加时写 `none (built-in only)`。
 
-`hooks --read` 返回 `{point, delivery, sections}`。以后会让工作停下的配置问题使读取失败：不返回 `data`，以非零退出，扩展声明和指导文件的问题用 `HOOK_EXTENSION_INVALID`，配置值和分解、复审指导的问题沿用 `config check` 的诊断码。`archive.before`、`archive.after` 和 `build.after` 不检查其他挂接点的扩展指导、扩展配置值和分解、复审指导，`extensions` 的非法值也只警告。`sections` 按合并顺序列出 `{source, kind, content}`，先列扩展（`source` 为声明名，`kind: "extension"`），再列项目内联内容（`source: "project hooks"`，`kind: "inline"`）。`content` 为 Markdown 正文。文本每段以 ``**Additional guidance from `<source>`:**`` 起行，空一行后接正文。空挂接点的 `sections` 为 `[]`，文本为空。
+`hooks --read` 返回 `{point, delivery, sections}`。以后会让工作停下的配置问题使读取失败：不返回 `data`，以非零退出，扩展声明和指导文件的问题用 `HOOK_EXTENSION_INVALID`，配置值和分解、复审指导的问题沿用 `config check` 的诊断码。缺少项目配置时只报告 `CONFIG_FILE_MISSING`。`archive.before`、`archive.after` 和 `build.after` 不因缺少项目配置而失败，也不检查其他挂接点的扩展指导、扩展配置值和分解、复审指导，`extensions` 的非法值也只警告。`sections` 按合并顺序列出 `{source, kind, content}`，先列扩展（`source` 为声明名，`kind: "extension"`），再列项目内联内容（`source: "project hooks"`，`kind: "inline"`）。`content` 为 Markdown 正文。文本每段以 ``**Additional guidance from `<source>`:**`` 起行，空一行后接正文。空挂接点的 `sections` 为 `[]`，文本为空。
 
 `archive.after` 和 `build.after` 随新归档和提升结果附带时，顶层 `guidance` 每项为 `{point, sections}`，各段同 `hooks --read`。文本在各段前用 `--- Additional guidance: <point> (not part of the command result) ---` 分隔。
 
