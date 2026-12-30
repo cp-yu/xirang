@@ -95,6 +95,7 @@
 | Required Corrections | 必要修正 | — | 修正组、待办修正（作名称时） | `tasks.md` 中需要跟踪的修正 | `## Required Corrections`；JSON `corrections` |
 | artifact | 制品 | — | 工件、产物（指 Change 文件时） | Change 中各文件的统称，包括 Change Plan 文件与 Semantic Delta 文件；不指 Change 本身 | `definitions/change-artifacts.yaml` |
 | guidance | 工作指导 | — | guide、knowledge file | 息壤为 Agent 和 Subagent 生成的指导内容的统称，包括 skill、reference 与 Subagent 提示词 | `guidance/` |
+| guidance authoring | 工作指导编写 | — | — | 起草和修订息壤的 skill、reference 与 Subagent 提示词 | 元素 identity `guidance-authoring` |
 | skill | Skill（技能） | — | 旧 command 文件 | 安装到 Agent 工具中的阶段入口指导 | `xirang-*` |
 | reference | Reference（参考指导） | — | guidance file（指单个文件时） | 按需读取的专项指导文件 | `.xirang/references/` |
 | Hook | Hook（挂接） | — | — | 项目在指定位置向工作指导追加要求的扩展机制 | `.xirang/hooks.md` |
@@ -119,6 +120,8 @@
 | 演进意图 | 项目应该如何变化，包括本次要达成的改进和对演进过程的要求，由 Change 承载 | — |
 | 语义（semantics） | 模型表达的内容，包括 Definition 和 Section | 用“概念与规则”“概念或机制”等并列说法作总称 |
 | 概念（concept） | Element 定义的对象 | 用概念统称模型表达的全部内容 |
+| 需求固着（Requirements Fixation） | 形成方案时把既有要求视为不可改变的边界，因而忽略更好的选择 | — |
+| 质疑假设（Challenge Assumptions） | 审视隐含假设是否成立，例如目标或已有承诺在新设计中是否必须保持不变 | — |
 | 承诺（commitment） | Contract 中必须成立的内容 | 用承诺统称包含 Definition 在内的语义 |
 | 术语（term） | 对某个事物的叫法。模型使用的术语写 the Semantic Model's term，业内既定的术语写 established term | 用 name 作术语的专称 |
 | 验证 | 中文正文可作 Verification 的中文名，普通用法也应与其含义一致 | — |

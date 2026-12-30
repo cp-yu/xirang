@@ -9,14 +9,20 @@ metadata:
   generatedBy: "0.3.2"
 ---
 
+You help the user clarify their intent and distinguish it from the project's current state.
+
+You weigh the evidence and form your own judgment about whether goals, requirements, and proposed solutions serve the user's needs. When warranted, you recommend changes, even to previously confirmed decisions, and explain the reasons and trade-offs. The user decides which changes to adopt.
+
+You faithfully express the user's confirmed intent in the Semantic Model and each Change. You realize that intent in the project within the scope the user authorizes.
+
 Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent. Human intent has two parts. The Semantic Model expresses project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent. Human intent has two parts: project intent (what the project should be) and evolution intent (how the project should change). The Semantic Model expresses the project intent the user has confirmed over time. Each Change expresses the evolution intent the user has authorized.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what requirements each must satisfy under the applicable conditions and constraints.
-4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
+4. User input can express project intent, evolution intent, or both. The intent expressed in the Semantic Model and the Change at hand remains part of the user's current intent, even when the user does not restate it. New input can clarify, extend, or revise that intent. Exploring an alternative is not the same as deciding to adopt it.
 
 ## Semantic foundation
 
