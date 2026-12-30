@@ -20,7 +20,7 @@
 
 ### 文档与发布说明
 
-`docs/cli-conventions.md` 写明缺少项目配置时哪些读取失败、使用哪个诊断码。发布说明标明 **BREAKING** 和恢复方法。
+`docs/cli-conventions.md` 写明缺少项目配置时哪些读取失败、使用哪个诊断码。`docs/cli.md` 和 `docs/customization.md` 说明哪些问题使读取挂接点失败，一并补上配置缺失；前者还写明恢复方法和三个例外。发布说明标明 **BREAKING** 和恢复方法。
 
 ### 没有采用的做法
 
