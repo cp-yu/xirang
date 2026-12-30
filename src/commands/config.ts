@@ -47,6 +47,12 @@ function isPromptCancellationError(error: unknown): boolean {
   );
 }
 
+/** Required guidance could not be delivered: how to recover, and what the Agent does until then. */
+function stopGuidedWork(remedy?: string, extraActions: readonly string[] = []) {
+  const actions = ['report-to-user', 'stop-dependent-work', 'do-not-substitute-policy', ...extraActions];
+  return `${remedy ? `${askConfig} ${remedy}` : askConfig}\nAgent actions: ${actions.map(cliLiteral).join(', ')}.`;
+}
+
 /**
  * Register the config command and all its subcommands.
  *
@@ -115,6 +121,13 @@ export function registerConfigCommand(program: Command): void {
         const key = options.read;
         const file = key === 'git.commitGuide' ? normalized.git.commitGuide : normalized[key];
         if (key === 'git.commitGuide' && !file) return;
+        if (!present) {
+          // Without a configuration no guidance is selected; report that cause instead of an unreadable reference.
+          const [{ code, message, suggestion }] = issues;
+          reportDiagnostic({ code, level: 'error', scope: { kind: 'config', ref: key, file: configFile }, message, suggestion: stopGuidedWork(suggestion) });
+          setExitCode(1);
+          return;
+        }
         try {
           if (!file) throw new Error('No valid guidance path in project configuration');
           const target = resolveConfigReference(process.cwd(), key, file);
@@ -129,16 +142,12 @@ export function registerConfigCommand(program: Command): void {
             reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'warning', scope, message: `Cannot read \`git.commitGuide\` at ${cliLiteral(file!)} (${cliLiteral(reason)}).` });
             return;
           }
-          const actions = ['report-to-user', 'stop-dependent-work', 'do-not-substitute-policy'];
-          if (file && !/[\\/]/.test(file)) actions.push('replace-bare-name-with-file-path');
-          // Without a configuration no guidance is selected; report that cause instead of an unreadable reference.
-          const missing = present ? undefined : issues[0];
-          const hint = missing ? ` ${missing.suggestion}`
-            : file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run `xirang update` to restore the default file.' : '';
-          reportDiagnostic({ code: missing?.code ?? 'CONFIG_REFERENCE_UNREADABLE', level: 'error', scope: missing ? { ...scope, file: configFile } : scope,
-            message: missing?.message ?? `Cannot read ${cliLiteral(key)}${file ? ` at ${cliLiteral(file)}` : ''} (${cliLiteral(reason)}).`,
-            suggestion: `${askConfig}${hint}\nAgent actions: ${actions.map(cliLiteral).join(', ')}.`,
-            ...(!file && config ? { cause: 'CONFIG_VALUE_INVALID' } : {}) });
+          const bareName = !!file && !/[\\/]/.test(file);
+          const restore = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? 'Run `xirang update` to restore the default file.' : undefined;
+          reportDiagnostic({ code: 'CONFIG_REFERENCE_UNREADABLE', level: 'error', scope,
+            message: `Cannot read ${cliLiteral(key)}${file ? ` at ${cliLiteral(file)}` : ''} (${cliLiteral(reason)}).`,
+            suggestion: stopGuidedWork(restore, bareName ? ['replace-bare-name-with-file-path'] : []),
+            ...(!file && { cause: 'CONFIG_VALUE_INVALID' }) });
           setExitCode(1);
         }
         return;
