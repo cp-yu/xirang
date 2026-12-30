@@ -1,6 +1,6 @@
 ---
-change: judge-and-fulfill-user-intent
 entity: decision-record
+change: judge-and-fulfill-user-intent
 semanticModelFingerprint: 2dc1a3ed5bbf6657d91e47fb660ec59693b666f5d217e6120057c544827b32d5
 baseCommit: 79e83e2aacb32830cea66f0f599651d61535e18e
 ---
@@ -107,11 +107,19 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      第四处提示词：`guidance/skills/archive-change.md:30-32`。交付前说明已经知道的、影响交付决定的风险，包括未兑现的承诺和证据缺口。只有用户已授权的跳过时不再询问；仅对同样的缺口和风险复用已有的明确交付授权。Archive 不重新验证项目，不增加程序化门禁。用户随后确认按 `docs/glossary.md` 将本处的 approves、approval request 和 approval 分别改为 authorizes delivery、request for authorization 和 authorization，不改变授权条件。以下是合并该次确认后的最终片段，其余内容保留：
+      用户在 Apply 返回 Explore 后确认以以下完整第三步替换 `guidance/skills/archive-change.md` 的交付前核对，取代先前仅修改两段的确认稿。按交付决定组织指导，说明未完成或跳过的工作及其原因、完整审查情况和影响决定的已知风险。Agent 可以建议先修，用户决定是否按现状交付。既有授权只覆盖相同缺口和风险，只有已授权的跳过时不重复询问。保留其他步骤和 CLI 写入条件。Archive 不重新验证项目，不增加程序化门禁。按术语表用 authorization 表达授权。确认原文：
 
-      Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Explain any known risks to delivery, including unmet commitments and evidence gaps that affect the decision. Ask whether to deliver in that state unless only user-authorized skips are reported, and pass `--yes` to the archive command only after the user authorizes delivery.
+      3. **Help the user decide whether to deliver**
 
-      Include a missing, invalid or unreadable task list in the request for authorization. Reuse explicit authorization already given for the same gaps and risks.
+         Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check `formation`, `blockers`, `implementation` and imported Review facts in `quality` with `xirang status "<name>" --no-records`, and the implementation goals and Required Corrections in tasks.md, if you do not already know them.
+
+         Distinguish a full Review from group-only opinions. If Quality is unreadable, report that Review cannot be established and check the artifacts with `--no-quality`.
+
+         Explain what remains incomplete or was skipped and why. Report unknown reasons as unknown. Tell the user if a full Review was neither obtained nor skipped at their request. Explain any known delivery risks, including unmet commitments and evidence gaps that affect the decision.
+
+         You may recommend addressing these issues first. The user decides whether to deliver the Change as it stands.
+
+         When gaps or risks remain, ask whether to deliver in that state. Include a missing, invalid or unreadable task list in that request. Do not ask again when the only outstanding items are user-authorized skips or the user has already explicitly authorized delivery with the same gaps and risks. Pass `--yes` only after the user authorizes delivery.
   - identity: first-draft-pilot
     nature: informative
     decision: pending

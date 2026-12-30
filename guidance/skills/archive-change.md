@@ -26,10 +26,17 @@ Deliver or abandon an Xirang Change.
 2. **Abandon without delivery**
    Only when the user explicitly requests abandonment, read `.xirang/references/archive/abandon.md`.
 
-3. **Check delivery artifacts**
-   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check `formation`, `blockers`, `implementation` and imported Review facts in `quality` with `xirang status "<name>" --no-records`, and the implementation goals and Required Corrections in tasks.md, if you do not already know them. Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Explain any known risks to delivery, including unmet commitments and evidence gaps that affect the decision. Ask whether to deliver in that state unless only user-authorized skips are reported, and pass `--yes` to the archive command only after the user authorizes delivery.
+3. **Help the user decide whether to deliver**
 
-   Distinguish a full Review from group-only opinions. If Quality is unreadable, report that Review cannot be established and check the artifacts with `--no-quality`. Report unknown reasons as unknown. Include a missing, invalid or unreadable task list in the request for authorization. Reuse explicit authorization already given for the same gaps and risks.
+   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check `formation`, `blockers`, `implementation` and imported Review facts in `quality` with `xirang status "<name>" --no-records`, and the implementation goals and Required Corrections in tasks.md, if you do not already know them.
+
+   Distinguish a full Review from group-only opinions. If Quality is unreadable, report that Review cannot be established and check the artifacts with `--no-quality`.
+
+   Explain what remains incomplete or was skipped and why. Report unknown reasons as unknown. Tell the user if a full Review was neither obtained nor skipped at their request. Explain any known delivery risks, including unmet commitments and evidence gaps that affect the decision.
+
+   You may recommend addressing these issues first. The user decides whether to deliver the Change as it stands.
+
+   When gaps or risks remain, ask whether to deliver in that state. Include a missing, invalid or unreadable task list in that request. Do not ask again when the only outstanding items are user-authorized skips or the user has already explicitly authorized delivery with the same gaps and risks. Pass `--yes` only after the user authorizes delivery.
 
 4. **Run archive CLI**
    Run `xirang archive "<change-name>"`. Bound Records move with the Change unchanged.
