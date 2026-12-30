@@ -8,7 +8,7 @@ definition: 工作指导是息壤为 Agent 和 Subagent 履行各自职责提供
 
 ### Section: 按执行者和需要的时机组织
 
-工作指导遵循[上下文内容设计原则](element:context-design-principles)。[Agent 工作台](element:agent-workbench)负责生成、安装、更新和校验。静态的写作与推进指导由 skill 和 reference 按需提供。
+工作指导遵循[上下文内容设计原则](element:context-design-principles)。起草和修订时，按[工作指导编写](element:guidance-authoring)的要求表达内容、引导专业判断并节省用户注意力。[Agent 工作台](element:agent-workbench)负责生成、安装、更新和校验。静态的写作与推进指导由 skill 和 reference 按需提供。
 
 - 进入就需要的共同知识放在公共基础中。Agent 的公共入口 `xirang-common`（下称 common）还包含只有 Agent 需要的部分。
 - 进入某个阶段就需要、且仅该阶段使用的内容，直接写在相应的 stage skill 正文中，不让 Agent 读完入口再另读一份必读正文。阶段指导说明职责、动作、依据、停止与确认条件、输出和交接。对公共规则只保留读取时机、本阶段特有的限制和行动时必要的提醒，如 Build 中询问是否替换、请用户确认摘要。
@@ -22,10 +22,10 @@ definition: 工作指导是息壤为 Agent 和 Subagent 履行各自职责提供
 
 公共基础以英文陈述四项理念，不用第二人称，不写存储或阶段步骤，也不受 `proseLanguage` 影响：
 
-1. 结构化表达[用户意图](element:project.root)：Semantic Model 表达项目意图，Change 表达演进意图，让用户用更少的注意力理解和决策，让 Agent 据此编译产品。
+1. 息壤结构化表达[用户意图](element:project.root)，让用户用更少的注意力理解和决策，让 Agent 据此编译出符合意图的产品。项目意图说明项目应该是什么，演进意图说明项目应该如何变化。Semantic Model 表达用户逐渐确认的项目意图，Change 表达用户授权的演进意图。
 2. [Change Plan](element:change-plan) 约束本次约定，Semantic Delta 与 current Semantic Model 共同确定 [Expected Semantic Model](element:expected-semantic-model)。Change 的两部分共同忠实表达已确认的意图，实质冲突阻塞实施。
 3. 完整的模型在各个抽象层级表达关联和适用条件下的保证。
-4. Agent 协助用户澄清意图，在 Semantic Model 和每个 Change 中忠实表达意图，在授权范围内落实，区分项目现状与用户期望。
+4. 用户输入可以表达项目意图、演进意图或两者。Semantic Model 和当前 Change 所表达的意图仍是用户当前意图的一部分，无须用户重述。新的输入可以澄清、补充或改变这些意图。探讨备选方案不等于决定采纳。
 
 公共基础还说明怎样使用这些依据：
 
@@ -36,6 +36,8 @@ definition: 工作指导是息壤为 Agent 和 Subagent 履行各自职责提供
 - 说明如何复用指导、按 [Agent 的要求](element:agent)处理大输出，以及如何使用命令结果、共同背景和 Hook。
 
 ### Section: Agent 的公共入口与委派
+
+common 在公共基础之前用第二人称直接向 Agent 说明[对用户意图的职责](element:project.root)：帮助用户澄清意图并区分期望与现状，权衡证据后对目标、要求与方案形成自己的判断，必要时建议改变已确认的决定并解释理由和取舍，由用户决定。Agent 在 Semantic Model 和每个 Change 中忠实表达已确认的意图，并在授权范围内落实。这段职责说明只提供给 Agent。
 
 common 的 Agent 部分列出各阶段和 Build 的用途、[对应的 skill 与定位方法](element:agent-workbench)，不列举用户可能怎样表达意图。选择表明确 [Propose](element:propose) 适用于实现之前、期间和之后的新建与修订。[决策、授权和推进规则](element:agent)集中在一节，分为决策、授权、继续与停止三个部分，各回答一个问题，不排成操作步骤。另给出编写受管文档、修改项目配置和[编写分解方法](element:model-authoring)时的读取入口。
 
@@ -68,6 +70,8 @@ common 指引 Agent 按角色描述提供委派信息和适用的项目约束。
 | [Apply](element:apply) | 准备时核实实施起点、记录或核对基线、恢复工作、进入实施和[完整审查](element:review)的条件及步骤间的交接 | 在实施、修正、自查、委派、处理发现、优化和判断完成时分别读取，见下节。 |
 | [Archive](element:archive) | 选择 Change 和模式，按交付需要核对已知缺口和审查情况，取得知情授权，执行归档，按实际成功结果处理提交和报告 | 只取所需的查询结果和归档结果。仅在用户明确要求放弃时读取放弃指导。 |
 | [Semantic Model Build](element:semantic-model-build) | 开头说明、设计输入、约束、查找记录、检查已有 Candidate、选择探索范围和 Subagent 的 LLM、初始化及编写 `build.md` | 编写时读取含模型记法的编写指导。校验、独立审查和请用户审阅时，读取同一份审查指导。用户确认后才读提升指导。续做先判断当前步骤，只读该步所需指导；如需修改 Candidate 的语义，回到编写时才读编写指导。 |
+
+独立进入 Explore、返回 Explore 和直接在 Propose 形成或修订方案时，从各自的入口取得同一份[审视目标与已有承诺的指导](element:change-lifecycle)。Propose 无需先返回 Explore 才能取得该指导。
 
 独立进入 Explore 使用完整入口。只有 Propose 或 Apply 需要探索设计问题时，才在发起处读取同一份返回探索指导。选项与影响已清楚时，直接请用户裁决。Explore 和 Apply 在运行或委派实验前，读取说明实验方法和 [Agent 的实验分工与输出处理](element:agent)的专项指导，不从 common 预读。
 
@@ -125,16 +129,6 @@ common 指引 Agent 按角色描述提供委派信息和适用的项目约束。
 发现过时引用时，追查生成它的来源。有来源就从那里修正，使重新生成不会带回同一问题；只在保持仓库一致所需时更新生成的副本。
 
 用可重复的核对分别报告现行文档、源模板、生成的 skill、帮助与补全、现行 Element Contract 和历史证据中剩余的过时引用。前五类中不能留有已退役的命令或 skill 入口。`.xirang/changes/archive/**` 和 `.xirang/history/**` 中的历史证据单独列出，保留原样，不从中生成现行指导。归档文件默认按历史证据处理，实际用作当前用户指导的部分按现行指导核对。
-
-### Section: 表达与用户注意力
-
-息壤编写的工作指导使用英文和项目术语表中的规范名，用普通大小写或祈使句直接面向当前执行者，不用大写强调词。按当前行动和所需依据组织入口，在判断发生处说清边界。
-
-充分发挥执行者已有的专业能力。主动用准确、通用的专业术语引导执行者运用有助于当前判断的专业方法，点明其用途，不展开讲解执行者已经掌握的知识。具体方法的选择与运用由执行者在适用约束内自主决定。
-
-只有省略示例容易误解时才举例，不把每个示例或推论都写成指令，也不在各阶段重复展开同一原则。
-
-提问、报告、总结和审阅说明只呈现用户当前判断所需、且尚未知道或已有变化的信息。除非用户要求，不重复未变的信息。这不允许省略独立 Subagent 尚未取得的依据。
 
 ### Section: 评价指导的效果
 
