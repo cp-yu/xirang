@@ -7,7 +7,7 @@ context: |
   Package manager: pnpm
   CLI framework: Commander.js
 
-  编写或修改息壤生成的提示词前，先读 `context-design-principles` 和 `guidance` 的完整 Contract。
+  编写或修改息壤的工作指导（skill、reference 和 Subagent 提示词）前，先读 `context-design-principles` 和 `guidance-authoring` 的完整 Contract。涉及工作指导的组织、阶段职责和交付方式时，按需读取 `guidance` 的相关内容。
 
   编写息壤项目自身内容时，模型正文用中文，用词以 `docs/glossary.md` 为准。
   模型中文正文：中英之间加空格；英文专名用单数原形，专名本身为复数的除外；句中只保留专名、标识符与结构 token，其余英文普通词译成中文；提到 CLI 命令时写完整形式并加反引号，如 `xirang model get-elements`。
@@ -30,6 +30,8 @@ hooks:
   explore.before:
     - >-
       变更涉及 Agent 或 Subagent 提示词时，在 Explore 整体框架、内容确定后逐处与用户讨论主要修改，每次只确认一处。指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现；原文用 `~~` 包裹将被替换或删除的内容，改后只加粗新增或替换的内容。
+    - 用户的表达有贴切的业内术语时，主动向用户推荐，并简要说明其含义。
+    - 编写工作指导时，若有专业方法能帮助执行者作出判断，在正文中用准确的专业术语引导执行者运用该方法，并点明用途。
   propose.before:
     - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
   apply.before:

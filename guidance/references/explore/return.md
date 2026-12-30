@@ -13,13 +13,13 @@ When returning to Explore from Propose or Apply, focus on the design question an
 
 {{maintenance-entry}}
 
-- Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
+Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
 
-  Follow `.xirang/references/model/context.md`.
+Follow `.xirang/references/model/context.md`.
 
-  {{explore-model-basis}}
+{{explore-model-basis}}
 
-  Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
+- Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
 - Verify facts and feasibility. Ground the solution in evidence, as described below. Before running or delegating an experiment, read `.xirang/references/experiments/routing.md`. An experiment does not authorize a design.
 - Use common’s decision tiers. When the evidence or design changes, reassess the value and scope of the Change and identify which decisions are affected.
 - Follow `.xirang/references/records/use.md` for relevant Records and `.xirang/references/records/write.md` to record confirmations immediately unless exempt. Apply the shared Record handoff gate before returning, even without a Summary. Return any required Change revision to Propose.

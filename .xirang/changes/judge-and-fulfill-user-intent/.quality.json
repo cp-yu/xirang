@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "79e83e2aacb32830cea66f0f599651d61535e18e",
+    "branchName": "judge-and-fulfill-user-intent",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "judge-and-fulfill-user-intent",
+  "reviews": [],
+  "opt": null
+}

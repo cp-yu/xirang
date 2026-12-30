@@ -50,12 +50,15 @@ describe('explore template integration', () => {
     expect(projectReferenceRoutes(stage.instructions)).toContain('.xirang/references/explore/return.md');
     const returned = references.find(file => file.fileName === 'explore/return.md');
     expect(returned).toBeDefined();
+    expect(returned!.content.split(guidancePlaceholders['explore-model-basis']().body)).toHaveLength(2);
     const available = references.map(file => `.xirang/references/${file.fileName}`);
     for (const route of projectReferenceRoutes(returned!.content)) expect(available).toContain(route);
     expect(available).not.toContain('.xirang/references/explore/summary.md');
   });
 
   it.each([
+    ['the Explore skill', 'explore-model-basis', explore.instructions],
+    ['the Propose skill', 'explore-model-basis', propose.instructions],
     ['the Explore skill', 'solution-evidence', explore.instructions],
     ['the Propose skill', 'solution-evidence', propose.instructions],
     ['the return to Explore', 'solution-evidence', propose.referenceDependencies?.find(file => file.path === 'references/explore/return.md')?.content ?? ''],

@@ -18,10 +18,10 @@ Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent. Human intent has two parts. The Semantic Model expresses project intent: what the project should be. Each Change expresses evolution intent: how the project should change.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent. Human intent has two parts: project intent (what the project should be) and evolution intent (how the project should change). The Semantic Model expresses the project intent the user has confirmed over time. Each Change expresses the evolution intent the user has authorized.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what requirements each must satisfy under the applicable conditions and constraints.
-4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
+4. User input can express project intent, evolution intent, or both. The intent expressed in the Semantic Model and the Change at hand remains part of the user's current intent, even when the user does not restate it. New input can clarify, extend, or revise that intent. Exploring an alternative is not the same as deciding to adopt it.
 
 ## Semantic foundation
 
@@ -76,7 +76,13 @@ Hook guidance applies only to its point; each point's location names its own que
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
 ## explore-model-basis
-The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so.
+The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user.
+
+When developing solutions, use Challenge Assumptions to guard against requirements fixation. Even when the goal is achievable under existing commitments, consider whether changing the goal itself, a commitment, or both would better serve the user's needs.
+
+If keeping a commitment would hinder the goal or changing it would enable a materially better design, propose that alternative. For each goal or commitment you propose changing, explain its purpose and compare the consequences of keeping and changing it. The user decides what, if anything, to change.
+
+When the model is missing, outdated or unclear where you rely on it, say so.
 
 ## solution-evidence
 ### Ground the solution in evidence

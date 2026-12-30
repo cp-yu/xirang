@@ -13,13 +13,19 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
 
 Before deciding whether or how to revise an existing Semantic Model for a Change, follow both the decomposition guidance and the output of `xirang config project --read modelMaintenance`.
 
-- Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
+Work within Explore’s scope. Leave Change artifacts to Propose and implementation to Apply.
 
-  Follow `.xirang/references/model/context.md`.
+Follow `.xirang/references/model/context.md`.
 
-  The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user. If a solution would change a commitment, tell the user which one. When the model is missing, outdated or unclear where you rely on it, say so.
+The Semantic Model states the project's confirmed intent. Use it to understand the project. Start from the applicable commitments when assessing the problem, developing and evaluating solutions, and deciding what to ask the user.
 
-  Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
+When developing solutions, use Challenge Assumptions to guard against requirements fixation. Even when the goal is achievable under existing commitments, consider whether changing the goal itself, a commitment, or both would better serve the user's needs.
+
+If keeping a commitment would hinder the goal or changing it would enable a materially better design, propose that alternative. For each goal or commitment you propose changing, explain its purpose and compare the consequences of keeping and changing it. The user decides what, if anything, to change.
+
+When the model is missing, outdated or unclear where you rely on it, say so.
+
+- Check constraints, consequences and observable acceptance outcomes, including relevant boundary and competing events.
 - Verify facts and feasibility. Ground the solution in evidence, as described below. Before running or delegating an experiment, read `.xirang/references/experiments/routing.md`. An experiment does not authorize a design.
 - Use common’s decision tiers. When the evidence or design changes, reassess the value and scope of the Change and identify which decisions are affected.
 - Follow `.xirang/references/records/use.md` for relevant Records and `.xirang/references/records/write.md` to record confirmations immediately unless exempt. Apply the shared Record handoff gate before returning, even without a Summary. Return any required Change revision to Propose.
