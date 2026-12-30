@@ -99,6 +99,10 @@ AI:  Applied the Semantic Delta and moved the Change to
 
 See [Stage Sequences](docs/workflows.md) for revisions, verification and delivery conditions.
 
+## Multiple Repositories
+
+One Semantic Model can cover a product whose code lives in several Git repositories. Keep `.xirang` in one repository and add the others as submodules. See [Multiple Repositories](docs/multi-repository.md) for setup and the [Agent guide](docs/multi-repository-agent.md) for the steps your Agent follows.
+
 ## Documentation
 
 - [Getting Started](docs/getting-started.md)
@@ -109,6 +113,7 @@ See [Stage Sequences](docs/workflows.md) for revisions, verification and deliver
 - [Supported Tools](docs/supported-tools.md)
 - [Concepts](docs/concepts.md)
 - [Customization](docs/customization.md)
+- [Multiple Repositories](docs/multi-repository.md)
 
 ## Development
 
